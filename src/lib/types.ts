@@ -1,0 +1,102 @@
+export type Sport = "NBA" | "NFL" | "CFB";
+export const SPORTS: Sport[] = ["NFL", "NBA", "CFB"];
+
+export interface Team {
+  id: string;
+  sport: Sport;
+  abbr: string;
+  name: string;
+  color: string;
+  record: string;
+  conference?: string;
+  confRank?: number;
+  recent?: ("W" | "L")[];
+  logo?: string;
+}
+
+export interface Game {
+  id: string;
+  sport: Sport;
+  homeId: string;
+  awayId: string;
+  start: string; // ISO
+  spread: number; // home spread
+  total: number;
+  status: "pregame" | "live" | "final";
+}
+
+export interface Player {
+  id: string;
+  sport: Sport;
+  name: string;
+  teamId: string;
+  pos: string;
+  headshot?: string;
+}
+
+export interface GameLog {
+  date: string;
+  season: number;
+  oppId: string;
+  home: boolean;
+  minutes: number; // minutes (NBA) or snaps (NFL/CFB)
+  stats: Record<string, number>;
+  without?: string[]; // teammate player ids who did not play
+}
+
+export interface BookPrice {
+  book: string;
+  line: number;
+  over: number | null;
+  under: number | null;
+  liquidity?: number; // prediction markets/exchanges, USD
+}
+
+export interface Prop {
+  id: string; // playerId:market:line
+  playerId: string;
+  gameId: string;
+  market: string;
+  line: number;
+  alt: boolean;
+  books: BookPrice[];
+}
+
+export interface Slate {
+  sport: Sport;
+  updatedAt: string;
+  teams: Record<string, Team>;
+  games: Game[];
+  players: Record<string, Player>;
+  logs: Record<string, GameLog[]>;
+  props: Prop[];
+  /** dvp[teamId][pos][statKey] = rank (1 = toughest, N = softest) */
+  dvp: Record<string, Record<string, Record<string, number>>>;
+  /** allowed[teamId][pos][statKey] = avg allowed per game to that position */
+  allowed: Record<string, Record<string, Record<string, number>>>;
+  dvpTeams: number;
+  currentSeason: number;
+}
+
+export interface Book {
+  key: string;
+  name: string;
+  short: string;
+  type: "sportsbook" | "sharp" | "exchange" | "prediction";
+}
+
+export const BOOKS: Book[] = [
+  { key: "kalshi", name: "Kalshi", short: "KAL", type: "prediction" },
+  { key: "polymarket", name: "Polymarket", short: "POLY", type: "prediction" },
+  { key: "prophetx", name: "ProphetX", short: "PX", type: "exchange" },
+  { key: "novig", name: "Novig", short: "NOV", type: "exchange" },
+  { key: "pinnacle", name: "Pinnacle", short: "PIN", type: "sharp" },
+  { key: "fanduel", name: "FanDuel", short: "FD", type: "sportsbook" },
+  { key: "draftkings", name: "DraftKings", short: "DK", type: "sportsbook" },
+  { key: "betmgm", name: "BetMGM", short: "MGM", type: "sportsbook" },
+  { key: "caesars", name: "Caesars", short: "CZR", type: "sportsbook" },
+  { key: "thescore", name: "theScore Bet", short: "SCR", type: "sportsbook" },
+  { key: "hardrock", name: "Hard Rock", short: "HR", type: "sportsbook" },
+  { key: "betrivers", name: "BetRivers", short: "BR", type: "sportsbook" },
+];
+export const BOOK_BY_KEY: Record<string, Book> = Object.fromEntries(BOOKS.map((b) => [b.key, b]));

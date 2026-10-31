@@ -1,0 +1,156 @@
+import type { Sport } from "./types";
+import type { DistKind } from "./dist";
+
+/**
+ * Base stat keys. Projections are uploaded against these; markets are built from them.
+ */
+export interface StatDef {
+  key: string;
+  label: string;
+  dist: DistKind; // default distribution
+  cv: number; // default sd = max(minSd, cv * mean)
+  minSd: number;
+}
+
+const NBA_STATS: StatDef[] = [
+  { key: "pts", label: "Points", dist: "normal", cv: 0.28, minSd: 2.5 },
+  { key: "reb", label: "Rebounds", dist: "negbin", cv: 0.38, minSd: 1.2 },
+  { key: "ast", label: "Assists", dist: "negbin", cv: 0.42, minSd: 1 },
+  { key: "fg3m", label: "3-Pointers Made", dist: "poisson", cv: 0, minSd: 0 },
+  { key: "stl", label: "Steals", dist: "poisson", cv: 0, minSd: 0 },
+  { key: "blk", label: "Blocks", dist: "poisson", cv: 0, minSd: 0 },
+  { key: "tov", label: "Turnovers", dist: "poisson", cv: 0, minSd: 0 },
+  { key: "fga", label: "Field Goal Attempts", dist: "normal", cv: 0.22, minSd: 1.5 },
+  { key: "fg3a", label: "3-Point Attempts", dist: "negbin", cv: 0.38, minSd: 1 },
+  { key: "ftm", label: "Free Throws Made", dist: "negbin", cv: 0.6, minSd: 1 },
+  { key: "q1pts", label: "1Q Points", dist: "negbin", cv: 0.55, minSd: 1.5 },
+  { key: "q1reb", label: "1Q Rebounds", dist: "poisson", cv: 0, minSd: 0 },
+  { key: "q1ast", label: "1Q Assists", dist: "poisson", cv: 0, minSd: 0 },
+];
+
+const FB_STATS: StatDef[] = [
+  { key: "pass_yds", label: "Passing Yards", dist: "normal", cv: 0.24, minSd: 25 },
+  { key: "pass_td", label: "Passing TDs", dist: "poisson", cv: 0, minSd: 0 },
+  { key: "pass_att", label: "Pass Attempts", dist: "normal", cv: 0.17, minSd: 3 },
+  { key: "pass_cmp", label: "Completions", dist: "normal", cv: 0.2, minSd: 2.5 },
+  { key: "pass_int", label: "Interceptions", dist: "poisson", cv: 0, minSd: 0 },
+  { key: "pass_long", label: "Longest Completion", dist: "gamma", cv: 0.35, minSd: 6 },
+  { key: "rush_yds", label: "Rushing Yards", dist: "gamma", cv: 0.5, minSd: 8 },
+  { key: "rush_att", label: "Rush Attempts", dist: "normal", cv: 0.3, minSd: 1.5 },
+  { key: "rush_long", label: "Longest Rush", dist: "gamma", cv: 0.55, minSd: 4 },
+  { key: "rec_yds", label: "Receiving Yards", dist: "gamma", cv: 0.55, minSd: 8 },
+  { key: "rec", label: "Receptions", dist: "negbin", cv: 0.42, minSd: 1 },
+  { key: "rec_long", label: "Longest Reception", dist: "gamma", cv: 0.55, minSd: 5 },
+  { key: "rush_td", label: "Rushing TDs", dist: "poisson", cv: 0, minSd: 0 },
+  { key: "rec_td", label: "Receiving TDs", dist: "poisson", cv: 0, minSd: 0 },
+  { key: "kick_pts", label: "Kicking Points", dist: "negbin", cv: 0.45, minSd: 2 },
+  { key: "fgm", label: "Field Goals Made", dist: "poisson", cv: 0, minSd: 0 },
+  { key: "tkl_ast", label: "Tackles+Assists", dist: "negbin", cv: 0.4, minSd: 1.5 },
+  { key: "sacks", label: "Sacks", dist: "poisson", cv: 0, minSd: 0 },
+];
+
+export const STATS: Record<Sport, StatDef[]> = { NBA: NBA_STATS, NFL: FB_STATS, CFB: FB_STATS };
+
+export type MarketModel =
+  | { type: "single"; stat: string }
+  | { type: "sum"; stats: string[] } // combo stats via Monte Carlo
+  | { type: "atLeast"; stats: string[]; k: number } // Poisson P(sum >= k), e.g. anytime TD
+  | { type: "multiDouble"; stats: string[]; need: number } // double-double / triple-double via MC
+  | { type: "none" }; // no projection model (first basket, first TD)
+
+export interface MarketDef {
+  key: string;
+  label: string;
+  short: string;
+  sport: Sport[];
+  model: MarketModel;
+  /** yes/no market (no line; "over" = yes) */
+  binary?: boolean;
+  positions?: string[]; // which positions typically have this market (mock data)
+}
+
+const NBA_ALL = ["PG", "SG", "SF", "PF", "C"];
+const NBA = (key: string, label: string, short: string, model: MarketModel, extra: Partial<MarketDef> = {}): MarketDef => ({
+  key, label, short, sport: ["NBA"], model, positions: NBA_ALL, ...extra,
+});
+const FB = (key: string, label: string, short: string, model: MarketModel, positions: string[], extra: Partial<MarketDef> = {}): MarketDef => ({
+  key, label, short, sport: ["NFL", "CFB"], model, positions, ...extra,
+});
+const s = (stat: string): MarketModel => ({ type: "single", stat });
+const sum = (...stats: string[]): MarketModel => ({ type: "sum", stats });
+
+export const MARKETS: MarketDef[] = [
+  NBA("pts", "Points", "PTS", s("pts")),
+  NBA("reb", "Rebounds", "REB", s("reb")),
+  NBA("ast", "Assists", "AST", s("ast")),
+  NBA("fg3m", "3-Pointers Made", "3PM", s("fg3m")),
+  NBA("pa", "Pts+Ast", "P+A", sum("pts", "ast")),
+  NBA("pra", "Pts+Reb+Ast", "PRA", sum("pts", "reb", "ast")),
+  NBA("pr", "Pts+Reb", "P+R", sum("pts", "reb")),
+  NBA("ra", "Reb+Ast", "R+A", sum("reb", "ast")),
+  NBA("stl", "Steals", "STL", s("stl")),
+  NBA("blk", "Blocks", "BLK", s("blk")),
+  NBA("sb", "Stl+Blk", "S+B", sum("stl", "blk")),
+  NBA("tov", "Turnovers", "TOV", s("tov")),
+  NBA("fga", "Field Goal Attempts", "FGA", s("fga")),
+  NBA("fg3a", "3-Point Attempts", "3PA", s("fg3a")),
+  NBA("ftm", "Free Throws Made", "FTM", s("ftm")),
+  NBA("dd", "Double-Double", "DD", { type: "multiDouble", stats: ["pts", "reb", "ast"], need: 2 }, { binary: true }),
+  NBA("td", "Triple-Double", "TD", { type: "multiDouble", stats: ["pts", "reb", "ast"], need: 3 }, { binary: true }),
+  NBA("q1pts", "1Q Points", "1Q PTS", s("q1pts")),
+  NBA("q1reb", "1Q Rebounds", "1Q REB", s("q1reb")),
+  NBA("q1ast", "1Q Assists", "1Q AST", s("q1ast")),
+  NBA("first_basket", "First Basket", "1st BKT", { type: "none" }, { binary: true }),
+
+  FB("pass_yds", "Passing Yards", "PASS YDS", s("pass_yds"), ["QB"]),
+  FB("pass_td", "Passing TDs", "PASS TD", s("pass_td"), ["QB"]),
+  FB("pass_att", "Pass Attempts", "ATT", s("pass_att"), ["QB"]),
+  FB("pass_cmp", "Completions", "CMP", s("pass_cmp"), ["QB"]),
+  FB("pass_int", "Interceptions", "INT", s("pass_int"), ["QB"]),
+  FB("pass_long", "Longest Completion", "LNG CMP", s("pass_long"), ["QB"]),
+  FB("rush_yds", "Rushing Yards", "RUSH YDS", s("rush_yds"), ["QB", "RB"]),
+  FB("rush_att", "Rush Attempts", "RUSH ATT", s("rush_att"), ["QB", "RB"]),
+  FB("rush_long", "Longest Rush", "LNG RUSH", s("rush_long"), ["RB"]),
+  FB("rec_yds", "Receiving Yards", "REC YDS", s("rec_yds"), ["RB", "WR", "TE"]),
+  FB("rec", "Receptions", "REC", s("rec"), ["RB", "WR", "TE"]),
+  FB("rec_long", "Longest Reception", "LNG REC", s("rec_long"), ["WR", "TE"]),
+  FB("rush_rec_yds", "Rush+Rec Yards", "R+R YDS", sum("rush_yds", "rec_yds"), ["RB", "WR"]),
+  FB("pass_rush_yds", "Pass+Rush Yards", "P+R YDS", sum("pass_yds", "rush_yds"), ["QB"]),
+  FB("anytime_td", "Anytime TD", "ATD", { type: "atLeast", stats: ["rush_td", "rec_td"], k: 1 }, ["QB", "RB", "WR", "TE"], { binary: true }),
+  FB("first_td", "First TD", "1st TD", { type: "none" }, ["RB", "WR", "TE"], { binary: true }),
+  FB("two_td", "2+ TDs", "2+ TD", { type: "atLeast", stats: ["rush_td", "rec_td"], k: 2 }, ["RB", "WR", "TE"], { binary: true }),
+  FB("kick_pts", "Kicking Points", "KICK PTS", s("kick_pts"), ["K"]),
+  FB("fgm", "Field Goals Made", "FGM", s("fgm"), ["K"]),
+  FB("tkl_ast", "Tackles+Assists", "TKL+AST", s("tkl_ast"), ["LB", "DB"]),
+  FB("sacks", "Sacks", "SACKS", s("sacks"), ["DL", "LB"]),
+];
+
+export const MARKET_BY_KEY: Record<string, MarketDef> = Object.fromEntries(MARKETS.map((m) => [m.key, m]));
+
+export function marketsFor(sport: Sport): MarketDef[] {
+  return MARKETS.filter((m) => m.sport.includes(sport));
+}
+
+/** Stat value of a market from a game log's stats (for hit rates / charts). */
+export function marketValue(m: MarketDef, stats: Record<string, number>): number {
+  const g = (k: string) => stats[k] ?? 0;
+  switch (m.model.type) {
+    case "single": return g(m.model.stat);
+    case "sum": return m.model.stats.reduce((a, k) => a + g(k), 0);
+    case "atLeast": return m.model.stats.reduce((a, k) => a + g(k), 0) >= m.model.k ? 1 : 0;
+    case "multiDouble": {
+      const need = m.model.need;
+      return m.model.stats.filter((k) => g(k) >= 10).length >= need ? 1 : 0;
+    }
+    case "none": return g(m.key);
+  }
+}
+
+/** Stat keys a market's projection depends on. */
+export function marketStats(m: MarketDef): string[] {
+  switch (m.model.type) {
+    case "single": return [m.model.stat];
+    case "sum": case "atLeast": case "multiDouble": return m.model.stats;
+    case "none": return [];
+  }
+}

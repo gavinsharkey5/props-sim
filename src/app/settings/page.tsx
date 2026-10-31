@@ -1,0 +1,118 @@
+"use client";
+import { useState } from "react";
+import { useApp, DEFAULT_SETTINGS, type FairSource } from "@/store/app";
+import { STATS } from "@/lib/markets";
+import { defaultStatSettings } from "@/lib/sim";
+import { BOOKS, SPORTS, type Sport } from "@/lib/types";
+import { edgeFromOdds } from "@/lib/odds";
+import type { DistKind } from "@/lib/dist";
+import { cx } from "@/components/ui";
+
+export default function SettingsPage() {
+  const { settings, setSettings } = useApp();
+  const [sport, setSport] = useState<Sport>("NBA");
+  const [book, setBook] = useState("170");
+  const [fair, setFair] = useState("138");
+  const sim = settings.sim;
+  const card = "rounded-xl border border-line bg-panel p-4";
+  const input = "h-8 rounded-md border border-line bg-panel-2 px-2 text-sm";
+  const setStat = (key: string, p: Partial<{ dist: DistKind; cv: number; minSd: number }>) =>
+    setSettings({ sim: { ...sim, stats: { ...sim.stats, [key]: { ...sim.stats[key], ...p } } } });
+  const e = edgeFromOdds(parseFloat(book), parseFloat(fair));
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-4">
+      <h1 className="text-xl font-bold">Settings</h1>
+
+      <section className={card}>
+        <h2 className="mb-3 font-semibold">Fair odds source</h2>
+        <div className="flex flex-wrap gap-2">
+          {([["proj", "My Projections"], ["sharp", "Sharp No-Vig"], ["blend", "Blend"]] as [FairSource, string][]).map(([k, l]) => (
+            <button key={k} onClick={() => setSettings({ fairSource: k })} className={cx("rounded-lg border px-3 py-2 text-sm", settings.fairSource === k ? "border-pos/50 bg-pos/10 text-pos" : "border-line text-muted")}>{l}</button>
+          ))}
+        </div>
+        {settings.fairSource === "blend" && (
+          <label className="mt-3 flex items-center gap-3 text-sm">
+            <span className="text-muted">Projection weight</span>
+            <input type="range" min={0} max={100} value={Math.round(settings.projWeight * 100)} onChange={(ev) => setSettings({ projWeight: +ev.target.value / 100 })} className="flex-1 accent-green-500" />
+            <span className="w-24 text-right">{Math.round(settings.projWeight * 100)}% / {100 - Math.round(settings.projWeight * 100)}% sharp</span>
+          </label>
+        )}
+        <div className="mt-3">
+          <div className="mb-1 text-xs text-muted">Sharp books (averaged no-vig at the same line)</div>
+          <div className="flex flex-wrap gap-1.5">
+            {BOOKS.map((b) => {
+              const on = settings.sharpBooks.includes(b.key);
+              return <button key={b.key} onClick={() => setSettings({ sharpBooks: on ? settings.sharpBooks.filter((x) => x !== b.key) : [...settings.sharpBooks, b.key] })} className={cx("rounded-md border px-2 py-1 text-xs", on ? "border-pos/50 bg-pos/10 text-pos" : "border-line text-muted")}>{b.name}</button>;
+            })}
+          </div>
+        </div>
+      </section>
+
+      <section className={card}>
+        <h2 className="mb-3 font-semibold">Edge calculator</h2>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <label className="flex items-center gap-2">Book odds <input className={cx(input, "w-24")} value={book} onChange={(ev) => setBook(ev.target.value)} /></label>
+          <label className="flex items-center gap-2">Fair odds <input className={cx(input, "w-24")} value={fair} onChange={(ev) => setFair(ev.target.value)} /></label>
+          <span>Edge: <b className={e > 0 ? "text-pos" : "text-neg"}>{isFinite(e) ? `${(e * 100).toFixed(2)}%` : "—"}</b></span>
+        </div>
+        <p className="mt-2 text-xs text-dim">Edge = P(win at fair odds) × decimal payout at the book − 1.</p>
+      </section>
+
+      <section className={card}>
+        <h2 className="mb-3 font-semibold">Bet sizing</h2>
+        <div className="flex flex-wrap gap-4 text-sm">
+          <label className="flex items-center gap-2">Bankroll $ <input type="number" className={cx(input, "w-28")} value={settings.bankroll} onChange={(ev) => setSettings({ bankroll: +ev.target.value || 0 })} /></label>
+          <label className="flex items-center gap-2">Kelly fraction
+            <select className={input} value={settings.kellyFraction} onChange={(ev) => setSettings({ kellyFraction: +ev.target.value })}>
+              {[1, 0.5, 0.33, 0.25, 0.1].map((k) => <option key={k} value={k}>{k === 1 ? "Full" : `${k}×`}</option>)}
+            </select>
+          </label>
+          <label className="flex items-center gap-2">Odds format
+            <select className={input} value={settings.oddsFormat} onChange={(ev) => setSettings({ oddsFormat: ev.target.value as typeof settings.oddsFormat })}>
+              <option value="american">American</option><option value="decimal">Decimal</option><option value="implied">Implied %</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section className={card}>
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <h2 className="font-semibold">Simulation</h2>
+          <label className="flex items-center gap-2 text-sm">Combo correlation
+            <input type="number" step={0.05} min={0} max={0.9} className={cx(input, "w-20")} value={sim.correlation} onChange={(ev) => setSettings({ sim: { ...sim, correlation: Math.min(0.9, Math.max(0, +ev.target.value)) } })} />
+          </label>
+          <label className="flex items-center gap-2 text-sm">Monte Carlo runs
+            <select className={input} value={sim.mcRuns} onChange={(ev) => setSettings({ sim: { ...sim, mcRuns: +ev.target.value } })}>
+              {[2000, 5000, 10000, 25000].map((n) => <option key={n} value={n}>{n.toLocaleString()}</option>)}
+            </select>
+          </label>
+          <button onClick={() => setSettings({ sim: { ...DEFAULT_SETTINGS.sim, stats: defaultStatSettings() } })} className="ml-auto text-xs text-muted hover:text-fg">Reset to defaults</button>
+        </div>
+        <div className="mb-2 flex rounded-lg border border-line bg-panel-2 p-0.5 text-xs" style={{ width: "fit-content" }}>
+          {SPORTS.map((s) => <button key={s} onClick={() => setSport(s)} className={cx("rounded-md px-3 py-1", sport === s ? "bg-bg text-fg" : "text-muted")}>{s}</button>)}
+        </div>
+        <p className="mb-2 text-xs text-dim">Std dev = max(min SD, CV × projected mean), unless your upload supplies a std-dev column. Poisson ignores SD; with a supplied SD larger than √mean it switches to Negative Binomial.</p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-[11px] uppercase text-muted"><tr><th className="py-1 text-left">Stat</th><th className="text-left">Distribution</th><th className="text-left">CV (sd ÷ mean)</th><th className="text-left">Min SD</th></tr></thead>
+            <tbody>
+              {STATS[sport].map((st) => {
+                const key = `${sport}:${st.key}`;
+                const v = sim.stats[key];
+                return (
+                  <tr key={key} className="border-t border-line/60">
+                    <td className="py-1.5">{st.label}</td>
+                    <td><select className={input} value={v.dist} onChange={(ev) => setStat(key, { dist: ev.target.value as DistKind })}>{["normal", "gamma", "poisson", "negbin"].map((d) => <option key={d} value={d}>{d === "negbin" ? "Negative binomial" : d[0].toUpperCase() + d.slice(1)}</option>)}</select></td>
+                    <td><input type="number" step={0.01} className={cx(input, "w-24")} value={v.cv} disabled={v.dist === "poisson"} onChange={(ev) => setStat(key, { cv: +ev.target.value })} /></td>
+                    <td><input type="number" step={0.5} className={cx(input, "w-24")} value={v.minSd} disabled={v.dist === "poisson"} onChange={(ev) => setStat(key, { minSd: +ev.target.value })} /></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}

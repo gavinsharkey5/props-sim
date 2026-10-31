@@ -1,0 +1,194 @@
+"use client";
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import { DEFAULT_SIM_SETTINGS, defaultStatSettings, type SimSettings } from "@/lib/sim";
+import type { OddsFormat } from "@/lib/odds";
+import type { Sport } from "@/lib/types";
+
+export interface ProjectionRow {
+  playerId: string | null; // matched slate player
+  name: string;
+  team: string;
+  opp?: string;
+  pos?: string;
+  values: Record<string, number>;
+  sds: Record<string, number>;
+  minutes?: number;
+  matchScore?: number;
+}
+
+export interface ProjectionSet {
+  id: string;
+  name: string;
+  sport: Sport;
+  createdAt: string;
+  rows: ProjectionRow[];
+  /** if set, this is a blend of other sets */
+  blend?: { setId: string; weight: number }[];
+}
+
+export interface MappingTemplate {
+  name: string;
+  mapping: Record<string, string>; // field -> source column
+}
+
+export type HitWindow = "l5" | "l10" | "l20" | "season" | "h2h";
+
+export interface Filters {
+  team: string;
+  position: string;
+  lineMin: string;
+  lineMax: string;
+  oddsMin: string;
+  oddsMax: string;
+  hitWindow: HitWindow;
+  minHit: number; // 0..100
+  dvpMin: string;
+  dvpMax: string;
+  minEdge: string; // percent
+  books: string[]; // empty = all
+  side: "auto" | "over" | "under";
+  includeAlts: boolean;
+  onlyProjected: boolean;
+}
+
+export const DEFAULT_FILTERS: Filters = {
+  team: "", position: "", lineMin: "", lineMax: "", oddsMin: "", oddsMax: "",
+  hitWindow: "l10", minHit: 0, dvpMin: "", dvpMax: "", minEdge: "", books: [], side: "auto", includeAlts: false, onlyProjected: false,
+};
+
+export type FairSource = "proj" | "sharp" | "blend";
+
+export interface Settings {
+  sim: SimSettings;
+  fairSource: FairSource;
+  projWeight: number; // for blend, 0..1
+  sharpBooks: string[];
+  oddsFormat: OddsFormat;
+  bankroll: number;
+  kellyFraction: number; // e.g. 0.25
+}
+
+export interface GridPrefs {
+  betTypes: string[]; // market keys; empty = all
+  phase: "pregame" | "both" | "live";
+  showEdge: boolean;
+  hiddenBooks: string[];
+  bookOrder: string[];
+  collapsed: string[]; // market keys
+}
+
+interface AppState {
+  view: "card" | "grid";
+  sport: Sport;
+  market: string; // "all" or market key
+  selectedGames: string[];
+  filters: Filters;
+  sidebarCollapsed: boolean;
+  projectionSets: ProjectionSet[];
+  activeSet: Partial<Record<Sport, string | null>>;
+  overrides: Record<string, number>; // `${playerId}:${market}` -> mean
+  templates: MappingTemplate[];
+  aliases: Record<string, string>; // normalized "name|team" -> playerId (manual fixes)
+  watchlist: string[]; // `${playerId}:${market}`
+  saved: string[]; // prop ids
+  settings: Settings;
+  grid: GridPrefs;
+
+  set: (p: Partial<AppState>) => void;
+  setSport: (s: Sport) => void;
+  setFilters: (p: Partial<Filters>) => void;
+  resetFilters: () => void;
+  toggleGame: (id: string) => void;
+  toggleWatch: (key: string) => void;
+  toggleSaved: (id: string) => void;
+  setSettings: (p: Partial<Settings>) => void;
+  setGrid: (p: Partial<GridPrefs>) => void;
+  upsertSet: (s: ProjectionSet) => void;
+  deleteSet: (id: string) => void;
+  setOverride: (key: string, v: number | null) => void;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  sim: DEFAULT_SIM_SETTINGS,
+  fairSource: "proj",
+  projWeight: 0.5,
+  sharpBooks: ["pinnacle", "novig", "prophetx"],
+  oddsFormat: "american",
+  bankroll: 1000,
+  kellyFraction: 0.25,
+};
+
+export const useApp = create<AppState>()(
+  persist(
+    (set, get) => ({
+      view: "card",
+      sport: "NBA",
+      market: "all",
+      selectedGames: [],
+      filters: DEFAULT_FILTERS,
+      sidebarCollapsed: false,
+      projectionSets: [],
+      activeSet: {},
+      overrides: {},
+      templates: [],
+      aliases: {},
+      watchlist: [],
+      saved: [],
+      settings: DEFAULT_SETTINGS,
+      grid: { betTypes: [], phase: "pregame", showEdge: false, hiddenBooks: [], bookOrder: [], collapsed: [] },
+
+      set: (p) => set(p),
+      setSport: (sport) => set({ sport, market: "all", selectedGames: [], grid: { ...get().grid, betTypes: [] }, filters: { ...get().filters, team: "", position: "" } }),
+      setFilters: (p) => set({ filters: { ...get().filters, ...p } }),
+      resetFilters: () => set({ filters: DEFAULT_FILTERS }),
+      toggleGame: (id) => {
+        const s = get().selectedGames;
+        set({ selectedGames: s.includes(id) ? s.filter((x) => x !== id) : [...s, id] });
+      },
+      toggleWatch: (k) => {
+        const w = get().watchlist;
+        set({ watchlist: w.includes(k) ? w.filter((x) => x !== k) : [...w, k] });
+      },
+      toggleSaved: (k) => {
+        const w = get().saved;
+        set({ saved: w.includes(k) ? w.filter((x) => x !== k) : [...w, k] });
+      },
+      setSettings: (p) => set({ settings: { ...get().settings, ...p } }),
+      setGrid: (p) => set({ grid: { ...get().grid, ...p } }),
+      upsertSet: (s) => {
+        const sets = get().projectionSets.filter((x) => x.id !== s.id);
+        set({ projectionSets: [...sets, s] });
+      },
+      deleteSet: (id) => {
+        const active = { ...get().activeSet };
+        for (const k of Object.keys(active) as Sport[]) if (active[k] === id) active[k] = null;
+        set({ projectionSets: get().projectionSets.filter((x) => x.id !== id), activeSet: active });
+      },
+      setOverride: (key, v) => {
+        const o = { ...get().overrides };
+        if (v == null || !isFinite(v)) delete o[key];
+        else o[key] = v;
+        set({ overrides: o });
+      },
+    }),
+    {
+      name: "propsim-v1",
+      version: 1,
+      merge: (persisted, current) => {
+        const p = persisted as Partial<AppState>;
+        return {
+          ...current,
+          ...p,
+          filters: { ...DEFAULT_FILTERS, ...(p.filters ?? {}) },
+          settings: {
+            ...DEFAULT_SETTINGS,
+            ...(p.settings ?? {}),
+            sim: { ...DEFAULT_SIM_SETTINGS, ...(p.settings?.sim ?? {}), stats: { ...defaultStatSettings(), ...(p.settings?.sim?.stats ?? {}) } },
+          },
+          grid: { ...current.grid, ...(p.grid ?? {}) },
+        };
+      },
+    },
+  ),
+);

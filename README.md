@@ -1,1 +1,44 @@
-# props-sim
+# PropSim
+
+Player prop research (Props.Cash-style) + a projection simulator (Unabated-style) for **NFL, NBA and CFB**.
+
+Upload your projections → each prop gets a simulated distribution, **fair odds**, and **edge** at every sportsbook and prediction market.
+
+## Run locally
+
+```bash
+npm install
+npm run dev     # http://localhost:3000
+npm test        # math / simulator acceptance tests
+```
+
+## What's here
+
+| Area | Where |
+|---|---|
+| Card view (prop table, L10 chart, hit rates, DVP, matchup grade, proj/fair/edge) | `src/components/CardView.tsx`, `PropTable.tsx` |
+| Player detail (game chart w/ filters, sim histogram, matchup, odds table, line history, Kelly) | `src/components/player/` |
+| Grid view (Unabated-style odds screen, edge shading, alts, flashing updates, CSV/XLSX export) | `src/components/GridView.tsx` |
+| Projection upload (CSV/XLSX, column mapping + templates, fuzzy matching + review, blends, overrides) | `src/components/projections/`, `src/lib/projections.ts` |
+| Simulator (Normal / Gamma / Poisson / Neg. Binomial; Monte Carlo w/ correlation for combos; push handling) | `src/lib/sim.ts`, `src/lib/dist.ts` |
+| Odds math (fair odds, no-vig, Unabated edge formula, Kelly) | `src/lib/odds.ts` |
+| Market + stat definitions | `src/lib/markets.ts` |
+| Data provider interface + mock provider | `src/lib/data/` |
+| Database schema (not applied yet) | `supabase/migrations/0001_init.sql` |
+
+## Data
+
+All data is **mock** right now (`DATA_PROVIDER=mock`): fictional players on real team abbreviations, generated game logs, and odds from 12 books/exchanges that drift every minute so you can see live updates. A real provider implements `DataProvider` in `src/lib/data/provider.ts`:
+
+- `getSlate(sport)` — teams, games, players, game logs, DVP
+- `getOdds(sport)` — props with per-book lines/prices (polled every 60s by the client)
+- `getLineHistory(sport, propId, book)` — snapshots for line-movement charts
+
+User state (projection sets, watchlist, settings, overrides) is stored in the browser for now; the Supabase schema is ready for accounts.
+
+## Fair odds & edge
+
+- Fair odds from probability `p`: `p ≥ .5 → −100·p/(1−p)`, else `100·(1−p)/p`
+- Edge (Unabated): `P(fair) × decimal payout at book − 1` — e.g. book +170 vs fair +138 = **+13.45%**
+- On whole-number lines the push probability is computed and excluded before converting to fair odds.
+- Fair source can be **My Projections**, **Sharp No-Vig** (avg of selected sharp books at the same line), or a weighted **Blend** (Settings).

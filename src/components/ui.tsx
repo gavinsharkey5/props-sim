@@ -1,0 +1,132 @@
+"use client";
+import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
+import type { Team } from "@/lib/types";
+import type { Hit } from "@/lib/evaluate";
+
+export function cx(...a: (string | false | null | undefined | 0)[]) {
+  return a.filter(Boolean).join(" ");
+}
+
+export function TeamLogo({ team, size = 20 }: { team?: Team; size?: number }) {
+  if (!team) return null;
+  if (team.logo) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={team.logo} alt={team.abbr} width={size} height={size} className="rounded-full" />;
+  }
+  return (
+    <span
+      className="inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white"
+      style={{ width: size, height: size, background: team.color, fontSize: Math.max(7, size * 0.32) }}
+      title={team.name}
+    >
+      {team.abbr.slice(0, 4)}
+    </span>
+  );
+}
+
+export function Headshot({ name, color, size = 36, src }: { name: string; color?: string; size?: number; src?: string }) {
+  if (src) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={src} alt={name} width={size} height={size} className="rounded-full bg-panel-2 object-cover" />;
+  }
+  const initials = name.split(" ").map((p) => p[0]).slice(0, 2).join("");
+  return (
+    <span
+      className="inline-flex shrink-0 items-center justify-center rounded-full border border-line-2 font-semibold text-fg"
+      style={{ width: size, height: size, background: `linear-gradient(135deg, ${color ?? "#334"}55, #161920)`, fontSize: size * 0.36 }}
+    >
+      {initials}
+    </span>
+  );
+}
+
+export function hitColor(rate: number | null | undefined) {
+  if (rate == null) return "text-dim";
+  if (rate >= 0.6) return "text-pos";
+  if (rate < 0.4) return "text-neg";
+  return "text-fg";
+}
+export function hitBg(rate: number | null | undefined) {
+  if (rate == null) return "";
+  if (rate >= 0.6) return "bg-pos-soft";
+  if (rate < 0.4) return "bg-neg-soft";
+  return "bg-panel-2";
+}
+
+export function HitCell({ h }: { h: Hit }) {
+  if (h.rate == null) return <span className="text-dim">—</span>;
+  return (
+    <span className={cx("inline-flex min-w-12 flex-col items-center rounded-md px-1.5 py-0.5", hitBg(h.rate))}>
+      <span className={cx("text-sm font-semibold", hitColor(h.rate))}>{Math.round(h.rate * 100)}%</span>
+      <span className="text-[10px] text-muted">{h.hits}/{h.n}</span>
+    </span>
+  );
+}
+
+export function Odds({ v, fmt }: { v: number | null | undefined; fmt: OddsFormat }) {
+  return <span className="tabular-nums">{formatOdds(v, fmt)}</span>;
+}
+
+export function edgeColor(e: number | null | undefined) {
+  if (e == null) return "text-dim";
+  if (e >= 0.07) return "text-pos font-semibold";
+  if (e >= 0.03) return "text-warn font-semibold";
+  if (e > 0) return "text-fg";
+  return "text-neg/80";
+}
+
+export function edgeBg(e: number | null | undefined) {
+  if (e == null || e <= 0) return undefined;
+  if (e >= 0.07) return `rgba(34,197,94,${Math.min(0.55, 0.18 + (e - 0.07) * 3)})`;
+  if (e >= 0.03) return `rgba(234,179,8,${0.14 + (e - 0.03) * 3})`;
+  return `rgba(234,179,8,${0.04 + e})`;
+}
+
+export function Edge({ e }: { e: number | null | undefined }) {
+  return <span className={cx("tabular-nums", edgeColor(e))}>{formatPct(e)}</span>;
+}
+
+export function GradeBadge({ g, size = "sm" }: { g: string; size?: "sm" | "lg" }) {
+  const c = g.startsWith("A") ? "bg-pos/20 text-pos border-pos/40" : g.startsWith("B") ? "bg-lime-500/15 text-lime-400 border-lime-500/30" : g.startsWith("C") ? "bg-yellow-500/15 text-yellow-400 border-yellow-500/30" : "bg-neg/15 text-neg border-neg/30";
+  return <span className={cx("inline-flex items-center justify-center rounded-md border font-bold", c, size === "lg" ? "h-10 w-10 text-lg" : "h-7 w-8 text-xs")}>{g}</span>;
+}
+
+export function DvpCell({ rank, favor, total }: { rank: number | null; favor: number | null; total: number }) {
+  if (rank == null || favor == null) return <span className="text-dim">—</span>;
+  const c = favor >= 0.67 ? "text-pos bg-pos-soft" : favor < 0.33 ? "text-neg bg-neg-soft" : "text-fg bg-panel-2";
+  return (
+    <span className={cx("inline-flex min-w-11 justify-center rounded-md px-1.5 py-1 text-sm font-semibold", c)} title={`Rank ${rank} of ${total} (1 = toughest defense, ${total} = softest)`}>
+      {rank}
+    </span>
+  );
+}
+
+export function Pill({ active, onClick, children, className }: { active?: boolean; onClick?: () => void; children: React.ReactNode; className?: string }) {
+  return (
+    <button
+      onClick={onClick}
+      className={cx(
+        "shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition",
+        active ? "border-pos/50 bg-pos/15 text-pos" : "border-line bg-panel text-muted hover:border-line-2 hover:text-fg",
+        className,
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function fmtTime(iso: string) {
+  return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+export function fmtDay(iso: string) {
+  const d = new Date(iso);
+  const today = new Date();
+  const tmr = new Date(); tmr.setDate(today.getDate() + 1);
+  if (d.toDateString() === today.toDateString()) return "Today";
+  if (d.toDateString() === tmr.toDateString()) return "Tomorrow";
+  return d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+}
+export function fmtLine(n: number) {
+  return Number.isInteger(n) ? n.toFixed(0) : n.toFixed(1);
+}

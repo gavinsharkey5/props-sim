@@ -1,0 +1,27 @@
+type P = { className?: string; filled?: boolean };
+const base = (d: React.ReactNode, { className = "h-4 w-4", filled }: P = {}) => (
+  <svg viewBox="0 0 24 24" className={className} fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    {d}
+  </svg>
+);
+export const IStar = (p: P) => base(<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z" />, p);
+export const IBookmark = (p: P) => base(<path d="M6 3h12v18l-6-4-6 4z" />, p);
+export const ISearch = (p: P) => base(<><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>, p);
+export const IGrid = (p: P) => base(<><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18M3 15h18M9 3v18M15 3v18" /></>, p);
+export const IList = (p: P) => base(<><rect x="3" y="4" width="18" height="5" rx="1.5" /><rect x="3" y="11" width="18" height="5" rx="1.5" /><path d="M3 20h18" /></>, p);
+export const IFilter = (p: P) => base(<path d="M3 5h18l-7 8v6l-4 2v-8z" />, p);
+export const IChevron = (p: P) => base(<path d="m9 6 6 6-6 6" />, p);
+export const IChevronDown = (p: P) => base(<path d="m6 9 6 6 6-6" />, p);
+export const ICollapse = (p: P) => base(<path d="m15 6-6 6 6 6M21 4v16" />, p);
+export const IChart = (p: P) => base(<path d="M3 3v18h18M7 15l4-4 3 3 5-6" />, p);
+export const IShare = (p: P) => base(<><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5" /></>, p);
+export const IUpload = (p: P) => base(<path d="M12 16V4m0 0-4 4m4-4 4 4M4 20h16" />, p);
+export const ISettings = (p: P) => base(<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>, p);
+export const IProps = (p: P) => base(<><path d="M4 6h16M4 12h16M4 18h10" /></>, p);
+export const IMarkets = (p: P) => base(<><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>, p);
+export const IFlask = (p: P) => base(<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3" />, p);
+export const IX = (p: P) => base(<path d="M6 6l12 12M18 6 6 18" />, p);
+export const IMenu = (p: P) => base(<path d="M4 6h16M4 12h16M4 18h16" />, p);
+export const IDownload = (p: P) => base(<path d="M12 4v12m0 0-4-4m4 4 4-4M4 20h16" />, p);
+export const IArrowUp = (p: P) => base(<path d="M12 19V5m-6 6 6-6 6 6" />, p);
+export const IArrowDown = (p: P) => base(<path d="M12 5v14m-6-6 6 6 6-6" />, p);

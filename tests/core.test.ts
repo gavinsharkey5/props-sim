@@ -1,0 +1,75 @@
+import { describe, it, expect } from "vitest";
+import { edgeFromOdds, probToAmerican, noVig, kellyFraction } from "../src/lib/odds";
+import { buildModel, noPushProbs, DEFAULT_SIM_SETTINGS } from "../src/lib/sim";
+import { MARKET_BY_KEY } from "../src/lib/markets";
+import { gammaP } from "../src/lib/dist";
+
+describe("edge", () => {
+  it("book +170 vs fair +138 = 13.45%", () => {
+    expect(edgeFromOdds(170, 138) * 100).toBeCloseTo(13.45, 2);
+  });
+  it("no edge at fair price", () => {
+    expect(edgeFromOdds(-150, -150)).toBeCloseTo(0, 9);
+  });
+});
+
+describe("fair odds", () => {
+  it("p >= .5 negative, p < .5 positive", () => {
+    expect(probToAmerican(0.6)).toBeCloseTo(-150, 6);
+    expect(probToAmerican(0.4)).toBeCloseTo(150, 6);
+  });
+  it("no-vig sums to 1", () => {
+    const [a, b] = noVig(-110, -110);
+    expect(a).toBeCloseTo(0.5);
+    expect(a + b).toBeCloseTo(1);
+  });
+  it("kelly zero without edge", () => {
+    expect(kellyFraction(-110, 0.5)).toBe(0);
+    expect(kellyFraction(100, 0.55)).toBeCloseTo(0.1, 6);
+  });
+});
+
+describe("simulator", () => {
+  it("25.5 pts projection vs 24.5 line -> over > 50%, negative fair price", () => {
+    const m = buildModel("NBA", MARKET_BY_KEY.pts, { pts: 25.5 }, {}, DEFAULT_SIM_SETTINGS)!;
+    const p = noPushProbs(m.at(24.5));
+    expect(p.over).toBeGreaterThan(0.5);
+    expect(probToAmerican(p.over)).toBeLessThan(0);
+  });
+  it("whole-number line has push probability", () => {
+    const m = buildModel("NBA", MARKET_BY_KEY.reb, { reb: 8 }, {}, DEFAULT_SIM_SETTINGS)!;
+    const p = m.at(8);
+    expect(p.push).toBeGreaterThan(0.05);
+    expect(p.over + p.under + p.push).toBeCloseTo(1, 6);
+    expect(m.at(7.5).push).toBe(0);
+  });
+  it("poisson anytime TD", () => {
+    const m = buildModel("NFL", MARKET_BY_KEY.anytime_td, { rush_td: 0.5, rec_td: 0.2 }, {}, DEFAULT_SIM_SETTINGS)!;
+    expect(m.at(0.5).over).toBeCloseTo(1 - Math.exp(-0.7), 6);
+  });
+  it("combo MC: PRA mean ≈ sum of components", () => {
+    const m = buildModel("NBA", MARKET_BY_KEY.pra, { pts: 24, reb: 8, ast: 6 }, {}, DEFAULT_SIM_SETTINGS)!;
+    expect(m.mean).toBeGreaterThan(36.5);
+    expect(m.mean).toBeLessThan(39.5);
+    const p = m.at(38.5);
+    expect(p.over).toBeGreaterThan(0.35);
+    expect(p.over).toBeLessThan(0.6);
+  });
+  it("gamma yardage", () => {
+    const m = buildModel("NFL", MARKET_BY_KEY.rec_yds, { rec_yds: 70 }, {}, DEFAULT_SIM_SETTINGS)!;
+    // right-skewed: median below mean, so P(over the mean) < 50%
+    expect(m.at(69.5).over).toBeLessThan(0.5);
+    expect(m.at(49.5).over).toBeGreaterThan(0.6);
+    const h = m.hist();
+    const mean = h.reduce((a, b) => a + b.x * b.p, 0);
+    expect(mean).toBeGreaterThan(67);
+    expect(mean).toBeLessThan(73);
+  });
+});
+
+describe("gamma cdf", () => {
+  it("matches exponential when a=1", () => {
+    expect(gammaP(1, 2)).toBeCloseTo(1 - Math.exp(-2), 8);
+    expect(gammaP(5, 3)).toBeCloseTo(0.184736, 5);
+  });
+});

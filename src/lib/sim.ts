@@ -1,0 +1,254 @@
+import { makeDist, rng, hashStr, normInv, type Dist, type DistKind } from "./dist";
+
+import { STATS, type MarketDef, type StatDef } from "./markets";
+import type { Sport } from "./types";
+
+export interface StatSetting { dist: DistKind; cv: number; minSd: number }
+export interface SimSettings {
+  stats: Record<string, StatSetting>; // keyed `${sport}:${stat}`
+  correlation: number; // between combo components
+  mcRuns: number;
+}
+
+export function defaultStatSettings(): Record<string, StatSetting> {
+  const out: Record<string, StatSetting> = {};
+  for (const sport of ["NBA", "NFL", "CFB"] as Sport[]) {
+    for (const st of STATS[sport]) out[`${sport}:${st.key}`] = { dist: st.dist, cv: st.cv, minSd: st.minSd };
+  }
+  return out;
+}
+
+export const DEFAULT_SIM_SETTINGS: SimSettings = { stats: defaultStatSettings(), correlation: 0.25, mcRuns: 10000 };
+
+export interface LineProbs { over: number; under: number; push: number }
+
+export interface PropModel {
+  mean: number;
+  /** probabilities at a posted line (push only possible on whole-number lines) */
+  at(line: number): LineProbs;
+  /** distribution for charts: integer outcome -> probability */
+  hist(): { x: number; p: number }[];
+}
+
+function statDist(sport: Sport, stat: string, mean: number, sd: number | undefined, settings: SimSettings): Dist {
+  const st: StatSetting = settings.stats[`${sport}:${stat}`] ?? { dist: "normal", cv: 0.3, minSd: 1 };
+  let kind = st.dist;
+  const sdUse = sd ?? Math.max(st.minSd, st.cv * mean);
+  // Poisson with a supplied sd larger than sqrt(mean) -> negative binomial
+  if (kind === "poisson" && sd != null && sd * sd > mean * 1.05) kind = "negbin";
+  if (kind === "negbin" && sdUse * sdUse <= mean) kind = "poisson";
+  return makeDist(kind, mean, kind === "poisson" ? undefined : sdUse);
+}
+
+function isWhole(x: number) {
+  return Math.abs(x - Math.round(x)) < 1e-9;
+}
+
+function analyticModel(d: Dist): PropModel {
+  // Outcomes are integers. Continuous dists are treated with a continuity correction.
+  const F = (x: number) => (d.discrete ? d.cdf(Math.floor(x + 1e-9)) : d.cdf(x + 0.5));
+  // F(k) = P(X <= k) for integer k
+  return {
+    mean: d.mean,
+    at(line) {
+      if (isWhole(line)) {
+        const below = F(line - 1);
+        const atOrBelow = F(line);
+        return { under: below, push: atOrBelow - below, over: 1 - atOrBelow };
+      }
+      const fl = Math.floor(line);
+      const under = F(fl);
+      return { under, over: 1 - under, push: 0 };
+    },
+    hist() {
+      const hi = Math.ceil(d.mean + 4.5 * d.sd + 2);
+      const out: { x: number; p: number }[] = [];
+      let prev = 0;
+      for (let k = 0; k <= hi; k++) {
+        const c = F(k);
+        out.push({ x: k, p: c - prev });
+        prev = c;
+      }
+      return out;
+    },
+  };
+}
+
+/** Model from integer samples, via a counting histogram (O(n), no sort). */
+function sampleModel(samples: Int32Array): PropModel {
+  const n = samples.length;
+  let max = 0, total = 0;
+  for (let i = 0; i < n; i++) { if (samples[i] > max) max = samples[i]; total += samples[i]; }
+  const counts = new Float64Array(max + 1);
+  for (let i = 0; i < n; i++) counts[samples[i]]++;
+  const cum = new Float64Array(max + 1); // cum[k] = #samples <= k
+  let c = 0;
+  for (let k = 0; k <= max; k++) { c += counts[k]; cum[k] = c; }
+  const le = (x: number) => (x < 0 ? 0 : x >= max ? n : cum[Math.floor(x)]);
+  return {
+    mean: total / n,
+    at(line) {
+      if (isWhole(line)) {
+        const a = le(line), b = le(line - 1);
+        return { under: b / n, push: (a - b) / n, over: (n - a) / n };
+      }
+      const a = le(Math.floor(line));
+      return { under: a / n, over: (n - a) / n, push: 0 };
+    },
+    hist() {
+      return Array.from(counts, (v, k) => ({ x: k, p: v / n }));
+    },
+  };
+}
+
+/**
+ * Shared correlated standard-normal draws (equicorrelated Gaussian copula), cached per
+ * (components, rho, runs). Reusing the same draws across players (common random numbers)
+ * keeps results stable and makes each model a cheap transform.
+ */
+const drawCache = new Map<string, { z: Float64Array[]; u: Float64Array[] }>();
+function sharedDraws(nComp: number, rho: number, runs: number) {
+  const r = Math.min(Math.max(rho, 0), 0.95);
+  const key = `${nComp}|${r}|${runs}`;
+  const hit = drawCache.get(key);
+  if (hit) return hit;
+  const rand = rng(hashStr(key));
+  const gauss = () => {
+    const u = Math.max(rand(), 1e-12), v = rand();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  };
+  const a = Math.sqrt(r), b = Math.sqrt(1 - r);
+  const z = Array.from({ length: nComp }, () => new Float64Array(runs));
+  const u = Array.from({ length: nComp }, () => new Float64Array(runs));
+  for (let i = 0; i < runs; i++) {
+    const common = gauss();
+    for (let j = 0; j < nComp; j++) {
+      const zz = a * common + b * gauss();
+      z[j][i] = zz;
+      u[j][i] = 0.5 * (1 + erfApprox(zz / Math.SQRT2));
+    }
+  }
+  const out = { z, u };
+  drawCache.set(key, out);
+  return out;
+}
+
+function correlatedSamples(dists: Dist[], rho: number, runs: number): Int32Array[] {
+  const { z, u } = sharedDraws(dists.length, rho, runs);
+  return dists.map((d, j) => {
+    const out = new Int32Array(runs);
+    const zj = z[j], uj = u[j];
+    if (d.discrete) {
+      const table: number[] = [];
+      const cap = Math.max(40, Math.ceil(d.mean + 12 * d.sd));
+      let k = 0;
+      do { table.push(d.cdf(k)); k++; } while (k <= cap && table[table.length - 1] < 1 - 1e-9);
+      const last = table.length - 1;
+      for (let i = 0; i < runs; i++) {
+        const x = uj[i];
+        let lo = 0, hi = last;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (table[mid] < x) lo = mid + 1; else hi = mid; }
+        out[i] = lo;
+      }
+    } else if (d.kind === "gamma") {
+      const kk = (d.mean / d.sd) ** 2, theta = (d.sd * d.sd) / d.mean;
+      const c1 = 1 - 1 / (9 * kk), c2 = Math.sqrt(1 / (9 * kk));
+      for (let i = 0; i < runs; i++) {
+        const w = c1 + zj[i] * c2;
+        const x = w > 0 ? kk * theta * w * w * w : 0;
+        out[i] = Math.round(x);
+      }
+    } else {
+      for (let i = 0; i < runs; i++) {
+        const x = d.mean + d.sd * zj[i];
+        out[i] = x > 0 ? Math.round(x) : 0;
+      }
+    }
+    return out;
+  });
+}
+
+function erfApprox(x: number): number {
+  const s = Math.sign(x), a = Math.abs(x);
+  const t = 1 / (1 + 0.3275911 * a);
+  return s * (1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a));
+}
+
+const cache = new Map<string, PropModel>();
+
+/**
+ * Build a model for a market given projected means (and optional sds) for each component stat.
+ * Returns null if the market has no model or a required projection is missing.
+ */
+export function buildModel(
+  sport: Sport,
+  market: MarketDef,
+  means: Record<string, number | undefined>,
+  sds: Record<string, number | undefined>,
+  settings: SimSettings,
+  seedKey = "",
+): PropModel | null {
+  const m = market.model;
+  if (m.type === "none") return null;
+  const stats = m.type === "single" ? [m.stat] : m.stats;
+  if (m.type === "atLeast") {
+    const lambdas = stats.map((k) => means[k]);
+    if (lambdas.every((x) => x == null)) return null;
+  } else if (stats.some((k) => means[k] == null)) return null;
+
+  const key = JSON.stringify([sport, market.key, stats.map((k) => [means[k], sds[k]]), m.type === "single" || m.type === "atLeast" ? 0 : [settings.correlation, settings.mcRuns], stats.map((k) => settings.stats[`${sport}:${k}`]), seedKey]);
+  const hit = cache.get(key);
+  if (hit) return hit;
+
+  let model: PropModel;
+  if (m.type === "single") {
+    model = analyticModel(statDist(sport, m.stat, means[m.stat]!, sds[m.stat], settings));
+  } else if (m.type === "atLeast") {
+    const lambda = stats.reduce((a, k) => a + (means[k] ?? 0), 0);
+    const d = makeDist("poisson", lambda);
+    const k = m.k;
+    model = {
+      mean: lambda,
+      at: () => { const pYes = 1 - d.cdf(k - 1); return { over: pYes, under: 1 - pYes, push: 0 }; },
+      hist: () => analyticModel(d).hist(),
+    };
+  } else {
+    const dists = stats.map((k) => statDist(sport, k, means[k]!, sds[k], settings));
+    const samples = correlatedSamples(dists, settings.correlation, settings.mcRuns);
+    if (m.type === "sum") {
+      const tot = new Int32Array(settings.mcRuns);
+      for (const arr of samples) for (let i = 0; i < tot.length; i++) tot[i] += arr[i];
+      model = sampleModel(tot);
+    } else {
+      const need = m.need;
+      let yes = 0;
+      for (let i = 0; i < settings.mcRuns; i++) {
+        let c = 0;
+        for (const arr of samples) if (arr[i] >= 10) c++;
+        if (c >= need) yes++;
+      }
+      const p = yes / settings.mcRuns;
+      model = {
+        mean: p,
+        at: () => ({ over: p, under: 1 - p, push: 0 }),
+        hist: () => [{ x: 0, p: 1 - p }, { x: 1, p }],
+      };
+    }
+  }
+  if (cache.size > 20000) cache.clear();
+  cache.set(key, model);
+  return model;
+}
+
+/** P(over) and P(under) excluding pushes (what fair odds are built from). */
+export function noPushProbs(p: LineProbs): { over: number; under: number } {
+  const t = p.over + p.under;
+  if (t <= 0) return { over: 0.5, under: 0.5 };
+  return { over: p.over / t, under: p.under / t };
+}
+
+export function statLabel(sport: Sport, key: string): string {
+  return STATS[sport].find((s: StatDef) => s.key === key)?.label ?? key;
+}
+
+export { normInv };
