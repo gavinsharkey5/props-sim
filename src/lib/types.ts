@@ -83,20 +83,23 @@ export interface Book {
   name: string;
   short: string;
   type: "sportsbook" | "sharp" | "exchange" | "prediction";
+  color: string; // brand color for the badge
+  /** optional logo image (e.g. /books/fanduel.svg in /public, or a provider URL) */
+  logo?: string;
 }
 
 export const BOOKS: Book[] = [
-  { key: "kalshi", name: "Kalshi", short: "KAL", type: "prediction" },
-  { key: "polymarket", name: "Polymarket", short: "POLY", type: "prediction" },
-  { key: "prophetx", name: "ProphetX", short: "PX", type: "exchange" },
-  { key: "novig", name: "Novig", short: "NOV", type: "exchange" },
-  { key: "pinnacle", name: "Pinnacle", short: "PIN", type: "sharp" },
-  { key: "fanduel", name: "FanDuel", short: "FD", type: "sportsbook" },
-  { key: "draftkings", name: "DraftKings", short: "DK", type: "sportsbook" },
-  { key: "betmgm", name: "BetMGM", short: "MGM", type: "sportsbook" },
-  { key: "caesars", name: "Caesars", short: "CZR", type: "sportsbook" },
-  { key: "thescore", name: "theScore Bet", short: "SCR", type: "sportsbook" },
-  { key: "hardrock", name: "Hard Rock", short: "HR", type: "sportsbook" },
-  { key: "betrivers", name: "BetRivers", short: "BR", type: "sportsbook" },
+  { key: "kalshi", name: "Kalshi", short: "KAL", type: "prediction", color: "#00D18F" },
+  { key: "polymarket", name: "Polymarket", short: "POLY", type: "prediction", color: "#2E5CFF" },
+  { key: "prophetx", name: "ProphetX", short: "PX", type: "exchange", color: "#7C3AED" },
+  { key: "novig", name: "Novig", short: "NOV", type: "exchange", color: "#14B8A6" },
+  { key: "pinnacle", name: "Pinnacle", short: "PIN", type: "sharp", color: "#F97316" },
+  { key: "fanduel", name: "FanDuel", short: "FD", type: "sportsbook", color: "#1493FF" },
+  { key: "draftkings", name: "DraftKings", short: "DK", type: "sportsbook", color: "#53D337" },
+  { key: "betmgm", name: "BetMGM", short: "MGM", type: "sportsbook", color: "#C5A55A" },
+  { key: "caesars", name: "Caesars", short: "CZR", type: "sportsbook", color: "#B08D57" },
+  { key: "thescore", name: "theScore Bet", short: "SCR", type: "sportsbook", color: "#FF5A1F" },
+  { key: "hardrock", name: "Hard Rock", short: "HR", type: "sportsbook", color: "#A855F7" },
+  { key: "betrivers", name: "BetRivers", short: "BR", type: "sportsbook", color: "#2563EB" },
 ];
 export const BOOK_BY_KEY: Record<string, Book> = Object.fromEntries(BOOKS.map((b) => [b.key, b]));

@@ -6,7 +6,7 @@ import { defaultStatSettings } from "@/lib/sim";
 import { BOOKS, SPORTS, type Sport } from "@/lib/types";
 import { edgeFromOdds } from "@/lib/odds";
 import type { DistKind } from "@/lib/dist";
-import { cx } from "@/components/ui";
+import { BookBadge, cx } from "@/components/ui";
 
 export default function SettingsPage() {
   const { settings, setSettings } = useApp();
@@ -43,7 +43,7 @@ export default function SettingsPage() {
           <div className="flex flex-wrap gap-1.5">
             {BOOKS.map((b) => {
               const on = settings.sharpBooks.includes(b.key);
-              return <button key={b.key} onClick={() => setSettings({ sharpBooks: on ? settings.sharpBooks.filter((x) => x !== b.key) : [...settings.sharpBooks, b.key] })} className={cx("rounded-md border px-2 py-1 text-xs", on ? "border-pos/50 bg-pos/10 text-pos" : "border-line text-muted")}>{b.name}</button>;
+              return <button key={b.key} onClick={() => setSettings({ sharpBooks: on ? settings.sharpBooks.filter((x) => x !== b.key) : [...settings.sharpBooks, b.key] })} className={cx("rounded-md border px-2 py-1 text-xs", on ? "border-pos/50 bg-pos/10 text-pos" : "border-line text-muted")}><BookBadge book={b.key} size="xs" /></button>;
             })}
           </div>
         </div>

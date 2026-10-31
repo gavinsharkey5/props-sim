@@ -3,7 +3,7 @@ import { useApp, type HitWindow } from "@/store/app";
 import { BOOKS } from "@/lib/types";
 import type { SlateBase } from "@/lib/data/provider";
 import { IX } from "./icons";
-import { cx } from "./ui";
+import { BookBadge, cx } from "./ui";
 
 const NBA_POS = ["PG", "SG", "SF", "PF", "C"];
 const FB_POS = ["QB", "RB", "WR", "TE", "K", "LB", "DL", "DB"];
@@ -99,7 +99,7 @@ export default function FiltersPanel({ slate, onClose }: { slate: SlateBase; onC
                 const on = f.books.includes(b.key);
                 return (
                   <button key={b.key} onClick={() => setFilters({ books: on ? f.books.filter((x) => x !== b.key) : [...f.books, b.key] })} className={cx("rounded-md border px-2 py-1 text-xs", on ? "border-pos/50 bg-pos/10 text-pos" : "border-line text-muted")}>
-                    {b.name}
+                    <BookBadge book={b.key} size="xs" />
                   </button>
                 );
               })}

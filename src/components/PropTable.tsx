@@ -3,9 +3,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useApp } from "@/store/app";
 import type { EvalProp } from "@/lib/evaluate";
-import { BOOK_BY_KEY } from "@/lib/types";
 import MiniChart from "./MiniChart";
-import { DvpCell, Edge, GradeBadge, Headshot, HitCell, Odds, TeamLogo, cx, fmtLine, fmtTime } from "./ui";
+import { BookBadge, DvpCell, Edge, GradeBadge, Headshot, HitCell, Odds, TeamLogo, cx, fmtLine, fmtTime } from "./ui";
 import { IArrowDown, IArrowUp, IStar } from "./icons";
 
 type SortKey = "player" | "odds" | "season" | "h2h" | "l10" | "dvp" | "grade" | "proj" | "fair" | "edge";
@@ -109,7 +108,7 @@ export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTea
                     {odds ? (
                       <div className="flex flex-col items-center">
                         <span className="font-semibold"><Odds v={odds.odds} fmt={fmt} /></span>
-                        <span className="text-[10px] text-dim">{BOOK_BY_KEY[odds.book]?.short}</span>
+                        <BookBadge book={odds.book} size="xs" className="text-muted" />
                       </div>
                     ) : <span className="text-dim">—</span>}
                   </td>
@@ -129,7 +128,7 @@ export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTea
                     {e.sideEdge ? (
                       <div className="flex flex-col items-center">
                         <Edge e={e.sideEdge.edge} />
-                        <span className="text-[10px] text-dim">{BOOK_BY_KEY[e.sideEdge.book]?.short} <Odds v={e.sideEdge.odds} fmt={fmt} /></span>
+                        <span className="flex items-center gap-1 text-[10px] text-muted"><BookBadge book={e.sideEdge.book} size="xs" /> <Odds v={e.sideEdge.odds} fmt={fmt} /></span>
                       </div>
                     ) : <span className="text-dim">—</span>}
                   </td>

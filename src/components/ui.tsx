@@ -1,6 +1,7 @@
 "use client";
 import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
-import type { Team } from "@/lib/types";
+import { BOOK_BY_KEY, type Team } from "@/lib/types";
+import { useState } from "react";
 import type { Hit } from "@/lib/evaluate";
 
 export function cx(...a: (string | false | null | undefined | 0)[]) {
@@ -129,4 +130,26 @@ export function fmtDay(iso: string) {
 }
 export function fmtLine(n: number) {
   return Number.isInteger(n) ? n.toFixed(0) : n.toFixed(1);
+}
+
+/** Sportsbook name with brand-colored mark (or logo image if one is configured). */
+export function BookBadge({ book, size = "sm", className }: { book: string; size?: "xs" | "sm" | "md"; className?: string }) {
+  const b = BOOK_BY_KEY[book];
+  const [imgOk, setImgOk] = useState(true);
+  if (!b) return <span className={className}>{book}</span>;
+  const dot = size === "md" ? 18 : size === "sm" ? 14 : 11;
+  const text = size === "md" ? "text-sm font-medium" : size === "sm" ? "text-[11px]" : "text-[10px]";
+  return (
+    <span className={cx("inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap", text, className)} title={b.name}>
+      {b.logo && imgOk ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={b.logo} alt="" width={dot} height={dot} className="shrink-0 rounded" onError={() => setImgOk(false)} />
+      ) : (
+        <span className="inline-flex shrink-0 items-center justify-center rounded font-black text-black" style={{ width: dot, height: dot, background: b.color, fontSize: dot * 0.62 }}>
+          {b.name[0]}
+        </span>
+      )}
+      <span className="truncate">{b.name}</span>
+    </span>
+  );
 }

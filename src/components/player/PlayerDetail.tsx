@@ -6,12 +6,12 @@ import { useApp } from "@/store/app";
 import { useEvaluated } from "@/lib/useEvaluated";
 import { marketSeries, hitRate, type Side } from "@/lib/evaluate";
 import { marketStats } from "@/lib/markets";
-import { BOOK_BY_KEY, SPORTS, type Sport } from "@/lib/types";
+import { SPORTS, type Sport } from "@/lib/types";
 import { formatOdds, formatPct } from "@/lib/odds";
 import GameChart from "./GameChart";
 import SimHistogram from "./SimHistogram";
 import LineHistory from "./LineHistory";
-import { GradeBadge, Headshot, Pill, TeamLogo, cx, edgeBg, fmtDay, fmtLine, fmtTime, hitColor } from "../ui";
+import { BookBadge, GradeBadge, Headshot, Pill, TeamLogo, cx, edgeBg, fmtDay, fmtLine, fmtTime, hitColor } from "../ui";
 import { IArrowDown, IArrowUp, IChart, IShare, IStar } from "../icons";
 
 type Range = "l5" | "l10" | "l20" | "season" | "h2h";
@@ -199,7 +199,6 @@ export default function PlayerDetail() {
                 </thead>
                 <tbody>
                   {sortedBooks.map((b) => {
-                    const bk = BOOK_BY_KEY[b.book];
                     const bestO = e.best.over?.odds === b.over && b.line === e.line;
                     const bestU = e.best.under?.odds === b.under && b.line === e.line;
                     const sEdge = side === "over" ? b.edgeOver : b.edgeUnder;
@@ -213,7 +212,7 @@ export default function PlayerDetail() {
                     return (
                       <tr key={b.book} className="border-b border-line/60 last:border-0">
                         <td className="px-4 py-2">
-                          <div className="font-medium">{bk?.name ?? b.book}</div>
+                          <BookBadge book={b.book} size="md" />
                           {b.liquidity != null && <div className="text-[10px] text-dim">${b.liquidity.toLocaleString()} liquidity</div>}
                         </td>
                         <td className={cx("px-2 text-center tabular-nums", b.line !== e.line && "text-warn")}>{e.market.binary ? "—" : fmtLine(b.line)}</td>

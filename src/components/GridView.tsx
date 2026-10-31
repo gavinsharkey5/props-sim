@@ -11,7 +11,7 @@ import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
 import type { EvalBook, EvalProp } from "@/lib/evaluate";
 import type { SlateBase } from "@/lib/data/provider";
 import ProjectionPicker from "./ProjectionPicker";
-import { Headshot, cx, edgeBg, fmtDay, fmtLine, fmtTime } from "./ui";
+import { BookBadge, Headshot, cx, edgeBg, fmtDay, fmtLine, fmtTime } from "./ui";
 import { IChevron, IChevronDown, IDownload, ISearch, IArrowDown, IArrowUp } from "./icons";
 
 type Row =
@@ -114,14 +114,14 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
         Market: e.market.label, Player: e.player.name, Team: e.team.abbr, Opp: e.opp.abbr, Start: e.game.start, Line: e.line, Alt: e.prop.alt ? "Y" : "",
         Projection: e.projection != null ? +e.projection.toFixed(2) : "",
         "Fair Over": e.fair ? Math.round(e.fair.over) : "", "Fair Under": e.fair ? Math.round(e.fair.under) : "",
-        "Best Over": e.best.over ? `${e.best.over.odds} ${BOOK_BY_KEY[e.best.over.book].short}` : "", "Best Under": e.best.under ? `${e.best.under.odds} ${BOOK_BY_KEY[e.best.under.book].short}` : "",
-        "Best Edge %": e.bestEdge ? +(e.bestEdge.edge * 100).toFixed(2) : "", "Best Edge Side": e.bestEdge ? `${e.bestEdge.side} ${BOOK_BY_KEY[e.bestEdge.book].short}` : "",
+        "Best Over": e.best.over ? `${e.best.over.odds} ${BOOK_BY_KEY[e.best.over.book].name}` : "", "Best Under": e.best.under ? `${e.best.under.odds} ${BOOK_BY_KEY[e.best.under.book].name}` : "",
+        "Best Edge %": e.bestEdge ? +(e.bestEdge.edge * 100).toFixed(2) : "", "Best Edge Side": e.bestEdge ? `${e.bestEdge.side} ${BOOK_BY_KEY[e.bestEdge.book].name}` : "",
       };
       for (const k of bookCols) {
         const b = e.books.find((x) => x.book === k);
-        rec[`${BOOK_BY_KEY[k].short} Line`] = b?.line ?? "";
-        rec[`${BOOK_BY_KEY[k].short} Over`] = b?.over ?? "";
-        rec[`${BOOK_BY_KEY[k].short} Under`] = b?.under ?? "";
+        rec[`${BOOK_BY_KEY[k].name} Line`] = b?.line ?? "";
+        rec[`${BOOK_BY_KEY[k].name} Over`] = b?.over ?? "";
+        rec[`${BOOK_BY_KEY[k].name} Under`] = b?.under ?? "";
       }
       return rec;
     });
@@ -194,7 +194,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
               {(grid.bookOrder.length ? [...grid.bookOrder, ...BOOKS.map((b) => b.key).filter((k) => !grid.bookOrder.includes(k))] : BOOKS.map((b) => b.key)).map((k, i, arr) => (
                 <div key={k} className="flex items-center gap-2 rounded px-2 py-1 text-xs hover:bg-panel-2">
                   <input type="checkbox" className="accent-green-500" checked={!grid.hiddenBooks.includes(k)} onChange={() => setGrid({ hiddenBooks: grid.hiddenBooks.includes(k) ? grid.hiddenBooks.filter((x) => x !== k) : [...grid.hiddenBooks, k] })} />
-                  <span className="flex-1">{BOOK_BY_KEY[k].name}</span>
+                  <BookBadge book={k} className="flex-1" />
                   <button disabled={i === 0} className="px-1 text-muted disabled:opacity-30" onClick={() => { const a = [...arr]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; setGrid({ bookOrder: a }); }}>↑</button>
                   <button disabled={i === arr.length - 1} className="px-1 text-muted disabled:opacity-30" onClick={() => { const a = [...arr]; [a[i + 1], a[i]] = [a[i], a[i + 1]]; setGrid({ bookOrder: a }); }}>↓</button>
                 </div>
@@ -221,8 +221,8 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
               <th className="border-b border-line px-2 py-2 text-center"><button onClick={() => toggleSort("edge")} className="flex items-center gap-1">Fair <SortIcon col="edge" /></button></th>
               <th className="border-b border-r border-line px-2 py-2 text-center">Best</th>
               {bookCols.map((k) => (
-                <th key={k} className="min-w-[92px] border-b border-line px-2 py-2 text-center">
-                  <button onClick={() => toggleSort(k)} className="inline-flex items-center gap-1" title={BOOK_BY_KEY[k].name}>{BOOK_BY_KEY[k].short} <SortIcon col={k} /></button>
+                <th key={k} className="min-w-[118px] border-b border-line px-2 py-2 text-center">
+                  <button onClick={() => toggleSort(k)} className="inline-flex items-center gap-1 normal-case tracking-normal"><BookBadge book={k} size="sm" className="font-semibold text-fg" /> <SortIcon col={k} /></button>
                 </th>
               ))}
             </tr>
@@ -280,8 +280,8 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
                   </td>
                   <td className="border-b border-r border-line px-2 text-center tabular-nums">
                     <div className="leading-tight">
-                      <div>{e.best.over ? <>{formatOdds(e.best.over.odds, fmt)} <span className="text-[9px] text-dim">{BOOK_BY_KEY[e.best.over.book].short}</span></> : "—"}</div>
-                      <div className="text-muted">{e.best.under ? <>{formatOdds(e.best.under.odds, fmt)} <span className="text-[9px] text-dim">{BOOK_BY_KEY[e.best.under.book].short}</span></> : "—"}</div>
+                      <div>{e.best.over ? <>{formatOdds(e.best.over.odds, fmt)} <BookBadge book={e.best.over.book} size="xs" className="text-dim" /></> : "—"}</div>
+                      <div className="text-muted">{e.best.under ? <>{formatOdds(e.best.under.odds, fmt)} <BookBadge book={e.best.under.book} size="xs" className="text-dim" /></> : "—"}</div>
                     </div>
                   </td>
                   {bookCols.map((k) => {
