@@ -1,6 +1,6 @@
 "use client";
-export default function MiniChart({ values, line }: { values: { v: number; hit: boolean }[]; line: number }) {
-  const w = 96, h = 30, n = 10;
+export default function MiniChart({ values, line, width = 96, height = 30 }: { values: { v: number; hit: boolean }[]; line: number; width?: number; height?: number }) {
+  const w = width, h = height, n = 10;
   const max = Math.max(line * 1.4, ...values.map((x) => x.v), 1);
   const bw = w / n - 2;
   const ly = h - (line / max) * h;

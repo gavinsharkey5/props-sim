@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useState } from "react";
 import { useApp, type Settings, type SlipPick } from "@/store/app";
 import type { EdgeOpp } from "@/lib/edges";
 import { formatOdds, formatPct } from "@/lib/odds";
@@ -79,7 +80,8 @@ export function OppPrice({ o }: { o: EdgeOpp }) {
 export function Slip() {
   const { slip, unpick, set, settings, sport } = useApp();
   const fmt = settings.oddsFormat;
-  const picks = Object.values(slip).sort((a, b) => a.gameId.localeCompare(b.gameId));
+  const picks = Object.values(slip).sort((a, b) => a.book.localeCompare(b.book) || b.edge - a.edge);
+  const books = Array.from(new Set(picks.map((p) => p.book)));
   const total = picks.reduce((a, p) => a + p.stake, 0);
   const byGame = new Map<string, number>();
   for (const p of picks) byGame.set(p.gameId, (byGame.get(p.gameId) ?? 0) + p.stake);
@@ -95,14 +97,20 @@ export function Slip() {
       {!picks.length ? (
         <p className="px-4 py-6 text-center text-sm text-muted">Pick one market per player. Picking another market for the same player swaps it.</p>
       ) : (
-        <div className="divide-y divide-line/60">
-          {picks.map((p) => (
+        <div>
+          {books.map((bk) => (
+            <div key={bk}>
+              <div className="flex items-center justify-between bg-panel-2/60 px-4 py-1.5 text-[11px] text-muted">
+                <BookBadge book={bk} size="xs" className="font-semibold text-fg" />
+                <span>{picks.filter((p) => p.book === bk).length} bet{picks.filter((p) => p.book === bk).length > 1 ? "s" : ""} · ${picks.filter((p) => p.book === bk).reduce((a, p) => a + p.stake, 0)}</span>
+              </div>
+          {picks.filter((p) => p.book === bk).map((p) => (
             <div key={p.playerId} className={cx("px-4 py-2.5", p.sport !== sport && "opacity-60")}>
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium">{p.label}</div>
                   <div className="mt-0.5 flex items-center gap-2 text-xs text-muted">
-                    <b className="text-fg">{formatOdds(p.odds, fmt)}</b> <BookBadge book={p.book} size="xs" /> <span className="text-pos">{formatPct(p.edge)}</span>
+                    <b className="text-fg">{formatOdds(p.odds, fmt)}</b> <span className="text-pos">{formatPct(p.edge)}</span>
                     {p.sport !== sport && <span className="rounded bg-line px-1 text-[10px]">{p.sport}</span>}
                   </div>
                 </div>
@@ -119,6 +127,8 @@ export function Slip() {
               </div>
             </div>
           ))}
+            </div>
+          ))}
         </div>
       )}
       {picks.length > 0 && (
@@ -133,5 +143,29 @@ export function Slip() {
         </div>
       )}
     </aside>
+  );
+}
+
+/** Bet slip as a floating button + panel, for screens too narrow to keep it beside the list. */
+export function FloatingSlip() {
+  const slip = useApp((s) => s.slip);
+  const [open, setOpen] = useState(false);
+  const n = Object.keys(slip).length;
+  const total = Object.values(slip).reduce((a, p) => a + p.stake, 0);
+  return (
+    <div className="2xl:hidden">
+      {open && <div className="fixed inset-0 z-40 bg-black/40" onClick={() => setOpen(false)} />}
+      {open && (
+        <div className="fixed bottom-20 right-4 z-50 max-h-[70vh] w-[min(360px,calc(100vw-32px))] overflow-y-auto rounded-xl shadow-2xl">
+          <Slip />
+        </div>
+      )}
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className={cx("fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full px-4 py-3 text-sm font-semibold shadow-2xl", n ? "bg-pos text-black" : "border border-line bg-panel text-fg")}
+      >
+        Bet slip · {n}{n ? ` · $${total}` : ""}
+      </button>
+    </div>
   );
 }

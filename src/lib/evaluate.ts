@@ -29,6 +29,7 @@ export interface EvalProp {
   side: Side;
   line: number;
   projection?: number; // market mean
+  projMinutes?: number; // projected minutes/snaps from the projection file
   model?: PropModel | null;
   books: EvalBook[];
   best: { over?: { book: string; odds: number }; under?: { book: string; odds: number } };
@@ -121,7 +122,12 @@ export function evaluateProp(slate: SlateBase, prop: Prop, opts: EvalOptions): E
 
   // ---- projection model ----
   const mm = marketMeans(market, opts.projections[player.id], opts.overrides[watchKey]);
-  const model = mm ? buildModel(sport, market, mm.means, mm.sds, opts.sim, player.id) : null;
+  const pr = opts.projections[player.id];
+  const ddtd = market.model.type === "multiDouble" ? pr?.values[market.key] : undefined;
+  const model: PropModel | null =
+    ddtd != null
+      ? { mean: ddtd, at: () => ({ over: ddtd, under: 1 - ddtd, push: 0 }), hist: () => [{ x: 0, p: 1 - ddtd }, { x: 1, p: ddtd }] }
+      : mm ? buildModel(sport, market, mm.means, mm.sds, opts.sim, player.id) : null;
   const projection = model ? (market.binary ? model.at(0.5).over : model.mean) : undefined;
 
   // ---- per-book fair probs & edges ----
@@ -216,7 +222,7 @@ export function evaluateProp(slate: SlateBase, prop: Prop, opts: EvalOptions): E
   }
 
   return {
-    prop, player, team, opp, game, market, side, line: prop.line, projection, model, books, best, fair, bestEdge, sideEdge,
+    prop, player, team, opp, game, market, side, line: prop.line, projection, projMinutes: pr?.minutes, model, books, best, fair, bestEdge, sideEdge,
     hit, last10, avgL10, dvpRank, dvpFavor, grade: gradeFor(gradeScore), gradeScore, watchKey,
   };
 }

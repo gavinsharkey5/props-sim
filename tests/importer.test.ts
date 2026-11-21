@@ -22,7 +22,8 @@ describe("projection importer", () => {
     const m = autoMap(p.columns, "NBA");
     expect(m).toMatchObject({ player: "PLAYER", team: "TEAM", pts: "PTS", reb: "REB", ast: "AST", fg3m: "3PM", tov: "TO", fg3a: "3PA", ftm: "FTM", fga: "FGA", minutes: "MINUTES" });
     const rows = buildRows(p, m, "NBA", [], {}, {});
-    expect(rows[0].values).toMatchObject({ pts: 22.5, reb: 4, ast: 5, fg3m: 2.4 });
+    expect(rows[0].values).toMatchObject({ pts: 22.5, reb: 4, ast: 5, fg3m: 2.4, dd: 0.05, td: 0.001 });
+    expect(rows[0].minutes).toBe(33);
   });
 
   it("reads FantasyPros two-row headers and ignores 0.0 / blank rows", () => {

@@ -24,13 +24,16 @@ export default function EdgesPage() {
   const layout = useSearchParams().get("layout");
   const [loadingSample, setLoadingSample] = useState(false);
 
+  const [now] = useState(() => Date.now());
+  const upcoming = useMemo(() => evals.filter((e) => e.game.status === "pregame" && new Date(e.game.start).getTime() > now), [evals, now]);
+  const startedGames = slate ? slate.games.filter((g) => g.status !== "pregame" || new Date(g.start).getTime() <= now).length : 0;
   const opps = useMemo(
     () =>
-      findEdges(evals, {
+      findEdges(upcoming, {
         myBooks: settings.myBooks, threshold: edgePrefs.threshold, includeAlts: edgePrefs.includeAlts,
         kellyMult: settings.kellyFraction, games: selectedGames, minLiquidity: edgePrefs.minLiquidity ?? 10,
       }),
-    [evals, settings.myBooks, settings.kellyFraction, edgePrefs.threshold, edgePrefs.includeAlts, edgePrefs.minLiquidity, selectedGames],
+    [upcoming, settings.myBooks, settings.kellyFraction, edgePrefs.threshold, edgePrefs.includeAlts, edgePrefs.minLiquidity, selectedGames],
   );
   const players = useMemo(() => {
     const g = groupByPlayer(opps);
@@ -67,6 +70,17 @@ export default function EdgesPage() {
       </div>
 
       <GameStrip slate={slate} />
+      {(selectedGames.length > 0 || startedGames > 0) && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">
+          {selectedGames.length > 0 && (
+            <span>
+              Showing {selectedGames.length} of {slate.games.length} games.{" "}
+              <button onClick={() => app.set({ selectedGames: [] })} className="font-semibold underline">Show all</button>
+            </span>
+          )}
+          {startedGames > 0 && <span>{startedGames} game{startedGames > 1 ? "s" : ""} already started — hidden.</span>}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <label className="flex h-9 items-center gap-2 rounded-lg border border-line bg-panel px-2.5">

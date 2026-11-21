@@ -69,6 +69,10 @@ export function targetFields(sport: Sport): TargetField[] {
   ];
   for (const s of STATS[sport]) f.push({ key: s.key, label: s.label, kind: "stat" });
   if (sport !== "NBA") f.push({ key: "anytime_td", label: "Total TDs (anytime TD mean)", kind: "stat" });
+  if (sport === "NBA") {
+    f.push({ key: "dd", label: "Double-double probability", kind: "stat" });
+    f.push({ key: "td", label: "Triple-double probability", kind: "stat" });
+  }
   for (const s of STATS[sport]) f.push({ key: `sd_${s.key}`, label: `${s.label} — std dev`, kind: "sd" });
   return f;
 }
@@ -85,7 +89,9 @@ const SYNONYMS: Record<string, string[]> = {
   pts: ["pts", "points", "pt"],
   reb: ["reb", "rebounds", "trb", "reb total"],
   ast: ["ast", "assists"],
-  fg3m: ["3pm", "fg3m", "threes", "3-pointers made", "3ptm", "tpm"],
+  fg3m: ["3pm", "fg3m", "threes", "3-pointers made", "3ptm", "tpm", "three_pointers_made"],
+  dd: ["dd", "double_double", "double double", "dd%"],
+  td: ["td", "triple_double", "triple double", "td%"],
   stl: ["stl", "steals"],
   blk: ["blk", "blocks"],
   tov: ["to", "tov", "turnovers"],
@@ -195,7 +201,7 @@ export function buildRows(
   parsed: ParsedFile, mapping: Record<string, string>, sport: Sport,
   players: Player[], teams: Record<string, Team>, aliases: Record<string, string>,
 ): ProjectionRow[] {
-  const statKeys = [...STATS[sport].map((s) => s.key), ...(sport !== "NBA" ? ["anytime_td"] : [])];
+  const statKeys = [...STATS[sport].map((s) => s.key), ...(sport !== "NBA" ? ["anytime_td"] : ["dd", "td"])];
   const num = (v: string | undefined) => {
     if (v == null || v === "") return undefined;
     const x = parseFloat(String(v).replace(/[^0-9.\-]/g, ""));
@@ -210,7 +216,7 @@ export function buildRows(
       const sds: Record<string, number> = {};
       for (const k of statKeys) {
         const v = num(mapping[k] ? r[mapping[k]] : undefined);
-        if (v != null && v > 0) values[k] = v; // 0 / blank = no projection for that stat
+        if (v != null && v > 0) values[k] = (k === "dd" || k === "td") && v > 1 ? v / 100 : v; // 0 / blank = not projected; DD/TD given in % -> prob
         const sd = num(mapping[`sd_${k}`] ? r[mapping[`sd_${k}`]] : undefined);
         if (sd != null && sd > 0) sds[k] = sd;
       }
@@ -232,7 +238,7 @@ export function buildRows(
 }
 
 // ---------- resolution (incl. blends) ----------
-export interface ResolvedProj { values: Record<string, number>; sds: Record<string, number> }
+export interface ResolvedProj { values: Record<string, number>; sds: Record<string, number>; minutes?: number }
 
 export function resolveSet(setId: string | null | undefined, sets: ProjectionSet[], depth = 0): Record<string, ResolvedProj> {
   const set = sets.find((s) => s.id === setId);
@@ -257,11 +263,13 @@ export function resolveSet(setId: string | null | undefined, sets: ProjectionSet
         if (w > 0) values[k] = v / w;
         if (sdw > 0) sds[k] = sd / sdw;
       }
-      out[id] = { values, sds };
+      let mw = 0, mv = 0;
+      for (const p of parts) { const m = p.data[id]?.minutes; if (m != null) { mw += p.w; mv += p.w * m; } }
+      out[id] = { values, sds, minutes: mw > 0 ? mv / mw : undefined };
     }
     return out;
   }
   const out: Record<string, ResolvedProj> = {};
-  for (const r of set.rows) if (r.playerId) out[r.playerId] = { values: r.values, sds: r.sds };
+  for (const r of set.rows) if (r.playerId) out[r.playerId] = { values: r.values, sds: r.sds, minutes: r.minutes };
   return out;
 }
