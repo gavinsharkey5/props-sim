@@ -4,8 +4,8 @@ import { useApp } from "@/store/app";
 import { marketsFor } from "@/lib/markets";
 import type { EdgeOpp, PlayerEdges } from "@/lib/edges";
 import { formatPct } from "@/lib/odds";
-import { cx, edgeBg } from "../ui";
-import { OppPrice, PickButton, PlayerHead, Slip, isPicked } from "./common";
+import { cx, edgeBg } from "../../ui";
+import { OppPrice, PickButton, PlayerHead, Slip, isPicked } from "../common";
 
 /** B: players × markets heat map. Click a cell to see the price and pick it. */
 export default function LayoutMatrix({ players }: { players: PlayerEdges[] }) {

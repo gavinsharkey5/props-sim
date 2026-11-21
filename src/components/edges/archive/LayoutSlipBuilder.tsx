@@ -2,8 +2,8 @@
 import { useApp } from "@/store/app";
 import type { EdgeOpp, PlayerEdges } from "@/lib/edges";
 import { formatOdds, formatPct } from "@/lib/odds";
-import { BookBadge, Headshot, cx } from "../ui";
-import { EdgePill, OppPrice, PickButton, isPicked, toPick } from "./common";
+import { BookBadge, Headshot, cx } from "../../ui";
+import { EdgePill, OppPrice, PickButton, isPicked, toPick } from "../common";
 
 /** C: flat list of every edge on the left; one suggested bet per player on the right, swappable. */
 export default function LayoutSlipBuilder({ opps, players }: { opps: EdgeOpp[]; players: PlayerEdges[] }) {

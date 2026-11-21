@@ -87,7 +87,6 @@ export interface SlipPick {
 }
 
 export interface EdgePrefs {
-  layout: "a" | "b" | "c";
   threshold: number; // percent
   includeAlts: boolean;
 }
@@ -167,7 +166,7 @@ export const useApp = create<AppState>()(
       settings: DEFAULT_SETTINGS,
       grid: { betTypes: [], phase: "pregame", showEdge: false, hiddenBooks: [], bookOrder: [], collapsed: [] },
       slip: {},
-      edgePrefs: { layout: "a", threshold: 20, includeAlts: true },
+      edgePrefs: { threshold: 20, includeAlts: true },
 
       set: (p) => set(p),
       setSport: (sport) => set({ sport, market: "all", selectedGames: [], grid: { ...get().grid, betTypes: [] }, filters: { ...get().filters, team: "", position: "" } }),

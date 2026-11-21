@@ -1,27 +1,26 @@
 "use client";
 import { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useApp } from "@/store/app";
 import { useEvaluated } from "@/lib/useEvaluated";
 import { findEdges, groupByPlayer } from "@/lib/edges";
 import { autoMap, buildRows, parseCsvText } from "@/lib/projections";
 import GameStrip from "../GameStrip";
 import ProjectionPicker from "../ProjectionPicker";
-import { BookBadge, cx } from "../ui";
+import { BookBadge } from "../ui";
 import LayoutCards from "./LayoutCards";
-import LayoutMatrix from "./LayoutMatrix";
-import LayoutSlipBuilder from "./LayoutSlipBuilder";
 
-const LAYOUTS = [
-  { k: "a", label: "A · Player cards" },
-  { k: "b", label: "B · Matrix" },
-  { k: "c", label: "C · Slip builder" },
-] as const;
+// Archived alternatives (not linked in the UI). Reachable with /edges?layout=b or /edges?layout=c.
+const LayoutMatrix = dynamic(() => import("./archive/LayoutMatrix"));
+const LayoutSlipBuilder = dynamic(() => import("./archive/LayoutSlipBuilder"));
 
 export default function EdgesPage() {
   const app = useApp();
   const { sport, edgePrefs, setEdgePrefs, settings, selectedGames } = app;
   const { slate, evals, loading, hasProjections } = useEvaluated(sport);
+  const layout = useSearchParams().get("layout");
   const [loadingSample, setLoadingSample] = useState(false);
 
   const opps = useMemo(
@@ -52,11 +51,9 @@ export default function EdgesPage() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-bold">Edges <span className="text-pos">{edgePrefs.threshold}%+</span></h1>
-        <div className="flex rounded-lg border border-line bg-panel p-0.5 text-xs">
-          {LAYOUTS.map((l) => (
-            <button key={l.k} onClick={() => setEdgePrefs({ layout: l.k })} className={cx("rounded-md px-3 py-1.5 font-medium", edgePrefs.layout === l.k ? "bg-panel-2 text-fg" : "text-muted hover:text-fg")}>{l.label}</button>
-          ))}
-        </div>
+        {(layout === "b" || layout === "c") && (
+          <Link href="/edges" className="rounded-md bg-warn/15 px-2 py-1 text-xs text-warn">Archived layout {layout.toUpperCase()} · back to cards</Link>
+        )}
         <span className="ml-auto text-xs text-muted">{players.length} players · {opps.length} edges · {multi} with multiple</span>
       </div>
 
@@ -89,12 +86,12 @@ export default function EdgesPage() {
         </div>
       ) : !players.length ? (
         <div className="rounded-xl border border-line bg-panel p-10 text-center text-muted">No props at {edgePrefs.threshold}%+ edge at your books right now. Try a lower threshold.</div>
-      ) : edgePrefs.layout === "a" ? (
-        <LayoutCards players={players} />
-      ) : edgePrefs.layout === "b" ? (
+      ) : layout === "b" ? (
         <LayoutMatrix players={players} />
-      ) : (
+      ) : layout === "c" ? (
         <LayoutSlipBuilder opps={opps} players={players} />
+      ) : (
+        <LayoutCards players={players} />
       )}
     </div>
   );
