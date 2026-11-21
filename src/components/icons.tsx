@@ -25,3 +25,4 @@ export const IMenu = (p: P) => base(<path d="M4 6h16M4 12h16M4 18h16" />, p);
 export const IDownload = (p: P) => base(<path d="M12 4v12m0 0-4-4m4 4 4-4M4 20h16" />, p);
 export const IArrowUp = (p: P) => base(<path d="M12 19V5m-6 6 6-6 6 6" />, p);
 export const IArrowDown = (p: P) => base(<path d="M12 5v14m-6-6 6 6 6-6" />, p);
+export const IBolt = (p: P) => base(<path d="M13 2 4 14h7l-1 8 9-12h-7z" />, p);

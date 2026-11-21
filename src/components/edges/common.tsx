@@ -1,0 +1,132 @@
+"use client";
+import Link from "next/link";
+import { useApp, type SlipPick } from "@/store/app";
+import type { EdgeOpp } from "@/lib/edges";
+import { formatOdds, formatPct } from "@/lib/odds";
+import { BookBadge, Headshot, TeamLogo, cx, edgeBg, fmtTime } from "../ui";
+import type { EvalProp } from "@/lib/evaluate";
+
+export function toPick(o: EdgeOpp, bankroll: number): SlipPick {
+  return {
+    playerId: o.e.player.id, propId: o.e.prop.id, market: o.e.market.key, side: o.side, line: o.line,
+    book: o.book, odds: o.odds, edge: o.edge, stake: Math.max(1, Math.round(o.kelly * bankroll)),
+    sport: o.e.player.sport, gameId: o.e.game.id, label: `${o.e.player.name} ${o.label}`,
+  };
+}
+
+export function isPicked(slip: Record<string, SlipPick>, o: EdgeOpp) {
+  const p = slip[o.e.player.id];
+  return !!p && p.propId === o.e.prop.id && p.side === o.side && p.line === o.line && p.book === o.book;
+}
+
+export function PlayerHead({ e, size = 36 }: { e: EvalProp; size?: number }) {
+  return (
+    <Link href={`/player/${e.player.id}`} className="flex min-w-0 items-center gap-2.5">
+      <div className="relative shrink-0">
+        <Headshot name={e.player.name} color={e.team.color} size={size} src={e.player.headshot} />
+        <span className="absolute -bottom-1 -right-1"><TeamLogo team={e.team} size={14} /></span>
+      </div>
+      <div className="min-w-0">
+        <div className="truncate font-semibold hover:text-pos">{e.player.name} <span className="text-xs font-normal text-dim">{e.player.pos}</span></div>
+        <div className="truncate text-[11px] text-muted">{e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "@"} {e.opp.abbr} · {fmtTime(e.game.start)}</div>
+      </div>
+    </Link>
+  );
+}
+
+export function EdgePill({ edge }: { edge: number }) {
+  return (
+    <span className="inline-flex min-w-16 justify-center rounded-md px-2 py-1 text-sm font-bold tabular-nums text-fg" style={{ background: edgeBg(edge) }}>
+      {formatPct(edge)}
+    </span>
+  );
+}
+
+export function PickButton({ o, compact }: { o: EdgeOpp; compact?: boolean }) {
+  const { slip, pick, unpick, settings } = useApp();
+  const on = isPicked(slip, o);
+  const other = !!slip[o.e.player.id] && !on;
+  return (
+    <button
+      onClick={() => (on ? unpick(o.e.player.id) : pick(toPick(o, settings.bankroll)))}
+      className={cx(
+        "shrink-0 rounded-md border text-xs font-semibold transition",
+        compact ? "px-2 py-1" : "px-3 py-1.5",
+        on ? "border-pos bg-pos text-black" : other ? "border-line text-dim hover:border-line-2 hover:text-muted" : "border-pos/50 text-pos hover:bg-pos/10",
+      )}
+      title={other ? "Replaces this player's current pick (1 bet per player)" : undefined}
+    >
+      {on ? "✓ Picked" : other ? "Swap" : "Pick"}
+    </button>
+  );
+}
+
+export function OppPrice({ o }: { o: EdgeOpp }) {
+  const fmt = useApp((s) => s.settings.oddsFormat);
+  return (
+    <span className="flex items-center gap-1.5 whitespace-nowrap text-xs">
+      <b className="tabular-nums text-fg">{formatOdds(o.odds, fmt)}</b>
+      <BookBadge book={o.book} size="xs" className="text-muted" />
+    </span>
+  );
+}
+
+export function Slip() {
+  const { slip, unpick, set, settings, sport } = useApp();
+  const fmt = settings.oddsFormat;
+  const picks = Object.values(slip).sort((a, b) => a.gameId.localeCompare(b.gameId));
+  const total = picks.reduce((a, p) => a + p.stake, 0);
+  const byGame = new Map<string, number>();
+  for (const p of picks) byGame.set(p.gameId, (byGame.get(p.gameId) ?? 0) + p.stake);
+  const ev = picks.reduce((a, p) => a + p.stake * p.edge, 0);
+  const copy = () =>
+    navigator.clipboard?.writeText(picks.map((p) => `${p.label} ${formatOdds(p.odds)} @ ${p.book} — $${p.stake} (${formatPct(p.edge)})`).join("\n"));
+  return (
+    <aside className="rounded-xl border border-line bg-panel">
+      <div className="flex items-center justify-between border-b border-line px-4 py-3">
+        <h2 className="font-semibold">Bet slip <span className="text-xs font-normal text-muted">{picks.length} · 1 per player</span></h2>
+        <span className="text-xs text-muted">${settings.bankroll.toLocaleString()} · {settings.kellyFraction}× Kelly</span>
+      </div>
+      {!picks.length ? (
+        <p className="px-4 py-6 text-center text-sm text-muted">Pick one market per player. Picking another market for the same player swaps it.</p>
+      ) : (
+        <div className="divide-y divide-line/60">
+          {picks.map((p) => (
+            <div key={p.playerId} className={cx("px-4 py-2.5", p.sport !== sport && "opacity-60")}>
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-medium">{p.label}</div>
+                  <div className="mt-0.5 flex items-center gap-2 text-xs text-muted">
+                    <b className="text-fg">{formatOdds(p.odds, fmt)}</b> <BookBadge book={p.book} size="xs" /> <span className="text-pos">{formatPct(p.edge)}</span>
+                    {p.sport !== sport && <span className="rounded bg-line px-1 text-[10px]">{p.sport}</span>}
+                  </div>
+                </div>
+                <label className="flex items-center gap-0.5 text-sm">
+                  $
+                  <input
+                    type="number"
+                    value={p.stake}
+                    onChange={(ev) => set({ slip: { ...slip, [p.playerId]: { ...p, stake: Math.max(0, +ev.target.value || 0) } } })}
+                    className="h-7 w-16 rounded-md border border-line bg-panel-2 px-1.5 text-right"
+                  />
+                </label>
+                <button onClick={() => unpick(p.playerId)} className="px-1 text-dim hover:text-neg" aria-label="Remove">✕</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {picks.length > 0 && (
+        <div className="space-y-1 border-t border-line px-4 py-3 text-xs">
+          <div className="flex justify-between"><span className="text-muted">Total stake</span><b>${total.toLocaleString()} <span className="font-normal text-muted">({((total / Math.max(1, settings.bankroll)) * 100).toFixed(1)}% of bankroll)</span></b></div>
+          <div className="flex justify-between"><span className="text-muted">Expected profit</span><b className="text-pos">+${ev.toFixed(2)}</b></div>
+          <div className="flex justify-between"><span className="text-muted">Games</span><span>{byGame.size} · max ${Math.max(...byGame.values())} in one game</span></div>
+          <div className="flex gap-2 pt-2">
+            <button onClick={copy} className="h-8 flex-1 rounded-md bg-pos text-xs font-semibold text-black">Copy slip</button>
+            <button onClick={() => set({ slip: {} })} className="h-8 rounded-md border border-line px-3 text-xs text-muted hover:text-neg">Clear</button>
+          </div>
+        </div>
+      )}
+    </aside>
+  );
+}

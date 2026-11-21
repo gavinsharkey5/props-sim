@@ -49,6 +49,17 @@ export default function SettingsPage() {
         </div>
       </section>
 
+      <section id="books" className={card}>
+        <h2 className="mb-1 font-semibold">Books I can bet</h2>
+        <p className="mb-3 text-xs text-dim">The Edges page only counts prices at these books.</p>
+        <div className="flex flex-wrap gap-1.5">
+          {BOOKS.map((b) => {
+            const on = settings.myBooks.includes(b.key);
+            return <button key={b.key} onClick={() => setSettings({ myBooks: on ? settings.myBooks.filter((x) => x !== b.key) : [...settings.myBooks, b.key] })} className={cx("rounded-md border px-2 py-1 text-xs", on ? "border-pos/50 bg-pos/10 text-pos" : "border-line text-muted")}><BookBadge book={b.key} size="xs" /></button>;
+          })}
+        </div>
+      </section>
+
       <section className={card}>
         <h2 className="mb-3 font-semibold">Edge calculator</h2>
         <div className="flex flex-wrap items-center gap-3 text-sm">

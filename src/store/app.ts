@@ -67,6 +67,29 @@ export interface Settings {
   oddsFormat: OddsFormat;
   bankroll: number;
   kellyFraction: number; // e.g. 0.25
+  /** books the user can actually bet at (edges page only counts these) */
+  myBooks: string[];
+}
+
+export interface SlipPick {
+  playerId: string;
+  propId: string;
+  market: string;
+  side: "over" | "under";
+  line: number;
+  book: string;
+  odds: number;
+  edge: number;
+  stake: number;
+  sport: Sport;
+  gameId: string;
+  label: string; // e.g. "Luka Doncic U 41.5 Pts+Reb"
+}
+
+export interface EdgePrefs {
+  layout: "a" | "b" | "c";
+  threshold: number; // percent
+  includeAlts: boolean;
 }
 
 export interface GridPrefs {
@@ -94,6 +117,8 @@ interface AppState {
   saved: string[]; // prop ids
   settings: Settings;
   grid: GridPrefs;
+  slip: Record<string, SlipPick>; // playerId -> pick (one bet per player)
+  edgePrefs: EdgePrefs;
 
   set: (p: Partial<AppState>) => void;
   setSport: (s: Sport) => void;
@@ -107,6 +132,9 @@ interface AppState {
   upsertSet: (s: ProjectionSet) => void;
   deleteSet: (id: string) => void;
   setOverride: (key: string, v: number | null) => void;
+  pick: (p: SlipPick) => void;
+  unpick: (playerId: string) => void;
+  setEdgePrefs: (p: Partial<EdgePrefs>) => void;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -117,6 +145,7 @@ export const DEFAULT_SETTINGS: Settings = {
   oddsFormat: "american",
   bankroll: 1000,
   kellyFraction: 0.25,
+  myBooks: ["kalshi", "polymarket", "fanduel", "draftkings", "betmgm", "caesars", "thescore", "hardrock", "betrivers"],
 };
 
 export const useApp = create<AppState>()(
@@ -137,6 +166,8 @@ export const useApp = create<AppState>()(
       saved: [],
       settings: DEFAULT_SETTINGS,
       grid: { betTypes: [], phase: "pregame", showEdge: false, hiddenBooks: [], bookOrder: [], collapsed: [] },
+      slip: {},
+      edgePrefs: { layout: "a", threshold: 20, includeAlts: true },
 
       set: (p) => set(p),
       setSport: (sport) => set({ sport, market: "all", selectedGames: [], grid: { ...get().grid, betTypes: [] }, filters: { ...get().filters, team: "", position: "" } }),
@@ -165,6 +196,13 @@ export const useApp = create<AppState>()(
         for (const k of Object.keys(active) as Sport[]) if (active[k] === id) active[k] = null;
         set({ projectionSets: get().projectionSets.filter((x) => x.id !== id), activeSet: active });
       },
+      pick: (p) => set({ slip: { ...get().slip, [p.playerId]: p } }),
+      unpick: (id) => {
+        const s = { ...get().slip };
+        delete s[id];
+        set({ slip: s });
+      },
+      setEdgePrefs: (p) => set({ edgePrefs: { ...get().edgePrefs, ...p } }),
       setOverride: (key, v) => {
         const o = { ...get().overrides };
         if (v == null || !isFinite(v)) delete o[key];
@@ -187,6 +225,7 @@ export const useApp = create<AppState>()(
             sim: { ...DEFAULT_SIM_SETTINGS, ...(p.settings?.sim ?? {}), stats: { ...defaultStatSettings(), ...(p.settings?.sim?.stats ?? {}) } },
           },
           grid: { ...current.grid, ...(p.grid ?? {}) },
+          edgePrefs: { ...current.edgePrefs, ...(p.edgePrefs ?? {}) },
         };
       },
     },

@@ -5,7 +5,7 @@ import { useApp } from "@/store/app";
 import { useSportData } from "@/store/data";
 import { SPORTS } from "@/lib/types";
 import { TeamLogo, cx, fmtTime, fmtDay } from "./ui";
-import { IProps, IMarkets, IStar, ICollapse, IFlask, ISettings } from "./icons";
+import { IBolt, IProps, IMarkets, IStar, ICollapse, IFlask, ISettings } from "./icons";
 
 export default function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   const path = usePathname();
@@ -15,6 +15,7 @@ export default function Sidebar({ collapsed, onNavigate }: { collapsed: boolean;
 
   const nav = [
     { href: "/", label: "Props", icon: <IProps /> },
+    { href: "/edges", label: "Edges 20%+", icon: <IBolt /> },
     { href: "/markets", label: "Markets", icon: <IMarkets /> },
     { href: "/watchlist", label: "Watchlist", icon: <IStar />, count: watchlist.length },
     { href: "/projections", label: "Projections", icon: <IFlask /> },
