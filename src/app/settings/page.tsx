@@ -72,6 +72,18 @@ export default function SettingsPage() {
 
       <section className={card}>
         <h2 className="mb-3 font-semibold">Bet sizing</h2>
+        <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
+          <div className="flex rounded-lg border border-line bg-panel-2 p-0.5 text-xs">
+            {(["flat", "kelly"] as const).map((m) => (
+              <button key={m} onClick={() => setSettings({ stakeMode: m })} className={cx("rounded-md px-3 py-1", settings.stakeMode === m ? "bg-bg text-fg" : "text-muted")}>{m === "flat" ? "Flat stake" : "Kelly"}</button>
+            ))}
+          </div>
+          {settings.stakeMode === "flat" && SPORTS.map((sp) => (
+            <label key={sp} className="flex items-center gap-1.5">{sp} $
+              <input type="number" className={cx(input, "w-20")} value={settings.flatStakes?.[sp] ?? 20} onChange={(ev) => setSettings({ flatStakes: { ...settings.flatStakes, [sp]: +ev.target.value || 0 } })} />
+            </label>
+          ))}
+        </div>
         <div className="flex flex-wrap gap-4 text-sm">
           <label className="flex items-center gap-2">Bankroll $ <input type="number" className={cx(input, "w-28")} value={settings.bankroll} onChange={(ev) => setSettings({ bankroll: +ev.target.value || 0 })} /></label>
           <label className="flex items-center gap-2">Kelly fraction

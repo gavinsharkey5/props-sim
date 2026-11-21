@@ -11,7 +11,7 @@ export default function LayoutSlipBuilder({ opps, players }: { opps: EdgeOpp[]; 
   const fmt = settings.oddsFormat;
   const useSuggestions = () => {
     const next = { ...slip };
-    for (const pl of players) next[pl.playerId] = toPick(pl.best, settings.bankroll);
+    for (const pl of players) next[pl.playerId] = toPick(pl.best, settings);
     set({ slip: next });
   };
   const inSlip = players.filter((p) => slip[p.playerId]);
@@ -57,13 +57,13 @@ export default function LayoutSlipBuilder({ opps, players }: { opps: EdgeOpp[]; 
                     type="checkbox"
                     className="accent-green-500"
                     checked={!!cur}
-                    onChange={() => (cur ? unpick(pl.playerId) : pick(toPick(pl.best, settings.bankroll)))}
+                    onChange={() => (cur ? unpick(pl.playerId) : pick(toPick(pl.best, settings)))}
                   />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium">{pl.e.player.name}</div>
                     <select
                       value={value >= 0 ? value : 0}
-                      onChange={(ev) => pick(toPick(pl.opps[+ev.target.value], settings.bankroll))}
+                      onChange={(ev) => pick(toPick(pl.opps[+ev.target.value], settings))}
                       className="mt-0.5 h-7 w-full rounded-md border border-line bg-panel-2 px-1.5 text-xs"
                     >
                       {pl.opps.map((o, i) => (

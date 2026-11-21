@@ -21,8 +21,37 @@ export async function parseFile(file: File): Promise<ParsedFile> {
 }
 
 export function parseCsvText(text: string): ParsedFile {
-  const res = Papa.parse<Record<string, string>>(text.trim(), { header: true, skipEmptyLines: true, transformHeader: (h) => h.trim() });
-  return { columns: res.meta.fields ?? [], rows: res.data };
+  const clean = text.replace(/^\uFEFF/, "").trim();
+  const raw = Papa.parse<string[]>(clean, { header: false, skipEmptyLines: true }).data;
+  if (!raw.length) return { columns: [], rows: [] };
+  let header = raw[0].map((h) => h.trim());
+  let body = raw.slice(1);
+  // Two-row headers (e.g. FantasyPros: a group row "Passing / Rushing / Receiving" above "ATT, YDS, TD").
+  if (isGroupRow(header) && raw.length > 1) {
+    let group = "";
+    header = raw[1].map((h, i) => {
+      const g = (raw[0][i] ?? "").trim();
+      if (g) group = g;
+      const name = h.trim();
+      return group && !/^projection$/i.test(group) ? `${group} ${name}` : name;
+    });
+    body = raw.slice(2);
+  }
+  // de-duplicate column names
+  const seen: Record<string, number> = {};
+  header = header.map((h) => {
+    const n = (seen[h] = (seen[h] ?? 0) + 1);
+    return n > 1 ? `${h} (${n})` : h;
+  });
+  const rows = body.map((r) => Object.fromEntries(header.map((h, i) => [h, (r[i] ?? "").trim()])));
+  return { columns: header, rows };
+}
+
+/** A header row that is mostly blank with a few group labels (and no player/name column). */
+function isGroupRow(cells: string[]) {
+  const filled = cells.filter((c) => c.trim() !== "");
+  const hasName = cells.some((c) => /^(name|player|player name)$/i.test(c.trim()));
+  return !hasName && filled.length > 0 && filled.length <= cells.length / 2;
 }
 
 // ---------- mapping ----------
@@ -46,6 +75,7 @@ export function targetFields(sport: Sport): TargetField[] {
 
 const SYNONYMS: Record<string, string[]> = {
   player: ["player", "name", "player name", "playername", "full name"],
+  // note: "minutes" also matches NBA DFS exports; "3pm"/"to"/"3pa" cover SaberSim/DFS-style NBA files
   first_name: ["first_name", "first", "firstname", "first name"],
   last_name: ["last_name", "last", "lastname", "last name"],
   team: ["team", "tm", "team abbr", "teamabbr"],
@@ -62,22 +92,25 @@ const SYNONYMS: Record<string, string[]> = {
   fga: ["fga", "field goal attempts"],
   fg3a: ["3pa", "fg3a", "3-point attempts"],
   ftm: ["ftm", "free throws made"],
-  pass_yds: ["pass yds", "passing yards", "pass_yds", "passing_yards", "passyds", "py"],
-  pass_td: ["pass td", "passing tds", "pass_td", "passing_touchdowns", "passtd"],
-  pass_att: ["pass att", "pass attempts", "pass_att", "passing_attempts", "att"],
-  pass_cmp: ["cmp", "completions", "pass_cmp", "passing_completions", "comp"],
-  pass_int: ["int", "interceptions", "pass_int", "passing_interceptions"],
-  rush_yds: ["rush yds", "rushing yards", "rush_yds", "rushing_yards", "ry"],
-  rush_att: ["rush att", "rush attempts", "rush_att", "rushing_attempts", "carries"],
-  rush_td: ["rush td", "rushing tds", "rush_td", "rushing_touchdowns"],
-  rec_yds: ["rec yds", "receiving yards", "rec_yds", "receiving_yards"],
-  rec: ["rec", "receptions", "receiving_receptions"],
-  rec_td: ["rec td", "receiving tds", "rec_td", "receiving_touchdowns"],
+  pass_yds: ["pass yds", "passing yards", "pass_yds", "passing_yards", "passyds", "py", "passing yds"],
+  pass_td: ["pass td", "passing tds", "pass_td", "passing_touchdowns", "passtd", "passing td"],
+  pass_att: ["pass att", "pass attempts", "pass_att", "passing_attempts", "passing att"],
+  pass_cmp: ["completions", "pass_cmp", "passing_completions", "comp", "passing cmp"],
+  pass_int: ["interceptions", "pass_int", "passing_interceptions", "interceptions_thrown", "passing int"],
+  pass_long: ["longest completion", "longest_pass_completion", "pass_long"],
+  rush_yds: ["rush yds", "rushing yards", "rush_yds", "rushing_yards", "ry", "rushing yds"],
+  rush_att: ["rush att", "rush attempts", "rush_att", "rushing_attempts", "carries", "rushing att"],
+  rush_td: ["rush td", "rushing tds", "rush_td", "rushing_touchdowns", "rushing td"],
+  rush_long: ["longest rush", "longest_rush", "rush_long"],
+  rec_yds: ["rec yds", "receiving yards", "rec_yds", "receiving_yards", "receiving yds"],
+  rec: ["receptions", "receiving_receptions", "receiving rec"],
+  rec_td: ["rec td", "receiving tds", "rec_td", "receiving_touchdowns", "receiving td"],
+  rec_long: ["longest reception", "longest_reception", "rec_long"],
   tgt: ["tgt", "targets"],
   anytime_td: ["anytime td", "anytime_td", "anytime_touchdown_scorer", "tds", "total td"],
-  kick_pts: ["kicking points", "kick pts", "kick_pts"],
-  fgm: ["fgm", "field goals made"],
-  tkl_ast: ["tackles+assists", "tkl+ast", "tackles", "tkl_ast"],
+  kick_pts: ["kicking points", "kick pts", "kick_pts", "total_kicking_points"],
+  fgm: ["fgm", "field goals made", "field_goals_made"],
+  tkl_ast: ["tackles+assists", "tkl+ast", "tackles", "tkl_ast", "tackles_and_assists"],
   sacks: ["sacks", "sack"],
 };
 
@@ -131,11 +164,16 @@ function jaroWinkler(a: string, b: string): number {
   return jaro + l * 0.1 * (1 - jaro);
 }
 
+const TEAM_ALIASES: Record<string, string> = { ARZ: "ARI", JAC: "JAX", WSH: "WAS", LA: "LAR", GS: "GSW", NO: "NO", NY: "NYK", SA: "SAS", PHO: "PHX", BRK: "BKN", CHO: "CHA", NOR: "NOP", UTAH: "UTA" };
+function teamAlias(t: string) {
+  return TEAM_ALIASES[t] ?? t;
+}
+
 export function matchPlayer(
   name: string, team: string | undefined, players: Player[], teams: Record<string, Team>, aliases: Record<string, string>,
 ): { playerId: string | null; score: number } {
   const n = normName(name);
-  const t = (team ?? "").toUpperCase().trim();
+  const t = teamAlias((team ?? "").toUpperCase().trim());
   const alias = aliases[`${n}|${t}`] ?? aliases[`${n}|`];
   if (alias) return { playerId: alias, score: 1 };
   const teamOk = (p: Player) => {
@@ -172,7 +210,7 @@ export function buildRows(
       const sds: Record<string, number> = {};
       for (const k of statKeys) {
         const v = num(mapping[k] ? r[mapping[k]] : undefined);
-        if (v != null) values[k] = v;
+        if (v != null && v > 0) values[k] = v; // 0 / blank = no projection for that stat
         const sd = num(mapping[`sd_${k}`] ? r[mapping[`sd_${k}`]] : undefined);
         if (sd != null && sd > 0) sds[k] = sd;
       }
@@ -182,6 +220,7 @@ export function buildRows(
         values.rec_td = 0;
       }
       delete values.anytime_td;
+      if (!Object.keys(values).length) return null; // nothing projected for this player
       const m = matchPlayer(name, team, players, teams, aliases);
       return {
         playerId: m.playerId, matchScore: m.score, name: name.trim(), team: (team ?? "").trim(),

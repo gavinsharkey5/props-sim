@@ -16,6 +16,10 @@ export interface EdgeOpp {
   kelly: number; // fraction of bankroll (already multiplied by the user's Kelly fraction)
   altCount: number; // other lines for the same market/side that also clear the threshold
   label: string;
+  /** next-best price for the same line/side at the user's books */
+  next?: { book: string; odds: number; edge: number };
+  /** how many of the user's books offer this line/side */
+  bookCount: number;
 }
 
 export interface PlayerEdges {
@@ -31,7 +35,10 @@ export function oppLabel(e: EvalProp, side: Side, line: number) {
 }
 
 /** All prop-sides whose best edge at `myBooks` is >= threshold. One per player/market/side (best line wins). */
-export function findEdges(evals: EvalProp[], opts: { myBooks: string[]; threshold: number; includeAlts: boolean; kellyMult: number; games?: string[] }): EdgeOpp[] {
+export function findEdges(
+  evals: EvalProp[],
+  opts: { myBooks: string[]; threshold: number; includeAlts: boolean; kellyMult: number; games?: string[]; minLiquidity?: number },
+): EdgeOpp[] {
   const best = new Map<string, EdgeOpp>();
   const counts = new Map<string, number>();
   for (const e of evals) {
@@ -39,8 +46,12 @@ export function findEdges(evals: EvalProp[], opts: { myBooks: string[]; threshol
     if (opts.games?.length && !opts.games.includes(e.game.id)) continue;
     for (const side of ["over", "under"] as Side[]) {
       let top: EdgeOpp | null = null;
-      for (const b of e.books) {
-        if (!opts.myBooks.includes(b.book)) continue;
+      const usable = e.books.filter((b) => {
+        if (!opts.myBooks.includes(b.book)) return false;
+        if (b.liquidity != null && b.liquidity < (opts.minLiquidity ?? 0)) return false;
+        return (side === "over" ? b.over : b.under) != null;
+      });
+      for (const b of usable) {
         const edge = side === "over" ? b.edgeOver : b.edgeUnder;
         const odds = side === "over" ? b.over : b.under;
         const p = side === "over" ? b.pOver : b.pUnder;
@@ -48,11 +59,20 @@ export function findEdges(evals: EvalProp[], opts: { myBooks: string[]; threshol
         if (!top || edge > top.edge) {
           top = {
             key: `${e.prop.id}|${side}|${b.line}`, e, side, line: b.line, book: b.book, odds, edge, p,
-            kelly: kellyFraction(odds, p) * opts.kellyMult, altCount: 0, label: oppLabel(e, side, b.line),
+            kelly: kellyFraction(odds, p) * opts.kellyMult, altCount: 0, label: oppLabel(e, side, b.line), bookCount: 0,
           };
         }
       }
       if (!top) continue;
+      const t = top;
+      const same = usable.filter((b) => b.line === t.line);
+      t.bookCount = same.length;
+      for (const b of same) {
+        if (b.book === t.book) continue;
+        const odds = (side === "over" ? b.over : b.under)!;
+        const edge = (side === "over" ? b.edgeOver : b.edgeUnder) ?? -1;
+        if (!t.next || odds > t.next.odds) t.next = { book: b.book, odds, edge };
+      }
       const k = `${e.player.id}|${e.market.key}|${side}`;
       counts.set(k, (counts.get(k) ?? 0) + 1);
       const cur = best.get(k);
@@ -98,4 +118,9 @@ export function overlapClusters(opps: EdgeOpp[]): EdgeOpp[][] {
     if (cluster.length > 1) out.push(cluster);
   }
   return out;
+}
+
+/** True when every other edge for the player leans the same way on shared stats as the best one. */
+export function sameLean(pl: PlayerEdges): boolean {
+  return pl.opps.length > 1 && pl.opps.slice(1).every((o) => overlaps(pl.best, o));
 }

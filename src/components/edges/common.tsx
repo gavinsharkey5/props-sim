@@ -1,15 +1,20 @@
 "use client";
 import Link from "next/link";
-import { useApp, type SlipPick } from "@/store/app";
+import { useApp, type Settings, type SlipPick } from "@/store/app";
 import type { EdgeOpp } from "@/lib/edges";
 import { formatOdds, formatPct } from "@/lib/odds";
 import { BookBadge, Headshot, TeamLogo, cx, edgeBg, fmtTime } from "../ui";
 import type { EvalProp } from "@/lib/evaluate";
 
-export function toPick(o: EdgeOpp, bankroll: number): SlipPick {
+export function stakeFor(o: EdgeOpp, s: Settings): number {
+  if (s.stakeMode === "flat") return s.flatStakes?.[o.e.player.sport] ?? 20;
+  return Math.max(1, Math.round(o.kelly * s.bankroll));
+}
+
+export function toPick(o: EdgeOpp, s: Settings): SlipPick {
   return {
     playerId: o.e.player.id, propId: o.e.prop.id, market: o.e.market.key, side: o.side, line: o.line,
-    book: o.book, odds: o.odds, edge: o.edge, stake: Math.max(1, Math.round(o.kelly * bankroll)),
+    book: o.book, odds: o.odds, edge: o.edge, stake: stakeFor(o, s),
     sport: o.e.player.sport, gameId: o.e.game.id, label: `${o.e.player.name} ${o.label}`,
   };
 }
@@ -48,7 +53,7 @@ export function PickButton({ o, compact }: { o: EdgeOpp; compact?: boolean }) {
   const other = !!slip[o.e.player.id] && !on;
   return (
     <button
-      onClick={() => (on ? unpick(o.e.player.id) : pick(toPick(o, settings.bankroll)))}
+      onClick={() => (on ? unpick(o.e.player.id) : pick(toPick(o, settings)))}
       className={cx(
         "shrink-0 rounded-md border text-xs font-semibold transition",
         compact ? "px-2 py-1" : "px-3 py-1.5",
@@ -85,7 +90,7 @@ export function Slip() {
     <aside className="rounded-xl border border-line bg-panel">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <h2 className="font-semibold">Bet slip <span className="text-xs font-normal text-muted">{picks.length} · 1 per player</span></h2>
-        <span className="text-xs text-muted">${settings.bankroll.toLocaleString()} · {settings.kellyFraction}× Kelly</span>
+        <span className="text-xs text-muted">{settings.stakeMode === "flat" ? `Flat $${settings.flatStakes?.[sport] ?? 20} ${sport}` : `$${settings.bankroll.toLocaleString()} · ${settings.kellyFraction}× Kelly`}</span>
       </div>
       {!picks.length ? (
         <p className="px-4 py-6 text-center text-sm text-muted">Pick one market per player. Picking another market for the same player swaps it.</p>

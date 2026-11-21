@@ -101,5 +101,7 @@ export const BOOKS: Book[] = [
   { key: "thescore", name: "theScore Bet", short: "SCR", type: "sportsbook", color: "#FF5A1F" },
   { key: "hardrock", name: "Hard Rock", short: "HR", type: "sportsbook", color: "#A855F7" },
   { key: "betrivers", name: "BetRivers", short: "BR", type: "sportsbook", color: "#2563EB" },
+  { key: "fanatics", name: "Fanatics", short: "FAN", type: "sportsbook", color: "#E11D48" },
+  { key: "bet365", name: "bet365", short: "365", type: "sportsbook", color: "#0E7C4A" },
 ];
 export const BOOK_BY_KEY: Record<string, Book> = Object.fromEntries(BOOKS.map((b) => [b.key, b]));

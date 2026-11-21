@@ -69,6 +69,8 @@ export interface Settings {
   kellyFraction: number; // e.g. 0.25
   /** books the user can actually bet at (edges page only counts these) */
   myBooks: string[];
+  stakeMode: "flat" | "kelly";
+  flatStakes: Record<Sport, number>;
 }
 
 export interface SlipPick {
@@ -89,6 +91,9 @@ export interface SlipPick {
 export interface EdgePrefs {
   threshold: number; // percent
   includeAlts: boolean;
+  minLiquidity: number; // $ — prediction markets / exchanges below this are ignored
+  sort: "edge" | "time";
+  view: "list" | "cards";
 }
 
 export interface GridPrefs {
@@ -144,7 +149,9 @@ export const DEFAULT_SETTINGS: Settings = {
   oddsFormat: "american",
   bankroll: 1000,
   kellyFraction: 0.25,
-  myBooks: ["kalshi", "polymarket", "fanduel", "draftkings", "betmgm", "caesars", "thescore", "hardrock", "betrivers"],
+  myBooks: ["kalshi", "polymarket", "fanduel", "draftkings", "betmgm", "caesars", "thescore", "hardrock", "betrivers", "fanatics", "bet365"],
+  stakeMode: "flat",
+  flatStakes: { NBA: 20, NFL: 30, CFB: 30 },
 };
 
 export const useApp = create<AppState>()(
@@ -166,7 +173,7 @@ export const useApp = create<AppState>()(
       settings: DEFAULT_SETTINGS,
       grid: { betTypes: [], phase: "pregame", showEdge: false, hiddenBooks: [], bookOrder: [], collapsed: [] },
       slip: {},
-      edgePrefs: { threshold: 20, includeAlts: true },
+      edgePrefs: { threshold: 20, includeAlts: true, minLiquidity: 10, sort: "edge", view: "list" },
 
       set: (p) => set(p),
       setSport: (sport) => set({ sport, market: "all", selectedGames: [], grid: { ...get().grid, betTypes: [] }, filters: { ...get().filters, team: "", position: "" } }),
@@ -211,7 +218,16 @@ export const useApp = create<AppState>()(
     }),
     {
       name: "propsim-v1",
-      version: 1,
+      version: 2,
+      migrate: (persisted, version) => {
+        const p = (persisted ?? {}) as Partial<AppState>;
+        if (version < 2 && p.settings) {
+          // new books + flat staking defaults
+          const mb = p.settings.myBooks ?? DEFAULT_SETTINGS.myBooks;
+          p.settings = { ...p.settings, myBooks: Array.from(new Set([...mb, "fanatics", "bet365"])), stakeMode: "flat", flatStakes: DEFAULT_SETTINGS.flatStakes };
+        }
+        return p as AppState;
+      },
       merge: (persisted, current) => {
         const p = persisted as Partial<AppState>;
         return {

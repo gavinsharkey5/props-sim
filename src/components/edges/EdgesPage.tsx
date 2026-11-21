@@ -9,8 +9,9 @@ import { findEdges, groupByPlayer } from "@/lib/edges";
 import { autoMap, buildRows, parseCsvText } from "@/lib/projections";
 import GameStrip from "../GameStrip";
 import ProjectionPicker from "../ProjectionPicker";
-import { BookBadge } from "../ui";
+import { BookBadge, cx } from "../ui";
 import LayoutCards from "./LayoutCards";
+import LayoutList from "./LayoutList";
 
 // Archived alternatives (not linked in the UI). Reachable with /edges?layout=b or /edges?layout=c.
 const LayoutMatrix = dynamic(() => import("./archive/LayoutMatrix"));
@@ -24,10 +25,18 @@ export default function EdgesPage() {
   const [loadingSample, setLoadingSample] = useState(false);
 
   const opps = useMemo(
-    () => findEdges(evals, { myBooks: settings.myBooks, threshold: edgePrefs.threshold, includeAlts: edgePrefs.includeAlts, kellyMult: settings.kellyFraction, games: selectedGames }),
-    [evals, settings.myBooks, settings.kellyFraction, edgePrefs.threshold, edgePrefs.includeAlts, selectedGames],
+    () =>
+      findEdges(evals, {
+        myBooks: settings.myBooks, threshold: edgePrefs.threshold, includeAlts: edgePrefs.includeAlts,
+        kellyMult: settings.kellyFraction, games: selectedGames, minLiquidity: edgePrefs.minLiquidity ?? 10,
+      }),
+    [evals, settings.myBooks, settings.kellyFraction, edgePrefs.threshold, edgePrefs.includeAlts, edgePrefs.minLiquidity, selectedGames],
   );
-  const players = useMemo(() => groupByPlayer(opps), [opps]);
+  const players = useMemo(() => {
+    const g = groupByPlayer(opps);
+    if (edgePrefs.sort === "time") g.sort((a, b) => a.e.game.start.localeCompare(b.e.game.start) || b.best.edge - a.best.edge);
+    return g;
+  }, [opps, edgePrefs.sort]);
 
   const loadSample = async () => {
     if (!slate) return;
@@ -52,7 +61,7 @@ export default function EdgesPage() {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-bold">Edges <span className="text-pos">{edgePrefs.threshold}%+</span></h1>
         {(layout === "b" || layout === "c") && (
-          <Link href="/edges" className="rounded-md bg-warn/15 px-2 py-1 text-xs text-warn">Archived layout {layout.toUpperCase()} · back to cards</Link>
+          <Link href="/edges" className="rounded-md bg-warn/15 px-2 py-1 text-xs text-warn">Archived layout {layout.toUpperCase()} · back</Link>
         )}
         <span className="ml-auto text-xs text-muted">{players.length} players · {opps.length} edges · {multi} with multiple</span>
       </div>
@@ -67,6 +76,20 @@ export default function EdgesPage() {
         <label className="flex h-9 items-center gap-2 rounded-lg border border-line bg-panel px-2.5 text-muted">
           <input type="checkbox" className="accent-green-500" checked={edgePrefs.includeAlts} onChange={(e) => setEdgePrefs({ includeAlts: e.target.checked })} /> Alt lines
         </label>
+        <label className="flex h-9 items-center gap-2 rounded-lg border border-line bg-panel px-2.5" title="Kalshi / Polymarket prices with less liquidity than this are ignored">
+          <span className="text-muted">Min liquidity $</span>
+          <input type="number" min={0} value={edgePrefs.minLiquidity ?? 10} onChange={(e) => setEdgePrefs({ minLiquidity: Math.max(0, +e.target.value || 0) })} className="w-12 bg-transparent font-semibold outline-none" />
+        </label>
+        <div className="flex h-9 items-center rounded-lg border border-line bg-panel p-0.5">
+          {([["edge", "Biggest edge"], ["time", "Game time"]] as const).map(([k, l]) => (
+            <button key={k} onClick={() => setEdgePrefs({ sort: k })} className={cx("h-full rounded-md px-2.5", (edgePrefs.sort ?? "edge") === k ? "bg-panel-2 text-fg" : "text-muted")}>{l}</button>
+          ))}
+        </div>
+        <div className="flex h-9 items-center rounded-lg border border-line bg-panel p-0.5">
+          {([["list", "List"], ["cards", "Cards"]] as const).map(([k, l]) => (
+            <button key={k} onClick={() => setEdgePrefs({ view: k })} className={cx("h-full rounded-md px-2.5", (edgePrefs.view ?? "list") === k ? "bg-panel-2 text-fg" : "text-muted")}>{l}</button>
+          ))}
+        </div>
         <ProjectionPicker />
         <Link href="/settings#books" className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-panel px-2.5 text-muted hover:text-fg" title="Books I can bet (edit in Settings)">
           <span>My books</span>
@@ -90,8 +113,10 @@ export default function EdgesPage() {
         <LayoutMatrix players={players} />
       ) : layout === "c" ? (
         <LayoutSlipBuilder opps={opps} players={players} />
-      ) : (
+      ) : edgePrefs.view === "cards" ? (
         <LayoutCards players={players} />
+      ) : (
+        <LayoutList players={players} />
       )}
     </div>
   );
