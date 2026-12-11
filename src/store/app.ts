@@ -107,7 +107,7 @@ export interface GridPrefs {
   hiddenBooks: string[];
   bookOrder: string[];
   collapsed: string[]; // market keys
-  layout: "tiles" | "compact" | "best" | "full";
+  layout: "player" | "tiles" | "compact" | "best" | "full";
 }
 
 interface AppState {

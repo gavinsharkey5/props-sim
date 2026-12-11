@@ -11,6 +11,7 @@ import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
 import type { EvalBook, EvalProp } from "@/lib/evaluate";
 import type { SlateBase } from "@/lib/data/provider";
 import ProjectionPicker from "./ProjectionPicker";
+import PlayerView from "./PlayerView";
 import { BookBadge, Headshot, cx, edgeBg, fmtDay, fmtLine, fmtTime } from "./ui";
 import { IChevron, IChevronDown, IDownload, ISearch, IArrowDown, IArrowUp } from "./icons";
 
@@ -49,6 +50,17 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
     return order.filter((k) => BOOK_BY_KEY[k] && !grid.hiddenBooks.includes(k) && (present.size === 0 || present.has(k)));
   }, [grid.bookOrder, grid.hiddenBooks, evals]);
 
+  // Player view: every market for each player (ignores the Market dropdown)
+  const playerEvals = useMemo(
+    () =>
+      applyFilters(evals, filters, "all", selectedGames).filter((e) => {
+        if (grid.phase === "pregame" && e.game.status !== "pregame") return false;
+        if (grid.phase === "live" && e.game.status !== "live") return false;
+        if (q && !e.player.name.toLowerCase().includes(q.toLowerCase()) && !e.team.abbr.toLowerCase().includes(q.toLowerCase())) return false;
+        return true;
+      }),
+    [evals, filters, selectedGames, grid.phase, q],
+  );
   const rows: Row[] = useMemo(() => {
     const filtered = applyFilters(evals, filters, "all", selectedGames, { includeAlts: true }).filter((e) => {
       if (!betTypes.includes(e.market.key)) return false;
@@ -108,8 +120,8 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
   const items = v.getVirtualItems();
   const padTop = items.length ? items[0].start : 0;
   const padBottom = items.length ? v.getTotalSize() - items[items.length - 1].end : 0;
-  const layout = grid.layout ?? "compact";
-  const colCount = layout === "tiles" ? 3 : layout === "best" ? 8 : layout === "compact" ? 7 + bookCols.length : 5 + bookCols.length;
+  const layout = grid.layout === "tiles" ? "player" : grid.layout ?? "compact"; // Tiles was replaced by Player
+  const colCount = layout === "best" ? 8 : layout === "compact" ? 7 + bookCols.length : 5 + bookCols.length;
 
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
@@ -151,10 +163,13 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
           {SPORTS.map((s) => <option key={s}>{s}</option>)}
         </select>
         <div className="flex h-8 rounded-md border border-line bg-panel p-0.5 text-xs" title="Grid layout">
-          {([["compact", "Compact"], ["tiles", "Tiles"], ["best", "Best Line"], ["full", "Full"]] as const).map(([k, l]) => (
+          {([["compact", "Compact"], ["player", "Player"], ["best", "Best Line"], ["full", "Full"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setGrid({ layout: k })} className={cx("rounded px-2.5", layout === k ? "bg-pos/15 font-semibold text-pos" : "text-muted hover:text-fg")}>{l}</button>
           ))}
         </div>
+        {layout === "player" ? (
+          <span className="flex h-8 items-center rounded-md border border-pos/50 bg-pos/10 px-2.5 text-xs font-semibold text-pos">All Markets By Player</span>
+        ) : (
         <label className="flex h-8 items-center gap-2 rounded-md border border-pos/50 bg-pos/10 px-2.5 text-xs">
           <span className="font-semibold text-pos">Market</span>
           <select
@@ -167,6 +182,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
             {single === "custom" && <option value="custom">Custom ({betTypes.length})</option>}
           </select>
         </label>
+        )}
         <div className="relative">
           <button className={tb} onClick={() => setMenu(menu === "bets" ? null : "bets")}>Bet Types <b className="text-fg">{betTypes.length} of {allMarkets.length}</b></button>
           {menu === "bets" && (
@@ -238,17 +254,11 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
       </div>
 
       {/* grid */}
+      {layout === "player" ? <PlayerView evals={playerEvals} fmt={fmt} /> : (
       <div ref={parentRef} className="h-[calc(100vh-190px)] min-h-[400px] overflow-auto rounded-xl border border-line bg-panel">
         <table className="w-max min-w-full border-separate border-spacing-0 text-xs">
           <thead className="sticky top-0 z-20">
             <tr className="bg-panel-2 text-left text-[11px] uppercase tracking-wide text-muted">
-              {layout === "tiles" ? (
-                <>
-                  <th className="sticky left-0 z-30 w-80 min-w-80 border-b border-r border-line bg-panel-2 px-4 py-3 text-[12px] font-semibold tracking-wider text-[#a3acbb]"><button onClick={() => toggleSort("player")} className="flex items-center gap-1">Player · Projection <SortIcon col="player" /></button></th>
-                  <th className="w-44 min-w-44 border-b border-line px-3 py-3 text-[12px] font-semibold tracking-wider text-[#a3acbb]"><button onClick={() => toggleSort("edge")} className="flex items-center gap-1">Play · Edge <SortIcon col="edge" /></button></th>
-                  <th className="w-full border-b border-line px-3 py-3 text-[12px] font-semibold tracking-wider text-[#a3acbb]">Every Book · Best → Worst</th>
-                </>
-              ) : (<>
               <th className="sticky left-0 z-30 w-56 min-w-56 border-b border-r border-line bg-panel-2 px-3 py-2"><button onClick={() => toggleSort("player")} className="flex items-center gap-1">Player <SortIcon col="player" /></button></th>
               <th className="border-b border-line px-2 py-2"><button onClick={() => toggleSort("time")} className="flex items-center gap-1">Time <SortIcon col="time" /></button></th>
               {layout !== "full" ? (
@@ -272,7 +282,6 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
                   <button onClick={() => toggleSort(k)} className="inline-flex items-center gap-1 normal-case tracking-normal"><BookBadge book={k} size="sm" className="font-semibold text-fg" /> <SortIcon col={k} /></button>
                 </th>
               ))}
-              </>)}
             </tr>
           </thead>
           <tbody>
@@ -294,36 +303,6 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
               }
               const e = r.e;
               const isAlt = r.kind === "alt";
-              if (layout === "tiles") {
-                return (
-                  <tr key={e.prop.id} data-index={it.index} ref={v.measureElement} className={cx("group", isAlt && "bg-bg/40")}>
-                    <td className="sticky left-0 z-10 border-b border-r border-line bg-panel px-4 py-3 group-hover:bg-panel-2">
-                      {isAlt ? (
-                        <div className="pl-12 text-[13px] text-muted">Alt Line {fmtLine(e.line)}</div>
-                      ) : (
-                        <div className="flex items-center gap-3">
-                          <Headshot name={e.player.name} color={e.team.color} size={36} src={e.player.headshot} />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-baseline gap-2">
-                              <Link href={`/player/${e.player.id}?market=${e.market.key}&line=${e.line}`} className="truncate text-[15px] font-semibold text-white hover:text-pos">{e.player.name}</Link>
-                              <span className="shrink-0 rounded-md bg-[#1f2430] px-1.5 py-0.5 text-[12px] font-semibold tabular-nums text-white" title="Your projection">
-                                Proj {e.projection != null ? (e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(1)) : "—"}
-                              </span>
-                            </div>
-                            <div className="truncate text-[12px] text-[#a3acbb]">{e.player.pos} · {e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "@"} {e.opp.abbr} · {fmtDay(e.game.start)} {fmtTime(e.game.start)}</div>
-                          </div>
-                          {r.kind === "prop" && r.alts.length > 0 && (
-                            <button onClick={() => setExpanded((s) => { const n = new Set(s); if (n.has(e.prop.id)) n.delete(e.prop.id); else n.add(e.prop.id); return n; })} className="shrink-0 rounded-md border border-line px-1.5 py-0.5 text-[11px] text-[#a3acbb] hover:text-fg">
-                              Alts {expanded.has(e.prop.id) ? "−" : `+${r.alts.length}`}
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    <TileCells e={e} fmt={fmt} changed={changed} now={now} />
-                  </tr>
-                );
-              }
               return (
                 <tr key={e.prop.id} data-index={it.index} ref={v.measureElement} className={cx("group", isAlt && "bg-bg/40")}>
                   <td className="sticky left-0 z-10 border-b border-r border-line bg-panel px-3 py-1.5 group-hover:bg-panel-2">
@@ -382,6 +361,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
         </table>
         {!rows.length && <div className="p-10 text-center text-muted">No props match.</div>}
       </div>
+      )}
     </div>
   );
 }
@@ -493,47 +473,3 @@ function LeanCells({ e, fmt, layout, bookCols, changed, now }: { e: EvalProp; fm
   return <>{cells}</>;
 }
 
-/** Tiles layout: the play with its edge stacked underneath, then every book best → worst as tiles. */
-function TileCells({ e, fmt, changed, now }: { e: EvalProp; fmt: OddsFormat; changed: Record<string, number>; now: number }) {
-  const over = e.side === "over";
-  const books = e.books
-    .filter((b) => b.line === e.line && (over ? b.over : b.under) != null)
-    .map((b) => ({ book: b.book, odds: (over ? b.over : b.under)!, edge: (over ? b.edgeOver : b.edgeUnder) ?? null }))
-    .sort((a, b) => b.odds - a.odds);
-  const edge = books[0]?.edge ?? null;
-  const fair = e.fair ? (over ? e.fair.over : e.fair.under) : null;
-  const tint = (x: number | null) => (x == null || x < 0.03 ? undefined : x >= 0.2 ? "rgba(34,197,94,0.32)" : x >= 0.1 ? "rgba(34,197,94,0.18)" : "rgba(34,197,94,0.08)");
-  const edgeCls = (x: number | null) => (x == null ? "text-[#7b8494]" : x >= 0.2 ? "text-[#4ade80]" : x > 0 ? "text-[#e8eaee]" : "text-[#f87171]");
-  const lean = e.market.binary ? (over ? "Yes" : "No") : `${over ? "Over" : "Under"} ${fmtLine(e.line)}`;
-  return (
-    <>
-      <td className="border-b border-line px-3 py-2">
-        <div className={cx("inline-flex min-w-36 flex-col overflow-hidden rounded-lg border", over ? "border-[#22c55e55]" : "border-[#ef444455]")}>
-          <div className={cx("px-3 py-1.5", over ? "bg-[#22c55e26]" : "bg-[#ef444426]")}>
-            <div className={cx("whitespace-nowrap text-[15px] font-bold", over ? "text-[#4ade80]" : "text-[#f87171]")}>{lean}</div>
-            <div className="text-[11px] font-medium text-[#c7cdd8]">{e.market.label}</div>
-          </div>
-          <div className="flex items-center justify-between gap-2 px-3 py-1" style={{ background: tint(edge) ?? "#161920" }}>
-            <span className={cx("text-[15px] font-bold tabular-nums", edgeCls(edge))}>{formatPct(edge)}</span>
-            <span className="whitespace-nowrap text-[11px] text-[#a3acbb]">Fair {formatOdds(fair, fmt)}</span>
-          </div>
-        </div>
-      </td>
-      <td className="border-b border-line px-3 py-2">
-        <div className="flex flex-wrap gap-1.5">
-          {books.map((b, i) => {
-            const ch = changed[`${e.prop.id}|${b.book}`];
-            return (
-              <div key={b.book} className={cx("flex w-[84px] flex-col items-center rounded-lg border py-1", i === 0 ? "border-[#22c55e88]" : "border-[#2c313d]", ch && "changed", ch && now - ch < 2500 && "flash")} style={{ background: tint(b.edge) ?? "#161920" }}>
-                <BookBadge book={b.book} size="xs" className="text-[11px] text-[#c7cdd8] [&>span:last-child]:max-w-[52px]" />
-                <span className="text-[15px] font-semibold tabular-nums text-white">{formatOdds(b.odds, fmt)}</span>
-                <span className={cx("text-[11px] font-medium tabular-nums", edgeCls(b.edge))}>{formatPct(b.edge)}</span>
-              </div>
-            );
-          })}
-          {!books.length && <span className="text-[13px] text-[#7b8494]">No Prices</span>}
-        </div>
-      </td>
-    </>
-  );
-}
