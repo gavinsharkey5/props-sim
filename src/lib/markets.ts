@@ -10,13 +10,14 @@ export interface StatDef {
   dist: DistKind; // default distribution
   cv: number; // default sd = max(minSd, cv * mean)
   minSd: number;
+  disp?: number; // if set: variance = disp × mean (overrides cv/minSd)
 }
 
 const NBA_STATS: StatDef[] = [
-  { key: "pts", label: "Points", dist: "normal", cv: 0.38, minSd: 3 },
-  { key: "reb", label: "Rebounds", dist: "negbin", cv: 0.45, minSd: 1.5 },
-  { key: "ast", label: "Assists", dist: "negbin", cv: 0.5, minSd: 1.2 },
-  { key: "fg3m", label: "3-Pointers Made", dist: "poisson", cv: 0, minSd: 0 },
+  { key: "pts", label: "Points", dist: "negbin", cv: 0.38, minSd: 3, disp: 2.1 },
+  { key: "reb", label: "Rebounds", dist: "negbin", cv: 0.45, minSd: 1.5, disp: 1.2 },
+  { key: "ast", label: "Assists", dist: "negbin", cv: 0.5, minSd: 1.2, disp: 1.15 },
+  { key: "fg3m", label: "3-Pointers Made", dist: "negbin", cv: 0, minSd: 0, disp: 1.2 },
   { key: "stl", label: "Steals", dist: "poisson", cv: 0, minSd: 0 },
   { key: "blk", label: "Blocks", dist: "poisson", cv: 0, minSd: 0 },
   { key: "tov", label: "Turnovers", dist: "poisson", cv: 0, minSd: 0 },

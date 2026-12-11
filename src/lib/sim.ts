@@ -3,7 +3,8 @@ import { makeDist, rng, hashStr, normInv, type Dist, type DistKind } from "./dis
 import { STATS, type MarketDef, type StatDef } from "./markets";
 import type { Sport } from "./types";
 
-export interface StatSetting { dist: DistKind; cv: number; minSd: number }
+/** disp (variance ÷ mean), when set, sizes the spread instead of cv/minSd — e.g. NBA points ≈ 2.1. */
+export interface StatSetting { dist: DistKind; cv: number; minSd: number; disp?: number }
 export interface SimSettings {
   stats: Record<string, StatSetting>; // keyed `${sport}:${stat}`
   correlation: number; // between combo components
@@ -13,7 +14,7 @@ export interface SimSettings {
 export function defaultStatSettings(): Record<string, StatSetting> {
   const out: Record<string, StatSetting> = {};
   for (const sport of ["NBA", "NFL", "CFB"] as Sport[]) {
-    for (const st of STATS[sport]) out[`${sport}:${st.key}`] = { dist: st.dist, cv: st.cv, minSd: st.minSd };
+    for (const st of STATS[sport]) out[`${sport}:${st.key}`] = { dist: st.dist, cv: st.cv, minSd: st.minSd, ...(st.disp != null ? { disp: st.disp } : {}) };
   }
   return out;
 }
@@ -33,7 +34,7 @@ export interface PropModel {
 function statDist(sport: Sport, stat: string, mean: number, sd: number | undefined, settings: SimSettings): Dist {
   const st: StatSetting = settings.stats[`${sport}:${stat}`] ?? { dist: "normal", cv: 0.3, minSd: 1 };
   let kind = st.dist;
-  const sdUse = sd ?? Math.max(st.minSd, st.cv * mean);
+  const sdUse = sd ?? (st.disp != null ? Math.sqrt(st.disp * mean) : Math.max(st.minSd, st.cv * mean));
   // Poisson with a supplied sd larger than sqrt(mean) -> negative binomial
   if (kind === "poisson" && sd != null && sd * sd > mean * 1.05) kind = "negbin";
   if (kind === "negbin" && sdUse * sdUse <= mean) kind = "poisson";

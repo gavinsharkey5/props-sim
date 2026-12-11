@@ -73,3 +73,19 @@ describe("gamma cdf", () => {
     expect(gammaP(5, 3)).toBeCloseTo(0.184736, 5);
   });
 });
+
+// Fair over-probabilities Unabated showed for the user's projections (Dec 11 2026, SAS @ BOS).
+describe("matches Unabated fair odds", () => {
+  const am = (a: number) => (a > 0 ? 100 / (a + 100) : -a / (-a + 100));
+  const cases: [string, number, number, number][] = [
+    ["pts", 15.3, 14.5, -109], ["pts", 15.3, 16.5, 154], ["pts", 24.48, 24.5, 111], ["pts", 10.67, 9.5, -126],
+    ["pts", 5.82, 4.5, -146], ["pts", 11.1, 11.5, 130], ["pts", 18.78, 17.5, -121],
+    ["fg3m", 1.56, 1.5, 125], ["fg3m", 1.56, 2.5, 364], ["fg3m", 0.54, 0.5, 164], ["fg3m", 2.82, 3.5, 220],
+  ];
+  for (const [stat, mean, line, fair] of cases) {
+    it(`${stat} ${mean} vs ${line} ≈ ${fair}`, () => {
+      const m = buildModel("NBA", MARKET_BY_KEY[stat], { [stat]: mean }, {}, DEFAULT_SIM_SETTINGS)!;
+      expect(Math.abs(noPushProbs(m.at(line)).over - am(fair))).toBeLessThan(0.03);
+    });
+  }
+});
