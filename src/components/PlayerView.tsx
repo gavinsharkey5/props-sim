@@ -58,7 +58,6 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
     <div className="h-[calc(100vh-190px)] min-h-[400px] space-y-2 overflow-auto pr-1">
       {players.map((rows) => {
         const p = rows[0].e;
-        const top = rows[0];
         const expanded = open.has(p.player.id);
         const shown = expanded ? rows : rows.slice(0, SHOW);
         return (
@@ -69,7 +68,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
                 <Link href={`/player/${p.player.id}`} className="text-[15px] font-semibold text-white hover:text-pos">{p.player.name}</Link>
                 <div className="text-[12px] text-muted">{p.player.pos} · {p.team.abbr} {p.game.homeId === p.team.id ? "vs" : "@"} {p.opp.abbr} · {fmtDay(p.game.start)} {fmtTime(p.game.start)}</div>
               </div>
-              <span className="text-[12px] text-muted">{rows.length} Markets · Best <b className={edgeCls(top.edge)}>{formatPct(top.edge)}</b></span>
+              <span className="text-[12px] text-muted">{rows.length} Markets</span>
             </header>
             <table className="w-full text-[13px]">
               <thead>
@@ -79,7 +78,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
                   <th className="w-[14%] px-2">Bet</th>
                   <th className="w-[11%] px-2 text-center">Edge %</th>
                   <th className="w-[9%] px-2 text-right">Fair</th>
-                  <th className="px-2">Best Price</th>
+                  <th className="px-2">Price</th>
                 </tr>
               </thead>
               <tbody>
