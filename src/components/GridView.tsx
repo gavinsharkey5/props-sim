@@ -33,7 +33,15 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
   const fmt = settings.oddsFormat;
 
   const allMarkets = useMemo(() => marketsFor(sport).filter((m) => evals.some((e) => e.market.key === m.key)), [sport, evals]);
-  const betTypes = useMemo(() => (grid.betTypes.length ? grid.betTypes : market !== "all" ? [market] : allMarkets.map((m) => m.key)), [grid.betTypes, market, allMarkets]);
+  // default: one market at a time (Points first), like Unabated's market sections
+  const betTypes = useMemo(() => {
+    const avail = new Set(allMarkets.map((m) => m.key));
+    const chosen = grid.betTypes.filter((k) => avail.has(k));
+    if (chosen.length) return chosen;
+    if (market !== "all" && avail.has(market)) return [market];
+    return allMarkets.length ? [allMarkets[0].key] : [];
+  }, [grid.betTypes, market, allMarkets]);
+  const single = betTypes.length === 1 ? betTypes[0] : betTypes.length === allMarkets.length ? "all" : "custom";
 
   const bookCols = useMemo(() => {
     const order = grid.bookOrder.length ? [...grid.bookOrder, ...BOOKS.map((b) => b.key).filter((k) => !grid.bookOrder.includes(k))] : BOOKS.map((b) => b.key);
@@ -147,6 +155,18 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
             <button key={k} onClick={() => setGrid({ layout: k })} className={cx("rounded px-2.5", layout === k ? "bg-pos/15 font-semibold text-pos" : "text-muted hover:text-fg")}>{l}</button>
           ))}
         </div>
+        <label className="flex h-8 items-center gap-2 rounded-md border border-pos/50 bg-pos/10 px-2.5 text-xs">
+          <span className="font-semibold text-pos">Market</span>
+          <select
+            value={single}
+            onChange={(e) => { const v = e.target.value; setGrid({ betTypes: v === "all" ? allMarkets.map((m) => m.key) : [v] }); app.set({ market: "all" }); }}
+            className="bg-transparent font-semibold text-fg outline-none"
+          >
+            {allMarkets.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
+            <option value="all">All markets</option>
+            {single === "custom" && <option value="custom">Custom ({betTypes.length})</option>}
+          </select>
+        </label>
         <div className="relative">
           <button className={tb} onClick={() => setMenu(menu === "bets" ? null : "bets")}>Bet Types <b className="text-fg">{betTypes.length} of {allMarkets.length}</b></button>
           {menu === "bets" && (
