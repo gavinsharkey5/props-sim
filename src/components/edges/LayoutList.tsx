@@ -30,8 +30,8 @@ export default function LayoutList({ players }: { players: PlayerEdges[] }) {
               <Row o={pl.best} rank={i + 1} head dim={!!picked && !isPicked(slip, pl.best)}>
                 {more > 0 && (
                   <button onClick={() => toggle(pl.playerId)} className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted hover:text-fg">
-                    <span>{expanded ? "▾" : "▸"} {more} more edge{more > 1 ? "s" : ""}</span>
-                    {lean && <span className="rounded bg-warn/15 px-1 text-warn" title="The player's other edges lean the same way on shared stats — they win or lose together with this bet.">same lean</span>}
+                    <span>{expanded ? "▾" : "▸"} {more} More Edge{more > 1 ? "s" : ""}</span>
+                    {lean && <span className="rounded bg-warn/15 px-1 text-warn" title="The player's other edges lean the same way on shared stats — they win or lose together with this bet.">Same Lean</span>}
                   </button>
                 )}
               </Row>
@@ -69,7 +69,7 @@ function Row({ o, rank, head, sub, dim, children }: { o: EdgeOpp; rank?: number;
     >
       <span className="hidden text-xs text-dim md:block">{rank ?? ""}</span>
       <div className="min-w-0">
-        {head ? <PlayerHead e={e} size={32} /> : <span className="pl-10 text-[11px] text-dim">alternative</span>}
+        {head ? <PlayerHead e={e} size={32} /> : <span className="pl-10 text-[11px] text-dim">Alternative</span>}
         {children}
       </div>
       <div className="col-span-2 min-w-0 md:col-span-1">
@@ -97,8 +97,8 @@ function Row({ o, rank, head, sub, dim, children }: { o: EdgeOpp; rank?: number;
           <BookBadge book={o.book} size="xs" className="text-muted" />
         </div>
         <div className="truncate text-[10px] text-dim">
-          {fair != null && <>fair {formatOdds(fair, fmt)} · </>}
-          {o.next ? `next ${formatOdds(o.next.odds, fmt)} ${BOOK_BY_KEY[o.next.book]?.name ?? o.next.book}` : "only book"}
+          {fair != null && <>Fair {formatOdds(fair, fmt)} · </>}
+          {o.next ? `Next ${formatOdds(o.next.odds, fmt)} ${BOOK_BY_KEY[o.next.book]?.name ?? o.next.book}` : "Only Book"}
         </div>
       </div>
       <div className="flex items-center gap-2 md:contents">
