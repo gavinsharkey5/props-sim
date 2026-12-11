@@ -42,3 +42,12 @@ User state (projection sets, watchlist, settings, overrides) is stored in the br
 - Edge (Unabated): `P(fair) × decimal payout at book − 1` — e.g. book +170 vs fair +138 = **+13.45%**
 - On whole-number lines the push probability is computed and excluded before converting to fair odds.
 - Fair source can be **My Projections**, **Sharp No-Vig** (avg of selected sharp books at the same line), or a weighted **Blend** (Settings).
+
+## Live data (The Odds API + ESPN)
+
+Set `ODDS_API_KEY` (Vercel → Settings → Environment Variables) and the site switches from mock data to live data automatically (`DATA_PROVIDER=mock|oddsapi` overrides).
+
+- **Odds:** player props (main + alt lines) from DraftKings, FanDuel, BetMGM, Caesars, BetRivers, Fanatics, theScore, Hard Rock, Kalshi and Polymarket US via The Odds API, including add-to-betslip links. Requesting exactly these 10 books counts as one region, so a full NBA slate costs roughly 20–25 credits per game.
+- **Caching:** responses are cached for `ODDS_TTL_MIN` minutes (default 60). Page views never spend credits; only cache expiry and the **Refresh now** button (max once per 5 min) do.
+- **Rosters, headshots, records, game logs:** ESPN's public site API (no key), cached for hours.
+- Not yet wired for live data: line-movement history (needs the historical endpoint, 10× credits) and defense-vs-position ranks.

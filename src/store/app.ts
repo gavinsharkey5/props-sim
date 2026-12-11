@@ -86,6 +86,7 @@ export interface SlipPick {
   sport: Sport;
   gameId: string;
   label: string; // e.g. "Luka Doncic U 41.5 Pts+Reb"
+  link?: string; // opens the bet in the sportsbook's slip
 }
 
 export interface EdgePrefs {
@@ -94,6 +95,9 @@ export interface EdgePrefs {
   minLiquidity: number; // $ — prediction markets / exchanges below this are ignored
   sort: "edge" | "time";
   view: "list" | "cards";
+  minOdds: number; // e.g. -400
+  maxOdds: number; // e.g. +300
+  requireAgree: boolean; // projection on the bet's side of the line
 }
 
 export interface GridPrefs {
@@ -173,7 +177,7 @@ export const useApp = create<AppState>()(
       settings: DEFAULT_SETTINGS,
       grid: { betTypes: [], phase: "pregame", showEdge: false, hiddenBooks: [], bookOrder: [], collapsed: [] },
       slip: {},
-      edgePrefs: { threshold: 20, includeAlts: true, minLiquidity: 10, sort: "edge", view: "list" },
+      edgePrefs: { threshold: 20, includeAlts: true, minLiquidity: 10, sort: "edge", view: "list", minOdds: -400, maxOdds: 300, requireAgree: true },
 
       set: (p) => set(p),
       setSport: (sport) => set({ sport, market: "all", selectedGames: [], grid: { ...get().grid, betTypes: [] }, filters: { ...get().filters, team: "", position: "" } }),

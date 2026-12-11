@@ -9,10 +9,11 @@ export function cx(...a: (string | false | null | undefined | 0)[]) {
 }
 
 export function TeamLogo({ team, size = 20 }: { team?: Team; size?: number }) {
+  const [bad, setBad] = useState(false);
   if (!team) return null;
-  if (team.logo) {
+  if (team.logo && !bad) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={team.logo} alt={team.abbr} width={size} height={size} className="rounded-full" />;
+    return <img src={team.logo} alt="" width={size} height={size} className="shrink-0 object-contain" style={{ width: size, height: size }} onError={() => setBad(true)} />;
   }
   return (
     <span
@@ -26,9 +27,10 @@ export function TeamLogo({ team, size = 20 }: { team?: Team; size?: number }) {
 }
 
 export function Headshot({ name, color, size = 36, src }: { name: string; color?: string; size?: number; src?: string }) {
-  if (src) {
+  const [bad, setBad] = useState(false);
+  if (src && !bad) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt={name} width={size} height={size} className="rounded-full bg-panel-2 object-cover" />;
+    return <img src={src} alt="" width={size} height={size} className="shrink-0 overflow-hidden rounded-full bg-panel-2 object-cover" style={{ width: size, height: size }} onError={() => setBad(true)} />;
   }
   const initials = name.split(" ").map((p) => p[0]).slice(0, 2).join("");
   return (

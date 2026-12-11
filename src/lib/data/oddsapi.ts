@@ -1,0 +1,327 @@
+/**
+ * Live data: player props from The Odds API (sportsbooks + Kalshi/Polymarket US), teams/rosters/game logs from ESPN.
+ *
+ * Credits: an event-odds call costs (unique markets returned) x (regions). We request the user's 10 books with the
+ * `bookmakers` parameter, which counts as ONE region, and cache responses (ODDS_TTL_MIN, default 60 min).
+ * The /events list and /sports calls are free.
+ */
+import { revalidateTag } from "next/cache";
+import { normName, matchPlayer } from "../projections";
+import { MARKET_BY_KEY } from "../markets";
+import type { BookPrice, Game, GameLog, Player, Prop, Sport, Team } from "../types";
+import type { DataProvider, OddsMeta, SlateBase } from "./provider";
+import { espnGameLog, espnRoster, espnScoreboard, espnTeams, pool, type EspnTeam } from "./espn";
+
+const SPORT_KEY: Record<Sport, string> = { NBA: "basketball_nba", NFL: "americanfootball_nfl", CFB: "americanfootball_ncaaf" };
+
+/** Odds API bookmaker key -> our book key. Exactly 10 books = 1 region of credit cost. */
+const BOOKS: Record<string, string> = {
+  draftkings: "draftkings", fanduel: "fanduel", betmgm: "betmgm", williamhill_us: "caesars", betrivers: "betrivers",
+  fanatics: "fanatics", espnbet: "thescore", hardrockbet: "hardrock", kalshi: "kalshi", polymarket_us: "polymarket",
+};
+
+/** Odds API market -> [our market key, is alternate]. */
+const NBA_MARKETS: Record<string, [string, boolean]> = {
+  player_points: ["pts", false], player_rebounds: ["reb", false], player_assists: ["ast", false], player_threes: ["fg3m", false],
+  player_points_rebounds_assists: ["pra", false], player_points_rebounds: ["pr", false], player_points_assists: ["pa", false],
+  player_rebounds_assists: ["ra", false], player_blocks: ["blk", false], player_steals: ["stl", false],
+  player_blocks_steals: ["sb", false], player_turnovers: ["tov", false], player_double_double: ["dd", false],
+  player_triple_double: ["td", false],
+  player_points_alternate: ["pts", true], player_rebounds_alternate: ["reb", true], player_assists_alternate: ["ast", true],
+  player_threes_alternate: ["fg3m", true], player_points_rebounds_assists_alternate: ["pra", true],
+  player_points_rebounds_alternate: ["pr", true], player_points_assists_alternate: ["pa", true],
+  player_rebounds_assists_alternate: ["ra", true],
+};
+const FB_MARKETS: Record<string, [string, boolean]> = {
+  player_pass_yds: ["pass_yds", false], player_pass_tds: ["pass_td", false], player_pass_attempts: ["pass_att", false],
+  player_pass_completions: ["pass_cmp", false], player_pass_interceptions: ["pass_int", false],
+  player_pass_longest_completion: ["pass_long", false], player_rush_yds: ["rush_yds", false],
+  player_rush_attempts: ["rush_att", false], player_rush_longest: ["rush_long", false], player_reception_yds: ["rec_yds", false],
+  player_receptions: ["rec", false], player_reception_longest: ["rec_long", false], player_rush_reception_yds: ["rush_rec_yds", false],
+  player_pass_rush_yds: ["pass_rush_yds", false], player_anytime_td: ["anytime_td", false], player_1st_td: ["first_td", false],
+  player_kicking_points: ["kick_pts", false], player_field_goals: ["fgm", false], player_tackles_assists: ["tkl_ast", false],
+  player_sacks: ["sacks", false],
+  player_pass_yds_alternate: ["pass_yds", true], player_rush_yds_alternate: ["rush_yds", true],
+  player_reception_yds_alternate: ["rec_yds", true], player_receptions_alternate: ["rec", true],
+  player_rush_reception_yds_alternate: ["rush_rec_yds", true], player_pass_tds_alternate: ["pass_td", true],
+};
+const MARKETS: Record<Sport, Record<string, [string, boolean]>> = { NBA: NBA_MARKETS, NFL: FB_MARKETS, CFB: FB_MARKETS };
+
+const TTL = () => Math.max(5, Number(process.env.ODDS_TTL_MIN ?? 60)) * 60;
+const HORIZON_H = 36; // only games starting within this many hours
+
+interface OaOutcome { name: string; description?: string; price: number; point?: number; link?: string | null; bet_limit?: number | null }
+interface OaEvent { id: string; commence_time: string; home_team: string; away_team: string }
+interface OaEventOdds extends OaEvent {
+  bookmakers: { key: string; last_update: string; markets: { key: string; last_update?: string; outcomes: OaOutcome[] }[] }[];
+}
+
+let lastMeta: OddsMeta = {};
+
+async function oa<T>(path: string, revalidate: number, tag: string): Promise<T | null> {
+  const key = process.env.ODDS_API_KEY;
+  if (!key) return null;
+  const r = await fetch(`https://api.the-odds-api.com${path}`, { headers: { "x-api-key": key }, next: { revalidate, tags: [tag, "odds"] } });
+  const rem = r.headers.get("x-requests-remaining");
+  if (rem != null) lastMeta = { ...lastMeta, creditsRemaining: Number(rem), creditsUsed: Number(r.headers.get("x-requests-used") ?? 0) };
+  if (!r.ok) {
+    lastMeta = { ...lastMeta, error: `Odds API ${r.status}` };
+    return null;
+  }
+  return (await r.json()) as T;
+}
+
+// ---------- team matching ----------
+const nameKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+function findTeam(teams: EspnTeam[], oddsName: string): EspnTeam | undefined {
+  const k = nameKey(oddsName);
+  return (
+    teams.find((t) => nameKey(t.name) === k) ??
+    teams.find((t) => k.startsWith(nameKey(t.shortName)) || nameKey(t.name).startsWith(k)) ??
+    teams.find((t) => k.includes(nameKey(t.shortName)))
+  );
+}
+const ourTeamId = (sport: Sport, t: EspnTeam) => `${sport}-${t.abbr}`;
+
+// ---------- core build (cached per process for a short time on top of the fetch cache) ----------
+interface Built { slate: SlateBase; props: Prop[]; builtAt: number }
+const memo = new Map<Sport, Promise<Built>>();
+const memoAt = new Map<Sport, number>();
+
+async function build(sport: Sport): Promise<Built> {
+  const tag = `odds-${sport}`;
+  const espn = await espnTeams(sport);
+  const events = (await oa<OaEvent[]>(`/v4/sports/${SPORT_KEY[sport]}/events`, TTL(), tag)) ?? [];
+  const now = Date.now();
+  const upcoming = events.filter((e) => {
+    const t = new Date(e.commence_time).getTime();
+    return t > now - 10 * 60000 && t < now + HORIZON_H * 3600000;
+  });
+
+  // spreads/totals for the slate (cheap: 2 markets x 1 book group per call)
+  type Lines = (OaEvent & { bookmakers: { key: string; markets: { key: string; outcomes: OaOutcome[] }[] }[] })[];
+  const lines = upcoming.length
+    ? (await oa<Lines>(`/v4/sports/${SPORT_KEY[sport]}/odds?markets=spreads,totals&bookmakers=draftkings,fanduel&oddsFormat=american`, TTL(), tag)) ?? []
+    : [];
+
+  const teams: Record<string, Team> = {};
+  const games: Game[] = [];
+  const evTeams = new Map<string, { home: EspnTeam; away: EspnTeam }>();
+  for (const e of upcoming) {
+    const home = findTeam(espn, e.home_team), away = findTeam(espn, e.away_team);
+    if (!home || !away) continue;
+    evTeams.set(e.id, { home, away });
+    for (const t of [home, away]) {
+      teams[ourTeamId(sport, t)] ??= { id: ourTeamId(sport, t), sport, abbr: t.abbr, name: t.name, color: t.color, logo: t.logo, record: "" };
+    }
+    const l = lines.find((x) => x.id === e.id);
+    const bm = l?.bookmakers?.[0];
+    const spread = bm?.markets.find((m) => m.key === "spreads")?.outcomes.find((o) => o.name === e.home_team)?.point ?? 0;
+    const total = bm?.markets.find((m) => m.key === "totals")?.outcomes[0]?.point ?? 0;
+    games.push({ id: `${sport}-${e.id}`, sport, homeId: ourTeamId(sport, home), awayId: ourTeamId(sport, away), start: e.commence_time, spread, total, status: "pregame" });
+  }
+
+  // records from ESPN scoreboards for the slate's dates
+  const dates = Array.from(new Set(upcoming.map((e) => e.commence_time.slice(0, 10).replace(/-/g, ""))));
+  for (const sb of await Promise.all(dates.map((d) => espnScoreboard(sport, d)))) {
+    for (const g of sb) for (const t of g.teams) {
+      const ours = Object.values(teams).find((x) => x.abbr === t.abbr);
+      if (ours && t.record) ours.record = t.record;
+    }
+  }
+
+  // player props per event (the credit-costing calls)
+  const mk = MARKETS[sport];
+  const marketParam = Object.keys(mk).join(",");
+  const bookParam = Object.keys(BOOKS).join(",");
+  const odds = await pool(upcoming.filter((e) => evTeams.has(e.id)), 4, (e) =>
+    oa<OaEventOdds>(`/v4/sports/${SPORT_KEY[sport]}/events/${e.id}/odds?bookmakers=${bookParam}&markets=${marketParam}&oddsFormat=american&includeLinks=true&includeBetLimits=true`, TTL(), tag),
+  );
+
+  // rosters for team assignment / headshots
+  const espnIds = Array.from(new Set([...evTeams.values()].flatMap((x) => [x.home.id, x.away.id])));
+  const rosters = (await pool(espnIds, 6, (id) => espnRoster(sport, id))).flat();
+  const rosterPlayers: Player[] = rosters.map((a) => {
+    const t = espn.find((x) => x.id === a.teamId)!;
+    return { id: `${sport}-${a.id}`, sport, name: a.name, teamId: ourTeamId(sport, t), pos: a.pos, headshot: a.headshot };
+  });
+  const espnAthleteId = new Map(rosters.map((a) => [`${sport}-${a.id}`, a.id]));
+
+  const players: Record<string, Player> = {};
+  const props: Prop[] = [];
+  const nameCache = new Map<string, string | null>();
+
+  odds.forEach((ev, i) => {
+    if (!ev) return;
+    const e = upcoming.filter((x) => evTeams.has(x.id))[i];
+    const { home, away } = evTeams.get(e.id)!;
+    const gameId = `${sport}-${e.id}`;
+    const gameTeams = new Set([ourTeamId(sport, home), ourTeamId(sport, away)]);
+    const candidates = rosterPlayers.filter((p) => gameTeams.has(p.teamId));
+
+    const resolve = (name: string): string | null => {
+      const ck = `${e.id}|${name}`;
+      if (nameCache.has(ck)) return nameCache.get(ck)!;
+      const m = matchPlayer(name, undefined, candidates, teams, {});
+      let id = m.playerId;
+      if (!id) {
+        // unknown to ESPN roster: keep the prop, attach to the home team
+        id = `${sport}-x-${normName(name).replace(/ /g, "-")}`;
+        players[id] ??= { id, sport, name, teamId: ourTeamId(sport, home), pos: sport === "NBA" ? "SF" : "WR" };
+      } else {
+        players[id] ??= candidates.find((p) => p.id === id)!;
+      }
+      nameCache.set(ck, id);
+      return id;
+    };
+
+    // group quotes: key = player|market|line
+    type Q = { main: Map<string, BookPrice>; alt: Map<string, BookPrice> };
+    const quotes = new Map<string, Q>();
+    for (const bm of ev.bookmakers) {
+      const book = BOOKS[bm.key];
+      if (!book) continue;
+      for (const m of bm.markets) {
+        const def = mk[m.key];
+        if (!def) continue;
+        const [market, isAlt] = def;
+        const binary = MARKET_BY_KEY[market]?.binary;
+        for (const o of m.outcomes) {
+          if (!o.description) continue;
+          const pid = resolve(o.description);
+          if (!pid) continue;
+          const line = binary ? 0.5 : o.point;
+          if (line == null) continue;
+          const k = `${pid}|${market}|${line}`;
+          let q = quotes.get(k);
+          if (!q) quotes.set(k, (q = { main: new Map(), alt: new Map() }));
+          const slot = isAlt ? q.alt : q.main;
+          const bp = slot.get(book) ?? { book, line, over: null, under: null, updated: m.last_update ?? bm.last_update };
+          const isOver = o.name === "Over" || o.name === "Yes";
+          if (isOver) { bp.over = o.price; bp.overLink = o.link ?? undefined; } else { bp.under = o.price; bp.underLink = o.link ?? undefined; }
+          if (o.bet_limit != null) bp.liquidity = Math.max(bp.liquidity ?? 0, o.bet_limit);
+          slot.set(book, bp);
+        }
+      }
+    }
+
+    // main line per player/market = most-quoted line among main-market quotes
+    const byPM = new Map<string, { line: number; n: number }[]>();
+    for (const [k, q] of quotes) {
+      const [pid, market, line] = k.split("|");
+      if (!q.main.size) continue;
+      const arr = byPM.get(`${pid}|${market}`) ?? [];
+      arr.push({ line: Number(line), n: q.main.size });
+      byPM.set(`${pid}|${market}`, arr);
+    }
+    const mainLine = new Map<string, number>();
+    for (const [k, arr] of byPM) mainLine.set(k, arr.sort((a, b) => b.n - a.n || a.line - b.line)[0].line);
+
+    const mainProps = new Map<string, Prop>();
+    for (const [k, q] of quotes) {
+      const [pid, market, l] = k.split("|");
+      const line = Number(l);
+      const pm = `${pid}|${market}`;
+      const ml = mainLine.get(pm);
+      if (ml != null && q.main.size) {
+        // all main-market quotes (even at other lines) go on the main prop
+        let p = mainProps.get(pm);
+        if (!p) {
+          p = { id: `${pid}:${market}:${ml}`, playerId: pid, gameId, market, line: ml, alt: false, books: [] };
+          mainProps.set(pm, p);
+        }
+        for (const bp of q.main.values()) p.books.push(bp);
+      }
+      if (q.alt.size) {
+        if (ml === line) {
+          const p = mainProps.get(pm);
+          // alt-ladder quotes at the main line fill books missing from the main market
+          if (p) { for (const bp of q.alt.values()) if (!p.books.some((b) => b.book === bp.book)) p.books.push(bp); continue; }
+        }
+        props.push({ id: `${pid}:${market}:${line}`, playerId: pid, gameId, market, line, alt: ml == null ? false : true, books: [...q.alt.values()] });
+      }
+    }
+    props.push(...mainProps.values());
+  });
+
+  // merge duplicate ids (an alt-only market with no main line can collide with a later main prop)
+  const byId = new Map<string, Prop>();
+  for (const p of props) {
+    const cur = byId.get(p.id);
+    if (!cur) byId.set(p.id, p);
+    else for (const b of p.books) if (!cur.books.some((x) => x.book === b.book && x.line === b.line)) cur.books.push(b);
+  }
+
+  // game logs for players with props
+  const teamByEspn = new Map(espn.map((t) => [t.id, ourTeamId(sport, t)]));
+  const toOurs = (espnTeamId: string) => {
+    const id = teamByEspn.get(espnTeamId);
+    if (!id) return null;
+    if (!teams[id]) {
+      const t = espn.find((x) => x.id === espnTeamId)!;
+      teams[id] = { id, sport, abbr: t.abbr, name: t.name, color: t.color, logo: t.logo, record: "" };
+    }
+    return id;
+  };
+  const logs: Record<string, GameLog[]> = {};
+  const withLogs = Object.keys(players).filter((id) => espnAthleteId.has(id));
+  await pool(withLogs, 10, async (id) => {
+    logs[id] = await espnGameLog(sport, espnAthleteId.get(id)!, toOurs);
+  });
+  for (const id of Object.keys(players)) logs[id] ??= [];
+
+  const currentSeason = Math.max(0, ...Object.values(logs).flatMap((l) => l.map((g) => g.season)));
+  const slate: SlateBase = {
+    sport, updatedAt: new Date().toISOString(), teams, games: games.filter((g) => [...byId.values()].some((p) => p.gameId === g.id) || true),
+    players, logs, dvp: {}, allowed: {}, dvpTeams: sport === "CFB" ? 134 : sport === "NFL" ? 32 : 30, currentSeason,
+  };
+  return { slate, props: [...byId.values()], builtAt: Date.now() };
+}
+
+function getBuilt(sport: Sport, force = false): Promise<Built> {
+  const at = memoAt.get(sport) ?? 0;
+  if (!force && memo.has(sport) && Date.now() - at < 120000) return memo.get(sport)!;
+  const p = build(sport).catch((e) => {
+    memo.delete(sport);
+    throw e;
+  });
+  memo.set(sport, p);
+  memoAt.set(sport, Date.now());
+  return p;
+}
+
+export const oddsApiProvider: DataProvider = {
+  name: "oddsapi",
+  async getSlate(sport) {
+    return (await getBuilt(sport)).slate;
+  },
+  async getOdds(sport) {
+    const b = await getBuilt(sport);
+    return { updatedAt: new Date(b.builtAt).toISOString(), props: b.props, meta: { ...lastMeta, provider: "oddsapi" } };
+  },
+  /** Demo projections for live mode: each player's average over his last 10 games. */
+  async sampleProjectionsCsv(sport) {
+    const { slate } = await getBuilt(sport);
+    const keys = Array.from(new Set(Object.values(slate.logs).flatMap((l) => l.flatMap((g) => Object.keys(g.stats)))));
+    const rows = Object.values(slate.players).map((p) => {
+      const l10 = (slate.logs[p.id] ?? []).slice(-10);
+      const row: Record<string, string | number> = { Player: p.name, Team: slate.teams[p.teamId]?.abbr ?? "", Pos: p.pos };
+      if (l10.length) {
+        row.Minutes = +(l10.reduce((a, g) => a + g.minutes, 0) / l10.length).toFixed(1);
+        for (const k of keys) row[k] = +(l10.reduce((a, g) => a + (g.stats[k] ?? 0), 0) / l10.length).toFixed(2);
+      }
+      return row;
+    });
+    const cols = ["Player", "Team", "Pos", "Minutes", ...keys];
+    return [cols.join(","), ...rows.map((r) => cols.map((c) => JSON.stringify(r[c] ?? "")).join(","))].join("\n");
+  },
+  async getLineHistory() {
+    return []; // historical snapshots need the paid historical endpoint (10x credits); not wired yet
+  },
+  async refresh(sport) {
+    revalidateTag(`odds-${sport}`);
+    memo.delete(sport);
+    await getBuilt(sport, true);
+    return { ...lastMeta, provider: "oddsapi" };
+  },
+};

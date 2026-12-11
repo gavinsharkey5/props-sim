@@ -1,12 +1,12 @@
 "use client";
 import { useEffect } from "react";
 import { create } from "zustand";
-import type { SlateBase } from "@/lib/data/provider";
+import type { OddsMeta, SlateBase } from "@/lib/data/provider";
 import type { Prop, Sport } from "@/lib/types";
 
 interface DataState {
   slates: Partial<Record<Sport, SlateBase>>;
-  odds: Partial<Record<Sport, { updatedAt: string; props: Prop[] }>>;
+  odds: Partial<Record<Sport, { updatedAt: string; props: Prop[]; meta?: OddsMeta }>>;
   /** `${propId}|${book}` -> ms timestamp of last change */
   changed: Record<string, number>;
   loading: Partial<Record<Sport, boolean>>;
@@ -47,7 +47,7 @@ async function loadOdds(sport: Sport) {
   try {
     const r = await fetch(`/api/odds/${sport}`, { cache: "no-store" });
     if (!r.ok) throw new Error(`odds ${r.status}`);
-    const next: { updatedAt: string; props: Prop[] } = await r.json();
+    const next: { updatedAt: string; props: Prop[]; meta?: OddsMeta } = await r.json();
     const prev = useData.getState().odds[sport];
     const changed: Record<string, number> = {};
     if (prev) {
@@ -82,4 +82,18 @@ export function useSportData(sport: Sport) {
     return () => clearInterval(t);
   }, [sport]);
   return { slate, odds, loading: loading || !slate || !odds };
+}
+
+/** Ask the server to re-pull live odds now, then reload. */
+export async function refreshNow(sport: Sport): Promise<string | null> {
+  const r = await fetch(`/api/refresh/${sport}`, { method: "POST" });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) return j.error ?? `Refresh failed (${r.status})`;
+  useData.setState((s) => {
+    const slates = { ...s.slates };
+    delete slates[sport];
+    return { slates };
+  });
+  await Promise.all([loadSlate(sport), loadOdds(sport)]);
+  return null;
 }

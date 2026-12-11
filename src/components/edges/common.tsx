@@ -17,6 +17,7 @@ export function toPick(o: EdgeOpp, s: Settings): SlipPick {
     playerId: o.e.player.id, propId: o.e.prop.id, market: o.e.market.key, side: o.side, line: o.line,
     book: o.book, odds: o.odds, edge: o.edge, stake: stakeFor(o, s),
     sport: o.e.player.sport, gameId: o.e.game.id, label: `${o.e.player.name} ${o.label}`,
+    link: (() => { const b = o.e.books.find((x) => x.book === o.book && x.line === o.line); return o.side === "over" ? b?.overLink : b?.underLink; })(),
   };
 }
 
@@ -123,6 +124,9 @@ export function Slip() {
                     className="h-7 w-16 rounded-md border border-line bg-panel-2 px-1.5 text-right"
                   />
                 </label>
+                {p.link && (
+                  <a href={p.link} target="_blank" rel="noopener noreferrer" className="h-7 rounded-md bg-pos px-2 text-xs font-semibold leading-7 text-black" title="Open this bet in the sportsbook">Bet ↗</a>
+                )}
                 <button onClick={() => unpick(p.playerId)} className="px-1 text-dim hover:text-neg" aria-label="Remove">✕</button>
               </div>
             </div>

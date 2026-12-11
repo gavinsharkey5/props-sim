@@ -8,6 +8,7 @@ import { useEvaluated } from "@/lib/useEvaluated";
 import { findEdges, groupByPlayer } from "@/lib/edges";
 import { autoMap, buildRows, parseCsvText } from "@/lib/projections";
 import GameStrip from "../GameStrip";
+import DataStatus from "../DataStatus";
 import ProjectionPicker from "../ProjectionPicker";
 import { BookBadge, cx } from "../ui";
 import LayoutCards from "./LayoutCards";
@@ -32,8 +33,9 @@ export default function EdgesPage() {
       findEdges(upcoming, {
         myBooks: settings.myBooks, threshold: edgePrefs.threshold, includeAlts: edgePrefs.includeAlts,
         kellyMult: settings.kellyFraction, games: selectedGames, minLiquidity: edgePrefs.minLiquidity ?? 10,
+        minOdds: edgePrefs.minOdds ?? -400, maxOdds: edgePrefs.maxOdds ?? 300, requireAgree: edgePrefs.requireAgree ?? true,
       }),
-    [upcoming, settings.myBooks, settings.kellyFraction, edgePrefs.threshold, edgePrefs.includeAlts, edgePrefs.minLiquidity, selectedGames],
+    [upcoming, settings.myBooks, settings.kellyFraction, edgePrefs.threshold, edgePrefs.includeAlts, edgePrefs.minLiquidity, edgePrefs.minOdds, edgePrefs.maxOdds, edgePrefs.requireAgree, selectedGames],
   );
   const players = useMemo(() => {
     const g = groupByPlayer(opps);
@@ -69,6 +71,7 @@ export default function EdgesPage() {
         <span className="ml-auto text-xs text-muted">{players.length} players · {opps.length} edges · {multi} with multiple</span>
       </div>
 
+      <DataStatus sport={sport} />
       <GameStrip slate={slate} />
       {(selectedGames.length > 0 || startedGames > 0) && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">
@@ -94,6 +97,15 @@ export default function EdgesPage() {
           <span className="text-muted">Min liquidity $</span>
           <input type="number" min={0} value={edgePrefs.minLiquidity ?? 10} onChange={(e) => setEdgePrefs({ minLiquidity: Math.max(0, +e.target.value || 0) })} className="w-12 bg-transparent font-semibold outline-none" />
         </label>
+        <label className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-panel px-2.5" title="Only show prices inside this odds range (filters long shots)">
+          <span className="text-muted">Odds</span>
+          <input type="number" step={25} value={edgePrefs.minOdds ?? -400} onChange={(e) => setEdgePrefs({ minOdds: +e.target.value || -400 })} className="w-14 bg-transparent font-semibold outline-none" />
+          <span className="text-dim">to +</span>
+          <input type="number" step={25} value={edgePrefs.maxOdds ?? 300} onChange={(e) => setEdgePrefs({ maxOdds: +e.target.value || 300 })} className="w-12 bg-transparent font-semibold outline-none" />
+        </label>
+        <label className="flex h-9 items-center gap-2 rounded-lg border border-line bg-panel px-2.5 text-muted" title="Only bets where your projection is on the bet's side of the line">
+          <input type="checkbox" className="accent-green-500" checked={edgePrefs.requireAgree ?? true} onChange={(e) => setEdgePrefs({ requireAgree: e.target.checked })} /> Projection agrees
+        </label>
         <div className="flex h-9 items-center rounded-lg border border-line bg-panel p-0.5">
           {([["edge", "Biggest edge"], ["time", "Game time"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setEdgePrefs({ sort: k })} className={cx("h-full rounded-md px-2.5", (edgePrefs.sort ?? "edge") === k ? "bg-panel-2 text-fg" : "text-muted")}>{l}</button>
@@ -117,7 +129,7 @@ export default function EdgesPage() {
           <p className="mb-1 font-medium">Edges need projections</p>
           <p className="mb-4 text-sm text-muted">Upload your {sport} projections, or load the sample set to try the layouts.</p>
           <div className="flex justify-center gap-2">
-            <button onClick={loadSample} disabled={loadingSample} className="h-10 rounded-lg bg-pos px-4 text-sm font-semibold text-black disabled:opacity-60">{loadingSample ? "Loading…" : `Load sample ${sport} projections`}</button>
+            <button onClick={loadSample} disabled={loadingSample} className="h-10 rounded-lg bg-pos px-4 text-sm font-semibold text-black disabled:opacity-60">{loadingSample ? "Loading…" : `Try with last-10-game averages (${sport})`}</button>
             <Link href="/projections" className="inline-flex h-10 items-center rounded-lg border border-line px-4 text-sm text-muted hover:text-fg">Upload projections</Link>
           </div>
         </div>

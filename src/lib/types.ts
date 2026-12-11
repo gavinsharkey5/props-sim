@@ -50,6 +50,9 @@ export interface BookPrice {
   over: number | null;
   under: number | null;
   liquidity?: number; // prediction markets/exchanges, USD
+  overLink?: string; // deep link that adds the bet to the book's slip
+  underLink?: string;
+  updated?: string; // ISO time the book last changed this market
 }
 
 export interface Prop {

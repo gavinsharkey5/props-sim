@@ -37,7 +37,10 @@ export function oppLabel(e: EvalProp, side: Side, line: number) {
 /** All prop-sides whose best edge at `myBooks` is >= threshold. One per player/market/side (best line wins). */
 export function findEdges(
   evals: EvalProp[],
-  opts: { myBooks: string[]; threshold: number; includeAlts: boolean; kellyMult: number; games?: string[]; minLiquidity?: number },
+  opts: {
+    myBooks: string[]; threshold: number; includeAlts: boolean; kellyMult: number; games?: string[]; minLiquidity?: number;
+    minOdds?: number; maxOdds?: number; requireAgree?: boolean;
+  },
 ): EdgeOpp[] {
   const best = new Map<string, EdgeOpp>();
   const counts = new Map<string, number>();
@@ -56,6 +59,12 @@ export function findEdges(
         const odds = side === "over" ? b.over : b.under;
         const p = side === "over" ? b.pOver : b.pUnder;
         if (edge == null || odds == null || p == null || edge * 100 < opts.threshold) continue;
+        if (opts.maxOdds != null && odds > opts.maxOdds) continue;
+        if (opts.minOdds != null && odds < opts.minOdds) continue;
+        if (opts.requireAgree && e.projection != null && !e.market.binary) {
+          // projection must sit on the bet's side of the line (filters long-shot tail edges)
+          if (side === "over" ? e.projection <= b.line : e.projection >= b.line) continue;
+        }
         if (!top || edge > top.edge) {
           top = {
             key: `${e.prop.id}|${side}|${b.line}`, e, side, line: b.line, book: b.book, odds, edge, p,

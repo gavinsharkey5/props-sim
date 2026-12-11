@@ -37,8 +37,9 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
 
   const bookCols = useMemo(() => {
     const order = grid.bookOrder.length ? [...grid.bookOrder, ...BOOKS.map((b) => b.key).filter((k) => !grid.bookOrder.includes(k))] : BOOKS.map((b) => b.key);
-    return order.filter((k) => BOOK_BY_KEY[k] && !grid.hiddenBooks.includes(k));
-  }, [grid.bookOrder, grid.hiddenBooks]);
+    const present = new Set(evals.flatMap((e) => e.books.map((b) => b.book)));
+    return order.filter((k) => BOOK_BY_KEY[k] && !grid.hiddenBooks.includes(k) && (present.size === 0 || present.has(k)));
+  }, [grid.bookOrder, grid.hiddenBooks, evals]);
 
   const rows: Row[] = useMemo(() => {
     const filtered = applyFilters(evals, filters, "all", selectedGames, { includeAlts: true }).filter((e) => {

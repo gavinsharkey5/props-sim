@@ -1,5 +1,8 @@
 import type { Prop, Slate, Sport } from "../types";
 import { mockProvider } from "./mock";
+import { oddsApiProvider } from "./oddsapi";
+
+export interface OddsMeta { provider?: string; creditsRemaining?: number; creditsUsed?: number; error?: string }
 
 export type SlateBase = Omit<Slate, "props">;
 
@@ -11,17 +14,15 @@ export type SlateBase = Omit<Slate, "props">;
 export interface DataProvider {
   name: string;
   getSlate(sport: Sport): Promise<SlateBase>;
-  getOdds(sport: Sport): Promise<{ updatedAt: string; props: Prop[] }>;
+  getOdds(sport: Sport): Promise<{ updatedAt: string; props: Prop[]; meta?: OddsMeta }>;
+  /** Force-refresh cached odds (live providers only). */
+  refresh?(sport: Sport): Promise<OddsMeta>;
   getLineHistory(sport: Sport, propId: string, book: string): Promise<{ t: string; over: number | null; under?: number | null }[]>;
   /** Optional: a sample projections CSV for demos. */
   sampleProjectionsCsv?(sport: Sport): Promise<string>;
 }
 
 export function getProvider(): DataProvider {
-  const name = process.env.DATA_PROVIDER ?? "mock";
-  switch (name) {
-    case "mock":
-    default:
-      return mockProvider;
-  }
+  const name = process.env.DATA_PROVIDER ?? (process.env.ODDS_API_KEY ? "oddsapi" : "mock");
+  return name === "oddsapi" ? oddsApiProvider : mockProvider;
 }
