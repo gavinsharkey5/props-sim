@@ -429,8 +429,6 @@ function LeanCells({ e, fmt, layout, bookCols, changed, now }: { e: EvalProp; fm
   const fair = e.fair ? (isOver ? e.fair.over : e.fair.under) : null;
   const best = isOver ? e.best.over : e.best.under;
   const bestEdge = e.sideEdge?.edge ?? null;
-  const gap = e.projection != null && !e.market.binary ? e.projection - e.line : null;
-  const agrees = gap == null || (isOver ? gap > 0 : gap < 0);
   const priceOf = (b: EvalBook) => (isOver ? b.over : b.under);
   const edgeOf = (b: EvalBook) => (isOver ? b.edgeOver : b.edgeUnder);
   const leanLabel = e.market.binary ? (isOver ? "Yes" : "No") : `${isOver ? "Over" : "Under"} ${fmtLine(e.line)}`;
@@ -441,7 +439,6 @@ function LeanCells({ e, fmt, layout, bookCols, changed, now }: { e: EvalProp; fm
       {e.projection == null ? <span className="text-dim">—</span> : (
         <>
           <div className="text-[13px] font-semibold text-fg">{e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(1)}</div>
-          {gap != null && <div className={cx("text-[10px]", agrees ? "text-pos/80" : "text-neg/80")}>{gap > 0 ? "+" : ""}{gap.toFixed(1)}</div>}
         </>
       )}
     </td>,
