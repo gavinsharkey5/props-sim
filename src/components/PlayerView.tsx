@@ -78,7 +78,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
                   <th className="w-[14%] px-2">Bet</th>
                   <th className="w-[11%] px-2 text-center">Edge %</th>
                   <th className="w-[9%] px-2 text-right">Fair</th>
-                  <th className="px-2">Price</th>
+                  <th className="px-2">Price · Book</th>
                 </tr>
               </thead>
               <tbody>
@@ -98,7 +98,15 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
                       <td className="px-2"><span className={cx("whitespace-nowrap rounded px-1.5 py-0.5 text-[12px] font-semibold", r.over ? "bg-pos/15 text-pos" : "bg-neg/15 text-neg")}>{r.lean}</span></td>
                       <td className="px-2 text-center"><span className={cx("inline-flex min-w-16 justify-center rounded-md px-1.5 py-0.5 font-bold tabular-nums", edgeCls(r.edge))} style={{ background: tint(r.edge) }}>{formatPct(r.edge)}</span></td>
                       <td className="px-2 text-right tabular-nums text-muted">{formatOdds(r.fair, fmt)}</td>
-                      <td className="px-2">{r.best ? <span className="flex items-center gap-1.5 whitespace-nowrap"><b className="tabular-nums text-fg">{formatOdds(r.best.odds, fmt)}</b><BookBadge book={r.best.book} size="xs" className="text-muted" /><span className="text-[11px] text-dim">· {r.bookCount} Book{r.bookCount === 1 ? "" : "s"}</span></span> : <span className="text-dim">—</span>}</td>
+                      <td className="px-2 py-1">
+                        {r.best ? (
+                          <span className="flex items-center gap-2 whitespace-nowrap">
+                            <span className="inline-flex min-w-[58px] justify-center rounded-md bg-[#232836] px-2 py-0.5 text-[15px] font-bold tabular-nums text-white">{formatOdds(r.best.odds, fmt)}</span>
+                            <BookBadge book={r.best.book} size="md" className="font-semibold text-white" />
+                            <span className="text-[11px] text-dim">{r.bookCount > 1 ? `+${r.bookCount - 1} more book${r.bookCount > 2 ? "s" : ""}` : "only book"}</span>
+                          </span>
+                        ) : <span className="text-dim">—</span>}
+                      </td>
                     </tr>
                   );
                 })}
