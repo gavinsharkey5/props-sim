@@ -210,7 +210,7 @@ export function buildRows(
   return parsed.rows
     .map((r) => {
       const name = mapping.player ? r[mapping.player] : `${r[mapping.first_name] ?? ""} ${r[mapping.last_name] ?? ""}`;
-      if (!name || !name.trim()) return null;
+      if (!name || !/[a-z]/i.test(name)) return null; // blank or junk rows (e.g. a trailing row of column numbers)
       const team = mapping.team ? r[mapping.team] : "";
       const values: Record<string, number> = {};
       const sds: Record<string, number> = {};

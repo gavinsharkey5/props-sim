@@ -13,14 +13,14 @@ export interface StatDef {
 }
 
 const NBA_STATS: StatDef[] = [
-  { key: "pts", label: "Points", dist: "normal", cv: 0.28, minSd: 2.5 },
-  { key: "reb", label: "Rebounds", dist: "negbin", cv: 0.38, minSd: 1.2 },
-  { key: "ast", label: "Assists", dist: "negbin", cv: 0.42, minSd: 1 },
+  { key: "pts", label: "Points", dist: "normal", cv: 0.38, minSd: 3 },
+  { key: "reb", label: "Rebounds", dist: "negbin", cv: 0.45, minSd: 1.5 },
+  { key: "ast", label: "Assists", dist: "negbin", cv: 0.5, minSd: 1.2 },
   { key: "fg3m", label: "3-Pointers Made", dist: "poisson", cv: 0, minSd: 0 },
   { key: "stl", label: "Steals", dist: "poisson", cv: 0, minSd: 0 },
   { key: "blk", label: "Blocks", dist: "poisson", cv: 0, minSd: 0 },
   { key: "tov", label: "Turnovers", dist: "poisson", cv: 0, minSd: 0 },
-  { key: "fga", label: "Field Goal Attempts", dist: "normal", cv: 0.22, minSd: 1.5 },
+  { key: "fga", label: "Field Goal Attempts", dist: "normal", cv: 0.3, minSd: 2 },
   { key: "fg3a", label: "3-Point Attempts", dist: "negbin", cv: 0.38, minSd: 1 },
   { key: "ftm", label: "Free Throws Made", dist: "negbin", cv: 0.6, minSd: 1 },
   { key: "q1pts", label: "1Q Points", dist: "negbin", cv: 0.55, minSd: 1.5 },
