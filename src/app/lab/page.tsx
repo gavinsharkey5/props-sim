@@ -57,40 +57,57 @@ const edgeText = (x: number | null) => (x == null ? "text-[#7b8494]" : x >= 0.2 
 const H = ({ children, className }: { children: React.ReactNode; className?: string }) => (
   <th className={cx("whitespace-nowrap px-3 py-3 text-left text-[12px] font-semibold uppercase tracking-wider text-[#a3acbb]", className)}>{children}</th>
 );
-const Lean = ({ r, size = "md" }: { r: Row; size?: "md" | "lg" }) => (
-  <span className={cx("inline-flex items-center whitespace-nowrap rounded-md font-bold", size === "lg" ? "px-2.5 py-1 text-[15px]" : "px-2 py-0.5 text-[13px]", r.over ? "bg-[#22c55e26] text-[#4ade80]" : "bg-[#ef444426] text-[#f87171]")}>{r.lean}</span>
-);
-const Player = ({ r, size = 34 }: { r: Row; size?: number }) => (
+
+// ---------- shared pieces for the "projection by player, edge on the play" direction ----------
+const PlayerProj = ({ r, size = 36, big }: { r: Row; size?: number; big?: boolean }) => (
   <div className="flex items-center gap-3">
     <Headshot name={r.e.player.name} color={r.e.team.color} size={size} src={r.e.player.headshot} />
     <div className="min-w-0">
-      <div className="truncate text-[15px] font-semibold text-white">{r.e.player.name}</div>
+      <div className="flex items-baseline gap-2">
+        <span className={cx("truncate font-semibold text-white", big ? "text-[16px]" : "text-[15px]")}>{r.e.player.name}</span>
+        <span className="shrink-0 rounded-md bg-[#1f2430] px-1.5 py-0.5 text-[12px] font-semibold tabular-nums text-white" title="Your projection">
+          Proj {r.proj != null ? (r.e.market.binary ? `${(r.proj * 100).toFixed(0)}%` : r.proj.toFixed(1)) : "—"}
+        </span>
+      </div>
       <div className="truncate text-[12px] text-[#a3acbb]">{r.e.team.abbr} {r.e.game.homeId === r.e.team.id ? "vs" : "@"} {r.e.opp.abbr} · {fmtTime(r.e.game.start)}</div>
     </div>
   </div>
 );
-const EdgeBadge = ({ x, big }: { x: number | null; big?: boolean }) => (
-  <span className={cx("inline-flex justify-center rounded-lg font-bold tabular-nums", big ? "min-w-24 px-3 py-1.5 text-[18px]" : "min-w-20 px-2.5 py-1 text-[14px]", edgeText(x))} style={{ background: tint(x) }}>{formatPct(x)}</span>
+
+/** The play and its edge as one unit: [ Under 16.5 | +19.12% ] */
+const Play = ({ r, size = "md", withPrice }: { r: Row; size?: "md" | "lg"; withPrice?: boolean }) => (
+  <span className={cx("inline-flex items-stretch overflow-hidden whitespace-nowrap rounded-lg border font-bold", r.over ? "border-[#22c55e55]" : "border-[#ef444455]", size === "lg" ? "text-[16px]" : "text-[14px]")}>
+    <span className={cx("flex items-center", size === "lg" ? "px-3 py-1.5" : "px-2.5 py-1", r.over ? "bg-[#22c55e26] text-[#4ade80]" : "bg-[#ef444426] text-[#f87171]")}>
+      {r.lean}{withPrice && r.best ? <span className="ml-2 font-semibold text-white">{formatOdds(r.best.odds)}</span> : null}
+    </span>
+    <span className={cx("flex items-center tabular-nums", size === "lg" ? "px-3" : "px-2.5", edgeText(r.edge))} style={{ background: tint(r.edge) ?? "#161920" }}>{formatPct(r.edge)}</span>
+  </span>
 );
 
-// ---------- 1. Clean Table ----------
+const BestPrice = ({ r, big }: { r: Row; big?: boolean }) =>
+  r.best ? (
+    <span className="flex items-center gap-2">
+      <b className={cx("tabular-nums text-white", big ? "text-[18px]" : "text-[15px]")}>{formatOdds(r.best.odds)}</b>
+      <BookBadge book={r.best.book} size="sm" className="text-[12px] text-[#c7cdd8]" />
+    </span>
+  ) : <span className="text-[#5c6472]">—</span>;
+
+// ---------- 1. Classic Table ----------
 function V1({ rows, bookCols }: { rows: Row[]; bookCols: string[] }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-[#2c313d] bg-[#101216]">
       <table className="w-full text-[14px]">
         <thead className="border-b border-[#2c313d] bg-[#161920]">
-          <tr><H>Player</H><H>Bet</H><H className="text-right">Projection</H><H className="text-right">Fair</H><H>Best Price</H><H className="text-center">Edge</H>
+          <tr><H>Player · Projection</H><H>Play · Edge</H><H>Best Price</H><H className="text-right">Fair</H>
             {bookCols.map((k) => <H key={k} className="text-center"><span className="inline-flex justify-center normal-case"><BookBadge book={k} size="sm" className="text-[12px] font-semibold text-white" /></span></H>)}</tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={r.e.prop.id} className={cx("border-b border-[#222630]", i % 2 && "bg-[#13161b]")}>
-              <td className="px-3 py-3"><Player r={r} /></td>
-              <td className="px-3"><Lean r={r} /></td>
-              <td className="px-3 text-right tabular-nums"><div className="text-[15px] font-semibold text-white">{r.proj?.toFixed(1) ?? "—"}</div>{r.gap != null && <div className={cx("text-[12px]", (r.over ? r.gap > 0 : r.gap < 0) ? "text-[#4ade80]" : "text-[#f87171]")}>{r.gap > 0 ? "+" : ""}{r.gap.toFixed(1)}</div>}</td>
+              <td className="px-3 py-3"><PlayerProj r={r} /></td>
+              <td className="px-3"><Play r={r} /></td>
+              <td className="px-3"><BestPrice r={r} /></td>
               <td className="px-3 text-right tabular-nums text-[#c7cdd8]">{formatOdds(r.fair)}</td>
-              <td className="px-3">{r.best && <span className="flex items-center gap-2"><b className="text-[15px] tabular-nums text-white">{formatOdds(r.best.odds)}</b><BookBadge book={r.best.book} size="sm" className="text-[12px] text-[#c7cdd8]" /></span>}</td>
-              <td className="px-3 text-center"><EdgeBadge x={r.edge} /></td>
               {bookCols.map((k) => {
                 const b = r.books.find((x) => x.book === k);
                 return <td key={k} className="px-2 text-center tabular-nums" style={{ background: tint(b?.edge ?? null) }}>{b ? <span className={cx("text-[14px]", r.best?.book === k ? "font-bold text-[#4ade80]" : "text-[#e8eaee]")}>{formatOdds(b.odds)}</span> : <span className="text-[#5c6472]">–</span>}</td>;
@@ -103,46 +120,45 @@ function V1({ rows, bookCols }: { rows: Row[]; bookCols: string[] }) {
   );
 }
 
-// ---------- 2. Card Rows ----------
+// ---------- 2. Play Cards ----------
 function V2({ rows }: { rows: Row[] }) {
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-3 xl:grid-cols-2">
       {rows.map((r) => (
-        <div key={r.e.prop.id} className="grid grid-cols-[minmax(220px,1.2fr)_minmax(160px,1fr)_120px_minmax(200px,1.2fr)_auto] items-center gap-4 rounded-2xl border border-[#2c313d] bg-[#13161b] px-5 py-4">
-          <Player r={r} size={44} />
-          <div><div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#a3acbb]">Bet</div><Lean r={r} size="lg" /></div>
-          <div><div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#a3acbb]">Projection</div><div className="text-[18px] font-bold tabular-nums text-white">{r.proj?.toFixed(1) ?? "—"}</div></div>
-          <div>
-            <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#a3acbb]">Best Price · Fair {formatOdds(r.fair)}</div>
-            {r.best && <div className="flex items-center gap-2"><span className="text-[20px] font-bold tabular-nums text-white">{formatOdds(r.best.odds)}</span><BookBadge book={r.best.book} size="md" className="text-[13px] text-[#c7cdd8]" /></div>}
-            <div className="mt-1 truncate text-[12px] text-[#a3acbb]">Next Best: {r.books.slice(1, 4).map((b) => `${formatOdds(b.odds)} ${BOOK_BY_KEY[b.book]?.name}`).join(" · ") || "Only Book"}</div>
+        <div key={r.e.prop.id} className="rounded-2xl border border-[#2c313d] bg-[#13161b] p-4">
+          <PlayerProj r={r} size={44} big />
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <Play r={r} size="lg" />
+            <div className="text-right">
+              <BestPrice r={r} big />
+              <div className="text-[12px] text-[#a3acbb]">Fair {formatOdds(r.fair)}</div>
+            </div>
           </div>
-          <EdgeBadge x={r.edge} big />
+          <div className="mt-2 truncate text-[12px] text-[#a3acbb]">Next Best: {r.books.slice(1, 4).map((b) => `${formatOdds(b.odds)} ${BOOK_BY_KEY[b.book]?.name}`).join(" · ") || "Only Book"}</div>
         </div>
       ))}
     </div>
   );
 }
 
-// ---------- 3. Heat Strip ----------
+// ---------- 3. Play + Book Tiles ----------
 function V3({ rows }: { rows: Row[] }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-[#2c313d] bg-[#101216]">
       <table className="w-full text-[14px]">
-        <thead className="border-b border-[#2c313d] bg-[#161920]"><tr><H>Player</H><H>Bet</H><H className="text-right">Projection</H><H className="text-center">Edge</H><H>Every Book · Best → Worst</H></tr></thead>
+        <thead className="border-b border-[#2c313d] bg-[#161920]"><tr><H>Player · Projection</H><H>Play · Edge</H><H>Every Book · Best → Worst</H></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.e.prop.id} className="border-b border-[#222630]">
-              <td className="px-3 py-3"><Player r={r} /></td>
-              <td className="px-3"><Lean r={r} /></td>
-              <td className="px-3 text-right text-[15px] font-semibold tabular-nums text-white">{r.proj?.toFixed(1) ?? "—"}</td>
-              <td className="px-3 text-center"><EdgeBadge x={r.edge} /></td>
+              <td className="px-3 py-3"><PlayerProj r={r} /></td>
+              <td className="px-3"><Play r={r} /></td>
               <td className="px-3 py-2">
                 <div className="flex gap-1">
                   {r.books.map((b) => (
-                    <div key={b.book} className="flex w-[74px] flex-col items-center rounded-md border border-[#2c313d] py-1" style={{ background: tint(b.edge) ?? "#161920" }} title={`Edge ${formatPct(b.edge)}`}>
-                      <BookBadge book={b.book} size="xs" className="text-[10px] text-[#c7cdd8] [&>span:last-child]:max-w-[44px]" />
+                    <div key={b.book} className="flex w-[78px] flex-col items-center rounded-md border border-[#2c313d] py-1" style={{ background: tint(b.edge) ?? "#161920" }}>
+                      <BookBadge book={b.book} size="xs" className="text-[10px] text-[#c7cdd8] [&>span:last-child]:max-w-[46px]" />
                       <span className="text-[14px] font-semibold tabular-nums text-white">{formatOdds(b.odds)}</span>
+                      <span className={cx("text-[10px] tabular-nums", edgeText(b.edge))}>{formatPct(b.edge)}</span>
                     </div>
                   ))}
                 </div>
@@ -155,67 +171,44 @@ function V3({ rows }: { rows: Row[] }) {
   );
 }
 
-// ---------- 4. Leaderboard ----------
+// ---------- 4. Ranked Plays ----------
 function V4({ rows }: { rows: Row[] }) {
   return (
     <div className="rounded-xl border border-[#2c313d] bg-[#101216]">
       {rows.map((r, i) => (
         <div key={r.e.prop.id} className="flex items-center gap-5 border-b border-[#222630] px-5 py-3.5 last:border-0">
           <span className="w-8 text-center text-[22px] font-black tabular-nums text-[#5c6472]">{i + 1}</span>
-          <div className="w-64"><Player r={r} size={40} /></div>
-          <div className="flex-1">
-            <div className="flex items-baseline gap-3">
-              <span className={cx("text-[17px] font-bold", r.over ? "text-[#4ade80]" : "text-[#f87171]")}>{r.lean}</span>
-              <span className="text-[14px] text-[#c7cdd8]">{MARKET_BY_KEY[r.e.market.key].label}</span>
-            </div>
-            <div className="text-[13px] text-[#a3acbb]">Projection <b className="text-white">{r.proj?.toFixed(1) ?? "—"}</b> · Fair <b className="text-white">{formatOdds(r.fair)}</b></div>
-          </div>
-          {r.best && <div className="text-right"><div className="text-[20px] font-bold tabular-nums text-white">{formatOdds(r.best.odds)}</div><BookBadge book={r.best.book} size="sm" className="text-[12px] text-[#c7cdd8]" /></div>}
-          <div className={cx("w-28 text-right text-[24px] font-black tabular-nums", edgeText(r.edge))}>{formatPct(r.edge)}</div>
+          <div className="w-80"><PlayerProj r={r} size={40} big /></div>
+          <div className="flex-1"><Play r={r} size="lg" /><span className="ml-3 text-[13px] text-[#a3acbb]">{MARKET_BY_KEY[r.e.market.key].label} · Fair {formatOdds(r.fair)}</span></div>
+          <div className="text-right"><BestPrice r={r} big /><div className="text-[12px] text-[#a3acbb]">{r.books.length} Books</div></div>
         </div>
       ))}
     </div>
   );
 }
 
-// ---------- 5. Two-Sided Board ----------
+// ---------- 5. Bet Tickets ----------
 function V5({ rows }: { rows: Row[] }) {
-  const Side = ({ lean, best, edge, fair, over, active }: { lean: string; best?: { book: string; odds: number }; edge: number | null; fair: number | null; over: boolean; active: boolean }) => (
-    <div className={cx("rounded-lg border px-3 py-2", active ? "border-[#22c55e66]" : "border-[#2c313d] opacity-60")} style={{ background: active ? tint(edge) : undefined }}>
-      <div className="flex items-center justify-between">
-        <span className={cx("text-[13px] font-bold", over ? "text-[#4ade80]" : "text-[#f87171]")}>{lean}</span>
-        <span className={cx("text-[13px] font-bold tabular-nums", edgeText(edge))}>{formatPct(edge)}</span>
-      </div>
-      <div className="mt-0.5 flex items-center justify-between">
-        {best ? <span className="flex items-center gap-1.5"><b className="text-[16px] tabular-nums text-white">{formatOdds(best.odds)}</b><BookBadge book={best.book} size="xs" className="text-[11px] text-[#c7cdd8]" /></span> : <span className="text-[#5c6472]">—</span>}
-        <span className="text-[12px] text-[#a3acbb]">Fair {formatOdds(fair)}</span>
-      </div>
-    </div>
-  );
   return (
-    <div className="overflow-x-auto rounded-xl border border-[#2c313d] bg-[#101216]">
-      <table className="w-full text-[14px]">
-        <thead className="border-b border-[#2c313d] bg-[#161920]"><tr><H>Player</H><H className="text-center">Projection</H><H>Over</H><H>Under</H></tr></thead>
-        <tbody>
-          {rows.map((r) => {
-            const o = r.over ? { lean: r.lean, best: r.best, edge: r.edge, fair: r.fair } : r.other;
-            const u = r.over ? r.other : { lean: r.lean, best: r.best, edge: r.edge, fair: r.fair };
-            return (
-              <tr key={r.e.prop.id} className="border-b border-[#222630]">
-                <td className="px-3 py-3"><Player r={r} /></td>
-                <td className="px-3 text-center"><div className="text-[17px] font-bold tabular-nums text-white">{r.proj?.toFixed(1) ?? "—"}</div><div className="text-[12px] text-[#a3acbb]">Line {fmtLine(r.e.line)}</div></td>
-                <td className="w-[300px] px-2 py-2"><Side {...o} over active={r.over} /></td>
-                <td className="w-[300px] px-2 py-2"><Side {...u} over={false} active={!r.over} /></td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+    <div className="grid gap-2">
+      {rows.map((r) => (
+        <div key={r.e.prop.id} className={cx("flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border-l-4 border-y border-r border-[#2c313d] bg-[#13161b] px-5 py-3", r.over ? "border-l-[#22c55e]" : "border-l-[#ef4444]")}>
+          <div className="w-80"><PlayerProj r={r} size={38} /></div>
+          <div className="flex items-center gap-3">
+            <Play r={r} size="lg" withPrice />
+            {r.best && <BookBadge book={r.best.book} size="md" className="text-[13px] text-[#c7cdd8]" />}
+          </div>
+          <div className="ml-auto text-right text-[12px] text-[#a3acbb]">
+            Fair <b className="text-white">{formatOdds(r.fair)}</b>
+            <div>Next: {r.books[1] ? `${formatOdds(r.books[1].odds)} ${BOOK_BY_KEY[r.books[1].book]?.name}` : "Only Book"}</div>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
 
-const NAMES = ["", "1 · Clean Table", "2 · Card Rows", "3 · Heat Strip", "4 · Leaderboard", "5 · Two-Sided Board"];
+const NAMES = ["", "1 · Classic Table", "2 · Play Cards", "3 · Play + Book Tiles", "4 · Ranked Plays", "5 · Bet Tickets"];
 
 function Lab() {
   const sport = useApp((s) => s.sport);
