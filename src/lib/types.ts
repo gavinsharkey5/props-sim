@@ -92,19 +92,19 @@ export interface Book {
 }
 
 export const BOOKS: Book[] = [
-  { key: "kalshi", name: "Kalshi", short: "KAL", type: "prediction", color: "#00D18F" },
-  { key: "polymarket", name: "Polymarket", short: "POLY", type: "prediction", color: "#2E5CFF" },
-  { key: "prophetx", name: "ProphetX", short: "PX", type: "exchange", color: "#7C3AED" },
-  { key: "novig", name: "Novig", short: "NOV", type: "exchange", color: "#14B8A6" },
-  { key: "pinnacle", name: "Pinnacle", short: "PIN", type: "sharp", color: "#F97316" },
-  { key: "fanduel", name: "FanDuel", short: "FD", type: "sportsbook", color: "#1493FF" },
-  { key: "draftkings", name: "DraftKings", short: "DK", type: "sportsbook", color: "#53D337" },
-  { key: "betmgm", name: "BetMGM", short: "MGM", type: "sportsbook", color: "#C5A55A" },
-  { key: "caesars", name: "Caesars", short: "CZR", type: "sportsbook", color: "#B08D57" },
-  { key: "thescore", name: "theScore Bet", short: "SCR", type: "sportsbook", color: "#FF5A1F" },
-  { key: "hardrock", name: "Hard Rock", short: "HR", type: "sportsbook", color: "#A855F7" },
-  { key: "betrivers", name: "BetRivers", short: "BR", type: "sportsbook", color: "#2563EB" },
-  { key: "fanatics", name: "Fanatics", short: "FAN", type: "sportsbook", color: "#E11D48" },
-  { key: "bet365", name: "bet365", short: "365", type: "sportsbook", color: "#0E7C4A" },
+  { key: "kalshi", name: "Kalshi", short: "KAL", type: "prediction", color: "#00D18F", logo: "https://www.google.com/s2/favicons?domain=kalshi.com&sz=64" },
+  { key: "polymarket", name: "Polymarket", short: "POLY", type: "prediction", color: "#2E5CFF", logo: "https://www.google.com/s2/favicons?domain=polymarket.com&sz=64" },
+  { key: "prophetx", name: "ProphetX", short: "PX", type: "exchange", color: "#7C3AED", logo: "https://www.google.com/s2/favicons?domain=prophetx.co&sz=64" },
+  { key: "novig", name: "Novig", short: "NOV", type: "exchange", color: "#14B8A6", logo: "https://www.google.com/s2/favicons?domain=novig.us&sz=64" },
+  { key: "pinnacle", name: "Pinnacle", short: "PIN", type: "sharp", color: "#F97316", logo: "https://www.google.com/s2/favicons?domain=pinnacle.com&sz=64" },
+  { key: "fanduel", name: "FanDuel", short: "FD", type: "sportsbook", color: "#1493FF", logo: "https://www.google.com/s2/favicons?domain=fanduel.com&sz=64" },
+  { key: "draftkings", name: "DraftKings", short: "DK", type: "sportsbook", color: "#53D337", logo: "https://www.google.com/s2/favicons?domain=draftkings.com&sz=64" },
+  { key: "betmgm", name: "BetMGM", short: "MGM", type: "sportsbook", color: "#C5A55A", logo: "https://www.google.com/s2/favicons?domain=betmgm.com&sz=64" },
+  { key: "caesars", name: "Caesars", short: "CZR", type: "sportsbook", color: "#B08D57", logo: "https://www.google.com/s2/favicons?domain=caesars.com&sz=64" },
+  { key: "thescore", name: "theScore Bet", short: "SCR", type: "sportsbook", color: "#FF5A1F", logo: "https://www.google.com/s2/favicons?domain=thescore.bet&sz=64" },
+  { key: "hardrock", name: "Hard Rock", short: "HR", type: "sportsbook", color: "#A855F7", logo: "https://www.google.com/s2/favicons?domain=hardrock.bet&sz=64" },
+  { key: "betrivers", name: "BetRivers", short: "BR", type: "sportsbook", color: "#2563EB", logo: "https://www.google.com/s2/favicons?domain=betrivers.com&sz=64" },
+  { key: "fanatics", name: "Fanatics", short: "FAN", type: "sportsbook", color: "#E11D48", logo: "https://www.google.com/s2/favicons?domain=sportsbook.fanatics.com&sz=64" },
+  { key: "bet365", name: "bet365", short: "365", type: "sportsbook", color: "#0E7C4A", logo: "https://www.google.com/s2/favicons?domain=bet365.com&sz=64" },
 ];
 export const BOOK_BY_KEY: Record<string, Book> = Object.fromEntries(BOOKS.map((b) => [b.key, b]));

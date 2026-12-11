@@ -222,7 +222,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
               <th className="border-b border-line px-2 py-2 text-center"><button onClick={() => toggleSort("edge")} className="flex items-center gap-1">Fair <SortIcon col="edge" /></button></th>
               <th className="border-b border-r border-line px-2 py-2 text-center">Best</th>
               {bookCols.map((k) => (
-                <th key={k} className="min-w-[118px] border-b border-line px-2 py-2 text-center">
+                <th key={k} className="min-w-[150px] border-b border-line px-2 py-2 text-center">
                   <button onClick={() => toggleSort(k)} className="inline-flex items-center gap-1 normal-case tracking-normal"><BookBadge book={k} size="sm" className="font-semibold text-fg" /> <SortIcon col={k} /></button>
                 </th>
               ))}
@@ -315,6 +315,9 @@ function BookCell({ b, e, fmt, showEdge }: { b: EvalBook; e: EvalProp; fmt: Odds
     const lbl = e.market.binary ? (side === "over" ? "Y" : "N") : `${side === "over" ? "o" : "u"}${fmtLine(b.line)}`;
     return (
       <div className="flex items-center justify-between gap-1.5 px-2 py-0.5" style={{ background: edgeBg(edge) }}>
+        {!showEdge && edge != null && (
+          <span className={cx("w-11 shrink-0 text-[10px] tabular-nums", edge > 0 ? "text-pos" : "text-neg/70")}>{formatPct(edge)}</span>
+        )}
         <span className={cx("text-[10px]", b.line !== e.line ? "text-warn" : edge != null && edge > 0 ? "text-fg/70" : "text-dim")}>{lbl}</span>
         <span className={cx("tabular-nums", isBest(side) && "font-bold text-pos")}>{showEdge ? (edge != null ? formatPct(edge) : "—") : formatOdds(odds, fmt)}</span>
       </div>

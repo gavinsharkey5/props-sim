@@ -9,7 +9,8 @@ import { findEdges, groupByPlayer } from "@/lib/edges";
 import { autoMap, buildRows, parseCsvText } from "@/lib/projections";
 import GameStrip from "../GameStrip";
 import DataStatus from "../DataStatus";
-import ProjectionPicker from "../ProjectionPicker";
+import ProjectionPicker, { useQuickUpload } from "../ProjectionPicker";
+import { MARKET_BY_KEY, marketsFor } from "@/lib/markets";
 import { BookBadge, cx } from "../ui";
 import LayoutCards from "./LayoutCards";
 import LayoutList from "./LayoutList";
@@ -37,11 +38,18 @@ export default function EdgesPage() {
       }),
     [upcoming, settings.myBooks, settings.kellyFraction, edgePrefs.threshold, edgePrefs.includeAlts, edgePrefs.minLiquidity, edgePrefs.minOdds, edgePrefs.maxOdds, edgePrefs.requireAgree, selectedGames],
   );
+  const [mk, setMk] = useState("all");
+  const up = useQuickUpload();
+  const mkCounts = useMemo(() => {
+    const c: Record<string, number> = {};
+    for (const o of opps) c[o.e.market.key] = (c[o.e.market.key] ?? 0) + 1;
+    return c;
+  }, [opps]);
   const players = useMemo(() => {
-    const g = groupByPlayer(opps);
+    const g = groupByPlayer(mk === "all" ? opps : opps.filter((o) => o.e.market.key === mk));
     if (edgePrefs.sort === "time") g.sort((a, b) => a.e.game.start.localeCompare(b.e.game.start) || b.best.edge - a.best.edge);
     return g;
-  }, [opps, edgePrefs.sort]);
+  }, [opps, edgePrefs.sort, mk]);
 
   const loadSample = async () => {
     if (!slate) return;
@@ -124,17 +132,31 @@ export default function EdgesPage() {
         </Link>
       </div>
 
+      {hasProjections && (
+        <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3 sm:-mx-5 sm:px-5">
+          <button onClick={() => setMk("all")} className={cx("shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium", mk === "all" ? "border-pos/50 bg-pos/15 text-pos" : "border-line bg-panel text-muted hover:text-fg")}>
+            Best per player <span className="opacity-60">{opps.length ? groupByPlayer(opps).length : 0}</span>
+          </button>
+          {marketsFor(sport).filter((m) => mkCounts[m.key]).map((m) => (
+            <button key={m.key} onClick={() => setMk(m.key)} className={cx("shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium", mk === m.key ? "border-pos/50 bg-pos/15 text-pos" : "border-line bg-panel text-muted hover:text-fg")}>
+              {MARKET_BY_KEY[m.key].label} <span className="opacity-60">{mkCounts[m.key]}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {!hasProjections && settings.fairSource === "proj" ? (
         <div className="rounded-xl border border-dashed border-line-2 bg-panel p-8 text-center">
-          <p className="mb-1 font-medium">Edges need projections</p>
-          <p className="mb-4 text-sm text-muted">Upload your {sport} projections, or load the sample set to try the layouts.</p>
-          <div className="flex justify-center gap-2">
-            <button onClick={loadSample} disabled={loadingSample} className="h-10 rounded-lg bg-pos px-4 text-sm font-semibold text-black disabled:opacity-60">{loadingSample ? "Loading…" : `Try with last-10-game averages (${sport})`}</button>
-            <Link href="/projections" className="inline-flex h-10 items-center rounded-lg border border-line px-4 text-sm text-muted hover:text-fg">Upload projections</Link>
+          <p className="mb-1 font-medium">Upload today&apos;s {sport} projections to see edges</p>
+          <p className="mb-4 text-sm text-muted">Pick your RotoGrinders CSV (or FantasyPros / Unabated file) — columns are detected and players matched automatically.</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <button onClick={up.open} className="h-10 rounded-lg bg-pos px-5 text-sm font-semibold text-black">Upload projections</button>
+            {up.input}
+            <button onClick={loadSample} disabled={loadingSample} className="h-10 rounded-lg border border-line px-4 text-sm text-muted hover:text-fg disabled:opacity-60">{loadingSample ? "Loading…" : `Or try last-10-game averages`}</button>
           </div>
+          {up.toast && <div className="mt-3">{up.toast}</div>}
         </div>
       ) : !players.length ? (
-        <div className="rounded-xl border border-line bg-panel p-10 text-center text-muted">No props at {edgePrefs.threshold}%+ edge at your books right now. Try a lower threshold.</div>
+        <div className="rounded-xl border border-line bg-panel p-10 text-center text-muted">No {mk === "all" ? "" : `${MARKET_BY_KEY[mk]?.label} `}props at {edgePrefs.threshold}%+ edge at your books right now. Try a lower min edge, or turn off “Projection agrees”.</div>
       ) : layout === "b" ? (
         <LayoutMatrix players={players} />
       ) : layout === "c" ? (

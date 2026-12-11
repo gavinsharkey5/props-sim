@@ -145,7 +145,7 @@ export function BookBadge({ book, size = "sm", className }: { book: string; size
     <span className={cx("inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap", text, className)} title={b.name}>
       {b.logo && imgOk ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={b.logo} alt="" width={dot} height={dot} className="shrink-0 rounded" onError={() => setImgOk(false)} />
+        <img src={b.logo} alt="" width={dot} height={dot} className="shrink-0 rounded-[4px] bg-white" style={{ width: dot, height: dot }} onError={() => setImgOk(false)} />
       ) : (
         <span className="inline-flex shrink-0 items-center justify-center rounded font-black text-black" style={{ width: dot, height: dot, background: b.color, fontSize: dot * 0.62 }}>
           {b.name[0]}
