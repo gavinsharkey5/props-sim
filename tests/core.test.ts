@@ -81,10 +81,26 @@ describe("matches Unabated fair odds", () => {
     ["pts", 15.3, 14.5, -109], ["pts", 15.3, 16.5, 154], ["pts", 24.48, 24.5, 111], ["pts", 10.67, 9.5, -126],
     ["pts", 5.82, 4.5, -146], ["pts", 11.1, 11.5, 130], ["pts", 18.78, 17.5, -121],
     ["fg3m", 1.56, 1.5, 125], ["fg3m", 1.56, 2.5, 364], ["fg3m", 0.54, 0.5, 164], ["fg3m", 2.82, 3.5, 220],
+    ["reb", 7.39, 7.5, 130], ["reb", 12.92, 11.5, -137], ["reb", 2.23, 3.5, 379], ["reb", 4.89, 3.5, -198],
+    ["ast", 7.36, 5.5, -265], ["ast", 5.85, 6.5, 171], ["ast", 2.61, 3.5, 272],
+    ["blk", 2.98, 3.5, 189], ["blk", 0.99, 0.5, -145], ["stl", 0.94, 1.5, 312], ["stl", 1.74, 1.5, -103],
   ];
   for (const [stat, mean, line, fair] of cases) {
     it(`${stat} ${mean} vs ${line} ≈ ${fair}`, () => {
       const m = buildModel("NBA", MARKET_BY_KEY[stat], { [stat]: mean }, {}, DEFAULT_SIM_SETTINGS)!;
+      expect(Math.abs(noPushProbs(m.at(line)).over - am(fair))).toBeLessThan(0.03);
+    });
+  }
+  // combos: [market, component projections, line, Unabated fair over]
+  const combos: [string, Record<string, number>, number, number][] = [
+    ["pra", { pts: 14.97, reb: 4.89, ast: 3.77 }, 24.5, 133], ["pra", { pts: 29.4, reb: 12.92, ast: 2.7 }, 46.5, 136],
+    ["pr", { pts: 5.82, reb: 7.64 }, 9.5, -244], ["pr", { pts: 24.48, reb: 8.13 }, 33.5, 128],
+    ["pa", { pts: 24.48, ast: 5.85 }, 34.5, 236], ["pa", { pts: 10.67, ast: 1.55 }, 10.5, -148],
+    ["ra", { reb: 5.41, ast: 7.36 }, 11.5, -140], ["ra", { reb: 3.4, ast: 4.5 }, 9.5, 240],
+  ];
+  for (const [mk, means, line, fair] of combos) {
+    it(`${mk} ${JSON.stringify(means)} vs ${line} ≈ ${fair}`, () => {
+      const m = buildModel("NBA", MARKET_BY_KEY[mk], means, {}, DEFAULT_SIM_SETTINGS)!;
       expect(Math.abs(noPushProbs(m.at(line)).over - am(fair))).toBeLessThan(0.03);
     });
   }

@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useApp, DEFAULT_SETTINGS, type FairSource } from "@/store/app";
-import { STATS } from "@/lib/markets";
+import { COMBOS, STATS } from "@/lib/markets";
 import { defaultStatSettings } from "@/lib/sim";
 import { BOOKS, SPORTS, type Sport } from "@/lib/types";
 import { edgeFromOdds } from "@/lib/odds";
@@ -120,7 +120,7 @@ export default function SettingsPage() {
           <table className="w-full text-sm">
             <thead className="text-[11px] uppercase text-muted"><tr><th className="py-1 text-left">Stat</th><th className="text-left">Distribution</th><th className="text-left">Var ÷ mean</th><th className="text-left">CV (sd ÷ mean)</th><th className="text-left">Min SD</th></tr></thead>
             <tbody>
-              {STATS[sport].map((st) => {
+              {[...STATS[sport], ...COMBOS[sport]].map((st) => {
                 const key = `${sport}:${st.key}`;
                 const v = sim.stats[key];
                 return (

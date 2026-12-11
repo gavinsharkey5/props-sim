@@ -222,7 +222,7 @@ export const useApp = create<AppState>()(
     }),
     {
       name: "propsim-v1",
-      version: 4,
+      version: 5,
       migrate: (persisted, version) => {
         const p = (persisted ?? {}) as Partial<AppState>;
         if (version < 2 && p.settings) {
@@ -230,7 +230,7 @@ export const useApp = create<AppState>()(
           const mb = p.settings.myBooks ?? DEFAULT_SETTINGS.myBooks;
           p.settings = { ...p.settings, myBooks: Array.from(new Set([...mb, "fanatics", "bet365"])), stakeMode: "flat", flatStakes: DEFAULT_SETTINGS.flatStakes };
         }
-        if (version < 4 && p.settings?.sim) {
+        if (version < 5 && p.settings?.sim) {
           // simulator spreads recalibrated to Unabated fair odds + real NBA game logs (Dec 2026)
           p.settings = { ...p.settings, sim: { ...p.settings.sim, stats: defaultStatSettings() } };
         }

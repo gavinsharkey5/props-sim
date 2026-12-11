@@ -15,11 +15,11 @@ export interface StatDef {
 
 const NBA_STATS: StatDef[] = [
   { key: "pts", label: "Points", dist: "negbin", cv: 0.38, minSd: 3, disp: 2.1 },
-  { key: "reb", label: "Rebounds", dist: "negbin", cv: 0.45, minSd: 1.5, disp: 1.2 },
-  { key: "ast", label: "Assists", dist: "negbin", cv: 0.5, minSd: 1.2, disp: 1.15 },
+  { key: "reb", label: "Rebounds", dist: "negbin", cv: 0.45, minSd: 1.5, disp: 1.7 },
+  { key: "ast", label: "Assists", dist: "negbin", cv: 0.5, minSd: 1.2, disp: 1.1 },
   { key: "fg3m", label: "3-Pointers Made", dist: "negbin", cv: 0, minSd: 0, disp: 1.2 },
-  { key: "stl", label: "Steals", dist: "poisson", cv: 0, minSd: 0 },
-  { key: "blk", label: "Blocks", dist: "poisson", cv: 0, minSd: 0 },
+  { key: "stl", label: "Steals", dist: "negbin", cv: 0, minSd: 0, disp: 1.15 },
+  { key: "blk", label: "Blocks", dist: "negbin", cv: 0, minSd: 0, disp: 1.15 },
   { key: "tov", label: "Turnovers", dist: "poisson", cv: 0, minSd: 0 },
   { key: "fga", label: "Field Goal Attempts", dist: "normal", cv: 0.3, minSd: 2 },
   { key: "fg3a", label: "3-Point Attempts", dist: "negbin", cv: 0.38, minSd: 1 },
@@ -51,6 +51,23 @@ const FB_STATS: StatDef[] = [
 ];
 
 export const STATS: Record<Sport, StatDef[]> = { NBA: NBA_STATS, NFL: FB_STATS, CFB: FB_STATS };
+
+/**
+ * Combo markets modelled directly as one negative-binomial stat on the summed projection
+ * (variance = disp x mean), which is how Unabated's fair odds behave. Combos without an entry
+ * are simulated from their components (Monte Carlo with correlation).
+ */
+export const COMBOS: Record<Sport, { key: string; label: string; disp: number }[]> = {
+  NBA: [
+    { key: "pa", label: "Pts+Ast", disp: 2.2 },
+    { key: "pr", label: "Pts+Reb", disp: 2.6 },
+    { key: "pra", label: "Pts+Reb+Ast", disp: 2.45 },
+    { key: "ra", label: "Reb+Ast", disp: 1.65 },
+    { key: "sb", label: "Stl+Blk", disp: 1.15 },
+  ],
+  NFL: [],
+  CFB: [],
+};
 
 export type MarketModel =
   | { type: "single"; stat: string }

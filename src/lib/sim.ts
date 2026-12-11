@@ -1,6 +1,6 @@
 import { makeDist, rng, hashStr, normInv, type Dist, type DistKind } from "./dist";
 
-import { STATS, type MarketDef, type StatDef } from "./markets";
+import { COMBOS, STATS, type MarketDef, type StatDef } from "./markets";
 import type { Sport } from "./types";
 
 /** disp (variance ÷ mean), when set, sizes the spread instead of cv/minSd — e.g. NBA points ≈ 2.1. */
@@ -15,6 +15,7 @@ export function defaultStatSettings(): Record<string, StatSetting> {
   const out: Record<string, StatSetting> = {};
   for (const sport of ["NBA", "NFL", "CFB"] as Sport[]) {
     for (const st of STATS[sport]) out[`${sport}:${st.key}`] = { dist: st.dist, cv: st.cv, minSd: st.minSd, ...(st.disp != null ? { disp: st.disp } : {}) };
+    for (const c of COMBOS[sport]) out[`${sport}:${c.key}`] = { dist: "negbin", cv: 0, minSd: 0, disp: c.disp };
   }
   return out;
 }
@@ -202,8 +203,14 @@ export function buildModel(
   if (hit) return hit;
 
   let model: PropModel;
+  const comboSetting = m.type === "sum" ? settings.stats[`${sport}:${market.key}`] : undefined;
   if (m.type === "single") {
     model = analyticModel(statDist(sport, m.stat, means[m.stat]!, sds[m.stat], settings));
+  } else if (comboSetting?.disp != null && stats.every((k) => sds[k] == null)) {
+    // combo as one stat on the summed projection (matches Unabated)
+    const mean = stats.reduce((a, k) => a + (means[k] ?? 0), 0);
+    const kind = comboSetting.disp <= 1 ? "poisson" : "negbin";
+    model = analyticModel(makeDist(kind, mean, kind === "poisson" ? undefined : Math.sqrt(comboSetting.disp * mean)));
   } else if (m.type === "atLeast") {
     const lambda = stats.reduce((a, k) => a + (means[k] ?? 0), 0);
     const d = makeDist("poisson", lambda);
