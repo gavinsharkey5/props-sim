@@ -338,7 +338,7 @@ function BookCell({ b, e, fmt, showEdge }: { b: EvalBook; e: EvalProp; fmt: Odds
     return (
       <div className="flex items-center justify-between gap-1.5 px-2 py-0.5" style={{ background: edgeBg(edge) }}>
         {!showEdge && edge != null && (
-          <span className={cx("w-11 shrink-0 text-[10px] tabular-nums", edge > 0 ? "text-pos" : "text-neg/70")}>{formatPct(edge)}</span>
+          <span className={cx("w-[52px] shrink-0 text-[10px] tabular-nums", edge > 0 ? "text-pos" : "text-neg/70")}>{formatPct(edge)}</span>
         )}
         <span className={cx("text-[10px]", b.line !== e.line ? "text-warn" : edge != null && edge > 0 ? "text-fg/70" : "text-dim")}>{lbl}</span>
         <span className={cx("tabular-nums", isBest(side) && "font-bold text-pos")}>{showEdge ? (edge != null ? formatPct(edge) : "—") : formatOdds(odds, fmt)}</span>
@@ -428,7 +428,7 @@ function LeanCells({ e, fmt, layout, bookCols, changed, now }: { e: EvalProp; fm
           <div className="leading-tight">
             <span className={cx(best && b && best.book === b.book && b.line === e.line ? "font-bold text-pos" : "")}>{formatOdds(price, fmt)}</span>
             {b && b.line !== e.line && <div className="text-[9px] text-warn">{isOver ? "o" : "u"}{fmtLine(b.line)}</div>}
-            {ed != null && ed >= 0.03 && <div className="text-[9px] text-pos">{formatPct(ed, 0)}</div>}
+            {ed != null && ed >= 0.03 && <div className="text-[9px] text-pos">{formatPct(ed)}</div>}
           </div>
         )}
       </td>,

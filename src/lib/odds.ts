@@ -55,7 +55,7 @@ export function formatOdds(odds: number | null | undefined, fmt: OddsFormat = "a
   return r > 0 ? `+${r}` : `${r}`;
 }
 
-export function formatPct(x: number | null | undefined, digits = 1): string {
+export function formatPct(x: number | null | undefined, digits = 2): string {
   if (x == null || !isFinite(x)) return "—";
   return `${x > 0 ? "+" : ""}${(x * 100).toFixed(digits)}%`;
 }
