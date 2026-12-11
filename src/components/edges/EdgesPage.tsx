@@ -96,7 +96,7 @@ export default function EdgesPage() {
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <label className="flex h-9 items-center gap-2 rounded-lg border border-line bg-panel px-2.5">
           <span className="text-muted">Min edge</span>
-          <input type="number" min={0} max={100} step={1} value={edgePrefs.threshold} onChange={(e) => setEdgePrefs({ threshold: Math.max(0, +e.target.value || 0) })} className="w-12 bg-transparent font-semibold outline-none" />%
+          <input type="number" min={0} max={100} step={0.5} value={edgePrefs.threshold} onChange={(e) => setEdgePrefs({ threshold: Math.max(0, +e.target.value || 0) })} className="w-12 bg-transparent font-semibold outline-none" />%
         </label>
         <label className="flex h-9 items-center gap-2 rounded-lg border border-line bg-panel px-2.5 text-muted">
           <input type="checkbox" className="accent-green-500" checked={edgePrefs.includeAlts} onChange={(e) => setEdgePrefs({ includeAlts: e.target.checked })} /> Alt lines

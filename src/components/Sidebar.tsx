@@ -11,11 +11,12 @@ export default function Sidebar({ collapsed, onNavigate }: { collapsed: boolean;
   const path = usePathname();
   const router = useRouter();
   const { sport, setSport, selectedGames, toggleGame, set, watchlist } = useApp();
+  const edgeFloor = useApp((s) => s.edgePrefs.threshold);
   const { slate } = useSportData(sport);
 
   const nav = [
     { href: "/", label: "Props", icon: <IProps /> },
-    { href: "/edges", label: "Edges 20%+", icon: <IBolt /> },
+    { href: "/edges", label: `Edges ${edgeFloor}%+`, icon: <IBolt /> },
     { href: "/markets", label: "Markets", icon: <IMarkets /> },
     { href: "/watchlist", label: "Watchlist", icon: <IStar />, count: watchlist.length },
     { href: "/projections", label: "Projections", icon: <IFlask /> },

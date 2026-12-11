@@ -178,7 +178,7 @@ export const useApp = create<AppState>()(
       settings: DEFAULT_SETTINGS,
       grid: { betTypes: [], phase: "pregame", showEdge: false, hiddenBooks: [], bookOrder: [], collapsed: [], layout: "compact" },
       slip: {},
-      edgePrefs: { threshold: 20, includeAlts: true, minLiquidity: 10, sort: "edge", view: "list", minOdds: -400, maxOdds: 300, requireAgree: true },
+      edgePrefs: { threshold: 22.5, includeAlts: true, minLiquidity: 10, sort: "edge", view: "list", minOdds: -400, maxOdds: 300, requireAgree: true },
 
       set: (p) => set(p),
       setSport: (sport) => set({ sport, market: "all", selectedGames: [], grid: { ...get().grid, betTypes: [] }, filters: { ...get().filters, team: "", position: "" } }),
@@ -223,7 +223,7 @@ export const useApp = create<AppState>()(
     }),
     {
       name: "propsim-v1",
-      version: 7,
+      version: 8,
       migrate: (persisted, version) => {
         const p = (persisted ?? {}) as Partial<AppState>;
         if (version < 2 && p.settings) {
@@ -236,6 +236,7 @@ export const useApp = create<AppState>()(
           p.settings = { ...p.settings, sim: { ...p.settings.sim, stats: defaultStatSettings() } };
         }
         if (version < 7 && p.grid) p.grid = { ...p.grid, layout: "compact" }; // default grid layout
+        if (version < 8 && p.edgePrefs) p.edgePrefs = { ...p.edgePrefs, threshold: 22.5 }; // new edge floor
         return p as AppState;
       },
       merge: (persisted, current) => {

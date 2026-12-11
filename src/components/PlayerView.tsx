@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import { useApp } from "@/store/app";
 import Link from "next/link";
 import { marketStats } from "@/lib/markets";
 import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
@@ -18,7 +19,10 @@ interface MarketRow {
 
 /** One block per player with every market listed underneath, best edge first; overlapping plays flagged. */
 export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: OddsFormat }) {
-  const [open, setOpen] = useState<Set<string>>(new Set());
+  const floor = useApp((st) => st.edgePrefs.threshold) / 100; // edge floor, e.g. 22.5%
+  const [expandedCards, setExpandedCards] = useState<Set<string>>(new Set()); // collapsed by default
+  const [open, setOpen] = useState<Set<string>>(new Set()); // "show markets under 5%" within an expanded card
+  const toggleCard = (id: string) => setExpandedCards((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const players = useMemo(() => {
     const by = new Map<string, MarketRow[]>();
@@ -55,22 +59,35 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
 
   return (
     <div className="h-[calc(100vh-190px)] min-h-[400px] overflow-auto pr-1">
-    <div className="grid items-start gap-3 2xl:grid-cols-2">
+    <div className="mb-2 flex items-center gap-3 text-[12px] text-muted">
+      <span>Collapsed cards show edges of {(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ only.</span>
+      <button onClick={() => setExpandedCards(new Set(players.map((r) => r[0].e.player.id)))} className="rounded-md border border-line px-2 py-1 hover:text-fg">Expand All</button>
+      <button onClick={() => setExpandedCards(new Set())} className="rounded-md border border-line px-2 py-1 hover:text-fg">Collapse All</button>
+    </div>
+    <div className="flex flex-col gap-2">
       {players.map((rows) => {
         const p = rows[0].e;
+        const cardOpen = expandedCards.has(p.player.id);
         const expanded = open.has(p.player.id);
+        const strong = rows.filter((r) => (r.edge ?? 0) >= floor);
         const positive = rows.filter((r) => (r.edge ?? 0) >= MIN_SHOW);
-        const shown = expanded ? rows : positive;
-        const hidden = rows.length - positive.length;
+        const shown = !cardOpen ? strong : expanded ? rows : positive;
+        const hidden = cardOpen ? rows.length - positive.length : 0;
         return (
-          <section key={p.player.id} className="self-start overflow-hidden rounded-xl border border-line bg-panel">
-            <header className="flex items-center gap-3 px-4 pb-2 pt-3">
+          <section key={p.player.id} className="w-full max-w-[1000px] overflow-hidden rounded-xl border border-line bg-panel">
+            <header onClick={() => toggleCard(p.player.id)} className="flex cursor-pointer select-none items-center gap-3 px-4 py-2.5 hover:bg-panel-2/60">
+              <span className={cx("w-3 text-[11px] text-dim transition-transform", cardOpen && "rotate-90")}>▶</span>
               <Headshot name={p.player.name} color={p.team.color} size={36} src={p.player.headshot} />
               <div className="min-w-0 flex-1">
-                <Link href={`/player/${p.player.id}`} className="text-[16px] font-semibold text-white hover:text-pos">{p.player.name}</Link>
+                <Link href={`/player/${p.player.id}`} onClick={(ev) => ev.stopPropagation()} className="text-[16px] font-semibold text-white hover:text-pos">{p.player.name}</Link>
                 <div className="text-[12px] text-muted">{p.player.pos} · {p.team.abbr} {p.game.homeId === p.team.id ? "vs" : "@"} {p.opp.abbr} · {fmtDay(p.game.start)} {fmtTime(p.game.start)}</div>
               </div>
+              <span className={cx("text-[12px]", strong.length ? "font-semibold text-pos" : "text-dim")}>
+                {strong.length ? `${strong.length} edge${strong.length > 1 ? "s" : ""} ≥ ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%` : `No ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ edges`}
+              </span>
+              <span className="text-[12px] text-dim">{cardOpen ? "Collapse" : `${rows.length} Markets`}</span>
             </header>
+            {shown.length > 0 || cardOpen ? (
             <table className="w-full table-fixed text-[14px]">
               <colgroup><col /><col className="w-14" /><col className="w-28" /><col className="w-24" /><col className="w-[188px]" /></colgroup>
               <thead>
@@ -107,9 +124,10 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
                     </tr>
                   );
                 })}
-                {!shown.length && <tr><td colSpan={5} className="px-4 py-2 text-[13px] text-dim">No edges of 5% or more</td></tr>}
+                {!shown.length && cardOpen && <tr><td colSpan={5} className="px-4 py-2 text-[13px] text-dim">No edges of 5% or more</td></tr>}
               </tbody>
             </table>
+            ) : null}
             {hidden > 0 && (
               <button onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(p.player.id)) n.delete(p.player.id); else n.add(p.player.id); return n; })} className="w-full border-t border-line/50 py-1.5 text-[12px] text-dim hover:text-fg">
                 {expanded ? "Hide markets under 5%" : `+ ${hidden} more market${hidden > 1 ? "s" : ""} under 5% edge`}
