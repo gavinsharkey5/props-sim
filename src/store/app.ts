@@ -107,7 +107,7 @@ export interface GridPrefs {
   hiddenBooks: string[];
   bookOrder: string[];
   collapsed: string[]; // market keys
-  layout: "compact" | "best" | "full";
+  layout: "tiles" | "compact" | "best" | "full";
 }
 
 interface AppState {
@@ -176,7 +176,7 @@ export const useApp = create<AppState>()(
       watchlist: [],
       saved: [],
       settings: DEFAULT_SETTINGS,
-      grid: { betTypes: [], phase: "pregame", showEdge: false, hiddenBooks: [], bookOrder: [], collapsed: [], layout: "compact" },
+      grid: { betTypes: [], phase: "pregame", showEdge: false, hiddenBooks: [], bookOrder: [], collapsed: [], layout: "tiles" },
       slip: {},
       edgePrefs: { threshold: 20, includeAlts: true, minLiquidity: 10, sort: "edge", view: "list", minOdds: -400, maxOdds: 300, requireAgree: true },
 
@@ -223,7 +223,7 @@ export const useApp = create<AppState>()(
     }),
     {
       name: "propsim-v1",
-      version: 5,
+      version: 6,
       migrate: (persisted, version) => {
         const p = (persisted ?? {}) as Partial<AppState>;
         if (version < 2 && p.settings) {
@@ -235,6 +235,7 @@ export const useApp = create<AppState>()(
           // simulator spreads recalibrated to Unabated fair odds + real NBA game logs (Dec 2026)
           p.settings = { ...p.settings, sim: { ...p.settings.sim, stats: defaultStatSettings() } };
         }
+        if (version < 6 && p.grid) p.grid = { ...p.grid, layout: "tiles" }; // new default grid layout
         return p as AppState;
       },
       merge: (persisted, current) => {
