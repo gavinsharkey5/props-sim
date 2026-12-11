@@ -108,7 +108,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
   const items = v.getVirtualItems();
   const padTop = items.length ? items[0].start : 0;
   const padBottom = items.length ? v.getTotalSize() - items[items.length - 1].end : 0;
-  const layout = grid.layout ?? "tiles";
+  const layout = grid.layout ?? "compact";
   const colCount = layout === "tiles" ? 3 : layout === "best" ? 8 : layout === "compact" ? 7 + bookCols.length : 5 + bookCols.length;
 
   const [now, setNow] = useState(Date.now());
@@ -151,7 +151,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
           {SPORTS.map((s) => <option key={s}>{s}</option>)}
         </select>
         <div className="flex h-8 rounded-md border border-line bg-panel p-0.5 text-xs" title="Grid layout">
-          {([["tiles", "Tiles"], ["compact", "Compact"], ["best", "Best Line"], ["full", "Full"]] as const).map(([k, l]) => (
+          {([["compact", "Compact"], ["tiles", "Tiles"], ["best", "Best Line"], ["full", "Full"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setGrid({ layout: k })} className={cx("rounded px-2.5", layout === k ? "bg-pos/15 font-semibold text-pos" : "text-muted hover:text-fg")}>{l}</button>
           ))}
         </div>
@@ -253,11 +253,11 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
               <th className="border-b border-line px-2 py-2"><button onClick={() => toggleSort("time")} className="flex items-center gap-1">Time <SortIcon col="time" /></button></th>
               {layout !== "full" ? (
                 <>
-                  <th className="border-b border-line px-2 py-2 text-left">Bet</th>
                   <th className="border-b border-line px-2 py-2 text-right"><button onClick={() => toggleSort("proj")} className="ml-auto flex items-center gap-1">Proj <SortIcon col="proj" /></button></th>
+                  <th className="border-b border-line px-2 py-2 text-left">Bet</th>
+                  <th className="border-b border-line px-2 py-2 text-center"><button onClick={() => toggleSort("edge")} className="mx-auto flex items-center gap-1">Edge % <SortIcon col="edge" /></button></th>
                   <th className="border-b border-line px-2 py-2 text-right">Fair</th>
-                  <th className="border-b border-line px-2 py-2 text-left">Best price</th>
-                  <th className={cx("border-b border-line px-2 py-2 text-center", layout === "compact" && "border-r")}><button onClick={() => toggleSort("edge")} className="mx-auto flex items-center gap-1">Edge <SortIcon col="edge" /></button></th>
+                  <th className={cx("border-b border-line px-2 py-2 text-left", layout === "compact" && "border-r")}>Best Price</th>
                   {layout === "best" && <th className="border-b border-line px-2 py-2 text-left">Other books (best → worst)</th>}
                 </>
               ) : (
@@ -435,26 +435,27 @@ function LeanCells({ e, fmt, layout, bookCols, changed, now }: { e: EvalProp; fm
   const edgeOf = (b: EvalBook) => (isOver ? b.edgeOver : b.edgeUnder);
   const leanLabel = e.market.binary ? (isOver ? "Yes" : "No") : `${isOver ? "Over" : "Under"} ${fmtLine(e.line)}`;
   const tint = (x: number | null | undefined) => (x == null || x < 0.03 ? undefined : x >= 0.2 ? "rgba(34,197,94,0.35)" : x >= 0.1 ? "rgba(34,197,94,0.2)" : "rgba(34,197,94,0.09)");
+  // column order: Proj, Bet, Edge %, Fair, Best price (then books)
   const cells = [
-    <td key="bet" className="whitespace-nowrap border-b border-line px-2">
-      <span className={cx("rounded px-1.5 py-0.5 text-[11px] font-semibold", isOver ? "bg-pos/15 text-pos" : "bg-neg/15 text-neg")}>{leanLabel}</span>
-    </td>,
     <td key="proj" className="whitespace-nowrap border-b border-line px-2 text-right tabular-nums">
       {e.projection == null ? <span className="text-dim">—</span> : (
         <>
-          <div className="font-semibold">{e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(1)}</div>
+          <div className="text-[13px] font-semibold text-fg">{e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(1)}</div>
           {gap != null && <div className={cx("text-[10px]", agrees ? "text-pos/80" : "text-neg/80")}>{gap > 0 ? "+" : ""}{gap.toFixed(1)}</div>}
         </>
       )}
     </td>,
-    <td key="fair" className="whitespace-nowrap border-b border-line px-2 text-right tabular-nums text-muted">{formatOdds(fair, fmt)}</td>,
-    <td key="best" className="whitespace-nowrap border-b border-line px-2">
-      {best ? <span className="flex items-center gap-1.5"><b className="tabular-nums">{formatOdds(best.odds, fmt)}</b><BookBadge book={best.book} size="xs" className="text-muted" /></span> : <span className="text-dim">—</span>}
+    <td key="bet" className="whitespace-nowrap border-b border-line px-2">
+      <span className={cx("rounded px-1.5 py-0.5 text-[12px] font-semibold", isOver ? "bg-pos/15 text-pos" : "bg-neg/15 text-neg")}>{leanLabel}</span>
     </td>,
-    <td key="edge" className={cx("whitespace-nowrap border-b border-line px-2 text-center", layout === "compact" && "border-r")}>
+    <td key="edge" className="whitespace-nowrap border-b border-line px-2 text-center">
       {bestEdge == null ? <span className="text-dim">—</span> : (
-        <span className="inline-flex min-w-14 justify-center rounded-md px-1.5 py-0.5 text-xs font-bold tabular-nums" style={{ background: tint(bestEdge), color: bestEdge > 0 ? undefined : "var(--color-neg)" }}>{formatPct(bestEdge)}</span>
+        <span className="inline-flex min-w-16 justify-center rounded-md px-1.5 py-0.5 text-[13px] font-bold tabular-nums" style={{ background: tint(bestEdge), color: bestEdge > 0 ? undefined : "var(--color-neg)" }}>{formatPct(bestEdge)}</span>
       )}
+    </td>,
+    <td key="fair" className="whitespace-nowrap border-b border-line px-2 text-right tabular-nums text-muted">{formatOdds(fair, fmt)}</td>,
+    <td key="best" className={cx("whitespace-nowrap border-b border-line px-2", layout === "compact" && "border-r")}>
+      {best ? <span className="flex items-center gap-1.5"><b className="tabular-nums">{formatOdds(best.odds, fmt)}</b><BookBadge book={best.book} size="xs" className="text-muted" /></span> : <span className="text-dim">—</span>}
     </td>,
   ];
   if (layout === "best") {
