@@ -59,7 +59,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
 
   return (
     <div className="h-[calc(100vh-190px)] min-h-[400px] overflow-auto pr-1">
-    <div className="mb-2 flex items-center gap-3 text-[12px] text-muted">
+    <div className="mx-auto mb-2 flex max-w-[1000px] items-center gap-3 text-[12px] text-muted">
       <span>Collapsed cards show edges of {(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ only.</span>
       <button onClick={() => setExpandedCards(new Set(players.map((r) => r[0].e.player.id)))} className="rounded-md border border-line px-2 py-1 hover:text-fg">Expand All</button>
       <button onClick={() => setExpandedCards(new Set())} className="rounded-md border border-line px-2 py-1 hover:text-fg">Collapse All</button>
@@ -74,7 +74,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
         const shown = !cardOpen ? strong : expanded ? rows : positive;
         const hidden = cardOpen ? rows.length - positive.length : 0;
         return (
-          <section key={p.player.id} className="w-full max-w-[1000px] overflow-hidden rounded-xl border border-line bg-panel">
+          <section key={p.player.id} className="mx-auto w-full max-w-[1000px] overflow-hidden rounded-xl border border-line bg-panel">
             <header onClick={() => toggleCard(p.player.id)} className="flex cursor-pointer select-none items-center gap-3 px-4 py-2.5 hover:bg-panel-2/60">
               <span className={cx("w-3 text-[11px] text-dim transition-transform", cardOpen && "rotate-90")}>▶</span>
               <Headshot name={p.player.name} color={p.team.color} size={36} src={p.player.headshot} />
