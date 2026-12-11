@@ -107,6 +107,7 @@ export interface GridPrefs {
   hiddenBooks: string[];
   bookOrder: string[];
   collapsed: string[]; // market keys
+  layout: "compact" | "best" | "full";
 }
 
 interface AppState {
@@ -175,7 +176,7 @@ export const useApp = create<AppState>()(
       watchlist: [],
       saved: [],
       settings: DEFAULT_SETTINGS,
-      grid: { betTypes: [], phase: "pregame", showEdge: false, hiddenBooks: [], bookOrder: [], collapsed: [] },
+      grid: { betTypes: [], phase: "pregame", showEdge: false, hiddenBooks: [], bookOrder: [], collapsed: [], layout: "compact" },
       slip: {},
       edgePrefs: { threshold: 20, includeAlts: true, minLiquidity: 10, sort: "edge", view: "list", minOdds: -400, maxOdds: 300, requireAgree: true },
 

@@ -100,7 +100,8 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
   const items = v.getVirtualItems();
   const padTop = items.length ? items[0].start : 0;
   const padBottom = items.length ? v.getTotalSize() - items[items.length - 1].end : 0;
-  const colCount = 5 + bookCols.length;
+  const layout = grid.layout ?? "compact";
+  const colCount = layout === "best" ? 8 : layout === "compact" ? 7 + bookCols.length : 5 + bookCols.length;
 
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
@@ -141,6 +142,11 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
         <select value={sport} onChange={(e) => setSport(e.target.value as Sport)} className={cx(tb, "font-semibold text-fg")}>
           {SPORTS.map((s) => <option key={s}>{s}</option>)}
         </select>
+        <div className="flex h-8 rounded-md border border-line bg-panel p-0.5 text-xs" title="Grid layout">
+          {([["compact", "A · Compact"], ["best", "B · Best line"], ["full", "Full"]] as const).map(([k, l]) => (
+            <button key={k} onClick={() => setGrid({ layout: k })} className={cx("rounded px-2.5", layout === k ? "bg-pos/15 font-semibold text-pos" : "text-muted hover:text-fg")}>{l}</button>
+          ))}
+        </div>
         <div className="relative">
           <button className={tb} onClick={() => setMenu(menu === "bets" ? null : "bets")}>Bet Types <b className="text-fg">{betTypes.length} of {allMarkets.length}</b></button>
           {menu === "bets" && (
@@ -218,11 +224,24 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
             <tr className="bg-panel-2 text-left text-[11px] uppercase tracking-wide text-muted">
               <th className="sticky left-0 z-30 w-56 min-w-56 border-b border-r border-line bg-panel-2 px-3 py-2"><button onClick={() => toggleSort("player")} className="flex items-center gap-1">Player <SortIcon col="player" /></button></th>
               <th className="border-b border-line px-2 py-2"><button onClick={() => toggleSort("time")} className="flex items-center gap-1">Time <SortIcon col="time" /></button></th>
-              <th className="border-b border-line px-2 py-2 text-center"><button onClick={() => toggleSort("proj")} className="flex items-center gap-1">Proj <SortIcon col="proj" /></button></th>
-              <th className="border-b border-line px-2 py-2 text-center"><button onClick={() => toggleSort("edge")} className="flex items-center gap-1">Fair <SortIcon col="edge" /></button></th>
-              <th className="border-b border-r border-line px-2 py-2 text-center">Best</th>
-              {bookCols.map((k) => (
-                <th key={k} className="min-w-[150px] border-b border-line px-2 py-2 text-center">
+              {layout !== "full" ? (
+                <>
+                  <th className="border-b border-line px-2 py-2 text-left">Bet</th>
+                  <th className="border-b border-line px-2 py-2 text-right"><button onClick={() => toggleSort("proj")} className="ml-auto flex items-center gap-1">Proj <SortIcon col="proj" /></button></th>
+                  <th className="border-b border-line px-2 py-2 text-right">Fair</th>
+                  <th className="border-b border-line px-2 py-2 text-left">Best price</th>
+                  <th className={cx("border-b border-line px-2 py-2 text-center", layout === "compact" && "border-r")}><button onClick={() => toggleSort("edge")} className="mx-auto flex items-center gap-1">Edge <SortIcon col="edge" /></button></th>
+                  {layout === "best" && <th className="border-b border-line px-2 py-2 text-left">Other books (best → worst)</th>}
+                </>
+              ) : (
+                <>
+                  <th className="border-b border-line px-2 py-2 text-center"><button onClick={() => toggleSort("proj")} className="flex items-center gap-1">Proj <SortIcon col="proj" /></button></th>
+                  <th className="border-b border-line px-2 py-2 text-center"><button onClick={() => toggleSort("edge")} className="flex items-center gap-1">Fair <SortIcon col="edge" /></button></th>
+                  <th className="border-b border-r border-line px-2 py-2 text-center">Best</th>
+                </>
+              )}
+              {layout !== "best" && bookCols.map((k) => (
+                <th key={k} className={cx("border-b border-line px-2 py-2 text-center", layout === "compact" ? "min-w-[92px]" : "min-w-[150px]")}>
                   <button onClick={() => toggleSort(k)} className="inline-flex items-center gap-1 normal-case tracking-normal"><BookBadge book={k} size="sm" className="font-semibold text-fg" /> <SortIcon col={k} /></button>
                 </th>
               ))}
@@ -268,6 +287,8 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
                     )}
                   </td>
                   <td className="whitespace-nowrap border-b border-line px-2 text-[11px] text-muted">{isAlt ? "" : <>{fmtDay(e.game.start)}<br />{fmtTime(e.game.start)}</>}</td>
+                  {layout !== "full" && <LeanCells e={e} fmt={fmt} layout={layout} bookCols={bookCols} changed={changed} now={now} />}
+                  {layout === "full" && <>
                   <td className="border-b border-line px-2 text-center font-semibold tabular-nums">
                     {e.projection != null ? (e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(1)) : <span className="text-dim">—</span>}
                   </td>
@@ -294,6 +315,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
                       </td>
                     );
                   })}
+                  </>}
                 </tr>
               );
             })}
@@ -341,3 +363,76 @@ function Menu({ children, onClose }: { children: React.ReactNode; onClose: () =>
   );
 }
 
+
+/** Compact (A) and Best-line (B) cells: only the side the projection leans, one price per book. */
+function LeanCells({ e, fmt, layout, bookCols, changed, now }: { e: EvalProp; fmt: OddsFormat; layout: "compact" | "best"; bookCols: string[]; changed: Record<string, number>; now: number }) {
+  const side = e.side;
+  const isOver = side === "over";
+  const fair = e.fair ? (isOver ? e.fair.over : e.fair.under) : null;
+  const best = isOver ? e.best.over : e.best.under;
+  const bestEdge = e.sideEdge?.edge ?? null;
+  const gap = e.projection != null && !e.market.binary ? e.projection - e.line : null;
+  const agrees = gap == null || (isOver ? gap > 0 : gap < 0);
+  const priceOf = (b: EvalBook) => (isOver ? b.over : b.under);
+  const edgeOf = (b: EvalBook) => (isOver ? b.edgeOver : b.edgeUnder);
+  const leanLabel = e.market.binary ? (isOver ? "Yes" : "No") : `${isOver ? "Over" : "Under"} ${fmtLine(e.line)}`;
+  const tint = (x: number | null | undefined) => (x == null || x < 0.03 ? undefined : x >= 0.2 ? "rgba(34,197,94,0.35)" : x >= 0.1 ? "rgba(34,197,94,0.2)" : "rgba(34,197,94,0.09)");
+  const cells = [
+    <td key="bet" className="whitespace-nowrap border-b border-line px-2">
+      <span className={cx("rounded px-1.5 py-0.5 text-[11px] font-semibold", isOver ? "bg-pos/15 text-pos" : "bg-neg/15 text-neg")}>{leanLabel}</span>
+    </td>,
+    <td key="proj" className="whitespace-nowrap border-b border-line px-2 text-right tabular-nums">
+      {e.projection == null ? <span className="text-dim">—</span> : (
+        <>
+          <div className="font-semibold">{e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(1)}</div>
+          {gap != null && <div className={cx("text-[10px]", agrees ? "text-pos/80" : "text-neg/80")}>{gap > 0 ? "+" : ""}{gap.toFixed(1)}</div>}
+        </>
+      )}
+    </td>,
+    <td key="fair" className="whitespace-nowrap border-b border-line px-2 text-right tabular-nums text-muted">{formatOdds(fair, fmt)}</td>,
+    <td key="best" className="whitespace-nowrap border-b border-line px-2">
+      {best ? <span className="flex items-center gap-1.5"><b className="tabular-nums">{formatOdds(best.odds, fmt)}</b><BookBadge book={best.book} size="xs" className="text-muted" /></span> : <span className="text-dim">—</span>}
+    </td>,
+    <td key="edge" className={cx("whitespace-nowrap border-b border-line px-2 text-center", layout === "compact" && "border-r")}>
+      {bestEdge == null ? <span className="text-dim">—</span> : (
+        <span className="inline-flex min-w-14 justify-center rounded-md px-1.5 py-0.5 text-xs font-bold tabular-nums" style={{ background: tint(bestEdge), color: bestEdge > 0 ? undefined : "var(--color-neg)" }}>{formatPct(bestEdge)}</span>
+      )}
+    </td>,
+  ];
+  if (layout === "best") {
+    const others = e.books
+      .filter((b) => b.line === e.line && priceOf(b) != null && b.book !== best?.book)
+      .sort((a, b) => priceOf(b)! - priceOf(a)!);
+    cells.push(
+      <td key="others" className="border-b border-line px-2 py-1">
+        <div className="flex flex-wrap gap-1">
+          {others.map((b) => (
+            <span key={b.book} className="inline-flex items-center gap-1 rounded-md border border-line px-1.5 py-0.5 text-[11px] tabular-nums" style={{ background: tint(edgeOf(b)) }} title={`${BOOK_BY_KEY[b.book]?.name}: edge ${formatPct(edgeOf(b))}`}>
+              <BookBadge book={b.book} size="xs" className="[&>span:last-child]:hidden" />{formatOdds(priceOf(b), fmt)}
+            </span>
+          ))}
+          {!others.length && <span className="text-[11px] text-dim">only book</span>}
+        </div>
+      </td>,
+    );
+    return <>{cells}</>;
+  }
+  for (const k of bookCols) {
+    const b = e.books.find((x) => x.book === k && x.line === e.line) ?? e.books.find((x) => x.book === k);
+    const price = b ? priceOf(b) : null;
+    const ed = b ? edgeOf(b) : null;
+    const ch = changed[`${e.prop.id}|${k}`];
+    cells.push(
+      <td key={k} className={cx("border-b border-line px-2 text-center tabular-nums", ch && "changed", ch && now - ch < 2500 && "flash")} style={{ background: tint(ed) }} title={ed != null ? `Edge ${formatPct(ed)}` : undefined}>
+        {price == null ? <span className="text-dim">·</span> : (
+          <div className="leading-tight">
+            <span className={cx(best && b && best.book === b.book && b.line === e.line ? "font-bold text-pos" : "")}>{formatOdds(price, fmt)}</span>
+            {b && b.line !== e.line && <div className="text-[9px] text-warn">{isOver ? "o" : "u"}{fmtLine(b.line)}</div>}
+            {ed != null && ed >= 0.03 && <div className="text-[9px] text-pos">{formatPct(ed, 0)}</div>}
+          </div>
+        )}
+      </td>,
+    );
+  }
+  return <>{cells}</>;
+}
