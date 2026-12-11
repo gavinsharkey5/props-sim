@@ -47,6 +47,19 @@ const FB_MARKETS: Record<string, [string, boolean]> = {
 };
 const MARKETS: Record<Sport, Record<string, [string, boolean]>> = { NBA: NBA_MARKETS, NFL: FB_MARKETS, CFB: FB_MARKETS };
 
+/**
+ * Prediction-market taker fees, added to the quoted price so it reflects what you actually pay
+ * (matches Unabated). Kalshi publishes fee = 0.07 x P x (1-P) per contract; Polymarket US fitted at 0.06.
+ */
+const EXCHANGE_FEE: Record<string, number> = { kalshi: 0.07, polymarket: 0.06 };
+function withFee(book: string, american: number): number {
+  const rate = EXCHANGE_FEE[book];
+  if (!rate) return american;
+  const p = american > 0 ? 100 / (american + 100) : -american / (-american + 100);
+  const q = Math.min(0.995, p + rate * p * (1 - p));
+  return Math.round(q >= 0.5 ? (-100 * q) / (1 - q) : (100 * (1 - q)) / q);
+}
+
 const TTL = () => Math.max(5, Number(process.env.ODDS_TTL_MIN ?? 60)) * 60;
 const HORIZON_H = 36; // only games starting within this many hours
 
@@ -198,7 +211,8 @@ async function build(sport: Sport): Promise<Built> {
           const slot = isAlt ? q.alt : q.main;
           const bp = slot.get(book) ?? { book, line, over: null, under: null, updated: m.last_update ?? bm.last_update };
           const isOver = o.name === "Over" || o.name === "Yes";
-          if (isOver) { bp.over = o.price; bp.overLink = o.link ?? undefined; } else { bp.under = o.price; bp.underLink = o.link ?? undefined; }
+          const price = withFee(book, o.price);
+          if (isOver) { bp.over = price; bp.overLink = o.link ?? undefined; } else { bp.under = price; bp.underLink = o.link ?? undefined; }
           if (o.bet_limit != null) bp.liquidity = Math.max(bp.liquidity ?? 0, o.bet_limit);
           slot.set(book, bp);
         }
