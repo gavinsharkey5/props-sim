@@ -25,5 +25,5 @@ export function useEvaluated(sport: Sport) {
     });
   }, [slate, odds, projections, overrides, settings, side]);
 
-  return { slate, odds, evals, loading, hasProjections: Object.keys(projections).length > 0 };
+  return { slate, odds, evals, loading, projections, hasProjections: Object.keys(projections).length > 0 };
 }

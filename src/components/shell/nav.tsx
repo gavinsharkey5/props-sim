@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp, type Shell, type Theme } from "@/store/app";
 import { SPORTS, type Sport } from "@/lib/types";
 import { cx } from "../ui";
-import { IBolt, IFlask, IGrid, IMarkets, IProps, ISettings, IStar } from "../icons";
+import { IBolt, IChart, IFlask, IGrid, IMarkets, IProps, ISettings, IStar } from "../icons";
 
 export interface NavItem {
   key: string;
@@ -33,6 +33,7 @@ export function useNav(onNavigate?: () => void): NavItem[] {
     { key: "watchlist", label: "Watchlist", short: "Watch", icon: <IStar />, group: "bets", active: path === "/watchlist", count: watchlist.length, go: nav("/watchlist") },
     { key: "props", label: "Props", short: "Props", icon: <IProps />, group: "research", active: path === "/" && view === "card", go: nav("/", "card") },
     { key: "grid", label: "Grid", short: "Grid", icon: <IGrid />, group: "research", active: path === "/" && view === "grid", go: nav("/", "grid") },
+    { key: "simulator", label: "Simulator", short: "Sim", icon: <IChart />, group: "research", active: path.startsWith("/simulator"), go: nav("/simulator") },
     { key: "markets", label: "Markets", short: "Markets", icon: <IMarkets />, group: "research", active: path === "/markets", go: nav("/markets") },
     { key: "projections", label: "Projections", short: "Proj", icon: <IFlask />, group: "model", active: path === "/projections", go: nav("/projections") },
     { key: "settings", label: "Settings", short: "Settings", icon: <ISettings />, group: "model", active: path === "/settings", go: nav("/settings") },
@@ -55,6 +56,7 @@ export function usePageTitle(): { title: string; sub?: string } {
   if (path.startsWith("/edges")) return { title: `Edges ${floor}%+`, sub: "Best play per player" };
   if (path.startsWith("/player")) return { title: "Player", sub: sport };
   if (path.startsWith("/projections")) return { title: "Projections", sub: "Upload and manage projection sets" };
+  if (path.startsWith("/simulator")) return { title: "Simulator", sub: "NBA projection → fair odds" };
   if (path.startsWith("/markets")) return { title: "Markets", sub: sport };
   if (path.startsWith("/watchlist")) return { title: "Watchlist", sub: sport };
   if (path.startsWith("/settings")) return { title: "Settings" };

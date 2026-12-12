@@ -11,6 +11,7 @@ import GameChart from "./GameChart";
 import SimHistogram from "./SimHistogram";
 import LineHistory from "./LineHistory";
 import DefensePanel from "./DefensePanel";
+import { simulatorHref } from "@/lib/nbaSim/link";
 import { BookBadge, GradeBadge, Headshot, Pill, TeamLogo, cx, edgeBg, fmtDay, fmtLine, fmtTime, hitColor } from "../ui";
 import { IChart, IShare, IStar } from "../icons";
 
@@ -24,7 +25,7 @@ export default function PlayerDetail() {
   const idSport = id.split("-")[0] as Sport;
   const sport: Sport = SPORTS.includes(idSport) ? idSport : app.sport;
   useEffect(() => { if (sport !== app.sport) app.setSport(sport); }, [sport]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { slate, evals, loading } = useEvaluated(sport);
+  const { slate, evals, loading, projections } = useEvaluated(sport);
 
   const [range, setRange] = useState<Range>("l10");
   const [venue, setVenue] = useState<"all" | "home" | "away">("all");
@@ -242,6 +243,10 @@ export default function PlayerDetail() {
             <div className="mb-3 flex flex-wrap items-center gap-3">
               <h2 className="text-[13px] font-bold uppercase tracking-wide">Simulation</h2>
               {e.projection != null && <span className="text-[13px] text-muted">Projection <b className="text-fg">{e.market.binary ? `${(e.projection * 100).toFixed(1)}%` : e.projection.toFixed(2)}</b></span>}
+              {(() => {
+                const href = sport === "NBA" ? simulatorHref({ name: player.name, pos: player.pos, values: projections[player.id]?.values, market: e.market.key, line: e.line, over: e.best.over?.odds, under: e.best.under?.odds }) : null;
+                return href ? <Link href={href} className="rounded-md border border-line px-2 py-1 text-[12px] font-semibold text-pos hover:border-pos">Open in simulator ↗</Link> : null;
+              })()}
               {e.model && !e.market.binary && (
                 <form className="ml-auto flex items-center gap-1.5 text-xs" onSubmit={(ev) => { ev.preventDefault(); const v = parseFloat(overrideText); app.setOverride(e.watchKey, isFinite(v) ? v : null); }}>
                   <span className="text-muted">Override</span>
