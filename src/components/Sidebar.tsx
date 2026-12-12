@@ -10,9 +10,8 @@ import { IBolt, IProps, IMarkets, IStar, ICollapse, IFlask, ISettings } from "./
 export default function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   const path = usePathname();
   const router = useRouter();
-  const { sport, setSport, selectedGames, toggleGame, set, watchlist } = useApp();
+  const { sport, setSport, set, watchlist } = useApp();
   const edgeFloor = useApp((s) => s.edgePrefs.threshold);
-  const { slate } = useSportData(sport);
 
   const nav = [
     { href: "/", label: "Props", icon: <IProps /> },
@@ -59,7 +58,28 @@ export default function Sidebar({ collapsed, onNavigate }: { collapsed: boolean;
       {!collapsed && (
         <>
           <div className="px-4 pb-1 pt-4 text-[10px] font-semibold uppercase tracking-wider text-dim">Games</div>
-          <div className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 pb-2">
+          <GamesList />
+        </>
+      )}
+      {collapsed && <div className="flex-1" />}
+      <button onClick={() => set({ sidebarCollapsed: !collapsed })} className="hidden items-center gap-3 border-t border-line px-5 py-3 text-xs text-muted hover:text-fg lg:flex">
+        <ICollapse className={cx("h-4 w-4", collapsed && "rotate-180")} />
+        {!collapsed && "Collapse"}
+      </button>
+    </div>
+  );
+}
+
+function fmtSpread(s: number) {
+  return s === 0 ? "PK" : s > 0 ? `+${s}` : `${s}`;
+}
+
+/** Today's games; click to filter the props to those games. */
+export function GamesList({ className }: { className?: string }) {
+  const { sport, selectedGames, toggleGame } = useApp();
+  const { slate } = useSportData(sport);
+  return (
+          <div className={cx("min-h-0 flex-1 space-y-1 overflow-y-auto px-2 pb-2", className)}>
             {slate?.games.map((g) => {
               const h = slate.teams[g.homeId], a = slate.teams[g.awayId];
               const on = selectedGames.includes(g.id);
@@ -85,17 +105,5 @@ export default function Sidebar({ collapsed, onNavigate }: { collapsed: boolean;
               );
             })}
           </div>
-        </>
-      )}
-      {collapsed && <div className="flex-1" />}
-      <button onClick={() => set({ sidebarCollapsed: !collapsed })} className="hidden items-center gap-3 border-t border-line px-5 py-3 text-xs text-muted hover:text-fg lg:flex">
-        <ICollapse className={cx("h-4 w-4", collapsed && "rotate-180")} />
-        {!collapsed && "Collapse"}
-      </button>
-    </div>
   );
-}
-
-function fmtSpread(s: number) {
-  return s === 0 ? "PK" : s > 0 ? `+${s}` : `${s}`;
 }

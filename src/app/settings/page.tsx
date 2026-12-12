@@ -7,7 +7,7 @@ import { BOOKS, SPORTS, type Sport } from "@/lib/types";
 import { edgeFromOdds } from "@/lib/odds";
 import type { DistKind } from "@/lib/dist";
 import { BookBadge, cx } from "@/components/ui";
-import { ThemePicker } from "@/components/TopBar";
+import { LookOptions, ShellOptions } from "@/components/shell/nav";
 
 export default function SettingsPage() {
   const { settings, setSettings } = useApp();
@@ -26,9 +26,12 @@ export default function SettingsPage() {
       <h1 className="text-xl font-bold">Settings</h1>
 
       <section className={card}>
-        <h2 className="mb-1 font-semibold">Look</h2>
-        <p className="mb-3 text-sm text-muted">Midnight is the original dark look, Slate is a denser trader screen, Daylight is a light theme.</p>
-        <ThemePicker withLabels />
+        <h2 className="mb-1 font-semibold">Appearance</h2>
+        <p className="mb-3 text-sm text-muted">Pick a look (colours) and a layout (navigation). Also in the Appearance menu at the top.</p>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div><div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">Look</div><LookOptions /></div>
+          <div><div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">Layout</div><ShellOptions /></div>
+        </div>
       </section>
 
       <section className={card}>

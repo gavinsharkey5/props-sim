@@ -4,6 +4,7 @@ import Sidebar from "./Sidebar";
 import TopBar from "./TopBar";
 import { useApp } from "@/store/app";
 import { cx } from "./ui";
+import { RailShell, TopNavShell, WorkflowShell } from "./shell/Shells";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -12,6 +13,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const theme = useApp((s) => s.settings.theme ?? "midnight");
   useEffect(() => setReady(true), []);
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+  const shell = useApp((s) => s.settings.shell ?? "classic");
+  if (ready && shell === "topnav") return <TopNavShell ready={ready}>{children}</TopNavShell>;
+  if (ready && shell === "rail") return <RailShell ready={ready}>{children}</RailShell>;
+  if (ready && shell === "workflow") return <WorkflowShell ready={ready}>{children}</WorkflowShell>;
 
   return (
     <div className="flex min-h-screen">

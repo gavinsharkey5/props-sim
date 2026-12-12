@@ -73,7 +73,11 @@ export interface Settings {
   flatStakes: Record<Sport, number>;
   /** site look: midnight (default), slate (dense trader), daylight (light) */
   theme?: Theme;
+  /** site layout: classic sidebar, top nav, command rail, or workflow sidebar */
+  shell?: Shell;
 }
+
+export type Shell = "classic" | "topnav" | "rail" | "workflow";
 
 export type Theme = "midnight" | "slate" | "daylight";
 
@@ -162,6 +166,7 @@ export const DEFAULT_SETTINGS: Settings = {
   stakeMode: "flat",
   flatStakes: { NBA: 20, NFL: 30, CFB: 30 },
   theme: "midnight",
+  shell: "classic",
 };
 
 export const useApp = create<AppState>()(
