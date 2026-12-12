@@ -20,7 +20,7 @@ export default function GameChart({ games, values, line, teams, side }: { games:
     <div ref={ref} className="overflow-x-auto">
       <svg width={W} height={H}>
         {[0.25, 0.5, 0.75, 1].map((f) => (
-          <line key={f} x1={0} x2={W} y1={y(max * f)} y2={y(max * f)} stroke="#222630" />
+          <line key={f} x1={0} x2={W} y1={y(max * f)} y2={y(max * f)} style={{ stroke: "var(--color-line)" }} />
         ))}
         {values.map((v, i) => {
           const cx = (i + 0.5) * per;
@@ -30,7 +30,7 @@ export default function GameChart({ games, values, line, teams, side }: { games:
           const newSeason = i > 0 && games[i - 1].season !== g.season;
           return (
             <g key={i}>
-              {newSeason && <line x1={i * per} x2={i * per} y1={padT - 6} y2={H - padB} stroke="#7b8494" strokeDasharray="2 3" />}
+              {newSeason && <line x1={i * per} x2={i * per} y1={padT - 6} y2={H - padB} style={{ stroke: "var(--color-dim)" }} strokeDasharray="2 3" />}
               <rect x={cx - bw / 2} y={y(v)} width={bw} height={Math.max(2, y(0) - y(v))} rx={per >= 14 ? 3 : 1.5} className={hit ? "fill-pos" : "fill-neg"} opacity={0.88}>
                 <title>{`${g.date} ${g.home ? "vs" : "@"} ${opp?.abbr ?? "?"}: ${fmtLine(v)} (${g.minutes} min)`}</title>
               </rect>
@@ -44,7 +44,7 @@ export default function GameChart({ games, values, line, teams, side }: { games:
             </g>
           );
         })}
-        <line x1={0} x2={W} y1={y(line)} y2={y(line)} stroke="#e8eaee" strokeDasharray="5 4" strokeOpacity={0.8} />
+        <line x1={0} x2={W} y1={y(line)} y2={y(line)} style={{ stroke: "var(--color-fg)" }} strokeDasharray="5 4" strokeOpacity={0.8} />
         <text x={W - 4} y={y(line) - 4} textAnchor="end" className="fill-fg text-[10px]">{fmtLine(line)}</text>
       </svg>
     </div>

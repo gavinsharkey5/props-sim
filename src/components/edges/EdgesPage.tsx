@@ -149,7 +149,7 @@ export default function EdgesPage() {
           <p className="mb-1 font-medium">Upload today&apos;s {sport} projections to see edges</p>
           <p className="mb-4 text-sm text-muted">Pick your RotoGrinders CSV (or FantasyPros / Unabated file) — columns are detected and players matched automatically.</p>
           <div className="flex flex-wrap justify-center gap-2">
-            <button onClick={up.open} className="h-10 rounded-lg bg-pos px-5 text-sm font-semibold text-black">Upload projections</button>
+            <button onClick={up.open} className="h-10 rounded-lg bg-pos px-5 text-sm font-semibold text-on-accent">Upload projections</button>
             {up.input}
             <button onClick={loadSample} disabled={loadingSample} className="h-10 rounded-lg border border-line px-4 text-sm text-muted hover:text-fg disabled:opacity-60">{loadingSample ? "Loading…" : `Or try last-10-game averages`}</button>
           </div>

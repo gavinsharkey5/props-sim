@@ -7,6 +7,7 @@ import { BOOKS, SPORTS, type Sport } from "@/lib/types";
 import { edgeFromOdds } from "@/lib/odds";
 import type { DistKind } from "@/lib/dist";
 import { BookBadge, cx } from "@/components/ui";
+import { ThemePicker } from "@/components/TopBar";
 
 export default function SettingsPage() {
   const { settings, setSettings } = useApp();
@@ -23,6 +24,12 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-4">
       <h1 className="text-xl font-bold">Settings</h1>
+
+      <section className={card}>
+        <h2 className="mb-1 font-semibold">Look</h2>
+        <p className="mb-3 text-sm text-muted">Midnight is the original dark look, Slate is a denser trader screen, Daylight is a light theme.</p>
+        <ThemePicker withLabels />
+      </section>
 
       <section className={card}>
         <h2 className="mb-3 font-semibold">Fair odds source</h2>

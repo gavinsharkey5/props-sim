@@ -59,7 +59,7 @@ export function PickButton({ o, compact }: { o: EdgeOpp; compact?: boolean }) {
       className={cx(
         "shrink-0 whitespace-nowrap rounded-md border text-xs font-semibold transition",
         compact ? "px-2 py-1" : "px-3 py-1.5",
-        on ? "border-pos bg-pos text-black" : other ? "border-line text-dim hover:border-line-2 hover:text-muted" : "border-pos/50 text-pos hover:bg-pos/10",
+        on ? "border-pos bg-pos text-on-accent" : other ? "border-line text-dim hover:border-line-2 hover:text-muted" : "border-pos/50 text-pos hover:bg-pos/10",
       )}
       title={other ? "Replaces this player's current pick (1 bet per player)" : undefined}
     >
@@ -125,7 +125,7 @@ export function Slip() {
                   />
                 </label>
                 {p.link && (
-                  <a href={p.link} target="_blank" rel="noopener noreferrer" className="h-7 rounded-md bg-pos px-2 text-xs font-semibold leading-7 text-black" title="Open this bet in the sportsbook">Bet ↗</a>
+                  <a href={p.link} target="_blank" rel="noopener noreferrer" className="h-7 rounded-md bg-pos px-2 text-xs font-semibold leading-7 text-on-accent" title="Open this bet in the sportsbook">Bet ↗</a>
                 )}
                 <button onClick={() => unpick(p.playerId)} className="px-1 text-dim hover:text-neg" aria-label="Remove">✕</button>
               </div>
@@ -141,7 +141,7 @@ export function Slip() {
           <div className="flex justify-between"><span className="text-muted">Expected profit</span><b className="text-pos">+${ev.toFixed(2)}</b></div>
           <div className="flex justify-between"><span className="text-muted">Games</span><span>{byGame.size} · max ${Math.max(...byGame.values())} in one game</span></div>
           <div className="flex gap-2 pt-2">
-            <button onClick={copy} className="h-8 flex-1 rounded-md bg-pos text-xs font-semibold text-black">Copy slip</button>
+            <button onClick={copy} className="h-8 flex-1 rounded-md bg-pos text-xs font-semibold text-on-accent">Copy slip</button>
             <button onClick={() => set({ slip: {} })} className="h-8 rounded-md border border-line px-3 text-xs text-muted hover:text-neg">Clear</button>
           </div>
         </div>
@@ -166,7 +166,7 @@ export function FloatingSlip() {
       )}
       <button
         onClick={() => setOpen((o) => !o)}
-        className={cx("fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full px-4 py-3 text-sm font-semibold shadow-2xl", n ? "bg-pos text-black" : "border border-line bg-panel text-fg")}
+        className={cx("fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full px-4 py-3 text-sm font-semibold shadow-2xl", n ? "bg-pos text-on-accent" : "border border-line bg-panel text-fg")}
       >
         Bet slip · {n}{n ? ` · $${total}` : ""}
       </button>

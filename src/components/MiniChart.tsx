@@ -10,7 +10,7 @@ export default function MiniChart({ values, line, width = 96, height = 30 }: { v
         const bh = Math.max(2, (x.v / max) * h);
         return <rect key={i} x={i * (w / n) + (n - values.length) * (w / n)} y={h - bh} width={bw} height={bh} rx={1.5} className={x.hit ? "fill-pos" : "fill-neg"} opacity={0.9} />;
       })}
-      <line x1={0} x2={w} y1={ly} y2={ly} stroke="#e8eaee" strokeOpacity={0.5} strokeDasharray="2 2" />
+      <line x1={0} x2={w} y1={ly} y2={ly} style={{ stroke: "var(--color-fg)" }} strokeOpacity={0.5} strokeDasharray="2 2" />
     </svg>
   );
 }

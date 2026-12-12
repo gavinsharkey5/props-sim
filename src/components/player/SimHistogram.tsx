@@ -13,7 +13,7 @@ export default function SimHistogram({ model, line, binary }: { model: PropModel
     return (
       <div className="space-y-2">
         <div className="flex h-8 overflow-hidden rounded-lg text-xs font-semibold">
-          <div className="flex items-center justify-center bg-pos/70 text-black" style={{ width: `${Math.max(8, at.over * 100)}%` }}>Yes {(at.over * 100).toFixed(1)}%</div>
+          <div className="flex items-center justify-center bg-pos/70 text-on-accent" style={{ width: `${Math.max(8, at.over * 100)}%` }}>Yes {(at.over * 100).toFixed(1)}%</div>
           <div className="flex flex-1 items-center justify-center bg-neg/60">No {(at.under * 100).toFixed(1)}%</div>
         </div>
         <div className="text-xs text-muted">Fair: Yes {formatOdds(probToAmerican(np.over))} · No {formatOdds(probToAmerican(np.under))}</div>
@@ -45,7 +45,7 @@ export default function SimHistogram({ model, line, binary }: { model: PropModel
           const cls = d.x === line ? "fill-warn" : d.x > line ? "fill-pos" : "fill-neg";
           return <rect key={d.x} x={i * bw + 0.5} y={H - pb - bh} width={Math.max(1, bw - 1)} height={bh} className={cls} opacity={0.75} />;
         })}
-        <line x1={x(line)} x2={x(line)} y1={0} y2={H - pb} stroke="#e8eaee" strokeDasharray="4 3" />
+        <line x1={x(line)} x2={x(line)} y1={0} y2={H - pb} style={{ stroke: "var(--color-fg)" }} strokeDasharray="4 3" />
         {data.filter((_, i) => i % every === 0).map((d) => (
           <text key={d.x} x={x(d.x)} y={H - 4} textAnchor="middle" className="fill-dim text-[10px]">{d.x}</text>
         ))}

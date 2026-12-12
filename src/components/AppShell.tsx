@@ -9,7 +9,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const collapsed = useApp((s) => s.sidebarCollapsed);
+  const theme = useApp((s) => s.settings.theme ?? "midnight");
   useEffect(() => setReady(true), []);
+  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
 
   return (
     <div className="flex min-h-screen">

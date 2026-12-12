@@ -109,7 +109,7 @@ export default function FiltersPanel({ slate, onClose }: { slate: SlateBase; onC
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.onlyProjected} onChange={(e) => setFilters({ onlyProjected: e.target.checked })} className="accent-green-500" /> Only props with a projection</label>
         </div>
         <div className="border-t border-line p-3">
-          <button onClick={() => { onClose(); set({}); }} className="h-10 w-full rounded-lg bg-pos text-sm font-semibold text-black">Show results</button>
+          <button onClick={() => { onClose(); set({}); }} className="h-10 w-full rounded-lg bg-pos text-sm font-semibold text-on-accent">Show results</button>
         </div>
       </div>
     </div>

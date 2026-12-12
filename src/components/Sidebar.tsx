@@ -26,7 +26,7 @@ export default function Sidebar({ collapsed, onNavigate }: { collapsed: boolean;
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <Link href="/" onClick={onNavigate} className="flex h-14 items-center gap-2 border-b border-line px-4">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-pos text-sm font-black text-black">P</span>
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-pos text-sm font-black text-on-accent">P</span>
         {!collapsed && <span className="text-lg font-bold tracking-tight">Prop<span className="text-pos">Sim</span></span>}
       </Link>
       <nav className="space-y-0.5 p-2">

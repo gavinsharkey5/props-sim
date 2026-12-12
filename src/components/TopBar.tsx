@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
-import { useApp } from "@/store/app";
+import { useApp, type Theme } from "@/store/app";
 import { useSportData } from "@/store/data";
 import { marketsFor } from "@/lib/markets";
 import { Headshot, TeamLogo, cx } from "./ui";
@@ -76,6 +76,7 @@ export default function TopBar({ onMenu, ready }: { onMenu: () => void; ready: b
             </button>
           ))}
         </div>
+        <ThemePicker />
         <Link href="/watchlist" className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs text-muted hover:bg-panel-2 hover:text-fg" title="Watchlist">
           <IStar className="h-4 w-4 text-yellow-400" filled /> {ready ? watchlist.length : 0}
         </Link>
@@ -85,5 +86,32 @@ export default function TopBar({ onMenu, ready }: { onMenu: () => void; ready: b
         <span className="ml-1 flex h-8 w-8 items-center justify-center rounded-full bg-panel-2 text-xs font-semibold text-muted" title="Accounts coming soon">G</span>
       </div>
     </header>
+  );
+}
+
+const LOOKS: { key: Theme; label: string; sw: [string, string] }[] = [
+  { key: "midnight", label: "Midnight", sw: ["#08090b", "#22c55e"] },
+  { key: "slate", label: "Slate", sw: ["#0f1520", "#10b981"] },
+  { key: "daylight", label: "Daylight", sw: ["#ffffff", "#16a34a"] },
+];
+
+/** Switch between the three site looks. */
+export function ThemePicker({ withLabels }: { withLabels?: boolean }) {
+  const theme = useApp((s) => s.settings.theme ?? "midnight");
+  const setSettings = useApp((s) => s.setSettings);
+  return (
+    <div className="flex rounded-lg border border-line bg-panel p-0.5" role="radiogroup" aria-label="Look">
+      {LOOKS.map((l) => (
+        <button
+          key={l.key}
+          onClick={() => setSettings({ theme: l.key })}
+          title={`${l.label} look`}
+          className={cx("flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium", theme === l.key ? "bg-panel-2 text-fg" : "text-muted hover:text-fg")}
+        >
+          <span className="h-3.5 w-3.5 rounded-full border border-line-2" style={{ background: `linear-gradient(135deg, ${l.sw[0]} 50%, ${l.sw[1]} 50%)` }} />
+          <span className={withLabels ? "" : "hidden xl:inline"}>{l.label}</span>
+        </button>
+      ))}
+    </div>
   );
 }

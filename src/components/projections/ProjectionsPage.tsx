@@ -88,7 +88,7 @@ export default function ProjectionsPage() {
           <p className="mb-1 font-medium">Drop a CSV or XLSX of {sport} projections</p>
           <p className="mb-4 text-sm text-muted">One row per player: name, team, and a column per stat (mean). Optional std-dev and minutes/snaps columns.</p>
           <div className="flex flex-wrap justify-center gap-2">
-            <button onClick={() => fileRef.current?.click()} className="h-10 rounded-lg bg-pos px-4 text-sm font-semibold text-black">Choose file</button>
+            <button onClick={() => fileRef.current?.click()} className="h-10 rounded-lg bg-pos px-4 text-sm font-semibold text-on-accent">Choose file</button>
             <button onClick={loadSample} className="h-10 rounded-lg border border-line px-4 text-sm text-muted hover:text-fg">Try sample projections</button>
             <a href={`/api/sample-projections/${sport}`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line px-4 text-sm text-muted hover:text-fg"><IDownload /> Sample CSV</a>
           </div>
@@ -132,7 +132,7 @@ export default function ProjectionsPage() {
           {err && <p className="mt-3 text-sm text-neg">{err}</p>}
           <div className="mt-4 flex justify-end gap-2">
             <button onClick={() => setStep("idle")} className="h-9 rounded-lg border border-line px-4 text-sm text-muted">Cancel</button>
-            <button onClick={toReview} className="h-9 rounded-lg bg-pos px-4 text-sm font-semibold text-black">Match players →</button>
+            <button onClick={toReview} className="h-9 rounded-lg bg-pos px-4 text-sm font-semibold text-on-accent">Match players →</button>
           </div>
         </section>
       )}
@@ -145,7 +145,7 @@ export default function ProjectionsPage() {
             {unmatched.length > 0 && <span className="text-sm text-warn">{unmatched.length} unmatched</span>}
             <input value={setName} onChange={(e) => setSetName(e.target.value)} placeholder="Set name, e.g. My NFL Wk 9" className="ml-auto h-9 w-56 rounded-lg border border-line bg-panel-2 px-3 text-sm" />
             <button onClick={() => setStep("map")} className="h-9 rounded-lg border border-line px-3 text-sm text-muted">Back</button>
-            <button onClick={save} className="h-9 rounded-lg bg-pos px-4 text-sm font-semibold text-black">Save & activate</button>
+            <button onClick={save} className="h-9 rounded-lg bg-pos px-4 text-sm font-semibold text-on-accent">Save & activate</button>
           </div>
           {unmatched.length > 0 && <p className="mb-2 text-xs text-muted">Pick the right player for anything unmatched (players not on today&apos;s slate can be left as-is). Manual matches are remembered for next time.</p>}
           <div className="max-h-[60vh] overflow-y-auto rounded-lg border border-line">
@@ -189,7 +189,7 @@ export default function ProjectionsPage() {
                   <span className="text-xs text-muted">
                     {s.blend ? `Blend: ${s.blend.map((b) => `${sets.find((x) => x.id === b.setId)?.name ?? "?"} ${Math.round(b.weight * 100)}%`).join(" + ")}` : `${s.rows.filter((r) => r.playerId).length}/${s.rows.length} matched`} · {new Date(s.createdAt).toLocaleDateString()}
                   </span>
-                  <button onClick={() => app.set({ activeSet: { ...activeSet, [sport]: on ? null : s.id } })} className={cx("h-8 rounded-md px-3 text-xs font-medium", on ? "bg-pos text-black" : "border border-line text-muted hover:text-fg")}>{on ? "Active" : "Activate"}</button>
+                  <button onClick={() => app.set({ activeSet: { ...activeSet, [sport]: on ? null : s.id } })} className={cx("h-8 rounded-md px-3 text-xs font-medium", on ? "bg-pos text-on-accent" : "border border-line text-muted hover:text-fg")}>{on ? "Active" : "Activate"}</button>
                   <button onClick={() => { if (confirm(`Delete "${s.name}"?`)) app.deleteSet(s.id); }} className="h-8 rounded-md px-2 text-xs text-neg/80 hover:text-neg">Delete</button>
                 </div>
               );
@@ -242,7 +242,7 @@ function BlendBuilder({ sets, sport }: { sets: ProjectionSet[]; sport: Sport }) 
             app.upsertSet({ id, name, sport, createdAt: new Date().toISOString(), rows: [], blend: sets.map((s) => ({ setId: s.id, weight: (w[s.id] ?? 0) / total })).filter((b) => b.weight > 0) });
             app.set({ activeSet: { ...app.activeSet, [sport]: id } });
           }}
-          className="h-8 rounded-md bg-pos px-3 text-xs font-semibold text-black"
+          className="h-8 rounded-md bg-pos px-3 text-xs font-semibold text-on-accent"
         >
           Save blend
         </button>

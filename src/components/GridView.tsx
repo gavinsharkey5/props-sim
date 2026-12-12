@@ -120,7 +120,9 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
   const items = v.getVirtualItems();
   const padTop = items.length ? items[0].start : 0;
   const padBottom = items.length ? v.getTotalSize() - items[items.length - 1].end : 0;
-  const layout = grid.layout === "tiles" ? "player" : grid.layout ?? "compact"; // Tiles was replaced by Player
+  // Tiles was replaced by Player; Best Line is archived (open it with ?layout=best)
+  const [archivedBest] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("layout") === "best");
+  const layout = archivedBest ? "best" : grid.layout === "tiles" ? "player" : grid.layout === "best" ? "compact" : grid.layout ?? "compact";
   const colCount = layout === "best" ? 8 : layout === "compact" ? 7 + bookCols.length : 5 + bookCols.length;
 
   const [now, setNow] = useState(Date.now());
@@ -163,7 +165,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
           {SPORTS.map((s) => <option key={s}>{s}</option>)}
         </select>
         <div className="flex h-8 rounded-md border border-line bg-panel p-0.5 text-xs" title="Grid layout">
-          {([["compact", "Compact"], ["player", "Player"], ["best", "Best Line"], ["full", "Full"]] as const).map(([k, l]) => (
+          {([["compact", "Compact"], ["player", "Player"], ["full", "Full"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setGrid({ layout: k })} className={cx("rounded px-2.5", layout === k ? "bg-pos/15 font-semibold text-pos" : "text-muted hover:text-fg")}>{l}</button>
           ))}
         </div>
@@ -256,7 +258,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
       {/* grid */}
       {layout === "player" ? <PlayerView evals={playerEvals} fmt={fmt} /> : (
       <div ref={parentRef} className="h-[calc(100vh-190px)] min-h-[400px] overflow-auto rounded-xl border border-line bg-panel">
-        <table className="w-max min-w-full border-separate border-spacing-0 text-xs">
+        <table className={cx("w-max min-w-full border-separate border-spacing-0", layout === "full" ? "text-[13px]" : "text-xs")}>
           <thead className="sticky top-0 z-20">
             <tr className="bg-panel-2 text-left text-[11px] uppercase tracking-wide text-muted">
               <th className="sticky left-0 z-30 w-56 min-w-56 border-b border-r border-line bg-panel-2 px-3 py-2"><button onClick={() => toggleSort("player")} className="flex items-center gap-1">Player <SortIcon col="player" /></button></th>
@@ -278,7 +280,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
                 </>
               )}
               {layout !== "best" && bookCols.map((k) => (
-                <th key={k} className={cx("border-b border-line px-2 py-2 text-center", layout === "compact" ? "min-w-[92px]" : "min-w-[150px]")}>
+                <th key={k} className={cx("border-b border-line px-2 py-2 text-center", layout === "compact" ? "min-w-[92px]" : "min-w-[196px] px-3")}>
                   <button onClick={() => toggleSort(k)} className="inline-flex items-center gap-1 normal-case tracking-normal"><BookBadge book={k} size="sm" className="font-semibold text-fg" /> <SortIcon col={k} /></button>
                 </th>
               ))}
@@ -326,19 +328,19 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
                   <td className="whitespace-nowrap border-b border-line px-2 text-[11px] text-muted">{isAlt ? "" : <>{fmtDay(e.game.start)}<br />{fmtTime(e.game.start)}</>}</td>
                   {layout !== "full" && <LeanCells e={e} fmt={fmt} layout={layout} bookCols={bookCols} changed={changed} now={now} />}
                   {layout === "full" && <>
-                  <td className="border-b border-line px-2 text-center font-semibold tabular-nums">
+                  <td className="border-b border-line px-4 text-center font-semibold tabular-nums">
                     {e.projection != null ? (e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(1)) : <span className="text-dim">—</span>}
                   </td>
-                  <td className="border-b border-line px-2 text-center tabular-nums">
+                  <td className="border-b border-line px-4 text-center tabular-nums">
                     {e.fair ? (
-                      <div className="leading-tight">
+                      <div className="space-y-1 leading-tight">
                         <div>o {formatOdds(e.fair.over, fmt)}</div>
                         <div className="text-muted">u {formatOdds(e.fair.under, fmt)}</div>
                       </div>
                     ) : <span className="text-dim">—</span>}
                   </td>
-                  <td className="border-b border-r border-line px-2 text-center tabular-nums">
-                    <div className="leading-tight">
+                  <td className="whitespace-nowrap border-b border-r border-line px-4 text-center tabular-nums">
+                    <div className="space-y-1 leading-tight">
                       <div>{e.best.over ? <>{formatOdds(e.best.over.odds, fmt)} <BookBadge book={e.best.over.book} size="xs" className="text-dim" /></> : "—"}</div>
                       <div className="text-muted">{e.best.under ? <>{formatOdds(e.best.under.odds, fmt)} <BookBadge book={e.best.under.book} size="xs" className="text-dim" /></> : "—"}</div>
                     </div>
@@ -347,7 +349,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
                     const b = e.books.find((x) => x.book === k);
                     const ch = changed[`${e.prop.id}|${k}`];
                     return (
-                      <td key={k} className={cx("border-b border-line p-0", ch && "changed", ch && now - ch < 2500 && "flash")}>
+                      <td key={k} className={cx("border-b border-l border-line/50 p-0", ch && "changed", ch && now - ch < 2500 && "flash")}>
                         {b ? <BookCell b={b} e={e} fmt={fmt} showEdge={grid.showEdge} /> : <span className="block text-center text-dim">—</span>}
                       </td>
                     );
@@ -374,20 +376,18 @@ function BookCell({ b, e, fmt, showEdge }: { b: EvalBook; e: EvalProp; fmt: Odds
     if (odds == null) return <div className="px-2 py-0.5 text-dim">—</div>;
     const lbl = e.market.binary ? (side === "over" ? "Y" : "N") : `${side === "over" ? "o" : "u"}${fmtLine(b.line)}`;
     return (
-      <div className="flex items-center justify-between gap-1.5 px-2 py-0.5" style={{ background: edgeBg(edge) }}>
-        {!showEdge && edge != null && (
-          <span className={cx("w-[52px] shrink-0 text-[10px] tabular-nums", edge > 0 ? "text-pos" : "text-neg/70")}>{formatPct(edge)}</span>
-        )}
-        <span className={cx("text-[10px]", b.line !== e.line ? "text-warn" : edge != null && edge > 0 ? "text-fg/70" : "text-dim")}>{lbl}</span>
-        <span className={cx("tabular-nums", isBest(side) && "font-bold text-pos")}>{showEdge ? (edge != null ? formatPct(edge) : "—") : formatOdds(odds, fmt)}</span>
+      <div className="grid grid-cols-[48px_1fr_64px] items-center gap-2 px-3 py-1.5" style={{ background: edgeBg(edge) }}>
+        <span className={cx("text-[11px]", b.line !== e.line ? "text-warn" : edge != null && edge > 0 ? "text-fg/70" : "text-dim")}>{lbl}</span>
+        <span className={cx("text-right tabular-nums", isBest(side) ? "font-bold text-pos" : "font-medium")}>{showEdge ? (edge != null ? formatPct(edge) : "—") : formatOdds(odds, fmt)}</span>
+        <span className={cx("text-right text-[11px] tabular-nums", edge != null && edge > 0 ? "text-up" : "text-dim")}>{!showEdge && edge != null ? formatPct(edge) : ""}</span>
       </div>
     );
   };
   return (
     <div className="leading-tight">
       {half("over")}
-      {half("under")}
-      {b.liquidity != null && <div className="px-2 pb-0.5 text-right text-[9px] text-dim">${b.liquidity >= 1000 ? (b.liquidity / 1000).toFixed(1) + "k" : b.liquidity}</div>}
+      <div className="border-t border-line/40">{half("under")}</div>
+      {b.liquidity != null && <div className="px-3 pb-1 text-right text-[10px] text-dim">${b.liquidity >= 1000 ? (b.liquidity / 1000).toFixed(1) + "k" : b.liquidity}</div>}
     </div>
   );
 }

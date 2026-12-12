@@ -45,7 +45,7 @@ export default function LayoutSlipBuilder({ opps, players }: { opps: EdgeOpp[]; 
         <div className="rounded-xl border border-line bg-panel">
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
             <h2 className="font-semibold">Suggested slip <span className="text-xs font-normal text-muted">best edge per player</span></h2>
-            <button onClick={useSuggestions} className="rounded-md bg-pos px-2.5 py-1 text-xs font-semibold text-black">Use all {players.length}</button>
+            <button onClick={useSuggestions} className="rounded-md bg-pos px-2.5 py-1 text-xs font-semibold text-on-accent">Use all {players.length}</button>
           </div>
           <div className="max-h-[calc(100vh-330px)] divide-y divide-line/50 overflow-y-auto">
             {players.map((pl) => {

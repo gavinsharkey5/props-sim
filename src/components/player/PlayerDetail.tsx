@@ -125,7 +125,7 @@ export default function PlayerDetail() {
             <Tile label="Bet">
               <div className="flex rounded-md bg-panel-2 p-0.5">
                 {(["over", "under"] as Side[]).map((s) => (
-                  <button key={s} onClick={() => setSideOverride(s)} className={cx("rounded px-2 py-0.5 text-[13px] font-semibold", side === s ? (s === "over" ? "bg-[#4ade80]/20 text-[#4ade80]" : "bg-[#f87171]/20 text-[#f87171]") : "text-muted hover:text-fg")}>{lean(s)}</button>
+                  <button key={s} onClick={() => setSideOverride(s)} className={cx("rounded px-2 py-0.5 text-[13px] font-semibold", side === s ? (s === "over" ? "bg-up/20 text-up" : "bg-down/20 text-down") : "text-muted hover:text-fg")}>{lean(s)}</button>
                 ))}
               </div>
             </Tile>
@@ -135,7 +135,7 @@ export default function PlayerDetail() {
               {best ? <span className="flex items-center gap-1.5">{formatOdds(best.odds, fmt)} <BookBadge book={best.book} size="xs" className="text-[12px] font-normal text-muted" /></span> : <span className="text-dim">—</span>}
             </Tile>
             <Tile label="Edge" accent={(best?.edge ?? 0) > 0}>
-              <span className={(best?.edge ?? 0) > 0 ? "text-[#4ade80]" : best?.edge != null ? "text-[#f87171]" : "text-dim"}>{best?.edge != null ? formatPct(best.edge) : "—"}</span>
+              <span className={(best?.edge ?? 0) > 0 ? "text-up" : best?.edge != null ? "text-down" : "text-dim"}>{best?.edge != null ? formatPct(best.edge) : "—"}</span>
             </Tile>
             <a href="#matchup" className="flex flex-col items-center justify-center rounded-lg border border-line bg-panel-2/50 px-3" title="Matchup grade">
               <GradeBadge g={e.grade} />
@@ -204,8 +204,8 @@ export default function PlayerDetail() {
                 <tr className="border-b border-line">
                   <th className="px-4 py-2 text-left font-semibold">Book</th>
                   <th className="px-2 text-center font-semibold">Line</th>
-                  <th className={cx("px-2 text-center font-semibold", isOver && "text-[#4ade80]")}>{lean("over")}</th>
-                  <th className={cx("px-2 text-center font-semibold", !isOver && "text-[#f87171]")}>{lean("under")}</th>
+                  <th className={cx("px-2 text-center font-semibold", isOver && "text-up")}>{lean("over")}</th>
+                  <th className={cx("px-2 text-center font-semibold", !isOver && "text-down")}>{lean("under")}</th>
                   <th className="w-10" />
                 </tr>
               </thead>
@@ -214,7 +214,7 @@ export default function PlayerDetail() {
                   const offLine = b.line !== e.line;
                   const cell = (odds: number | null | undefined, edge: number | null | undefined, isBest: boolean, active: boolean) => (
                     <td className={cx("px-2 py-1.5 text-center", !active && "opacity-50")}>
-                      <div className={cx("tabular-nums", isBest ? "font-bold text-[#4ade80]" : "font-semibold text-fg")}>{formatOdds(odds, fmt)}</div>
+                      <div className={cx("tabular-nums", isBest ? "font-bold text-up" : "font-semibold text-fg")}>{formatOdds(odds, fmt)}</div>
                       {edge != null && odds != null && <div className="mx-auto mt-0.5 w-fit rounded px-1.5 text-[11px] tabular-nums" style={{ background: edgeBg(edge) }}><span className={edge > 0 ? "text-fg" : "text-dim"}>{formatPct(edge)}</span></div>}
                     </td>
                   );
@@ -283,7 +283,7 @@ export default function PlayerDetail() {
 
 function Tile({ label, children, accent }: { label: string; children: React.ReactNode; accent?: boolean }) {
   return (
-    <div className={cx("flex min-w-[78px] flex-col justify-center rounded-lg border px-3 py-1.5", accent ? "border-[#4ade80]/40 bg-[#4ade80]/5" : "border-line bg-panel-2/50")}>
+    <div className={cx("flex min-w-[78px] flex-col justify-center rounded-lg border px-3 py-1.5", accent ? "border-up/40 bg-up/5" : "border-line bg-panel-2/50")}>
       <div className="text-[10px] font-semibold uppercase tracking-wide text-muted">{label}</div>
       <div className="text-[17px] font-bold tabular-nums">{children}</div>
     </div>

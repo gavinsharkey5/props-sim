@@ -71,7 +71,11 @@ export interface Settings {
   myBooks: string[];
   stakeMode: "flat" | "kelly";
   flatStakes: Record<Sport, number>;
+  /** site look: midnight (default), slate (dense trader), daylight (light) */
+  theme?: Theme;
 }
+
+export type Theme = "midnight" | "slate" | "daylight";
 
 export interface SlipPick {
   playerId: string;
@@ -157,6 +161,7 @@ export const DEFAULT_SETTINGS: Settings = {
   myBooks: ["kalshi", "polymarket", "fanduel", "draftkings", "betmgm", "caesars", "thescore", "hardrock", "betrivers", "fanatics", "bet365"],
   stakeMode: "flat",
   flatStakes: { NBA: 20, NFL: 30, CFB: 30 },
+  theme: "midnight",
 };
 
 export const useApp = create<AppState>()(

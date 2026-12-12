@@ -25,10 +25,10 @@ export default function LineHistory({ sport, propId, book, onClose }: { sport: S
         </div>
         {!data ? <div className="h-48 text-muted">Loading…</div> : pts.length < 2 ? <div className="h-48 text-muted">No history.</div> : (
           <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H}>
-            <polyline fill="none" stroke="#22c55e" strokeWidth={2} points={pts.map((d, i) => `${X(i)},${Y(americanToProb(d.over))}`).join(" ")} />
+            <polyline fill="none" style={{ stroke: "var(--color-pos)" }} strokeWidth={2} points={pts.map((d, i) => `${X(i)},${Y(americanToProb(d.over))}`).join(" ")} />
             {pts.map((d, i) => (i % 8 === 0 || i === pts.length - 1) && (
               <g key={i}>
-                <circle cx={X(i)} cy={Y(americanToProb(d.over))} r={2.5} fill="#22c55e" />
+                <circle cx={X(i)} cy={Y(americanToProb(d.over))} r={2.5} style={{ fill: "var(--color-pos)" }} />
                 <text x={X(i)} y={Y(americanToProb(d.over)) - 6} textAnchor="middle" className="fill-fg text-[10px]">{formatOdds(d.over)}</text>
                 <text x={X(i)} y={H - 4} textAnchor="middle" className="fill-dim text-[9px]">{new Date(d.t).toLocaleTimeString([], { hour: "numeric" })}</text>
               </g>

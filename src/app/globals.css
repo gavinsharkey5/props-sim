@@ -15,13 +15,64 @@
   --color-neg-soft: #ef444426;
   --color-warn: #eab308;
   --color-accent: #22c55e;
+  --color-up: #4ade80;
+  --color-down: #f87171;
+  --color-strong: #ffffff;
+  --color-on-accent: #000000;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
 html, body { background: var(--color-bg); color: var(--color-fg); }
+
+/* ---------- looks ---------- */
+/* Slate: dense trader screen — blue-grey, square corners, tighter spacing, IBM Plex */
+html[data-theme="slate"] {
+  font-size: 15px;
+  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  --color-bg: #0a0e15;
+  --color-panel: #0f1520;
+  --color-panel-2: #162031;
+  --color-line: #1d2a3d;
+  --color-line-2: #2a3a52;
+  --color-fg: #e4ebf5;
+  --color-muted: #9cb0cb;
+  --color-dim: #6b809e;
+  --color-pos: #10b981;
+  --color-pos-soft: #10b98126;
+  --color-accent: #10b981;
+  --color-up: #34d399;
+  --color-down: #fb7185;
+  --color-neg: #f43f5e;
+  --radius-sm: 2px; --radius-md: 3px; --radius-lg: 4px; --radius-xl: 5px; --radius-2xl: 6px;
+}
+/* Daylight: light, airy, soft shadows, Manrope */
+html[data-theme="daylight"] {
+  color-scheme: light;
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --color-bg: #f3f5f8;
+  --color-panel: #ffffff;
+  --color-panel-2: #eef1f5;
+  --color-line: #e2e6ec;
+  --color-line-2: #cfd6df;
+  --color-fg: #111827;
+  --color-muted: #4b5563;
+  --color-dim: #6b7280;
+  --color-pos: #16a34a;
+  --color-pos-soft: #16a34a1f;
+  --color-neg: #dc2626;
+  --color-warn: #b45309;
+  --color-accent: #16a34a;
+  --color-up: #15803d;
+  --color-down: #dc2626;
+  --color-strong: #030712;
+  --color-on-accent: #ffffff;
+  --radius-lg: 10px; --radius-xl: 14px; --radius-2xl: 18px;
+}
+html[data-theme="daylight"] .bg-panel { box-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 1px 1px rgb(15 23 42 / 0.03); }
+html[data-theme="daylight"] input, html[data-theme="daylight"] select { color-scheme: light; }
 body { font-feature-settings: "tnum" 1; }
 
-* { scrollbar-width: thin; scrollbar-color: #2c313d transparent; }
+* { scrollbar-width: thin; scrollbar-color: var(--color-line-2) transparent; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 

@@ -13,8 +13,8 @@ const RANK_STATS: [string, string][] = [["pts", "PTS"], ["reb", "REB"], ["ast", 
 /** Rank colour: low rank = defense allows little (tough), high rank = soft. */
 function rankCls(rank: number | undefined, n: number) {
   if (rank == null) return "text-dim";
-  if (rank <= n / 3) return "text-[#f87171]";
-  if (rank > (2 * n) / 3) return "text-[#4ade80]";
+  if (rank <= n / 3) return "text-down";
+  if (rank > (2 * n) / 3) return "text-up";
   return "text-fg";
 }
 const ord = (n: number) => `${n}${["th", "st", "nd", "rd"][(n % 100 >= 11 && n % 100 <= 13) || n % 10 > 3 ? 0 : n % 10]}`;
@@ -82,8 +82,8 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line }: {
             <span className="text-muted">{market.label} vs {POS_GROUP_LABEL[group]}</span>
             <span className={cx("font-semibold", rankCls(mRank, n))}>{ord(mRank)} of {n}</span>
           </div>
-          <div className="relative h-2 rounded-full bg-gradient-to-r from-[#f87171] via-yellow-500 to-[#4ade80]">
-            <span className="absolute top-1/2 h-3.5 w-1.5 -translate-y-1/2 rounded bg-white shadow" style={{ left: `calc(${((mRank - 1) / Math.max(1, n - 1)) * 100}% - 3px)` }} />
+          <div className="relative h-2 rounded-full bg-gradient-to-r from-down via-yellow-500 to-up">
+            <span className="absolute top-1/2 h-3.5 w-1.5 -translate-y-1/2 rounded bg-fg shadow" style={{ left: `calc(${((mRank - 1) / Math.max(1, n - 1)) * 100}% - 3px)` }} />
           </div>
           <div className="mt-1 flex justify-between text-[11px] text-dim"><span>Tough</span><span>Soft</span></div>
         </div>
@@ -94,7 +94,7 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line }: {
         <div className="text-[12px] text-muted">
           Recent {POS_GROUP_LABEL[group].toLowerCase()} vs {opp.abbr}
           {usable && shown.length > 0 && (
-            <> · <b className="text-fg">{beat}/{shown.length}</b> beat their avg (<span className={diff >= 0 ? "text-[#4ade80]" : "text-[#f87171]"}>{diff >= 0 ? "+" : ""}{diff.toFixed(1)}</span>) · <b className="text-fg">{overLine}/{shown.length}</b> over {fmtLine(line)}</>
+            <> · <b className="text-fg">{beat}/{shown.length}</b> beat their avg (<span className={diff >= 0 ? "text-up" : "text-down"}>{diff >= 0 ? "+" : ""}{diff.toFixed(1)}</span>) · <b className="text-fg">{overLine}/{shown.length}</b> over {fmtLine(line)}</>
           )}
         </div>
       </div>
@@ -124,7 +124,7 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line }: {
                     <td className="max-w-[150px] truncate px-4 py-1.5">
                       <span className="text-fg">{r.name}</span> <span className="text-[11px] text-dim">{slate.teams[r.teamId]?.abbr ?? r.teamId.split("-")[1]}</span>
                     </td>
-                    <td className={cx("px-2 text-right font-semibold tabular-nums", up ? "text-[#4ade80]" : "text-[#f87171]")}>{up ? "▲" : "▼"} {fmtLine(v)}</td>
+                    <td className={cx("px-2 text-right font-semibold tabular-nums", up ? "text-up" : "text-down")}>{up ? "▲" : "▼"} {fmtLine(v)}</td>
                     <td className="px-2 text-right tabular-nums text-muted">{a.toFixed(1)}</td>
                     <td className="px-2 text-right tabular-nums text-dim">{r.min}</td>
                     <td className="px-4 text-right tabular-nums text-dim">{r.date.slice(5).replace("-", "/")}</td>

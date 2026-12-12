@@ -36,7 +36,7 @@ export function Headshot({ name, color, size = 36, src }: { name: string; color?
   return (
     <span
       className="inline-flex shrink-0 items-center justify-center rounded-full border border-line-2 font-semibold text-fg"
-      style={{ width: size, height: size, background: `linear-gradient(135deg, ${color ?? "#334"}55, #161920)`, fontSize: size * 0.36 }}
+      style={{ width: size, height: size, background: `linear-gradient(135deg, ${color ?? "#334"}55, var(--color-panel-2))`, fontSize: size * 0.36 }}
     >
       {initials}
     </span>

@@ -74,7 +74,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
   const overlaps = (a: MarketRow, b: MarketRow) =>
     a.over === b.over && a.e.market.key !== b.e.market.key && marketStats(a.e.market).some((s) => marketStats(b.e.market).includes(s));
   const MIN_SHOW = 0.05; // markets below this edge are folded away
-  const edgeCls = (x: number | null) => (x == null ? "text-dim" : x >= 0.2 ? "text-[#4ade80]" : x > 0 ? "text-fg" : "text-[#f87171]");
+  const edgeCls = (x: number | null) => (x == null ? "text-dim" : x >= 0.2 ? "text-up" : x > 0 ? "text-fg" : "text-down");
 
   if (!players.length) return <div className="rounded-xl border border-line bg-panel p-10 text-center text-muted">No props match.</div>;
 
@@ -101,7 +101,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
               <span className={cx("w-3 text-[11px] text-dim transition-transform", cardOpen && "rotate-90")}>▶</span>
               <Headshot name={p.player.name} color={p.team.color} size={36} src={p.player.headshot} />
               <div className="min-w-0 flex-1">
-                <Link href={`/player/${p.player.id}`} onClick={(ev) => ev.stopPropagation()} className="text-[16px] font-semibold text-white hover:text-pos">{p.player.name}</Link>
+                <Link href={`/player/${p.player.id}`} onClick={(ev) => ev.stopPropagation()} className="text-[16px] font-semibold text-strong hover:text-pos">{p.player.name}</Link>
                 <div className="text-[12px] text-muted">{p.player.pos} · {p.team.abbr} {p.game.homeId === p.team.id ? "vs" : "@"} {p.opp.abbr} · {fmtDay(p.game.start)} {fmtTime(p.game.start)}</div>
               </div>
               <span className={cx("text-[12px]", strong.length ? "font-semibold text-pos" : "text-dim")}>
@@ -130,7 +130,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
                   return (
                     <tr key={r.e.prop.id} className="border-t border-line/50" title={r.fair != null ? `Fair ${formatOdds(r.fair, fmt)}` : undefined}>
                       <td className="truncate px-4 py-2">
-                        <span className={cx("font-medium", coveredBy ? "text-muted" : "text-white")}>{star && <span className="mr-1.5 text-yellow-400">★</span>}{r.e.market.label}</span>
+                        <span className={cx("font-medium", coveredBy ? "text-muted" : "text-strong")}>{star && <span className="mr-1.5 text-yellow-400">★</span>}{r.e.market.label}</span>
                         {coveredBy && <span className="ml-2 text-[11px] text-dim" title={`Same lean as ${coveredBy.lean} ${coveredBy.e.market.label}, which has the bigger edge`}>≈ {coveredBy.e.market.label}</span>}
                       </td>
                       <td className="px-2 text-right tabular-nums text-fg">{proj == null ? "—" : r.e.market.binary ? `${(proj * 100).toFixed(0)}%` : proj.toFixed(1)}</td>
@@ -139,7 +139,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
                       <td className="px-4">
                         {r.best ? (
                           <span className="flex items-center gap-2 whitespace-nowrap">
-                            <span className="w-12 text-right text-[15px] font-bold tabular-nums text-white">{formatOdds(r.best.odds, fmt)}</span>
+                            <span className="w-12 text-right text-[15px] font-bold tabular-nums text-strong">{formatOdds(r.best.odds, fmt)}</span>
                             <BookBadge book={r.best.book} size="sm" className="text-[13px] text-fg" />
                           </span>
                         ) : <span className="text-dim">—</span>}
@@ -180,11 +180,11 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
                   <button onClick={() => jumpTo(r.e.player.id)} className="min-w-0 flex-1 text-left">
                     <div className="truncate text-[13px] font-semibold text-fg hover:underline">{r.e.player.name}</div>
                     <div className="truncate text-[12px] text-muted">
-                      <span className={r.over ? "text-[#4ade80]" : "text-[#f87171]"}>{r.lean}</span> {r.e.market.label}
+                      <span className={r.over ? "text-up" : "text-down"}>{r.lean}</span> {r.e.market.label}
                     </div>
                   </button>
                   <div className="text-right">
-                    <div className="text-[13px] font-bold tabular-nums text-[#4ade80]">{formatPct(r.edge)}</div>
+                    <div className="text-[13px] font-bold tabular-nums text-up">{formatPct(r.edge)}</div>
                     {r.best && <div className="flex items-center justify-end gap-1 text-[12px] tabular-nums text-fg">{formatOdds(r.best.odds, fmt)} <BookBadge book={r.best.book} size="xs" /></div>}
                   </div>
                   {o && <PickButton o={o} compact />}
