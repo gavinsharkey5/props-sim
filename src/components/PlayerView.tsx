@@ -3,7 +3,9 @@ import { useMemo, useState } from "react";
 import { useApp } from "@/store/app";
 import Link from "next/link";
 import { marketStats } from "@/lib/markets";
-import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
+import { formatOdds, formatPct, kellyFraction, type OddsFormat } from "@/lib/odds";
+import { oppLabel, type EdgeOpp } from "@/lib/edges";
+import { FloatingSlip, PickButton, Slip } from "./edges/common";
 import type { EvalProp } from "@/lib/evaluate";
 import { BookBadge, Headshot, cx, fmtDay, fmtLine, fmtTime } from "./ui";
 
@@ -50,6 +52,25 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
       .sort((a, b) => (b[0].edge ?? -9) - (a[0].edge ?? -9));
   }, [evals]);
 
+  const kellyMult = useApp((st) => st.settings.kellyFraction);
+  const toOpp = (r: MarketRow): EdgeOpp | null => {
+    if (!r.best || r.edge == null || !r.e.fair) return null;
+    const side = r.over ? "over" : "under";
+    const p = r.over ? r.e.fair.pOver : r.e.fair.pUnder;
+    return {
+      key: `${r.e.prop.id}|${side}`, e: r.e, side, line: r.e.line, book: r.best.book, odds: r.best.odds, edge: r.edge, p,
+      kelly: kellyFraction(r.best.odds, p) * kellyMult, altCount: 0, label: oppLabel(r.e, side, r.e.line), bookCount: r.bookCount,
+    };
+  };
+  const topPlays = useMemo(
+    () => players.flatMap((rows) => rows.filter((r) => (r.edge ?? 0) >= floor)).sort((a, b) => (b.edge ?? 0) - (a.edge ?? 0)),
+    [players, floor],
+  );
+  const jumpTo = (id: string) => {
+    setExpandedCards((s) => new Set(s).add(id));
+    requestAnimationFrame(() => document.getElementById(`pv-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+
   const overlaps = (a: MarketRow, b: MarketRow) =>
     a.over === b.over && a.e.market.key !== b.e.market.key && marketStats(a.e.market).some((s) => marketStats(b.e.market).includes(s));
   const MIN_SHOW = 0.05; // markets below this edge are folded away
@@ -58,7 +79,8 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
   if (!players.length) return <div className="rounded-xl border border-line bg-panel p-10 text-center text-muted">No props match.</div>;
 
   return (
-    <div className="h-[calc(100vh-190px)] min-h-[400px] overflow-auto pr-1">
+    <div className="flex h-[calc(100vh-190px)] min-h-[400px] gap-4">
+    <div className="min-w-0 flex-1 overflow-auto pr-1">
     <div className="mb-2 flex max-w-[1000px] items-center gap-3 text-[12px] text-muted">
       <span>Collapsed cards show edges of {(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ only.</span>
       <button onClick={() => setExpandedCards(new Set(players.map((r) => r[0].e.player.id)))} className="rounded-md border border-line px-2 py-1 hover:text-fg">Expand All</button>
@@ -74,7 +96,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
         const shown = !cardOpen ? strong : expanded ? rows : positive;
         const hidden = cardOpen ? rows.length - positive.length : 0;
         return (
-          <section key={p.player.id} className="w-full max-w-[1000px] overflow-hidden rounded-xl border border-line bg-panel">
+          <section key={p.player.id} id={`pv-${p.player.id}`} className="w-full max-w-[1000px] overflow-hidden rounded-xl border border-line bg-panel">
             <header onClick={() => toggleCard(p.player.id)} className="flex cursor-pointer select-none items-center gap-3 px-4 py-2.5 hover:bg-panel-2/60">
               <span className={cx("w-3 text-[11px] text-dim transition-transform", cardOpen && "rotate-90")}>▶</span>
               <Headshot name={p.player.name} color={p.team.color} size={36} src={p.player.headshot} />
@@ -89,7 +111,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
             </header>
             {shown.length > 0 || cardOpen ? (
             <table className="w-full table-fixed text-[14px]">
-              <colgroup><col /><col className="w-14" /><col className="w-28" /><col className="w-24" /><col className="w-[188px]" /></colgroup>
+              <colgroup><col /><col className="w-14" /><col className="w-28" /><col className="w-24" /><col className="w-[188px]" /><col className="w-[96px]" /></colgroup>
               <thead>
                 <tr className="text-left text-[11px] font-semibold uppercase tracking-wider text-dim">
                   <th className="px-4 py-1.5 font-semibold">Market</th>
@@ -97,6 +119,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
                   <th className="px-2 font-semibold">Bet</th>
                   <th className="px-2 text-right font-semibold">Edge</th>
                   <th className="px-4 font-semibold">Price</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
@@ -121,6 +144,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
                           </span>
                         ) : <span className="text-dim">—</span>}
                       </td>
+                      <td className="pr-3 text-right">{(() => { const o = toOpp(r); return o && (r.edge ?? 0) > 0 ? <PickButton o={o} compact /> : null; })()}</td>
                     </tr>
                   );
                 })}
@@ -137,6 +161,42 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
         );
       })}
     </div>
+    </div>
+    <aside className="hidden w-[360px] shrink-0 flex-col gap-3 overflow-auto xl:flex">
+      <div className="rounded-xl border border-line bg-panel">
+        <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
+          <h2 className="text-[13px] font-bold uppercase tracking-wide text-fg">Top Plays</h2>
+          <span className="text-[12px] text-muted">{topPlays.length} at {(floor * 100).toFixed(1).replace(/\.0$/, "")}%+</span>
+        </div>
+        {topPlays.length === 0 ? (
+          <div className="px-4 py-6 text-center text-[13px] text-muted">No plays at the edge floor.</div>
+        ) : (
+          <ol className="max-h-[44vh] divide-y divide-line overflow-auto">
+            {topPlays.map((r, i) => {
+              const o = toOpp(r);
+              return (
+                <li key={r.e.prop.id} className="flex items-center gap-3 px-4 py-2">
+                  <span className="w-4 text-right text-[12px] tabular-nums text-dim">{i + 1}</span>
+                  <button onClick={() => jumpTo(r.e.player.id)} className="min-w-0 flex-1 text-left">
+                    <div className="truncate text-[13px] font-semibold text-fg hover:underline">{r.e.player.name}</div>
+                    <div className="truncate text-[12px] text-muted">
+                      <span className={r.over ? "text-[#4ade80]" : "text-[#f87171]"}>{r.lean}</span> {r.e.market.label}
+                    </div>
+                  </button>
+                  <div className="text-right">
+                    <div className="text-[13px] font-bold tabular-nums text-[#4ade80]">{formatPct(r.edge)}</div>
+                    {r.best && <div className="flex items-center justify-end gap-1 text-[12px] tabular-nums text-fg">{formatOdds(r.best.odds, fmt)} <BookBadge book={r.best.book} size="xs" /></div>}
+                  </div>
+                  {o && <PickButton o={o} compact />}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </div>
+      <Slip />
+    </aside>
+    <div className="xl:hidden"><FloatingSlip /></div>
     </div>
   );
 }

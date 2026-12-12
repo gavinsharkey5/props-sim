@@ -57,7 +57,7 @@ export function PickButton({ o, compact }: { o: EdgeOpp; compact?: boolean }) {
     <button
       onClick={() => (on ? unpick(o.e.player.id) : pick(toPick(o, settings)))}
       className={cx(
-        "shrink-0 rounded-md border text-xs font-semibold transition",
+        "shrink-0 whitespace-nowrap rounded-md border text-xs font-semibold transition",
         compact ? "px-2 py-1" : "px-3 py-1.5",
         on ? "border-pos bg-pos text-black" : other ? "border-line text-dim hover:border-line-2 hover:text-muted" : "border-pos/50 text-pos hover:bg-pos/10",
       )}
