@@ -26,6 +26,8 @@ export async function POST(req: Request) {
   if (b.rows.length > 5000) return NextResponse.json({ error: "Too many rows" }, { status: 400 });
   const s: ArchivedSet = {
     id: b.id.slice(0, 80), sport: b.sport, name: String(b.name ?? "Projections").slice(0, 200), fileName: b.fileName ? String(b.fileName).slice(0, 200) : undefined,
+    sourceFile: b.sourceFile ? String(b.sourceFile).slice(0, 200) : undefined,
+    doubles: b.doubles === "file" || b.doubles === "simulated" || b.doubles === "mixed" ? b.doubles : undefined,
     uploadedAt: new Date(b.uploadedAt).toISOString(), archivedAt: new Date().toISOString(), rows: b.rows,
   };
   try {

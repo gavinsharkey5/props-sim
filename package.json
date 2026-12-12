@@ -13,6 +13,7 @@
     "@tanstack/react-table": "^9.3.1",
     "@tanstack/react-virtual": "^3.14.24",
     "@vercel/blob": "^2.9.0",
+    "fflate": "^0.8.2",
     "next": "15.5.28",
     "papaparse": "^5.7.0",
     "react": "19.1.0",

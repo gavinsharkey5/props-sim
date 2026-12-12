@@ -1,15 +1,28 @@
 "use client";
 import { useEffect } from "react";
-import { useApp, type ProjectionSet } from "@/store/app";
+import { useApp, type ProjectionRow, type ProjectionSet } from "@/store/app";
+import type { Sport } from "@/lib/types";
+import { archiveFileName, fillDoubles, parseArchiveFileName as parseArchiveFileNameLazy } from "./format";
 
 /** Save a projection set to the site's archive. Resolves true when stored. */
 export async function archiveSet(s: ProjectionSet): Promise<boolean> {
   if (s.blend || s.sample || !s.rows.length) return false;
+  return postArchive({ id: s.id, sport: s.sport, name: s.name, sourceFile: s.fileName, uploadedAt: s.createdAt, rows: s.rows });
+}
+
+/** Store rows under the Unabated-style name, with double/triple-double chances filled in for NBA. */
+export async function postArchive(a: { id: string; sport: Sport; name: string; sourceFile?: string; uploadedAt: string; rows: ProjectionRow[]; fileName?: string }): Promise<boolean> {
+  let rows = a.rows, doubles: "file" | "simulated" | "mixed" | undefined;
+  if (a.sport === "NBA") {
+    const f = fillDoubles(rows);
+    rows = f.rows;
+    doubles = f.simulated === 0 ? "file" : f.simulated >= a.rows.length ? "simulated" : "mixed";
+  }
   try {
     const r = await fetch("/api/archive", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: s.id, sport: s.sport, name: s.name, fileName: s.fileName, uploadedAt: s.createdAt, rows: s.rows }),
+      body: JSON.stringify({ ...a, rows, doubles, fileName: a.fileName ?? archiveFileName(a.sport, a.uploadedAt) }),
     });
     return r.ok;
   } catch {
@@ -67,4 +80,53 @@ export function useDailyRollover(ready: boolean) {
     const t = setInterval(() => void rollOverDay(), 10 * 60 * 1000);
     return () => { document.removeEventListener("visibilitychange", onVis); clearInterval(t); };
   }, [ready]);
+}
+
+/**
+ * Add past projection files to the archive (CSV/XLSX, or a .zip of them). The upload time comes from
+ * a name like "projections-nba (12-11-2026, 5-01 PM).csv", else the file's modified time.
+ * Re-importing the same file name overwrites it rather than duplicating.
+ */
+export async function importArchiveFiles(files: File[], fallbackSport: Sport, onProgress?: (done: number, total: number) => void) {
+  const { unzipSync } = await import("fflate");
+  const { autoMap, buildRows, parseCsvText, parseFile } = await import("@/lib/projections");
+  const items: { name: string; lastModified: number; parse: () => Promise<ReturnType<typeof parseCsvText>> }[] = [];
+  for (const f of files) {
+    if (/\.zip$/i.test(f.name)) {
+      const z = unzipSync(new Uint8Array(await f.arrayBuffer()));
+      for (const [path, data] of Object.entries(z)) {
+        const name = path.split("/").pop() ?? path;
+        if (!/\.csv$/i.test(name) || name.startsWith(".") || path.includes("__MACOSX")) continue;
+        items.push({ name, lastModified: f.lastModified, parse: async () => parseCsvText(new TextDecoder().decode(data)) });
+      }
+    } else if (/\.(csv|xlsx|xls)$/i.test(f.name)) {
+      items.push({ name: f.name, lastModified: f.lastModified, parse: () => parseFile(f) });
+    }
+  }
+  const results: { name: string; ok: boolean; players: number; error?: string }[] = [];
+  let done = 0;
+  for (const it of items) {
+    try {
+      const meta = parseArchiveFileNameLazy(it.name);
+      const sport = meta?.sport ?? fallbackSport;
+      const parsed = await it.parse();
+      const mapping = autoMap(parsed.columns, sport);
+      const rows = buildRows(parsed, mapping, sport, [], {}, {});
+      if (!rows.length) throw new Error("no projections found");
+      const when = (meta?.date ?? new Date(it.lastModified)).toISOString();
+      const fileName = archiveFileName(sport, when);
+      const ok = await postArchive({ id: `imp-${hashName(fileName)}`, sport, name: fileName.replace(/\.csv$/i, ""), sourceFile: it.name === fileName ? undefined : it.name, uploadedAt: when, rows, fileName });
+      results.push({ name: it.name, ok, players: rows.length, error: ok ? undefined : "couldn't save" });
+    } catch (e) {
+      results.push({ name: it.name, ok: false, players: 0, error: String((e as Error).message ?? e) });
+    }
+    onProgress?.(++done, items.length);
+  }
+  return results;
+}
+
+function hashName(s: string) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36);
 }

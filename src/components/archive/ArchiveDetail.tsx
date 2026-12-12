@@ -6,8 +6,11 @@ import type { ArchivedSet } from "@/lib/archive/types";
 import { STATS } from "@/lib/markets";
 import { useApp } from "@/store/app";
 import { cx } from "../ui";
+import { UNABATED_NBA_HEADER, fillDoubles, toCsv, toUnabatedNba, unabatedPosition } from "@/lib/archive/format";
 
-const EXTRA: Record<string, string> = { dd: "Double-Double", td: "Triple-Double" };
+const EXTRA: Record<string, string> = { dd: "Double-Double", td: "Triple-Double", fd: "FD Pts", dk: "DK Pts" };
+const NBA_SHORT: Record<string, string> = { pts: "PTS", reb: "REB", ast: "AST", fg3m: "3PM", stl: "STL", blk: "BLK", tov: "TOV", dd: "DD", td: "TD", fd: "FD Pts", dk: "DK Pts" };
+const NBA_ORDER = ["pts", "reb", "ast", "fg3m", "stl", "blk", "tov", "dd", "td", "fd", "dk"];
 
 export default function ArchiveDetail({ id }: { id: string }) {
   const [set, setSet] = useState<ArchivedSet | null>(null);
@@ -19,13 +22,24 @@ export default function ArchiveDetail({ id }: { id: string }) {
 
   useEffect(() => {
     fetch(`/api/archive/${encodeURIComponent(id)}`, { cache: "no-store" })
-      .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error ?? r.statusText); setSet(d); })
+      .then(async (r) => {
+        const d: ArchivedSet = await r.json();
+        if (!r.ok) throw new Error((d as unknown as { error?: string }).error ?? r.statusText);
+        if (d.sport === "NBA") {
+          // older saves: fill double/triple-double, and add the DFS point totals shown in the Unabated file
+          const rows = fillDoubles(d.rows).rows;
+          const un = toUnabatedNba(rows);
+          d.rows = rows.map((r, i) => ({ ...r, values: { ...r.values, fd: Number(un[i].fd_points), dk: Number(un[i].dk_points) } }));
+        }
+        setSet(d);
+      })
       .catch((e) => setErr(String(e.message ?? e)));
   }, [id]);
 
   const cols = useMemo(() => {
     if (!set) return [];
     const present = new Set(set.rows.flatMap((r) => Object.keys(r.values ?? {})));
+    if (set.sport === "NBA") return NBA_ORDER.filter((k) => present.has(k)).map((k) => ({ key: k, label: NBA_SHORT[k] ?? k }));
     const known = STATS[set.sport].filter((s) => present.has(s.key)).map((s) => ({ key: s.key, label: s.label }));
     const extra = [...present].filter((k) => !known.some((c) => c.key === k)).map((k) => ({ key: k, label: EXTRA[k] ?? k }));
     return [...known, ...extra];
@@ -41,9 +55,13 @@ export default function ArchiveDetail({ id }: { id: string }) {
 
   const csv = () => {
     if (!set) return;
-    const head = ["Player", "Team", "Pos", "Opp", ...(hasMin ? [set.sport === "NBA" ? "Minutes" : "Snaps"] : []), ...cols.map((c) => c.label)];
+    if (set.sport === "NBA") return download(toCsv(UNABATED_NBA_HEADER, toUnabatedNba(set.rows)));
+    const head = ["Player", "Team", "Pos", "Opp", ...(hasMin ? ["Snaps"] : []), ...cols.map((c) => c.label)];
     const lines = set.rows.map((r) => [r.name, r.team, r.pos ?? "", r.opp ?? "", ...(hasMin ? [r.minutes ?? ""] : []), ...cols.map((c) => r.values?.[c.key] ?? "")]);
-    const text = [head, ...lines].map((l) => l.map((v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v)).join(",")).join("\n");
+    download([head, ...lines].map((l) => l.map((v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v)).join(",")).join("\n"));
+  };
+  const download = (text: string) => {
+    if (!set) return;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
     a.download = `${(set.fileName ?? set.name).replace(/\.(csv|xlsx|xls)$/i, "")}.csv`;
@@ -81,6 +99,7 @@ export default function ArchiveDetail({ id }: { id: string }) {
             <span className="mr-2 rounded-md bg-panel-2 px-1.5 py-0.5 text-[11px] font-bold text-fg">{set.sport}</span>
             Uploaded {up.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" })} at {up.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
             {" · "}{set.rows.length} players
+            {set.sourceFile && <> · uploaded as {set.sourceFile}</>}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -110,7 +129,7 @@ export default function ArchiveDetail({ id }: { id: string }) {
               <tr key={`${r.name}-${r.team}-${i}`} className="border-t border-line/60 hover:bg-panel-2/40">
                 <td className="whitespace-nowrap px-3 py-1.5 font-medium">{r.name}</td>
                 <td className="px-3">{r.team}</td>
-                <td className="px-3 text-muted">{r.pos ?? ""}</td>
+                <td className="whitespace-nowrap px-3 text-muted">{set.sport === "NBA" ? unabatedPosition(r.pos) || r.pos : r.pos ?? ""}</td>
                 <td className="px-3 text-muted">{r.opp ?? ""}</td>
                 {hasMin && <td className="px-3 text-right">{r.minutes != null ? r.minutes.toFixed(1) : ""}</td>}
                 {cols.map((c) => { const v = r.values?.[c.key]; return <td key={c.key} className="px-3 text-right">{v == null ? "" : c.key === "dd" || c.key === "td" ? `${(v * 100).toFixed(1)}%` : v.toFixed(2)}</td>; })}

@@ -40,7 +40,7 @@ export async function getArchived(id: string): Promise<ArchivedSet | null> {
 export async function saveArchived(s: ArchivedSet): Promise<ArchiveEntry> {
   await writeJson(path(s.id), s);
   const entry: ArchiveEntry = {
-    id: s.id, sport: s.sport, name: s.name, fileName: s.fileName, uploadedAt: s.uploadedAt, archivedAt: s.archivedAt,
+    id: s.id, sport: s.sport, name: s.name, fileName: s.fileName, sourceFile: s.sourceFile, doubles: s.doubles, uploadedAt: s.uploadedAt, archivedAt: s.archivedAt,
     players: s.rows.length, matched: s.rows.filter((r) => r.playerId).length,
     stats: Array.from(new Set(s.rows.flatMap((r) => Object.keys(r.values ?? {})))),
   };
