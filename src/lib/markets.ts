@@ -11,6 +11,8 @@ export interface StatDef {
   cv: number; // default sd = max(minSd, cv * mean)
   minSd: number;
   disp?: number; // if set: variance = disp × mean (overrides cv/minSd)
+  sdK?: number; // if set: sd = sdK × mean^sdPow (fitted to Unabated fair odds)
+  sdPow?: number;
 }
 
 const NBA_STATS: StatDef[] = [
@@ -30,17 +32,17 @@ const NBA_STATS: StatDef[] = [
 ];
 
 const FB_STATS: StatDef[] = [
-  { key: "pass_yds", label: "Passing Yards", dist: "normal", cv: 0.24, minSd: 25 },
+  { key: "pass_yds", label: "Passing Yards", dist: "gamma", cv: 0.24, minSd: 25, sdK: 6.97, sdPow: 0.35 },
   { key: "pass_td", label: "Passing TDs", dist: "poisson", cv: 0, minSd: 0 },
   { key: "pass_att", label: "Pass Attempts", dist: "normal", cv: 0.17, minSd: 3 },
-  { key: "pass_cmp", label: "Completions", dist: "normal", cv: 0.2, minSd: 2.5 },
+  { key: "pass_cmp", label: "Completions", dist: "negbin", cv: 0.2, minSd: 2.5, disp: 1.45 },
   { key: "pass_int", label: "Interceptions", dist: "poisson", cv: 0, minSd: 0 },
   { key: "pass_long", label: "Longest Completion", dist: "gamma", cv: 0.35, minSd: 6 },
-  { key: "rush_yds", label: "Rushing Yards", dist: "gamma", cv: 0.5, minSd: 8 },
-  { key: "rush_att", label: "Rush Attempts", dist: "normal", cv: 0.3, minSd: 1.5 },
+  { key: "rush_yds", label: "Rushing Yards", dist: "gamma", cv: 0.5, minSd: 8, sdK: 3.02, sdPow: 0.55 },
+  { key: "rush_att", label: "Rush Attempts", dist: "poisson", cv: 0.3, minSd: 1.5 },
   { key: "rush_long", label: "Longest Rush", dist: "gamma", cv: 0.55, minSd: 4 },
-  { key: "rec_yds", label: "Receiving Yards", dist: "gamma", cv: 0.55, minSd: 8 },
-  { key: "rec", label: "Receptions", dist: "negbin", cv: 0.42, minSd: 1 },
+  { key: "rec_yds", label: "Receiving Yards", dist: "gamma", cv: 0.55, minSd: 8, sdK: 2.95, sdPow: 0.6 },
+  { key: "rec", label: "Receptions", dist: "poisson", cv: 0.42, minSd: 1 },
   { key: "rec_long", label: "Longest Reception", dist: "gamma", cv: 0.55, minSd: 5 },
   { key: "rush_td", label: "Rushing TDs", dist: "poisson", cv: 0, minSd: 0 },
   { key: "rec_td", label: "Receiving TDs", dist: "poisson", cv: 0, minSd: 0 },

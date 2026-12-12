@@ -228,7 +228,10 @@ export function buildRows(
       delete values.anytime_td;
       if (!Object.keys(values).length) return null; // nothing projected for this player
       const m = matchPlayer(name, team, players, teams, aliases);
+      const idCol = parsed.columns.find((c) => c.toLowerCase() === "id");
+      const srcId = idCol && r[idCol] && r[idCol] !== "0" ? String(r[idCol]) : undefined;
       return {
+        srcId,
         playerId: m.playerId, matchScore: m.score, name: name.trim(), team: (team ?? "").trim(),
         opp: mapping.opp ? r[mapping.opp] : undefined, pos: mapping.pos ? r[mapping.pos] : undefined,
         minutes: num(mapping.minutes ? r[mapping.minutes] : undefined), values, sds,

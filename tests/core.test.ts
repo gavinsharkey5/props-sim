@@ -105,3 +105,28 @@ describe("matches Unabated fair odds", () => {
     });
   }
 });
+
+// Fair over-probabilities Unabated showed for the user's NFL projections (Dec 12 2026 screenshots).
+describe("matches Unabated NFL fair odds", () => {
+  const am = (a: number) => (a > 0 ? 100 / (a + 100) : -a / (-a + 100));
+  const cases: [string, number, number, number, number][] = [
+    // [market, projection, line, Unabated fair over, tolerance]
+    ["pass_yds", 224.2, 199.5, -223, 0.03], ["pass_yds", 278.7, 255.5, -194, 0.03], ["pass_yds", 222.7, 231.5, 156, 0.03], ["pass_yds", 239.9, 249.5, 163, 0.03],
+    ["rush_yds", 42, 29.5, -194, 0.025], ["rush_yds", 10.3, 14.5, 285, 0.025], ["rush_yds", 106.8, 89.5, -170, 0.025], ["rush_yds", 19.7, 13.5, -127, 0.025],
+    ["rec_yds", 51.7, 33.5, -223, 0.045], ["rec_yds", 13.6, 9.5, 104, 0.045], ["rec_yds", 5.7, 9.5, 335, 0.045], ["rec_yds", 32.7, 21.5, -170, 0.045],
+    ["rush_att", 10.4, 8.5, -245, 0.01], ["rush_att", 19.3, 19.5, 114, 0.01], ["rush_att", 4.1, 4.5, 156, 0.01],
+    ["rec", 2.4, 1.5, -224, 0.01], ["rec", 4.5, 3.5, -192, 0.01], ["rec", 0.6, 1.5, 720, 0.01],
+    ["pass_cmp", 21.1, 18.5, -203, 0.015], ["pass_cmp", 18.2, 20.5, 223, 0.015], ["pass_cmp", 20.8, 20.5, 100, 0.015],
+  ];
+  const stat: Record<string, string> = { pass_yds: "pass_yds", rush_yds: "rush_yds", rec_yds: "rec_yds", rush_att: "rush_att", rec: "rec", pass_cmp: "pass_cmp" };
+  for (const [mk, mean, line, fair, tol] of cases) {
+    it(`${mk} ${mean} vs ${line} ≈ ${fair}`, () => {
+      const m = buildModel("NFL", MARKET_BY_KEY[mk], { [stat[mk]]: mean }, {}, DEFAULT_SIM_SETTINGS)!;
+      expect(Math.abs(noPushProbs(m.at(line)).over - am(fair))).toBeLessThan(tol);
+    });
+  }
+  it("anytime TD 0.14 ≈ +666", () => {
+    const m = buildModel("NFL", MARKET_BY_KEY.anytime_td, { rush_td: 0.14, rec_td: 0 }, {}, DEFAULT_SIM_SETTINGS)!;
+    expect(Math.abs(m.at(0.5).over - am(666))).toBeLessThan(0.01);
+  });
+});

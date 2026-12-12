@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { archiveFileName, parseArchiveFileName, toUnabatedNba, unabatedPosition, fillDoubles } from "@/lib/archive/format";
+import { archiveFileName, parseArchiveFileName, toUnabatedNba, toUnabatedNfl, unabatedPosition, fillDoubles } from "@/lib/archive/format";
+import { readFileSync, existsSync } from "node:fs";
+import { autoMap, buildRows, parseCsvText } from "@/lib/projections";
 
 describe("archive format", () => {
   it("names files like the Unabated uploads and reads them back", () => {
@@ -30,5 +32,29 @@ describe("archive format", () => {
     expect(simulated).toBe(1);
     expect(rows[0].values.dd).toBeGreaterThan(0.5);
     expect(rows[0].values.td).toBeLessThan(0.05);
+  });
+
+  it("names NFL files in Eastern time like projections-nfl_unabated_2026-12-12_1210ET", () => {
+    const p = parseArchiveFileName("projections-nfl_unabated_2026-12-12_1210ET.csv")!;
+    expect(p.sport).toBe("NFL");
+    expect(p.date.toISOString()).toBe("2026-12-12T17:10:00.000Z");
+    expect(archiveFileName("NFL", p.date)).toBe("projections-nfl_unabated_2026-12-12_1210ET.csv");
+    expect(archiveFileName("NFL", "2026-07-04T16:05:00Z")).toBe("projections-nfl_unabated_2026-07-04_1205ET.csv"); // summer time
+  });
+  const NFL = "/root/.claude/uploads/fd756fc9-f2cb-5f32-af2b-1aba151846d8/ac348998-projections-nfl_unabated_2026-12-12_1210ET.csv";
+  it.skipIf(!existsSync(NFL))("round-trips an Unabated NFL file", () => {
+    const p = parseCsvText(readFileSync(NFL, "utf8"));
+    const rows = buildRows(p, autoMap(p.columns, "NFL"), "NFL", [], {}, {});
+    const out = toUnabatedNfl(rows);
+    const src = Object.fromEntries(p.rows.map((r) => [r.name, r]));
+    for (const o of out) {
+      const r = src[o.name];
+      for (const k of ["id", "position", "team", "passing_yards", "receptions", "receiving_yards", "rushing_and_receiving_yards", "passing_and_rushing_yards", "anytime_touchdown_scorer"]) {
+        const a = r[k] ?? "", b = o[k] ?? "";
+        if (k === "id" || k === "position" || k === "team") { expect(b).toBe(a); continue; }
+        if (a === "" || b === "") expect(a === "" ? b === "" || Number(b) === 0 : Number(a) === 0).toBe(true);
+        else expect(Math.abs(Number(a) - Number(b))).toBeLessThan(0.051);
+      }
+    }
   });
 });

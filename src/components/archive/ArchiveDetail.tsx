@@ -6,7 +6,7 @@ import type { ArchivedSet } from "@/lib/archive/types";
 import { STATS } from "@/lib/markets";
 import { useApp } from "@/store/app";
 import { cx } from "../ui";
-import { UNABATED_NBA_HEADER, fillDoubles, toCsv, toUnabatedNba, unabatedPosition } from "@/lib/archive/format";
+import { UNABATED_NBA_HEADER, UNABATED_NFL_HEADER, fillDoubles, toCsv, toUnabatedNba, toUnabatedNfl, unabatedPosition } from "@/lib/archive/format";
 
 const EXTRA: Record<string, string> = { dd: "Double-Double", td: "Triple-Double", fd: "FD Pts", dk: "DK Pts" };
 const NBA_SHORT: Record<string, string> = { pts: "PTS", reb: "REB", ast: "AST", fg3m: "3PM", stl: "STL", blk: "BLK", tov: "TOV", dd: "DD", td: "TD", fd: "FD Pts", dk: "DK Pts" };
@@ -56,6 +56,7 @@ export default function ArchiveDetail({ id }: { id: string }) {
   const csv = () => {
     if (!set) return;
     if (set.sport === "NBA") return download(toCsv(UNABATED_NBA_HEADER, toUnabatedNba(set.rows)));
+    if (set.sport === "NFL" || set.sport === "CFB") return download(toCsv(UNABATED_NFL_HEADER, toUnabatedNfl(set.rows)));
     const head = ["Player", "Team", "Pos", "Opp", ...(hasMin ? ["Snaps"] : []), ...cols.map((c) => c.label)];
     const lines = set.rows.map((r) => [r.name, r.team, r.pos ?? "", r.opp ?? "", ...(hasMin ? [r.minutes ?? ""] : []), ...cols.map((c) => r.values?.[c.key] ?? "")]);
     download([head, ...lines].map((l) => l.map((v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v)).join(",")).join("\n"));

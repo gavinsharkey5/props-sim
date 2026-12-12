@@ -17,7 +17,7 @@ export default function SettingsPage() {
   const sim = settings.sim;
   const card = "rounded-xl border border-line bg-panel p-4";
   const input = "h-8 rounded-md border border-line bg-panel-2 px-2 text-sm";
-  const setStat = (key: string, p: Partial<{ dist: DistKind; cv: number; minSd: number; disp: number | undefined }>) =>
+  const setStat = (key: string, p: Partial<{ dist: DistKind; cv: number; minSd: number; disp: number | undefined; sdK: number | undefined; sdPow: number | undefined }>) =>
     setSettings({ sim: { ...sim, stats: { ...sim.stats, [key]: { ...sim.stats[key], ...p } } } });
   const e = edgeFromOdds(parseFloat(book), parseFloat(fair));
 
@@ -125,7 +125,7 @@ export default function SettingsPage() {
         <div className="mb-2 flex rounded-lg border border-line bg-panel-2 p-0.5 text-xs" style={{ width: "fit-content" }}>
           {SPORTS.map((s) => <button key={s} onClick={() => setSport(s)} className={cx("rounded-md px-3 py-1", sport === s ? "bg-bg text-fg" : "text-muted")}>{s}</button>)}
         </div>
-        <p className="mb-2 text-xs text-dim">Spread: if Var ÷ mean is set, variance = that × projection (NBA points 2.1 and threes 1.2 are fitted to Unabated&apos;s fair odds); otherwise std dev = max(min SD, CV × projection). A std-dev column in your upload overrides both. Poisson ignores SD; with a supplied SD larger than √mean it switches to Negative Binomial.</p>
+        <p className="mb-2 text-xs text-dim">Spread: if Var ÷ mean is set, variance = that × projection (NBA points 2.1, threes 1.2 and NFL completions 1.45 are fitted to Unabated&apos;s fair odds); NFL yardage uses SD = K × projection^p, also fitted to Unabated; otherwise std dev = max(min SD, CV × projection). A std-dev column in your upload overrides both. Poisson ignores SD; with a supplied SD larger than √mean it switches to Negative Binomial.</p>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-[11px] uppercase text-muted"><tr><th className="py-1 text-left">Stat</th><th className="text-left">Distribution</th><th className="text-left">Var ÷ mean</th><th className="text-left">CV (sd ÷ mean)</th><th className="text-left">Min SD</th></tr></thead>
@@ -138,8 +138,16 @@ export default function SettingsPage() {
                     <td className="py-1.5">{st.label}</td>
                     <td><select className={input} value={v.dist} onChange={(ev) => setStat(key, { dist: ev.target.value as DistKind })}>{["normal", "gamma", "poisson", "negbin"].map((d) => <option key={d} value={d}>{d === "negbin" ? "Negative binomial" : d[0].toUpperCase() + d.slice(1)}</option>)}</select></td>
                     <td><input type="number" step={0.05} placeholder="—" className={cx(input, "w-20")} value={v.disp ?? ""} disabled={v.dist === "poisson"} onChange={(ev) => setStat(key, { disp: ev.target.value === "" ? undefined : +ev.target.value })} title="If set, variance = this × projection (overrides CV / Min SD)" /></td>
-                    <td><input type="number" step={0.01} className={cx(input, "w-24")} value={v.cv} disabled={v.dist === "poisson" || v.disp != null} onChange={(ev) => setStat(key, { cv: +ev.target.value })} /></td>
-                    <td><input type="number" step={0.5} className={cx(input, "w-24")} value={v.minSd} disabled={v.dist === "poisson" || v.disp != null} onChange={(ev) => setStat(key, { minSd: +ev.target.value })} /></td>
+                    {v.sdK != null && v.disp == null && v.dist !== "poisson" ? (
+                      <td colSpan={2} className="text-xs text-muted" title="Fitted to Unabated fair odds">
+                        SD = {v.sdK} × proj^{v.sdPow} <button className="ml-2 text-accent underline" onClick={() => setStat(key, { sdK: undefined, sdPow: undefined })}>Use CV instead</button>
+                      </td>
+                    ) : (
+                      <>
+                        <td><input type="number" step={0.01} className={cx(input, "w-24")} value={v.cv} disabled={v.dist === "poisson" || v.disp != null} onChange={(ev) => setStat(key, { cv: +ev.target.value })} /></td>
+                        <td><input type="number" step={0.5} className={cx(input, "w-24")} value={v.minSd} disabled={v.dist === "poisson" || v.disp != null} onChange={(ev) => setStat(key, { minSd: +ev.target.value })} /></td>
+                      </>
+                    )}
                   </tr>
                 );
               })}

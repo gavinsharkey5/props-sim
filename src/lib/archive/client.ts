@@ -10,6 +10,12 @@ export async function archiveSet(s: ProjectionSet): Promise<boolean> {
   return postArchive({ id: s.id, sport: s.sport, name: s.name, sourceFile: s.fileName, uploadedAt: s.createdAt, rows: s.rows });
 }
 
+/** Keep a timestamp already in the uploaded file's name (e.g. ..._1210ET), else name it by the upload time. */
+function nameFor(sport: Sport, uploadedAt: string, sourceFile?: string) {
+  const own = sourceFile ? parseArchiveFileNameLazy(sourceFile) : null;
+  return archiveFileName(sport, own && own.sport === sport ? own.date : uploadedAt);
+}
+
 /** Store rows under the Unabated-style name, with double/triple-double chances filled in for NBA. */
 export async function postArchive(a: { id: string; sport: Sport; name: string; sourceFile?: string; uploadedAt: string; rows: ProjectionRow[]; fileName?: string }): Promise<boolean> {
   let rows = a.rows, doubles: "file" | "simulated" | "mixed" | undefined;
@@ -22,7 +28,7 @@ export async function postArchive(a: { id: string; sport: Sport; name: string; s
     const r = await fetch("/api/archive", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...a, rows, doubles, fileName: a.fileName ?? archiveFileName(a.sport, a.uploadedAt) }),
+      body: JSON.stringify({ ...a, rows, doubles, fileName: a.fileName ?? nameFor(a.sport, a.uploadedAt, a.sourceFile) }),
     });
     return r.ok;
   } catch {

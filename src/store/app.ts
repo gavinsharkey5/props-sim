@@ -15,6 +15,8 @@ export interface ProjectionRow {
   sds: Record<string, number>;
   minutes?: number;
   matchScore?: number;
+  /** player id from the source file (e.g. Unabated's id column) */
+  srcId?: string;
 }
 
 export interface ProjectionSet {
@@ -239,7 +241,7 @@ export const useApp = create<AppState>()(
     }),
     {
       name: "propsim-v1",
-      version: 9,
+      version: 10,
       migrate: (persisted, version) => {
         const p = (persisted ?? {}) as Partial<AppState>;
         if (version < 2 && p.settings) {
@@ -254,6 +256,13 @@ export const useApp = create<AppState>()(
         if (version < 7 && p.grid) p.grid = { ...p.grid, layout: "compact" }; // default grid layout
         if (version < 8 && p.edgePrefs) p.edgePrefs = { ...p.edgePrefs, threshold: 22.5 }; // new edge floor
         if (version < 9 && p.settings) p.settings = { ...p.settings, shell: "rail" }; // Command Rail is the default layout
+        if (version < 10 && p.settings?.sim?.stats) {
+          // NFL/CFB spreads fitted to Unabated fair odds (Dec 2026)
+          const fresh = defaultStatSettings();
+          const stats = { ...p.settings.sim.stats };
+          for (const k of Object.keys(fresh)) if (k.startsWith("NFL:") || k.startsWith("CFB:")) stats[k] = fresh[k];
+          p.settings = { ...p.settings, sim: { ...p.settings.sim, stats } };
+        }
         return p as AppState;
       },
       merge: (persisted, current) => {
