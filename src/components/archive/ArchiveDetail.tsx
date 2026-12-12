@@ -1,0 +1,124 @@
+"use client";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { ArchivedSet } from "@/lib/archive/types";
+import { STATS } from "@/lib/markets";
+import { useApp } from "@/store/app";
+import { cx } from "../ui";
+
+const EXTRA: Record<string, string> = { dd: "Double-Double", td: "Triple-Double" };
+
+export default function ArchiveDetail({ id }: { id: string }) {
+  const [set, setSet] = useState<ArchivedSet | null>(null);
+  const [err, setErr] = useState("");
+  const [q, setQ] = useState("");
+  const [sort, setSort] = useState<{ k: string; dir: 1 | -1 }>({ k: "pts", dir: -1 });
+  const router = useRouter();
+  const app = useApp();
+
+  useEffect(() => {
+    fetch(`/api/archive/${encodeURIComponent(id)}`, { cache: "no-store" })
+      .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error ?? r.statusText); setSet(d); })
+      .catch((e) => setErr(String(e.message ?? e)));
+  }, [id]);
+
+  const cols = useMemo(() => {
+    if (!set) return [];
+    const present = new Set(set.rows.flatMap((r) => Object.keys(r.values ?? {})));
+    const known = STATS[set.sport].filter((s) => present.has(s.key)).map((s) => ({ key: s.key, label: s.label }));
+    const extra = [...present].filter((k) => !known.some((c) => c.key === k)).map((k) => ({ key: k, label: EXTRA[k] ?? k }));
+    return [...known, ...extra];
+  }, [set]);
+  const hasMin = !!set?.rows.some((r) => r.minutes != null);
+  const rows = useMemo(() => {
+    if (!set) return [];
+    const needle = q.trim().toLowerCase();
+    const list = set.rows.filter((r) => !needle || r.name.toLowerCase().includes(needle) || r.team.toLowerCase().includes(needle));
+    const val = (r: ArchivedSet["rows"][number]) => (sort.k === "name" ? r.name : sort.k === "team" ? r.team : sort.k === "min" ? r.minutes ?? -1 : r.values?.[sort.k] ?? -1);
+    return [...list].sort((a, b) => { const x = val(a), y = val(b); return (typeof x === "string" ? x.localeCompare(String(y)) : x - (y as number)) * sort.dir; });
+  }, [set, q, sort]);
+
+  const csv = () => {
+    if (!set) return;
+    const head = ["Player", "Team", "Pos", "Opp", ...(hasMin ? [set.sport === "NBA" ? "Minutes" : "Snaps"] : []), ...cols.map((c) => c.label)];
+    const lines = set.rows.map((r) => [r.name, r.team, r.pos ?? "", r.opp ?? "", ...(hasMin ? [r.minutes ?? ""] : []), ...cols.map((c) => r.values?.[c.key] ?? "")]);
+    const text = [head, ...lines].map((l) => l.map((v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v)).join(",")).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+    a.download = `${(set.fileName ?? set.name).replace(/\.(csv|xlsx|xls)$/i, "")}.csv`;
+    a.click();
+  };
+  const loadToday = () => {
+    if (!set) return;
+    const nid = `set-${Date.now().toString(36)}`;
+    app.upsertSet({ id: nid, sport: set.sport, name: `${set.name} (reloaded)`, fileName: set.fileName, createdAt: new Date().toISOString(), rows: set.rows, archived: true });
+    app.set({ activeSet: { ...app.activeSet, [set.sport]: nid }, sport: set.sport });
+    router.push("/edges");
+  };
+  const remove = async () => {
+    if (!set || !confirm(`Delete "${set.fileName ?? set.name}" from the archive? This can't be undone.`)) return;
+    await fetch(`/api/archive/${encodeURIComponent(set.id)}`, { method: "DELETE" });
+    router.push("/projections/archive");
+  };
+
+  if (err) return <div className="mx-auto max-w-5xl p-8"><p className="text-neg">{err}</p><Link href="/projections/archive" className="text-pos">← Archive</Link></div>;
+  if (!set) return <div className="p-8 text-muted">Loading…</div>;
+  const up = new Date(set.uploadedAt);
+  const th = (k: string, label: string, right = true) => (
+    <th className={cx("cursor-pointer select-none whitespace-nowrap px-3 py-2 hover:text-fg", right ? "text-right" : "text-left")} onClick={() => setSort((s) => ({ k, dir: s.k === k ? (s.dir === 1 ? -1 : 1) : k === "name" || k === "team" ? 1 : -1 }))}>
+      {label}{sort.k === k ? (sort.dir === 1 ? " ▲" : " ▼") : ""}
+    </th>
+  );
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-4">
+      <Link href="/projections/archive" className="text-[13px] text-muted hover:text-fg">← Archive</Link>
+      <div className="flex flex-wrap items-start gap-3 rounded-xl border border-line bg-panel p-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-lg font-bold text-strong">{set.fileName ?? set.name}</h1>
+          <div className="mt-1 text-[13px] text-muted">
+            <span className="mr-2 rounded-md bg-panel-2 px-1.5 py-0.5 text-[11px] font-bold text-fg">{set.sport}</span>
+            Uploaded {up.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" })} at {up.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+            {" · "}{set.rows.length} players
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={csv} className="h-9 rounded-lg border border-line px-3 text-[13px] font-semibold text-muted hover:text-fg">Download CSV</button>
+          <button onClick={loadToday} className="h-9 rounded-lg border border-line px-3 text-[13px] font-semibold text-muted hover:text-fg" title="Use these projections against today's lines">Load for today</button>
+          <button onClick={remove} className="h-9 rounded-lg px-2 text-[13px] text-neg/80 hover:text-neg">Delete</button>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search player or team" className="h-9 w-64 rounded-lg border border-line bg-panel px-3 text-[14px] outline-none focus:border-pos" />
+        <span className="text-[13px] text-muted">{rows.length} shown</span>
+      </div>
+
+      <div className="max-h-[70vh] overflow-auto rounded-xl border border-line bg-panel">
+        <table className="w-full text-[13px] tabular-nums">
+          <thead className="sticky top-0 z-10 bg-panel-2 text-[11px] uppercase tracking-wide text-muted">
+            <tr>
+              {th("name", "Player", false)}{th("team", "Team", false)}
+              <th className="px-3 text-left">Pos</th><th className="px-3 text-left">Opp</th>
+              {hasMin && th("min", set.sport === "NBA" ? "Min" : "Snaps")}
+              {cols.map((c) => <Fragment key={c.key}>{th(c.key, c.label)}</Fragment>)}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={`${r.name}-${r.team}-${i}`} className="border-t border-line/60 hover:bg-panel-2/40">
+                <td className="whitespace-nowrap px-3 py-1.5 font-medium">{r.name}</td>
+                <td className="px-3">{r.team}</td>
+                <td className="px-3 text-muted">{r.pos ?? ""}</td>
+                <td className="px-3 text-muted">{r.opp ?? ""}</td>
+                {hasMin && <td className="px-3 text-right">{r.minutes != null ? r.minutes.toFixed(1) : ""}</td>}
+                {cols.map((c) => { const v = r.values?.[c.key]; return <td key={c.key} className="px-3 text-right">{v == null ? "" : c.key === "dd" || c.key === "td" ? `${(v * 100).toFixed(1)}%` : v.toFixed(2)}</td>; })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

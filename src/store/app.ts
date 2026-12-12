@@ -23,6 +23,12 @@ export interface ProjectionSet {
   sport: Sport;
   createdAt: string;
   rows: ProjectionRow[];
+  /** original file name, for the archive */
+  fileName?: string;
+  /** sample data (never archived) */
+  sample?: boolean;
+  /** saved to the site's projection archive */
+  archived?: boolean;
   /** if set, this is a blend of other sets */
   blend?: { setId: string; weight: number }[];
 }

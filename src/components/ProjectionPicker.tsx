@@ -6,6 +6,7 @@ import { useSportData } from "@/store/data";
 import { autoMap, buildRows, normName, parseFile } from "@/lib/projections";
 import { cx } from "./ui";
 import { IUpload } from "./icons";
+import { archiveNow } from "@/lib/archive/client";
 
 /** One-click upload: pick a CSV/XLSX, columns are auto-mapped, players matched, and the set is saved + activated. */
 export function useQuickUpload() {
@@ -35,7 +36,9 @@ export function useQuickUpload() {
       const matched = rows.filter((r) => r.playerId).length;
       const id = `set-${Date.now().toString(36)}`;
       const name = `${f.name.replace(/\.(csv|xlsx|xls)$/i, "")} · ${new Date().toLocaleDateString([], { month: "short", day: "numeric" })}`;
-      app.upsertSet({ id, sport, name, createdAt: new Date().toISOString(), rows });
+      const set = { id, sport, name, fileName: f.name, createdAt: new Date().toISOString(), rows };
+      app.upsertSet(set);
+      archiveNow(set);
       app.set({ activeSet: { ...app.activeSet, [sport]: id } });
       const al = { ...app.aliases };
       for (const r of rows) if (r.playerId && (r.matchScore ?? 0) < 0.93) al[`${normName(r.name)}|${r.team.toUpperCase()}`] = r.playerId;

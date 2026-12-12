@@ -6,6 +6,8 @@ import { autoMap, buildRows, normName, parseCsvText, parseFile, targetFields, ty
 import { SPORTS, type Sport } from "@/lib/types";
 import { cx } from "../ui";
 import { IDownload, IUpload } from "../icons";
+import Link from "next/link";
+import { archiveNow } from "@/lib/archive/client";
 
 type Step = "idle" | "map" | "review";
 
@@ -55,8 +57,10 @@ export default function ProjectionsPage() {
 
   const save = () => {
     const id = `set-${Date.now().toString(36)}`;
-    const s: ProjectionSet = { id, name: setName || "Untitled", sport, createdAt: new Date().toISOString(), rows };
+    const sample = fileName.startsWith("Sample ");
+    const s: ProjectionSet = { id, name: setName || "Untitled", sport, createdAt: new Date().toISOString(), rows, fileName: sample ? undefined : fileName, sample };
     app.upsertSet(s);
+    if (!sample) archiveNow(s);
     app.set({ activeSet: { ...activeSet, [sport]: id } });
     // remember manual matches as aliases
     const al = { ...aliases };
@@ -73,6 +77,7 @@ export default function ProjectionsPage() {
     <div className="mx-auto max-w-5xl space-y-5">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="page-title text-xl font-bold">Projections</h1>
+        <Link href="/projections/archive" className="ml-auto order-last rounded-lg border border-line px-3 py-1.5 text-[13px] font-semibold text-muted hover:text-fg sm:order-none">Archive →</Link>
         <div className="flex rounded-lg border border-line bg-panel p-0.5 text-xs">
           {SPORTS.map((s) => <button key={s} onClick={() => { setSport(s as Sport); setStep("idle"); }} className={cx("rounded-md px-3 py-1.5", sport === s ? "bg-panel-2 text-fg" : "text-muted")}>{s}</button>)}
         </div>

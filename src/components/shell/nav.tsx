@@ -35,7 +35,7 @@ export function useNav(onNavigate?: () => void): NavItem[] {
     { key: "grid", label: "Grid", short: "Grid", icon: <IGrid />, group: "research", active: path === "/" && view === "grid", go: nav("/", "grid") },
     { key: "simulator", label: "Simulator", short: "Sim", icon: <IChart />, group: "research", active: path.startsWith("/simulator"), go: nav("/simulator") },
     { key: "markets", label: "Markets", short: "Markets", icon: <IMarkets />, group: "research", active: path === "/markets", go: nav("/markets") },
-    { key: "projections", label: "Projections", short: "Proj", icon: <IFlask />, group: "model", active: path === "/projections", go: nav("/projections") },
+    { key: "projections", label: "Projections", short: "Proj", icon: <IFlask />, group: "model", active: path.startsWith("/projections"), go: nav("/projections") },
     { key: "settings", label: "Settings", short: "Settings", icon: <ISettings />, group: "model", active: path === "/settings", go: nav("/settings") },
   ];
 }
@@ -55,6 +55,7 @@ export function usePageTitle(): { title: string; sub?: string } {
   if (path === "/") return view === "grid" ? { title: "Grid", sub: `${sport} odds screen` } : { title: "Props", sub: `${sport} player props` };
   if (path.startsWith("/edges")) return { title: `Edges ${floor}%+`, sub: "Best play per player" };
   if (path.startsWith("/player")) return { title: "Player", sub: sport };
+  if (path.startsWith("/projections/archive")) return { title: "Projection archive", sub: "Every upload, by date" };
   if (path.startsWith("/projections")) return { title: "Projections", sub: "Upload and manage projection sets" };
   if (path.startsWith("/simulator")) return { title: "Simulator", sub: "NBA projection → fair odds" };
   if (path.startsWith("/markets")) return { title: "Markets", sub: sport };

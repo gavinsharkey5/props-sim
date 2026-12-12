@@ -58,7 +58,7 @@ export default function EdgesPage() {
       const parsed = parseCsvText(await (await fetch(`/api/sample-projections/${sport}`)).text());
       const rows = buildRows(parsed, autoMap(parsed.columns, sport), sport, Object.values(slate.players), slate.teams, app.aliases);
       const id = `set-${Date.now().toString(36)}`;
-      app.upsertSet({ id, name: `Sample ${sport}`, sport, createdAt: new Date().toISOString(), rows });
+      app.upsertSet({ id, name: `Sample ${sport}`, sport, createdAt: new Date().toISOString(), rows, sample: true });
       app.set({ activeSet: { ...app.activeSet, [sport]: id } });
     } finally {
       setLoadingSample(false);
