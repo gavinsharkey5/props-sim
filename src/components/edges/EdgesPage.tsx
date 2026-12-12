@@ -72,7 +72,7 @@ export default function EdgesPage() {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-bold">Edges <span className="text-pos">{edgePrefs.threshold}%+</span></h1>
+        <h1 className="page-title text-xl font-bold">Edges <span className="text-pos">{edgePrefs.threshold}%+</span></h1>
         {(layout === "b" || layout === "c") && (
           <Link href="/edges" className="rounded-md bg-warn/15 px-2 py-1 text-xs text-warn">Archived layout {layout.toUpperCase()} · back</Link>
         )}

@@ -12,7 +12,7 @@ export default function WatchlistPage() {
   if (loading || !slate) return <div className="p-8 text-muted">Loading…</div>;
   return (
     <div className="space-y-3">
-      <h1 className="text-xl font-bold">Watchlist <span className="text-sm font-normal text-muted">{sport}</span></h1>
+      <h1 className="page-title text-xl font-bold">Watchlist <span className="text-sm font-normal text-muted">{sport}</span></h1>
       {rows.length ? <PropTable rows={rows} dvpTeams={slate.dvpTeams} /> : <p className="text-muted">Star a prop to add it here.</p>}
     </div>
   );

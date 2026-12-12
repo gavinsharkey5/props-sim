@@ -166,7 +166,7 @@ export const DEFAULT_SETTINGS: Settings = {
   stakeMode: "flat",
   flatStakes: { NBA: 20, NFL: 30, CFB: 30 },
   theme: "midnight",
-  shell: "classic",
+  shell: "rail",
 };
 
 export const useApp = create<AppState>()(
@@ -233,7 +233,7 @@ export const useApp = create<AppState>()(
     }),
     {
       name: "propsim-v1",
-      version: 8,
+      version: 9,
       migrate: (persisted, version) => {
         const p = (persisted ?? {}) as Partial<AppState>;
         if (version < 2 && p.settings) {
@@ -247,6 +247,7 @@ export const useApp = create<AppState>()(
         }
         if (version < 7 && p.grid) p.grid = { ...p.grid, layout: "compact" }; // default grid layout
         if (version < 8 && p.edgePrefs) p.edgePrefs = { ...p.edgePrefs, threshold: 22.5 }; // new edge floor
+        if (version < 9 && p.settings) p.settings = { ...p.settings, shell: "rail" }; // Command Rail is the default layout
         return p as AppState;
       },
       merge: (persisted, current) => {

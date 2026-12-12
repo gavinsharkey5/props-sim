@@ -23,7 +23,7 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
-      <h1 className="text-xl font-bold">Settings</h1>
+      <h1 className="page-title text-xl font-bold">Settings</h1>
 
       <section className={card}>
         <h2 className="mb-1 font-semibold">Appearance</h2>

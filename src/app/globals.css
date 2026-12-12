@@ -24,6 +24,9 @@
 
 html, body { background: var(--color-bg); color: var(--color-fg); }
 
+/* the Rail and Workflow layouts show the page title in the header */
+html[data-shell="rail"] .page-title, html[data-shell="workflow"] .page-title { display: none; }
+
 /* ---------- looks ---------- */
 /* Slate: dense trader screen — blue-grey, square corners, tighter spacing, IBM Plex */
 html[data-theme="slate"] {

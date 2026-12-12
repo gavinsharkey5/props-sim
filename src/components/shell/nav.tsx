@@ -96,9 +96,9 @@ const LOOKS: { key: Theme; label: string; sw: [string, string] }[] = [
   { key: "daylight", label: "Daylight", sw: ["#ffffff", "#16a34a"] },
 ];
 export const SHELLS: { key: Shell; label: string; desc: string }[] = [
+  { key: "rail", label: "Command Rail", desc: "Slim icon rail, page titles, maximum table space (default)" },
   { key: "classic", label: "Classic", desc: "Sidebar with leagues and today's games" },
   { key: "topnav", label: "Top Nav", desc: "No sidebar; everything in one header, full-width pages" },
-  { key: "rail", label: "Command Rail", desc: "Slim icon rail, page titles, maximum table space" },
   { key: "workflow", label: "Workflow", desc: "Sidebar grouped by task: bets, research, model" },
 ];
 
@@ -118,7 +118,7 @@ export function LookOptions() {
 }
 
 export function ShellOptions() {
-  const shell = useApp((s) => s.settings.shell ?? "classic");
+  const shell = useApp((s) => s.settings.shell ?? "rail");
   const setSettings = useApp((s) => s.setSettings);
   return (
     <div className="space-y-1">

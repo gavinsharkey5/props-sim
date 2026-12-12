@@ -13,7 +13,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const theme = useApp((s) => s.settings.theme ?? "midnight");
   useEffect(() => setReady(true), []);
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
-  const shell = useApp((s) => s.settings.shell ?? "classic");
+  const shell = useApp((s) => s.settings.shell ?? "rail");
+  useEffect(() => { document.documentElement.dataset.shell = shell; }, [shell]);
   if (ready && shell === "topnav") return <TopNavShell ready={ready}>{children}</TopNavShell>;
   if (ready && shell === "rail") return <RailShell ready={ready}>{children}</RailShell>;
   if (ready && shell === "workflow") return <WorkflowShell ready={ready}>{children}</WorkflowShell>;
