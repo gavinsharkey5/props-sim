@@ -1,4 +1,7 @@
-import { makeDist, rng, hashStr, normInv, type Dist, type DistKind } from "./dist";
+import { makeDist, makeHurdleGamma, rng, hashStr, normInv, type Dist, type DistKind } from "./dist";
+
+/** Receiving-yards spread when a receptions projection is present (fitted to Unabated, Dec 2026). */
+export const REC_HURDLE = { sdK: 1.9, sdPow: 0.7 };
 
 import { COMBOS, STATS, type MarketDef, type StatDef } from "./markets";
 import type { Sport } from "./types";
@@ -32,8 +35,11 @@ export interface PropModel {
   hist(): { x: number; p: number }[];
 }
 
-function statDist(sport: Sport, stat: string, mean: number, sd: number | undefined, settings: SimSettings): Dist {
+function statDist(sport: Sport, stat: string, mean: number, sd: number | undefined, settings: SimSettings, receptions?: number): Dist {
   const st: StatSetting = settings.stats[`${sport}:${stat}`] ?? { dist: "normal", cv: 0.3, minSd: 1 };
+  // receiving yards: no-catch chance from the receptions projection (matches Unabated)
+  if (stat === "rec_yds" && sport !== "NBA" && sd == null && st.dist === "gamma" && receptions != null && receptions > 0 && mean > 0)
+    return makeHurdleGamma(mean, receptions, REC_HURDLE.sdK, REC_HURDLE.sdPow);
   let kind = st.dist;
   const sdUse =
     sd ??
@@ -195,6 +201,7 @@ export function buildModel(
   sds: Record<string, number | undefined>,
   settings: SimSettings,
   seedKey = "",
+  pos = "",
 ): PropModel | null {
   const m = market.model;
   if (m.type === "none") return null;
@@ -204,14 +211,14 @@ export function buildModel(
     if (lambdas.every((x) => x == null)) return null;
   } else if (stats.some((k) => means[k] == null)) return null;
 
-  const key = JSON.stringify([sport, market.key, stats.map((k) => [means[k], sds[k]]), m.type === "single" || m.type === "atLeast" ? 0 : [settings.correlation, settings.mcRuns], stats.map((k) => settings.stats[`${sport}:${k}`]), seedKey]);
+  const key = JSON.stringify([sport, market.key, stats.map((k) => [means[k], sds[k]]), m.type === "single" || m.type === "atLeast" ? 0 : [settings.correlation, settings.mcRuns], stats.map((k) => settings.stats[`${sport}:${k}`]), seedKey, m.type === "atLeast" ? pos : "", stats.includes("rec_yds") ? means.rec : null]);
   const hit = cache.get(key);
   if (hit) return hit;
 
   let model: PropModel;
   const comboSetting = m.type === "sum" ? settings.stats[`${sport}:${market.key}`] : undefined;
   if (m.type === "single") {
-    model = analyticModel(statDist(sport, m.stat, means[m.stat]!, sds[m.stat], settings));
+    model = analyticModel(statDist(sport, m.stat, means[m.stat]!, sds[m.stat], settings, means.rec));
   } else if (comboSetting?.disp != null && stats.every((k) => sds[k] == null)) {
     // combo as one stat on the summed projection (matches Unabated)
     const mean = stats.reduce((a, k) => a + (means[k] ?? 0), 0);
@@ -219,7 +226,10 @@ export function buildModel(
     model = analyticModel(makeDist(kind, mean, kind === "poisson" ? undefined : Math.sqrt(comboSetting.disp * mean)));
   } else if (m.type === "atLeast") {
     const lambda = stats.reduce((a, k) => a + (means[k] ?? 0), 0);
-    const d = makeDist("poisson", lambda);
+    // Unabated prices RB touchdowns with extra spread (negative binomial, r = 2: var = λ + λ²/2);
+    // QB / WR / TE touchdowns are plain Poisson. Fitted to Unabated's anytime-TD fair odds.
+    const rb = sport !== "NBA" && pos.toUpperCase().startsWith("RB");
+    const d = rb && lambda > 0 ? makeDist("negbin", lambda, Math.sqrt(lambda + (lambda * lambda) / 2)) : makeDist("poisson", lambda);
     const k = m.k;
     model = {
       mean: lambda,
@@ -227,7 +237,7 @@ export function buildModel(
       hist: () => analyticModel(d).hist(),
     };
   } else {
-    const dists = stats.map((k) => statDist(sport, k, means[k]!, sds[k], settings));
+    const dists = stats.map((k) => statDist(sport, k, means[k]!, sds[k], settings, means.rec));
     const samples = correlatedSamples(dists, settings.correlation, settings.mcRuns);
     if (m.type === "sum") {
       const tot = new Int32Array(settings.mcRuns);

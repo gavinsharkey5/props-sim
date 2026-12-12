@@ -174,3 +174,22 @@ export function hashStr(s: string): number {
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
   return h >>> 0;
 }
+
+/**
+ * Receiving yards with a chance of no catch: P(0) = e^-receptions, otherwise gamma yards with
+ * mean = projection / (1 - P(0)) and sd = sdK x mean^sdPow. Fitted to Unabated's fair odds.
+ */
+export function makeHurdleGamma(mean: number, receptions: number, sdK: number, sdPow: number): Dist {
+  const p0 = Math.min(Math.exp(-Math.max(receptions, 0.01)), 0.999);
+  const mc = mean / (1 - p0);
+  const g = makeDist("gamma", mc, sdK * Math.pow(mc, sdPow));
+  const variance = (1 - p0) * (g.sd * g.sd + mc * mc) - mean * mean;
+  return {
+    kind: "gamma",
+    mean,
+    sd: Math.sqrt(Math.max(variance, 1e-9)),
+    discrete: false,
+    cdf: (x: number) => (x < 0 ? 0 : p0 + (1 - p0) * g.cdf(x)),
+    inv: (u: number) => (u <= p0 ? 0 : g.inv((u - p0) / (1 - p0))),
+  };
+}

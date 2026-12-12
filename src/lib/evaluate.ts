@@ -88,6 +88,8 @@ function marketMeans(m: MarketDef, proj: ResolvedProj | undefined, override: num
   const stats = marketStats(m);
   const means: Record<string, number | undefined> = {};
   for (const k of stats) means[k] = proj.values[k];
+  // receiving yards are priced with the receptions projection (chance of no catch)
+  if (stats.includes("rec_yds") && !stats.includes("rec") && proj.values.rec != null) means.rec = proj.values.rec;
   if (override != null && m.model.type !== "none") {
     const cur = stats.reduce((a, k) => a + (means[k] ?? 0), 0);
     if (m.model.type === "single" || m.model.type === "sum" || m.model.type === "atLeast") {
@@ -128,7 +130,7 @@ export function evaluateProp(slate: SlateBase, prop: Prop, opts: EvalOptions): E
   const model: PropModel | null =
     ddtd != null
       ? { mean: ddtd, at: () => ({ over: ddtd, under: 1 - ddtd, push: 0 }), hist: () => [{ x: 0, p: 1 - ddtd }, { x: 1, p: ddtd }] }
-      : mm ? buildModel(sport, market, mm.means, mm.sds, opts.sim, player.id) : null;
+      : mm ? buildModel(sport, market, mm.means, mm.sds, opts.sim, player.id, player.pos) : null;
   const projection = model ? (market.binary ? model.at(0.5).over : model.mean) : undefined;
 
   // ---- per-book fair probs & edges ----

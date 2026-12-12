@@ -125,8 +125,26 @@ describe("matches Unabated NFL fair odds", () => {
       expect(Math.abs(noPushProbs(m.at(line)).over - am(fair))).toBeLessThan(tol);
     });
   }
-  it("anytime TD 0.14 ≈ +666", () => {
-    const m = buildModel("NFL", MARKET_BY_KEY.anytime_td, { rush_td: 0.14, rec_td: 0 }, {}, DEFAULT_SIM_SETTINGS)!;
-    expect(Math.abs(m.at(0.5).over - am(666))).toBeLessThan(0.01);
-  });
+  // receiving yards with a receptions projection: [yards, receptions, line, Unabated fair over]
+  const recYds: [number, number, number, number][] = [
+    [5.7, 0.6, 9.5, 335], [5.7, 0.6, 11.5, 426], [51.7, 4.3, 29.5, -300], [6.4, 0.8, 9.5, 285], [6.4, 0.8, 5.5, 178],
+    [6.6, 0.7, 5.5, 186], [13.6, 1.2, 9.5, 104], [32.7, 3.8, 19.5, -203], [10.1, 0.7, 12.5, 223],
+  ];
+  for (const [yds, rec, line, fair] of recYds) {
+    it(`rec_yds ${yds} (${rec} rec) vs ${line} ≈ ${fair}`, () => {
+      const m = buildModel("NFL", MARKET_BY_KEY.rec_yds, { rec_yds: yds, rec }, {}, DEFAULT_SIM_SETTINGS)!;
+      expect(Math.abs(noPushProbs(m.at(line)).over - am(fair))).toBeLessThan(0.015);
+    });
+  }
+  // anytime TD: [position, expected TDs, Unabated fair yes] (Dec 13 2026 screenshot)
+  const atd: [string, number, number][] = [
+    ["RB", 0.18, 532], ["RB", 0.25, 377], ["RB", 0.34, 271],
+    ["QB", 0.14, 666], ["QB", 0.27, 323], ["TE", 0.04, 2458], ["TE", 0.12, 789], ["TE", 0.07, 1384],
+  ];
+  for (const [pos, lam, fair] of atd) {
+    it(`anytime TD ${pos} ${lam} ≈ +${fair}`, () => {
+      const m = buildModel("NFL", MARKET_BY_KEY.anytime_td, { rush_td: lam, rec_td: 0 }, {}, DEFAULT_SIM_SETTINGS, "", pos)!;
+      expect(Math.abs(m.at(0.5).over - am(fair))).toBeLessThan(0.003);
+    });
+  }
 });
