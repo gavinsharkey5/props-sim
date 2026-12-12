@@ -127,6 +127,8 @@ function RailItem({ i }: { i: NavItem }) {
   );
 }
 
+const RAIL_ORDER = ["edges", "props", "grid", "markets", "projections", "watchlist"];
+
 export function RailShell({ children, ready }: { children: React.ReactNode; ready: boolean }) {
   const items = useNav();
   const [drawer, setDrawer] = useState(false);
@@ -137,7 +139,7 @@ export function RailShell({ children, ready }: { children: React.ReactNode; read
         <SportSwitch vertical />
         <div className="h-px w-8 bg-line" />
         <nav className="flex w-full flex-1 flex-col gap-1">
-          {items.filter((i) => i.key !== "settings").map((i) => <RailItem key={i.key} i={i} />)}
+          {RAIL_ORDER.map((k) => items.find((i) => i.key === k)!).map((i) => <RailItem key={i.key} i={i} />)}
         </nav>
         {items.filter((i) => i.key === "settings").map((i) => <RailItem key={i.key} i={i} />)}
       </aside>
