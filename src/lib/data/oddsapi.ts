@@ -10,6 +10,7 @@ import { normName, matchPlayer } from "../projections";
 import { MARKET_BY_KEY } from "../markets";
 import type { BookPrice, Game, GameLog, Player, Prop, Sport, Team } from "../types";
 import type { DataProvider, OddsMeta, SlateBase } from "./provider";
+import { defenseSupported, defenseTables, leagueBoxScores, type DefenseTables } from "./defense";
 import { espnGameLog, espnRoster, espnScoreboard, espnTeams, pool, type EspnTeam } from "./espn";
 
 const SPORT_KEY: Record<Sport, string> = { NBA: "basketball_nba", NFL: "americanfootball_nfl", CFB: "americanfootball_ncaaf" };
@@ -95,6 +96,13 @@ function findTeam(teams: EspnTeam[], oddsName: string): EspnTeam | undefined {
   );
 }
 const ourTeamId = (sport: Sport, t: EspnTeam) => `${sport}-${t.abbr}`;
+
+/** ESPN's `season` value for last season: NBA seasons are named by end year, football by start year. */
+function lastSeasonEspn(sport: Sport, now = new Date()) {
+  const y = now.getUTCFullYear(), m = now.getUTCMonth() + 1;
+  if (sport === "NBA") return (m >= 8 ? y + 1 : y) - 1;
+  return (m >= 3 ? y : y - 1) - 1;
+}
 
 // ---------- core build (cached per process for a short time on top of the fetch cache) ----------
 interface Built { slate: SlateBase; props: Prop[]; builtAt: number }
@@ -279,15 +287,30 @@ async function build(sport: Sport): Promise<Built> {
   };
   const logs: Record<string, GameLog[]> = {};
   const withLogs = Object.keys(players).filter((id) => espnAthleteId.has(id));
+  const lastSeasonParam = lastSeasonEspn(sport);
   await pool(withLogs, 10, async (id) => {
-    logs[id] = await espnGameLog(sport, espnAthleteId.get(id)!, toOurs);
+    const [prev, cur] = await Promise.all([
+      espnGameLog(sport, espnAthleteId.get(id)!, toOurs, lastSeasonParam),
+      espnGameLog(sport, espnAthleteId.get(id)!, toOurs),
+    ]);
+    const byDate = new Map(prev.map((g) => [g.date, g]));
+    for (const g of cur) byDate.set(g.date, g);
+    logs[id] = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
   });
   for (const id of Object.keys(players)) logs[id] ??= [];
 
   const currentSeason = Math.max(0, ...Object.values(logs).flatMap((l) => l.map((g) => g.season)));
+  // defense vs position from this season's box scores (NBA); skipped if ESPN is slow on a cold cache
+  let def: DefenseTables | null = null;
+  if (defenseSupported(sport)) {
+    def = await Promise.race([
+      leagueBoxScores().then(defenseTables).catch(() => null),
+      new Promise<null>((r) => setTimeout(() => r(null), 20000)),
+    ]);
+  }
   const slate: SlateBase = {
     sport, updatedAt: new Date().toISOString(), teams, games: games.filter((g) => [...byId.values()].some((p) => p.gameId === g.id) || true),
-    players, logs, dvp: {}, allowed: {}, dvpTeams: sport === "CFB" ? 134 : sport === "NFL" ? 32 : 30, currentSeason,
+    players, logs, dvp: def?.dvp ?? {}, allowed: def?.allowed ?? {}, dvpTeams: def?.teams || (sport === "CFB" ? 134 : sport === "NFL" ? 32 : 30), currentSeason,
   };
   return { slate, props: [...byId.values()], builtAt: Date.now() };
 }

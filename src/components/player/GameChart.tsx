@@ -3,14 +3,18 @@ import type { GameLog, Team } from "@/lib/types";
 import { fmtLine } from "../ui";
 import { useWidth } from "@/lib/useWidth";
 
+/** One bar per game; fits the card width (labels thin out when there are many games). */
 export default function GameChart({ games, values, line, teams, side }: { games: GameLog[]; values: number[]; line: number; teams: Record<string, Team>; side: "over" | "under" }) {
   const [ref, cw] = useWidth<HTMLDivElement>();
   const n = values.length;
-  const H = 220, padB = 34, padT = 16;
+  const H = 250, padB = 36, padT = 18;
   const max = Math.max(line * 1.35, ...values, 1);
   const y = (v: number) => padT + (H - padT - padB) * (1 - v / max);
-  const W = Math.max(cw, n * 34);
-  const bw = Math.min(30, (W / Math.max(n, 1)) * 0.65);
+  const W = Math.max(cw, n * 9);
+  const per = W / Math.max(n, 1);
+  const bw = Math.min(30, per * 0.7);
+  const showVals = per >= 20;
+  const labelEvery = Math.max(1, Math.ceil(30 / per));
   if (!n) return <div ref={ref} className="flex h-56 items-center justify-center text-sm text-muted">No games match these filters.</div>;
   return (
     <div ref={ref} className="overflow-x-auto">
@@ -19,16 +23,24 @@ export default function GameChart({ games, values, line, teams, side }: { games:
           <line key={f} x1={0} x2={W} y1={y(max * f)} y2={y(max * f)} stroke="#222630" />
         ))}
         {values.map((v, i) => {
-          const cx = (i + 0.5) * (W / n);
+          const cx = (i + 0.5) * per;
           const hit = side === "over" ? v > line : v < line;
           const g = games[i];
           const opp = teams[g.oppId];
+          const newSeason = i > 0 && games[i - 1].season !== g.season;
           return (
             <g key={i}>
-              <rect x={cx - bw / 2} y={y(v)} width={bw} height={Math.max(2, y(0) - y(v))} rx={3} className={hit ? "fill-pos" : "fill-neg"} opacity={0.88} />
-              <text x={cx} y={y(v) - 4} textAnchor="middle" className="fill-fg text-[11px] font-semibold">{fmtLine(v)}</text>
-              <text x={cx} y={H - padB + 14} textAnchor="middle" className="fill-muted text-[9px]">{g.home ? "" : "@"}{opp?.abbr ?? "?"}</text>
-              <text x={cx} y={H - padB + 26} textAnchor="middle" className="fill-dim text-[8px]">{g.date.slice(5).replace("-", "/")}</text>
+              {newSeason && <line x1={i * per} x2={i * per} y1={padT - 6} y2={H - padB} stroke="#7b8494" strokeDasharray="2 3" />}
+              <rect x={cx - bw / 2} y={y(v)} width={bw} height={Math.max(2, y(0) - y(v))} rx={per >= 14 ? 3 : 1.5} className={hit ? "fill-pos" : "fill-neg"} opacity={0.88}>
+                <title>{`${g.date} ${g.home ? "vs" : "@"} ${opp?.abbr ?? "?"}: ${fmtLine(v)} (${g.minutes} min)`}</title>
+              </rect>
+              {showVals && <text x={cx} y={y(v) - 4} textAnchor="middle" className="fill-fg text-[11px] font-semibold">{fmtLine(v)}</text>}
+              {i % labelEvery === 0 && (
+                <>
+                  <text x={cx} y={H - padB + 14} textAnchor="middle" className="fill-muted text-[9px]">{g.home ? "" : "@"}{opp?.abbr ?? "?"}</text>
+                  <text x={cx} y={H - padB + 26} textAnchor="middle" className="fill-dim text-[8px]">{g.date.slice(5).replace("-", "/")}</text>
+                </>
+              )}
             </g>
           );
         })}

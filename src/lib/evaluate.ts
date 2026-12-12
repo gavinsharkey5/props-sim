@@ -1,3 +1,4 @@
+import { posGroup } from "./positions";
 import { MARKET_BY_KEY, marketStats, marketValue, type MarketDef } from "./markets";
 import { buildModel, noPushProbs, type PropModel, type SimSettings } from "./sim";
 import { edgeFromProb, noVig, probToAmerican, kellyFraction } from "./odds";
@@ -74,7 +75,7 @@ export function gradeFor(score: number): string {
 
 export function dvpRankFor(slate: SlateBase, oppId: string, pos: string, m: MarketDef): number | null {
   const stats = marketStats(m);
-  const table = slate.dvp[oppId]?.[pos];
+  const table = slate.dvp[oppId]?.[pos] ?? slate.dvp[oppId]?.[posGroup(pos)];
   if (!table || !stats.length) return null;
   const ranks = stats.map((k) => table[k]).filter((x): x is number => x != null);
   if (!ranks.length) return null;
