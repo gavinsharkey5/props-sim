@@ -9,6 +9,7 @@ import { revalidateTag } from "next/cache";
 import { archiveEnabled, readJson, writeJson } from "../archive/server";
 import { normName, matchPlayer } from "../projections";
 import { MARKET_BY_KEY } from "../markets";
+import { americanToProb } from "../odds";
 import type { BookPrice, Game, GameLog, Player, Prop, Sport, Team } from "../types";
 import type { DataProvider, OddsMeta, SlateBase } from "./provider";
 import { defenseSupported, defenseTables, leagueBoxScores, type DefenseTables } from "./defense";
@@ -240,6 +241,20 @@ async function build(sport: Sport): Promise<Built> {
     }
     const mainLine = new Map<string, number>();
     for (const [k, arr] of byPM) mainLine.set(k, arr.sort((a, b) => b.n - a.n || a.line - b.line)[0].line);
+    // alt-ladder-only markets (no main market posted): the rung nearest even odds stands in as the main line,
+    // so the other rungs are treated as alts instead of each becoming its own "main" prop
+    const ladder = new Map<string, { line: number; gap: number; n: number }[]>();
+    for (const [k, q] of quotes) {
+      const [pid, market, line] = k.split("|");
+      const pm = `${pid}|${market}`;
+      if (mainLine.has(pm) || !q.alt.size) continue;
+      const ps = [...q.alt.values()].filter((b) => b.over != null).map((b) => americanToProb(b.over!));
+      if (!ps.length) continue;
+      const gap = Math.abs(ps.reduce((x, y) => x + y, 0) / ps.length - 0.5);
+      ladder.set(pm, [...(ladder.get(pm) ?? []), { line: Number(line), gap, n: q.alt.size }]);
+    }
+    const ladderMain = new Map<string, number>();
+    for (const [k, arr] of ladder) ladderMain.set(k, arr.sort((a, b) => a.gap - b.gap || b.n - a.n)[0].line);
 
     const mainProps = new Map<string, Prop>();
     for (const [k, q] of quotes) {
@@ -262,7 +277,8 @@ async function build(sport: Sport): Promise<Built> {
           // alt-ladder quotes at the main line fill books missing from the main market
           if (p) { for (const bp of q.alt.values()) if (!p.books.some((b) => b.book === bp.book)) p.books.push(bp); continue; }
         }
-        props.push({ id: `${pid}:${market}:${line}`, playerId: pid, gameId, market, line, alt: ml == null ? false : true, books: [...q.alt.values()] });
+        const isAltLine = ml != null || (ladderMain.has(pm) && ladderMain.get(pm) !== line);
+        props.push({ id: `${pid}:${market}:${line}`, playerId: pid, gameId, market, line, alt: isAltLine, books: [...q.alt.values()] });
       }
     }
     props.push(...mainProps.values());

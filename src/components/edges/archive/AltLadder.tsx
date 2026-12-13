@@ -5,8 +5,8 @@ import { useApp } from "@/store/app";
 import { formatOdds, formatPct, kellyFraction, probToAmerican } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import type { EvalProp, Side } from "@/lib/evaluate";
-import { PickButton } from "./common";
-import { BookBadge, Headshot, cx, fmtDay, fmtLine, fmtTime } from "../ui";
+import { PickButton } from "../common";
+import { BookBadge, Headshot, cx, fmtDay, fmtLine, fmtTime } from "../../ui";
 
 interface Step {
   e: EvalProp;

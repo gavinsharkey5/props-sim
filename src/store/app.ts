@@ -127,6 +127,7 @@ export interface AltPrefs {
 export interface GridPrefs {
   pvMinOdds?: number | null; // Player view odds range (null = no limit)
   pvMaxOdds?: number | null;
+  pvAlts?: "rows" | "column" | "strip" | "off"; // how alt lines show in the Player view
   betTypes: string[]; // market keys; empty = all
   phase: "pregame" | "both" | "live";
   showEdge: boolean;

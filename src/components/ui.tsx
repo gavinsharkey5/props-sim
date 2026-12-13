@@ -135,7 +135,7 @@ export function fmtLine(n: number) {
 }
 
 /** Sportsbook name with brand-colored mark (or logo image if one is configured). */
-export function BookBadge({ book, size = "sm", className }: { book: string; size?: "xs" | "sm" | "md"; className?: string }) {
+export function BookBadge({ book, size = "sm", className, iconOnly }: { book: string; size?: "xs" | "sm" | "md"; className?: string; iconOnly?: boolean }) {
   const b = BOOK_BY_KEY[book];
   const [imgOk, setImgOk] = useState(true);
   if (!b) return <span className={className}>{book}</span>;
@@ -151,7 +151,7 @@ export function BookBadge({ book, size = "sm", className }: { book: string; size
           {b.name[0]}
         </span>
       )}
-      <span className="truncate">{b.name}</span>
+      {!iconOnly && <span className="truncate">{b.name}</span>}
     </span>
   );
 }
