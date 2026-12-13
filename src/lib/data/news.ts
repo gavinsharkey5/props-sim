@@ -14,6 +14,33 @@ interface EspnInjury {
   athlete?: { id?: string; displayName?: string; headshot?: { href?: string }; position?: { abbreviation?: string }; team?: { abbreviation?: string }; links?: { href?: string }[] };
 }
 
+// "Jeremy Fowler of ESPN" / "Ian Rapoport of NFL Network and Adam Schefter of ESPN"
+const PERSON = String.raw`(?:[A-Z][\w.'’-]*\s+){1,3}of\s+`;
+const OUTLET = String.raw`([^,]+?)`;
+const REPS = String.raw`${PERSON}${OUTLET}(?:,?\s+and\s+${PERSON}${OUTLET})*`;
+const outletName = (o: string) => {
+  const t = o.trim().replace(/^the\s+/, "");
+  return /official site|official website/i.test(t) ? "team site" : t;
+};
+/** Drop who reported it and keep the outlet in parentheses: "..., Tom Pelissero of Netflix reports." -> "... (Netflix)" */
+export function cleanNote(text: string): string {
+  let s = text.trim();
+  const outlets: string[] = [];
+  const grab = (m: string) => {
+    for (const x of m.matchAll(new RegExp(`${PERSON}${OUTLET}(?=,?\\s+and\\s|\\s+reports?\\b|\\s*[,.]|$)`, "g"))) outlets.push(outletName(x[1]));
+    return "";
+  };
+  // ", Jeremy Fowler of ESPN reports." at the end
+  s = s.replace(new RegExp(`,\\s*(${REPS})\\s+reports?\\.?\\s*$`), (_m, reps) => grab(reps));
+  // ", per Ian Rapoport of NFL Network" / ", according to ..." anywhere
+  s = s.replace(new RegExp(`,?\\s*\\b(?:per|according to)\\s+(${REPS})(?=\\s*(?:[,.]|$))`, "g"), (_m, reps) => grab(reps));
+  // ", per the NFL's transaction log"
+  s = s.replace(/,?\s*\bper the ([^,.]+)/g, (_m, src: string) => { outlets.push(src.replace(/'s\b/, "")); return ""; });
+  s = s.replace(/\s+([,.])/g, "$1").replace(/,\s*\./g, ".").replace(/\.\s*$/, "").trim();
+  const src = [...new Set(outlets)].join(" / ");
+  return src ? `${s} (${src})` : s;
+}
+
 export async function getNews(sport: Sport): Promise<NewsItem[]> {
   const hit = cache.get(sport);
   if (hit && Date.now() - hit.at < TTL) return hit.items;
@@ -30,7 +57,7 @@ export async function getNews(sport: Sport): Promise<NewsItem[]> {
     const idFromLink = a.links?.find((l) => /\/id\/(\d+)/.test(l.href ?? ""))?.href?.match(/\/id\/(\d+)/)?.[1];
     items.push({
       id: i.id, name: a.displayName ?? "", pos, team: a.team?.abbreviation ?? "", status: i.status ?? "",
-      text: i.shortComment, long: i.longComment, date: i.date, headshot: a.headshot?.href, espnId: a.id ?? idFromLink,
+      text: cleanNote(i.shortComment), long: i.longComment, date: i.date, headshot: a.headshot?.href, espnId: a.id ?? idFromLink,
     });
   }
   items.sort((x, y) => y.date.localeCompare(x.date));

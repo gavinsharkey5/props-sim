@@ -14,7 +14,12 @@ const ago = (iso: string) => {
   const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
   return m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
 };
-const trim = (s: string, n = 120) => (s.length > n ? s.slice(0, n).replace(/\s+\S*$/, "") + "…" : s);
+/** Shorten long notes but keep the "(source)" at the end. */
+const trim = (s: string, n = 130) => {
+  const m = s.match(/^(.*?)(\s\([^()]+\))?$/)!;
+  const body = m[1], src = m[2] ?? "";
+  return (body.length > n ? body.slice(0, n).replace(/\s+\S*$/, "") + "…" : body) + src;
+};
 
 /** Scrolling injury / status news bar (ESPN), for the selected sport. Hover to pause. */
 export default function NewsTicker() {
