@@ -77,6 +77,7 @@ export interface Settings {
   kellyFraction: number; // e.g. 0.25
   /** books the user can actually bet at (edges page only counts these) */
   myBooks: string[];
+  betState?: string; // two-letter state for BetMGM / BetRivers bet links, e.g. "nj"
   stakeMode: "flat" | "kelly";
   flatStakes: Record<Sport, number>;
   /** site look: midnight (default), slate (dense trader), daylight (light) */
@@ -134,6 +135,7 @@ export interface GridPrefs {
   pvStars?: string[]; // players you've starred as stars
   pvAsideTab?: "top" | "stars";
   pvShowFair?: boolean;
+  pvMode?: "cards" | "atd"; // Player view: cards or the Anytime TD allocation table
   pvHiddenBooks?: string[]; // books hidden on the Player view // ladder side panel: show fair odds // Player view: hide edges above this % (blank = no cap)
   pvAlts?: string; // retired: alt-line layout switch (Side Panel is the only layout)
   betTypes: string[]; // market keys; empty = all
@@ -215,7 +217,7 @@ export const useApp = create<AppState>()(
       watchlist: [],
       saved: [],
       settings: DEFAULT_SETTINGS,
-      grid: { betTypes: [], phase: "pregame", showEdge: false, hiddenBooks: [], bookOrder: [], collapsed: [], layout: "compact" },
+      grid: { betTypes: [], phase: "pregame", showEdge: false, hiddenBooks: [], bookOrder: [], collapsed: [], layout: "player" },
       slip: {},
       altPrefs: { threshold: 25, minOdds: -400, maxOdds: 600, minProb: 20, requireAgree: false },
       edgePrefs: { threshold: 22.5, includeAlts: true, minLiquidity: 10, sort: "edge", view: "list", minOdds: -400, maxOdds: 300, requireAgree: true, atdThreshold: 1 },

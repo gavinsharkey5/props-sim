@@ -170,7 +170,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
           {SPORTS.map((s) => <option key={s}>{s}</option>)}
         </select>
         <div className="flex h-8 rounded-md border border-line bg-panel p-0.5 text-xs" title="Grid layout">
-          {([["compact", "Compact"], ["player", "Player"], ["full", "Full"]] as const).map(([k, l]) => (
+          {([["player", "Player"], ["compact", "Compact"], ["full", "Full"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setGrid({ layout: k })} className={cx("rounded px-2.5", layout === k ? "bg-pos/15 font-semibold text-pos" : "text-muted hover:text-fg")}>{l}</button>
           ))}
         </div>

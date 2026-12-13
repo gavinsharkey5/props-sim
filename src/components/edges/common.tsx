@@ -22,6 +22,26 @@ export function toPick(o: EdgeOpp, s: Settings): SlipPick {
   };
 }
 
+const BOOK_HOME: Record<string, string> = {
+  polymarket: "https://polymarket.com/sports", kalshi: "https://kalshi.com/sports", draftkings: "https://sportsbook.draftkings.com",
+  fanduel: "https://sportsbook.fanduel.com", caesars: "https://sportsbook.caesars.com", betmgm: "https://sports.betmgm.com",
+  betrivers: "https://www.betrivers.com", thescore: "https://sportsbook.thescore.bet", hardrock: "https://app.hardrock.bet",
+  fanatics: "https://sportsbook.fanatics.com", bet365: "https://www.bet365.com",
+};
+/** Where "Bet" goes: the book's exact-bet link (with your state and stake filled in), or the book's site when it sends none. */
+export function betHref(p: { link?: string; book: string; stake: number }, state?: string): { href: string; exact: boolean; needsState?: boolean } | null {
+  if (p.link) {
+    if (p.link.includes("{state}") && !state) return { href: "/settings#books", exact: false, needsState: true };
+    const href = p.link
+      .replaceAll("{state}", (state ?? "").toLowerCase())
+      .replaceAll("{pickType}", "single")
+      .replaceAll("{wagerAmount}", String(p.stake || ""));
+    return { href, exact: true };
+  }
+  const home = BOOK_HOME[p.book];
+  return home ? { href: home, exact: false } : null;
+}
+
 export function isPicked(slip: Record<string, SlipPick>, o: EdgeOpp) {
   const p = slip[o.e.player.id];
   return !!p && p.propId === o.e.prop.id && p.side === o.side && p.line === o.line && p.book === o.book;
@@ -125,9 +145,7 @@ export function Slip() {
                     className="h-7 w-16 rounded-md border border-line bg-panel-2 px-1.5 text-right"
                   />
                 </label>
-                {p.link && (
-                  <a href={p.link} target="_blank" rel="noopener noreferrer" className="h-7 rounded-md bg-pos px-2 text-xs font-semibold leading-7 text-on-accent" title="Open this bet in the sportsbook">Bet ↗</a>
-                )}
+                <BetLink p={p} />
                 <button onClick={() => unpick(p.playerId)} className="px-1 text-dim hover:text-neg" aria-label="Remove">✕</button>
               </div>
             </div>
@@ -172,5 +190,20 @@ export function FloatingSlip() {
         Bet slip · {n}{n ? ` · $${total}` : ""}
       </button>
     </div>
+  );
+}
+
+export function BetLink({ p }: { p: { link?: string; book: string; stake: number } }) {
+  const state = useApp((s) => s.settings.betState);
+  const b = betHref(p, state);
+  if (!b) return null;
+  if (b.needsState)
+    return <Link href={b.href} className="h-7 whitespace-nowrap rounded-md border border-warn/60 px-2 text-xs font-semibold leading-7 text-warn" title="This book's bet links need your state. Set it in Settings.">Set state</Link>;
+  return (
+    <a href={b.href} target="_blank" rel="noopener noreferrer"
+      className={cx("h-7 whitespace-nowrap rounded-md px-2 text-xs font-semibold leading-7", b.exact ? "bg-pos text-on-accent" : "border border-line text-muted hover:text-fg")}
+      title={b.exact ? "Opens this exact bet in the book's bet slip" : "This book doesn't send bet links; opens the book's site"}>
+      {b.exact ? "Bet ↗" : "Open ↗"}
+    </a>
   );
 }

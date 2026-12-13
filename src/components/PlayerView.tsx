@@ -4,9 +4,9 @@ import { useApp } from "@/store/app";
 import Link from "next/link";
 import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
-import { FloatingSlip, PickButton, Slip } from "./edges/common";
+import { BetLink, FloatingSlip, PickButton, Slip, toPick } from "./edges/common";
 import type { EvalProp, Side } from "@/lib/evaluate";
-import { isAtdYes } from "@/lib/atd";
+import { ATD_EDGE_BANDS, ATD_TABLE, atdCell, atdStake, isAtdYes } from "@/lib/atd";
 import { resolveSet } from "@/lib/projections";
 import { nflSimulatorHref } from "@/lib/nflSim/link";
 import { simulatorHref } from "@/lib/nbaSim/link";
@@ -54,6 +54,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
   const minOdds = useApp((st) => st.grid.pvMinOdds ?? null);
   const maxOdds = useApp((st) => st.grid.pvMaxOdds ?? null);
   const setGrid = useApp((st) => st.setGrid);
+  const pvMode = useApp((st) => st.grid.pvMode ?? "cards");
   const setEdgePrefs = useApp((st) => st.setEdgePrefs);
   const inRange = (o: number) => (minOdds == null || o >= minOdds) && (maxOdds == null || o <= maxOdds);
   const ap = useApp((st) => st.altPrefs);
@@ -149,6 +150,13 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [players, floor, atdFloor, maxEdgePct],
   );
+  const atdRows = useMemo(
+    () => players.flatMap((rows) => rows.filter((r) => r.e.market.key === "anytime_td" && r.over && r.best && r.edge != null && inEdge(r)))
+      .sort((a, b) => atdStake(b.best!.odds, b.edge!) - atdStake(a.best!.odds, a.edge!) || b.edge! - a.edge!),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [players, atdFloor, maxEdgePct],
+  );
+  const settings = useApp((st) => st.settings);
   const jumpTo = (id: string) => {
     setExpandedCards((s) => new Set(s).add(id));
     requestAnimationFrame(() => document.getElementById(`pv-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -345,6 +353,116 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
 
   const renderBody = (rows: MarketRow[], shown: MarketRow[]) => <PaneRows rows={rows} shown={shown} />;
 
+  // ---------- Anytime TD allocation: every ATD Yes above the ATD floor, staked from the user's table ----------
+  const slip = useApp((st) => st.slip);
+  const pick = useApp((st) => st.pick);
+  const AtdTable = () => {
+    const rows = atdRows;
+    const total = rows.reduce((n, r) => n + atdStake(r.best!.odds, r.edge!), 0);
+    const ev = rows.reduce((n, r) => n + atdStake(r.best!.odds, r.edge!) * r.edge!, 0);
+    const cells = new Map<string, { n: number; usd: number }>();
+    for (const r of rows) {
+      const k = atdCell(r.best!.odds, r.edge!).join("|");
+      const c = cells.get(k) ?? { n: 0, usd: 0 };
+      c.n++; c.usd += atdStake(r.best!.odds, r.edge!);
+      cells.set(k, c);
+    }
+    const open = rows.filter((r) => !slip[r.e.player.id]);
+    const usd = (x: number) => `$${x % 1 ? x.toFixed(2) : x}`;
+    return (
+      <div className="flex flex-col gap-4 pb-6">
+        <div className="flex flex-wrap items-center gap-3 text-[13px]">
+          <button onClick={() => setGrid({ pvMode: "cards" })} className="rounded-md border border-line px-3 py-1.5 text-muted hover:text-fg">← Player cards</button>
+          <h2 className="text-lg font-bold text-strong">Anytime TD Allocation</h2>
+          <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1 text-[12px] text-muted" title="Only ATD Yes plays at or above this edge">
+            <span>ATD floor</span>
+            <input type="number" step={0.5} min={0} value={atdFloor * 100} onChange={(e) => setEdgePrefs({ atdThreshold: Math.max(0, +e.target.value || 0) })} className="w-10 bg-transparent font-semibold text-fg outline-none" />%
+          </label>
+          <span className="ml-auto flex items-center gap-5 text-muted">
+            <span>Players <b className="text-strong">{rows.length}</b></span>
+            <span>Total to allocate <b className="text-lg text-strong">{usd(total)}</b></span>
+            <span>Exp. profit <b className="text-pos">+{usd(Math.round(ev * 100) / 100)}</b></span>
+            <button disabled={!open.length} onClick={() => open.forEach((r) => { const o = toOpp(r); if (o) pick(toPick(o, settings)); })} className="rounded-md border border-pos/60 px-3 py-1.5 font-semibold text-pos hover:bg-pos/10 disabled:opacity-40" title="Adds every ATD play to the slip for players who don't already have a pick">
+              Pick all {open.length ? `(${open.length})` : ""}
+            </button>
+          </span>
+        </div>
+
+        <div className="overflow-hidden rounded-xl border border-line bg-panel">
+          <div className="border-b border-line px-4 py-2.5 text-[12px] font-semibold uppercase tracking-wide text-dim">Your stake table · players and $ in each cell today</div>
+          <table className="w-full text-center text-[13px]">
+            <thead className="text-[12px] text-muted">
+              <tr><th className="px-4 py-2 text-left font-semibold">Odds</th>{ATD_EDGE_BANDS.map((b) => <th key={b} className="px-4 py-2 font-semibold">Edge {b}</th>)}</tr>
+            </thead>
+            <tbody>
+              {ATD_TABLE.map((row, i) => (
+                <tr key={row.odds} className="border-t border-line">
+                  <td className="px-4 py-2.5 text-left font-semibold text-strong">{row.odds}</td>
+                  {row.stakes.map((st, j) => {
+                    const c = cells.get(`${i}|${j}`);
+                    return (
+                      <td key={j} className={cx("px-4 py-2.5", c && "bg-pos/10")}>
+                        <div className="font-bold tabular-nums text-strong">{st}</div>
+                        <div className={cx("text-[11px]", c ? "text-pos" : "text-dim")}>{c ? `${c.n} player${c.n === 1 ? "" : "s"} · ${usd(c.usd)}` : "—"}</div>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="overflow-hidden rounded-xl border border-line bg-panel">
+          <table className="w-full text-[13px]">
+            <thead className="border-b border-line text-[12px] text-muted">
+              <tr>
+                <th className="px-4 py-2.5 text-left font-semibold">Player</th>
+                <th className="px-3 py-2.5 text-center font-semibold">Hit %</th>
+                <th className="px-3 py-2.5 text-center font-semibold">Fair</th>
+                <th className="px-3 py-2.5 text-center font-semibold">Best Price</th>
+                <th className="px-3 py-2.5 text-center font-semibold">Edge</th>
+                <th className="px-3 py-2.5 text-center font-semibold">Table Cell</th>
+                <th className="px-3 py-2.5 text-center font-semibold">Stake</th>
+                <th className="px-4 py-2.5 text-center font-semibold" />
+              </tr>
+            </thead>
+            <tbody>
+              {!rows.length && <tr><td colSpan={8} className="px-4 py-10 text-center text-muted">No Anytime TD plays at or above your {formatPct(atdFloor)} ATD floor. Upload projections or lower the floor.</td></tr>}
+              {rows.map((r) => {
+                const o = toOpp(r);
+                const [ri, ci] = atdCell(r.best!.odds, r.edge!);
+                return (
+                  <tr key={r.e.prop.id} className="border-t border-line hover:bg-panel-2/40">
+                    <td className="px-4 py-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <div className="relative shrink-0">
+                          <Headshot name={r.e.player.name} color={r.e.team.color} size={32} src={r.e.player.headshot} />
+                          <span className="absolute -bottom-1 -right-1"><TeamLogo team={r.e.team} size={14} /></span>
+                        </div>
+                        <div className="min-w-0">
+                          <div className="truncate font-semibold text-strong">{r.e.player.name} <span className="text-[11px] font-normal text-dim">{r.e.player.pos}</span></div>
+                          <div className="text-[11px] text-muted"><Matchup e={r.e} size={12} /> · {fmtTime(r.e.game.start)}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-3 text-center tabular-nums text-fg">{r.e.fair ? `${(r.e.fair.pOver * 100).toFixed(1)}%` : "—"}</td>
+                    <td className="px-3 text-center tabular-nums text-muted">{r.fair != null ? formatOdds(r.fair, fmt) : "—"}</td>
+                    <td className="px-3"><Price odds={r.best!.odds} book={r.best!.book} center /></td>
+                    <td className={cx("px-3 text-center font-bold tabular-nums", edgeCls(r.edge))}>{formatPct(r.edge!)}</td>
+                    <td className="px-3 text-center text-[11px] text-muted">{ATD_TABLE[ri].odds}<br />Edge {ATD_EDGE_BANDS[ci]}</td>
+                    <td className="px-3 text-center text-[15px] font-bold tabular-nums text-strong">{usd(atdStake(r.best!.odds, r.edge!))}</td>
+                    <td className="px-4"><span className="flex items-center justify-center gap-1.5">{o && <PickButton o={o} compact />}{o && <BetLink p={toPick(o, settings)} />}</span></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  };
+
   if (!players.length)
     return (
       <div className="rounded-xl border border-line bg-panel p-10 text-center text-muted">
@@ -356,6 +474,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
   return (
     <div className="flex h-[calc(100vh-190px)] min-h-[400px] gap-4">
     <div className="min-w-0 flex-1 overflow-auto pr-1">
+    {pvMode === "atd" && sport !== "NBA" ? AtdTable() : (<>
     <div className="mb-2 flex items-center gap-3 text-[12px] text-muted">
       <label className="flex items-center gap-1.5 rounded-md border border-pos/40 px-2 py-1" title="Edge range for collapsed cards and Top Plays (blank max = no cap)">
         <span>Edge</span>
@@ -368,6 +487,11 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
         <span>Anytime TD floor</span>
         <input type="number" step={0.5} min={0} value={atdFloor * 100} onChange={(e) => setEdgePrefs({ atdThreshold: Math.max(0, +e.target.value || 0) })} className="w-10 bg-transparent font-semibold text-fg outline-none" />%
       </label>
+      {sport !== "NBA" && (
+        <button onClick={() => setGrid({ pvMode: "atd" })} className="rounded-md border border-warn/60 bg-warn/10 px-2.5 py-1 font-semibold text-warn hover:bg-warn/20" title="Every Anytime TD play above your ATD floor, with the stake from your table">
+          ATD Allocation <span className="text-fg">{atdRows.length}</span> →
+        </button>
+      )}
       <button onClick={() => setExpandedCards(new Set(players.map((r) => r[0].e.player.id)))} className="rounded-md border border-line px-2 py-1 hover:text-fg">Expand All</button>
       <button onClick={() => setExpandedCards(new Set())} className="rounded-md border border-line px-2 py-1 hover:text-fg">Collapse All</button>
       <details className="relative ml-auto">
@@ -460,6 +584,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
     </div>
     {sel && <div className={cx("sticky top-0 hidden shrink-0 lg:block", showFair ? "w-[520px] min-[2400px]:w-[600px]" : "w-[460px] min-[2400px]:w-[560px]")}>{SidePanel()}</div>}
     </div>
+    </>)}
     </div>
     <aside className="hidden w-[400px] shrink-0 flex-col gap-4 xl:flex">
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-warn/30 bg-panel">

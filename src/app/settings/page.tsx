@@ -62,6 +62,11 @@ export default function SettingsPage() {
       <section id="books" className={card}>
         <h2 className="mb-1 font-semibold">Books I can bet</h2>
         <p className="mb-3 text-xs text-dim">The Edges page only counts prices at these books.</p>
+        <label className="mb-3 flex items-center gap-2 text-sm">
+          <span>Your state</span>
+          <input maxLength={2} placeholder="NJ" value={(settings.betState ?? "").toUpperCase()} onChange={(e) => setSettings({ betState: e.target.value.replace(/[^a-z]/gi, "").toLowerCase() || undefined })} className="h-8 w-14 rounded-md border border-line bg-panel-2 px-2 text-center font-semibold uppercase" />
+          <span className="text-xs text-dim">BetMGM and BetRivers bet links open the bet in your state&apos;s app.</span>
+        </label>
         <div className="flex flex-wrap gap-1.5">
           {BOOKS.map((b) => {
             const on = settings.myBooks.includes(b.key);
