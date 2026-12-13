@@ -118,6 +118,7 @@ interface Built {
 }
 /** Games starting within this window get their props re-pulled every PRE_TIP_MIN minutes. */
 const PRE_TIP_WINDOW_MIN = 60;
+const PRE_TIP_SPORTS: Sport[] = ["NBA", "CFB"];
 const PRE_TIP_MIN = () => Math.max(5, Number(process.env.ODDS_PRE_TIP_MIN ?? 15));
 const memo = new Map<Sport, Promise<Built>>();
 
@@ -345,6 +346,7 @@ async function build(sport: Sport, only?: Set<string>): Promise<Built> {
 
 /** Games tipping off within the pre-tip window whose props are older than the pre-tip interval. */
 function preTipDue(b: Built, now = Date.now()): string[] {
+  if (!PRE_TIP_SPORTS.includes(b.slate.sport)) return []; // NFL stays hourly (each game costs ~185 credits a pull)
   return b.slate.games
     .filter((g) => {
       const t = new Date(g.start).getTime();
