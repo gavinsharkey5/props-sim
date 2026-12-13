@@ -179,8 +179,10 @@ export function hashStr(s: string): number {
  * Receiving yards with a chance of no catch: P(0) = e^-receptions, otherwise gamma yards with
  * mean = projection / (1 - P(0)) and sd = sdK x mean^sdPow. Fitted to Unabated's fair odds.
  */
-export function makeHurdleGamma(mean: number, receptions: number, sdK: number, sdPow: number): Dist {
-  const p0 = Math.min(Math.exp(-Math.max(receptions, 0.01)), 0.999);
+/** nbR: chance of no catch from a negative binomial with this r (more zero-catch games than Poisson); omit for Poisson. */
+export function makeHurdleGamma(mean: number, receptions: number, sdK: number, sdPow: number, nbR?: number): Dist {
+  const rec = Math.max(receptions, 0.01);
+  const p0 = Math.min(nbR ? Math.pow(1 + rec / nbR, -nbR) : Math.exp(-rec), 0.999);
   const mc = mean / (1 - p0);
   const g = makeDist("gamma", mc, sdK * Math.pow(mc, sdPow));
   const variance = (1 - p0) * (g.sd * g.sd + mc * mc) - mean * mean;

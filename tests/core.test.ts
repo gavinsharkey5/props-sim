@@ -149,6 +149,34 @@ describe("matches Unabated NFL fair odds", () => {
       expect(Math.abs(m.mean - yds)).toBeLessThan(0.5);
     });
   }
+  // Dec 13 2026 screenshots (DEN @ NYJ): receiving / rushing yards, receptions, rush attempts
+  // Unabated fair over odds from the Dec 13 2026 screenshots (DEN @ NYJ)
+  const REC_YDS: [string, number, number, number, number][] = [ // pos, yds, rec, line, fair
+    ["WR",47.3,3.8,39.5,-117],["WR",47.3,3.8,37.5,-133],["WR",47.3,3.8,34.5,-163],["WR",47.3,3.8,36.5,-144],["WR",47.3,3.8,35.5,-150],
+    ["WR",42.8,3.2,29.5,-178],["WR",42.8,3.2,33.5,-133],["WR",42.8,3.2,32.5,-138],["WR",42.8,3.2,30.5,-163],
+    ["RB",9.4,1.3,9.5,178],["RB",9.4,1.3,6.5,122],["RB",9.4,1.3,7.5,138],["RB",9.4,1.3,10.5,194],
+    ["RB",21.3,2.6,14.5,-127],["RB",21.3,2.6,19.5,122],["RB",21.3,2.6,16.5,-104],["RB",21.3,2.6,15.5,-117],
+    ["WR",37.4,2.7,29.5,-117],["WR",37.4,2.7,28.5,-127],["WR",37.4,2.7,26.5,-144],["WR",37.4,2.7,25.5,-156],
+  ];
+  const REC: [number, number, number][] = [[3.8,3.5,-111],[3.2,2.5,-163],[2.5,2.5,119],[2.5,1.5,-248],[4.9,4.5,-118]];
+  const RUSH_ATT: [number, number, number][] = [[2.7,3.5,250],[4.7,4.5,-102],[4.7,3.5,-223],[11.5,10.5,-149],[11.5,11.5,108],[11.8,11.5,-106],[11.8,14.5,376],[17.2,17.5,120]];
+  const RUSH_YDS: [string, number, number, number, number][] = [ // pos, yds, att, line, fair
+    ["RB",50.6,11.5,39.5,-156],["RB",50.6,11.5,41.5,-133],["RB",50.6,11.5,42.5,-127],["RB",50.6,11.5,40.5,-144],
+    ["RB",18,4.7,14.5,104],["RB",18,4.7,19.5,186],["RB",18,4.7,16.5,133],["RB",18,4.7,15.5,117],
+    ["RB",49.5,11.8,49.5,138],["RB",49.5,11.8,48.5,127],["RB",49.5,11.8,46.5,117],["RB",49.5,11.8,47.5,122],["RB",49.5,11.8,45.5,108],
+    ["RB",73,17.2,69.5,108],["RB",73,17.2,68.5,104],["RB",73,17.2,71.5,117],["RB",73,17.2,65.5,-113],
+  ];
+  for (const [pos, y, r, l, f] of REC_YDS)
+    it(`rec_yds ${pos} ${y} (${r} rec) vs ${l} ≈ ${f}`, () => {
+      const m = buildModel("NFL", MARKET_BY_KEY.rec_yds, { rec_yds: y, rec: r }, {}, DEFAULT_SIM_SETTINGS, "", pos)!;
+      expect(Math.abs(noPushProbs(m.at(l)).over - am(f))).toBeLessThan(y === 37.4 ? 0.025 : 0.015);
+    });
+  for (const [m0, l, f] of REC)
+    it(`rec ${m0} vs ${l} ≈ ${f}`, () => expect(Math.abs(noPushProbs(buildModel("NFL", MARKET_BY_KEY.rec, { rec: m0 }, {}, DEFAULT_SIM_SETTINGS)!.at(l)).over - am(f))).toBeLessThan(0.005));
+  for (const [m0, l, f] of RUSH_ATT)
+    it(`rush_att ${m0} vs ${l} ≈ ${f}`, () => expect(Math.abs(noPushProbs(buildModel("NFL", MARKET_BY_KEY.rush_att, { rush_att: m0 }, {}, DEFAULT_SIM_SETTINGS)!.at(l)).over - am(f))).toBeLessThan(0.005));
+  for (const [pos, y, a, l, f] of RUSH_YDS)
+    it(`rush_yds ${y} (${a} att) vs ${l} ≈ ${f}`, () => expect(Math.abs(noPushProbs(buildModel("NFL", MARKET_BY_KEY.rush_yds, { rush_yds: y, rush_att: a }, {}, DEFAULT_SIM_SETTINGS, "", pos)!.at(l)).over - am(f))).toBeLessThan(0.02));
   // anytime TD: [position, expected TDs, Unabated fair yes] (Dec 13 2026 screenshot)
   const atd: [string, number, number][] = [
     ["RB", 0.18, 532], ["RB", 0.25, 377], ["RB", 0.34, 271],
