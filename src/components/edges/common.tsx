@@ -146,6 +146,7 @@ export function Slip() {
                   />
                 </label>
                 <BetLink p={p} />
+                <PlacedToggle k={placedKey(p.propId, p.side, p.line)} />
                 <button onClick={() => unpick(p.playerId)} className="px-1 text-dim hover:text-neg" aria-label="Remove">✕</button>
               </div>
             </div>
@@ -205,5 +206,28 @@ export function BetLink({ p }: { p: { link?: string; book: string; stake: number
       title={b.exact ? "Opens this exact bet in the book's bet slip" : "This book doesn't send bet links; opens the book's site"}>
       {b.exact ? "Bet ↗" : "Open ↗"}
     </a>
+  );
+}
+
+export const placedKey = (propId: string, side: string, line: number) => `${propId}|${side}|${line}`;
+const DAY = 36 * 3600e3;
+export function usePlaced() {
+  const placed = useApp((s) => s.placed);
+  return (k: string) => { const t = placed?.[k]; return !!t && Date.now() - t < DAY; };
+}
+/** Mark a bet as placed at the book (or un-mark it). */
+export function PlacedToggle({ k, label }: { k: string; label?: boolean }) {
+  const on = usePlaced()(k);
+  const toggle = useApp((s) => s.togglePlaced);
+  return (
+    <button
+      onClick={(ev) => { ev.stopPropagation(); toggle(k); }}
+      title={on ? "Marked as placed. Click to un-mark" : "Mark this bet as placed"}
+      className={cx("inline-flex h-7 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border text-xs font-semibold transition",
+        label ? "px-2" : "w-7",
+        on ? "border-up bg-up/20 text-up" : "border-line text-dim hover:border-up/60 hover:text-up")}
+    >
+      {on ? "✓" : "○"}{label && (on ? " Placed" : " Placed?")}
+    </button>
   );
 }

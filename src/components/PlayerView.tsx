@@ -4,7 +4,7 @@ import { useApp } from "@/store/app";
 import Link from "next/link";
 import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
-import { BetLink, FloatingSlip, PickButton, Slip, toPick } from "./edges/common";
+import { BetLink, FloatingSlip, PickButton, PlacedToggle, Slip, placedKey, toPick, usePlaced } from "./edges/common";
 import type { EvalProp, Side } from "@/lib/evaluate";
 import { ATD_EDGE_BANDS, ATD_TABLE, atdCell, atdStake, isAtdYes } from "@/lib/atd";
 import { resolveSet } from "@/lib/projections";
@@ -182,7 +182,21 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
       <BookBadge book={book} size="sm" iconOnly={iconOnly} className={cx("text-fg", big ? "text-[13px]" : "text-[12px]")} />
     </span>
   );
-  const MainPick = ({ r }: { r: MarketRow }) => { const o = toOpp(r); return o && (r.edge ?? 0) > 0 ? <PickButton o={o} compact /> : null; };
+  const isPlaced = usePlaced();
+  const placedSet = useApp((st) => st.placed);
+  const placedPlayers = useMemo(() => {
+    const ids = new Set<string>();
+    const byProp = new Map(evals.map((e) => [e.prop.id, e.player.id]));
+    for (const k of Object.keys(placedSet ?? {})) if (isPlaced(k)) { const pid = byProp.get(k.split("|")[0]); if (pid) ids.add(pid); }
+    return ids;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placedSet, evals]);
+  const MainPick = ({ r }: { r: MarketRow }) => {
+    const o = toOpp(r);
+    if (!o) return null;
+    const k = placedKey(r.e.prop.id, o.side, r.e.line);
+    return <span className="flex items-center justify-center gap-1">{(r.edge ?? 0) > 0 || isPlaced(k) ? <PickButton o={o} compact /> : null}<PlacedToggle k={k} /></span>;
+  };
 
 
   /** Every line posted for each player + market, best over and under at your books (built once). */
@@ -269,7 +283,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
   /** Side Panel: click a market; its full ladder (every line, over and under) opens in the open space. */
   const PaneRows = ({ rows, shown }: { rows: MarketRow[]; shown: MarketRow[] }) => (
     <table className="w-full table-fixed text-[14px]">
-      <colgroup><col /><col className={sel ? "w-12" : "w-16"} /><col className={sel ? "w-24" : "w-28"} /><col className={sel ? "w-[84px]" : "w-24"} /><col className={sel ? "w-[92px]" : "w-[176px]"} /><col className={sel ? "w-14" : "w-[156px]"} /><col className="w-[76px]" /></colgroup>
+      <colgroup><col /><col className={sel ? "w-12" : "w-16"} /><col className={sel ? "w-24" : "w-28"} /><col className={sel ? "w-[84px]" : "w-24"} /><col className={sel ? "w-[92px]" : "w-[176px]"} /><col className={sel ? "w-14" : "w-[156px]"} /><col className="w-[112px]" /></colgroup>
       {head(["Market", "Proj", "Bet", "Edge", "Price", sel ? "Alts" : `Alts ${ap.threshold}%+`, ""])}
       <tbody>
         {shown.map((r) => {
@@ -311,7 +325,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
         {showFair
           ? <span className="font-semibold tabular-nums text-fg" title={`Edge ${formatPct(s.edge)}`}>{fairOf(s.p)}</span>
           : <span className={cx("font-bold tabular-nums", s.edge >= ap.threshold / 100 ? altEdgeCls(s.edge) : s.edge > 0 ? "text-muted" : "text-down")}>{formatPct(s.edge)}</span>}
-        {s.edge >= ap.threshold / 100 && s.p * 100 >= ap.minProb ? <PickButton o={altOpp(s)} compact /> : <span className="w-[52px]" />}
+        <span className="flex items-center gap-1">{s.edge >= ap.threshold / 100 && s.p * 100 >= ap.minProb ? <PickButton o={altOpp(s)} compact /> : <span className="w-[52px]" />}{(() => { const k = placedKey(s.e.prop.id, s.side, s.line); const sp = slip[s.e.player.id]; return isPlaced(k) || (sp && sp.propId === s.e.prop.id && sp.side === s.side && sp.line === s.line) ? <PlacedToggle k={k} /> : null; })()}</span>
       </div>
     ) : <div className="px-2 text-dim">—</div>;
     return (
@@ -452,7 +466,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
                     <td className={cx("px-3 text-center font-bold tabular-nums", edgeCls(r.edge))}>{formatPct(r.edge!)}</td>
                     <td className="px-3 text-center text-[11px] text-muted">{ATD_TABLE[ri].odds}<br />Edge {ATD_EDGE_BANDS[ci]}</td>
                     <td className="px-3 text-center text-[15px] font-bold tabular-nums text-strong">{usd(atdStake(r.best!.odds, r.edge!))}</td>
-                    <td className="px-4"><span className="flex items-center justify-center gap-1.5">{o && <PickButton o={o} compact />}{o && <BetLink p={toPick(o, settings)} />}</span></td>
+                    <td className="px-4"><span className="flex items-center justify-center gap-1.5">{o && <PickButton o={o} compact />}{o && <BetLink p={toPick(o, settings)} />}<PlacedToggle k={placedKey(r.e.prop.id, "over", r.e.line)} /></span></td>
                   </tr>
                 );
               })}
@@ -566,6 +580,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
               </div>
               <button onClick={(ev) => { ev.stopPropagation(); toggleStar(p.player.id); }} title={myStars.includes(p.player.id) ? "Remove from your stars" : starIds.has(p.player.id) ? "Auto star (top 20% at position). Click to pin" : "Mark as a star"}
                 className={cx("text-[16px] leading-none", myStars.includes(p.player.id) ? "text-warn" : starIds.has(p.player.id) ? "text-warn/50" : "text-dim hover:text-warn")}>{starIds.has(p.player.id) ? "★" : "☆"}</button>
+              {placedPlayers.has(p.player.id) && <span className="rounded-md bg-up/15 px-2 py-0.5 text-[12px] font-semibold text-up" title="You've marked a bet on this player as placed">✓ Bet placed</span>}
               {nAlts > 0 && <span className="rounded-md bg-warn/15 px-2 py-0.5 text-[12px] font-semibold text-warn">{nAlts} alt{nAlts > 1 ? "s" : ""}</span>}
               <span className={cx("text-[12px]", nMain ? "font-semibold text-pos" : "text-dim")}>
                 {nMain ? `${nMain} edge${nMain > 1 ? "s" : ""} ≥ ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%` : `No ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ main lines`}
@@ -664,6 +679,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
                       {r.best && <div className="flex items-center justify-end gap-1 text-[12px] tabular-nums text-fg">{formatOdds(r.best.odds, fmt)} <BookBadge book={r.best.book} size="xs" /></div>}
                     </div>
                     {o && <PickButton o={o} compact />}
+                    {o && <PlacedToggle k={placedKey(r.e.prop.id, o.side, r.e.line)} />}
                   </li>
                 );
               })}

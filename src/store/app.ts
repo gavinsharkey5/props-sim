@@ -164,6 +164,7 @@ interface AppState {
   settings: Settings;
   grid: GridPrefs;
   slip: Record<string, SlipPick>; // playerId -> pick (one bet per player)
+  placed?: Record<string, number>; // bets marked as placed: "propId|side|line" -> when
   edgePrefs: EdgePrefs;
   altPrefs: AltPrefs;
 
@@ -181,6 +182,7 @@ interface AppState {
   setOverride: (key: string, v: number | null) => void;
   pick: (p: SlipPick) => void;
   unpick: (playerId: string) => void;
+  togglePlaced: (key: string) => void;
   setEdgePrefs: (p: Partial<EdgePrefs>) => void;
   setAltPrefs: (p: Partial<AltPrefs>) => void;
 }
@@ -250,6 +252,12 @@ export const useApp = create<AppState>()(
         set({ projectionSets: get().projectionSets.filter((x) => x.id !== id), activeSet: active });
       },
       pick: (p) => set({ slip: { ...get().slip, [p.playerId]: p } }),
+      togglePlaced: (key) => {
+        const now = Date.now();
+        const cur = Object.fromEntries(Object.entries(get().placed ?? {}).filter(([, t]) => now - t < 36 * 3600e3)); // marks last ~a day
+        if (cur[key]) delete cur[key]; else cur[key] = now;
+        set({ placed: cur });
+      },
       unpick: (id) => {
         const s = { ...get().slip };
         delete s[id];
