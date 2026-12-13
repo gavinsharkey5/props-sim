@@ -232,9 +232,14 @@ export function evaluateProp(slate: SlateBase, prop: Prop, opts: EvalOptions): E
   };
 }
 
+/** Defensive players (tackles, sacks and the like) are left out everywhere. */
+const DEFENSE = /^(LB|ILB|OLB|MLB|DB|CB|S|SS|FS|DL|DE|DT|NT|EDGE|DEF)$/i;
+export const isDefense = (pos?: string) => !!pos && DEFENSE.test(pos.trim());
+
 export function evaluateAll(slate: SlateBase, props: Prop[], opts: EvalOptions): EvalProp[] {
   const out: EvalProp[] = [];
   for (const p of props) {
+    if (isDefense(slate.players[p.playerId]?.pos)) continue;
     const e = evaluateProp(slate, p, opts);
     if (e) out.push(e);
   }

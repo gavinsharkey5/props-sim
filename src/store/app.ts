@@ -146,7 +146,8 @@ export interface GridPrefs {
   hiddenBooks: string[];
   bookOrder: string[];
   collapsed: string[]; // market keys
-  layout: "player" | "tiles" | "compact" | "best" | "full";
+  layout: "player" | "ladders" | "tiles" | "compact" | "best" | "full";
+  pvBetTypes?: string[]; // Player / Ladders tabs: markets shown (empty = all)
 }
 
 interface AppState {

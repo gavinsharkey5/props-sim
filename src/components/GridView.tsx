@@ -5,7 +5,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useApp } from "@/store/app";
 import { useData } from "@/store/data";
 import { applyFilters } from "@/lib/filter";
-import { marketsFor, MARKET_BY_KEY } from "@/lib/markets";
+import { marketsFor, MARKET_BY_KEY, MARKET_GROUPS } from "@/lib/markets";
 import { BOOKS, BOOK_BY_KEY, SPORTS, type Sport } from "@/lib/types";
 import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
 import type { EvalBook, EvalProp } from "@/lib/evaluate";
@@ -42,7 +42,6 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
     if (market !== "all" && avail.has(market)) return [market];
     return allMarkets.length ? [allMarkets[0].key] : [];
   }, [grid.betTypes, market, allMarkets]);
-  const single = betTypes.length === 1 ? betTypes[0] : betTypes.length === allMarkets.length ? "all" : "custom";
 
   const bookCols = useMemo(() => {
     const order = grid.bookOrder.length ? [...grid.bookOrder, ...BOOKS.map((b) => b.key).filter((k) => !grid.bookOrder.includes(k))] : BOOKS.map((b) => b.key);
@@ -53,6 +52,12 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
   // Player view: every market for each player (ignores the Market dropdown)
   // main lines go through every filter; alt rungs only through game/team/position/search, so each
   // market's full ladder (e.g. 199.5 / 224.5 / 249.5 ... passing yards) reaches the side panel
+  // Player / Ladders tabs keep their own bet types (default: every market)
+  const pvTypes = useMemo(() => {
+    const avail = new Set(allMarkets.map((m) => m.key));
+    const chosen = (grid.pvBetTypes ?? []).filter((k) => avail.has(k));
+    return chosen.length ? chosen : allMarkets.map((m) => m.key);
+  }, [grid.pvBetTypes, allMarkets]);
   const playerEvals = useMemo(() => {
     const keep = (e: EvalProp) => {
       if (grid.phase === "pregame" && e.game.status !== "pregame") return false;
@@ -64,8 +69,9 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
     const alts = evals.filter((e) => e.prop.alt && keep(e)
       && (!selectedGames.length || selectedGames.includes(e.game.id))
       && (!filters.team || e.team.id === filters.team) && (!filters.position || e.player.pos === filters.position));
-    return [...mains, ...alts];
-  }, [evals, filters, selectedGames, grid.phase, q]);
+    const all = [...mains, ...alts];
+    return all.filter((e) => pvTypes.includes(e.market.key));
+  }, [evals, filters, selectedGames, grid.phase, q, pvTypes]);
   const rows: Row[] = useMemo(() => {
     const filtered = applyFilters(evals, filters, "all", selectedGames, { includeAlts: true }).filter((e) => {
       if (!betTypes.includes(e.market.key)) return false;
@@ -128,6 +134,20 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
   // Tiles was replaced by Player; Best Line is archived (open it with ?layout=best)
   const [archivedBest] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("layout") === "best");
   const layout = archivedBest ? "best" : grid.layout === "tiles" ? "player" : grid.layout === "best" ? "compact" : grid.layout ?? "compact";
+  const isPV = layout === "player" || layout === "ladders";
+  const curTypes = isPV ? pvTypes : betTypes;
+  // groups of markets present today, plus any leftover market in "Other"
+  const groups = useMemo(() => {
+    const avail = new Set(allMarkets.map((m) => m.key));
+    const gs = MARKET_GROUPS[sport === "NBA" ? "NBA" : "FB"].map((g) => ({ label: g.label, keys: g.keys.filter((k) => avail.has(k)) })).filter((g) => g.keys.length);
+    const used = new Set(gs.flatMap((g) => g.keys));
+    const rest = allMarkets.map((m) => m.key).filter((k) => !used.has(k));
+    return rest.length ? [...gs, { label: "Other", keys: rest }] : gs;
+  }, [allMarkets, sport]);
+  const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((k) => b.includes(k));
+  const curGroup = groups.find((g) => g.keys.length > 1 && sameSet(g.keys, curTypes));
+  const curSingle = curTypes.length === allMarkets.length ? "all" : curGroup ? `g:${curGroup.label}` : curTypes.length === 1 ? curTypes[0] : "custom";
+  const setTypes = (list: string[]) => { setGrid(isPV ? { pvBetTypes: list } : { betTypes: list }); app.set({ market: "all" }); };
   const colCount = layout === "best" ? 8 : layout === "compact" ? 7 + bookCols.length : 5 + bookCols.length;
 
   const [now, setNow] = useState(Date.now());
@@ -170,40 +190,55 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
           {SPORTS.map((s) => <option key={s}>{s}</option>)}
         </select>
         <div className="flex h-8 rounded-md border border-line bg-panel p-0.5 text-xs" title="Grid layout">
-          {([["player", "Player"], ["compact", "Compact"], ["full", "Full"]] as const).map(([k, l]) => (
+          {([["player", "Player"], ["ladders", "Ladders"], ["compact", "Compact"], ["full", "Full"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setGrid({ layout: k })} className={cx("rounded px-2.5", layout === k ? "bg-pos/15 font-semibold text-pos" : "text-muted hover:text-fg")}>{l}</button>
           ))}
         </div>
-        {layout === "player" ? (
-          <span className="flex h-8 items-center rounded-md border border-pos/50 bg-pos/10 px-2.5 text-xs font-semibold text-pos">All Markets By Player</span>
-        ) : (
+        {(
         <label className="flex h-8 items-center gap-2 rounded-md border border-pos/50 bg-pos/10 px-2.5 text-xs">
           <span className="font-semibold text-pos">Market</span>
           <select
-            value={single}
-            onChange={(e) => { const v = e.target.value; setGrid({ betTypes: v === "all" ? allMarkets.map((m) => m.key) : [v] }); app.set({ market: "all" }); }}
+            value={curSingle}
+            onChange={(e) => { const v = e.target.value; setTypes(v === "all" ? allMarkets.map((m) => m.key) : v.startsWith("g:") ? groups.find((g) => `g:${g.label}` === v)?.keys ?? [] : [v]); }}
             className="bg-transparent font-semibold text-fg outline-none"
           >
-            {allMarkets.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
             <option value="all">All markets</option>
-            {single === "custom" && <option value="custom">Custom ({betTypes.length})</option>}
+            {groups.map((g) => (
+              <optgroup key={g.label} label={g.label}>
+                {g.keys.length > 1 && <option value={`g:${g.label}`}>All {g.label}</option>}
+                {g.keys.map((k) => <option key={k} value={k}>{MARKET_BY_KEY[k].label}</option>)}
+              </optgroup>
+            ))}
+            {curSingle === "custom" && <option value="custom">Custom ({curTypes.length})</option>}
           </select>
         </label>
         )}
         <div className="relative">
-          <button className={tb} onClick={() => setMenu(menu === "bets" ? null : "bets")}>Bet Types <b className="text-fg">{betTypes.length} of {allMarkets.length}</b></button>
+          <button className={tb} onClick={() => setMenu(menu === "bets" ? null : "bets")}>Bet Types <b className="text-fg">{curTypes.length} of {allMarkets.length}</b></button>
           {menu === "bets" && (
             <Menu onClose={() => setMenu(null)}>
-              <div className="mb-1 flex gap-2 px-2 text-[11px]">
-                <button className="text-pos" onClick={() => setGrid({ betTypes: allMarkets.map((m) => m.key) })}>All</button>
-                <button className="text-muted" onClick={() => setGrid({ betTypes: [allMarkets[0]?.key].filter(Boolean) as string[] })}>None</button>
-              </div>
-              {allMarkets.map((m) => (
-                <label key={m.key} className="flex items-center gap-2 rounded px-2 py-1 text-xs hover:bg-panel-2">
-                  <input type="checkbox" className="accent-green-500" checked={betTypes.includes(m.key)} onChange={() => { const next = betTypes.includes(m.key) ? betTypes.filter((x) => x !== m.key) : [...betTypes, m.key]; setGrid({ betTypes: next }); app.set({ market: "all" }); }} />
-                  {m.label}
-                </label>
-              ))}
+              <label className="flex items-center gap-2 rounded border-b border-line px-2 py-1.5 text-xs font-semibold text-fg hover:bg-panel-2">
+                <input type="checkbox" className="accent-green-500" checked={curTypes.length === allMarkets.length} onChange={() => setTypes(curTypes.length === allMarkets.length ? [allMarkets[0]?.key].filter(Boolean) as string[] : allMarkets.map((m) => m.key))} />
+                All markets
+              </label>
+              {groups.map((g) => {
+                const on = g.keys.filter((k) => curTypes.includes(k)).length;
+                return (
+                  <div key={g.label} className="py-0.5">
+                    <label className="flex items-center gap-2 rounded px-2 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted hover:bg-panel-2">
+                      <input type="checkbox" className="accent-green-500" checked={on === g.keys.length} ref={(el) => { if (el) el.indeterminate = on > 0 && on < g.keys.length; }}
+                        onChange={() => { const next = on === g.keys.length ? curTypes.filter((k) => !g.keys.includes(k)) : [...new Set([...curTypes, ...g.keys])]; if (next.length) setTypes(next); }} />
+                      {g.label}
+                    </label>
+                    {g.keys.map((k) => (
+                      <label key={k} className="flex items-center gap-2 rounded py-1 pl-6 pr-2 text-xs hover:bg-panel-2">
+                        <input type="checkbox" className="accent-green-500" checked={curTypes.includes(k)} onChange={() => { const next = curTypes.includes(k) ? curTypes.filter((x) => x !== k) : [...curTypes, k]; if (next.length) setTypes(next); }} />
+                        {MARKET_BY_KEY[k].label}
+                      </label>
+                    ))}
+                  </div>
+                );
+              })}
             </Menu>
           )}
         </div>
@@ -261,7 +296,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
       </div>
 
       {/* grid */}
-      {layout === "player" ? <PlayerView evals={playerEvals} fmt={fmt} /> : (
+      {layout === "player" || layout === "ladders" ? <PlayerView evals={playerEvals} fmt={fmt} mode={layout} /> : (
       <div ref={parentRef} className="h-[calc(100vh-190px)] min-h-[400px] overflow-auto rounded-xl border border-line bg-panel">
         <table className={cx("w-max min-w-full border-separate border-spacing-0", layout === "full" ? "text-[13px]" : "text-xs")}>
           <thead className="sticky top-0 z-20">
@@ -401,7 +436,7 @@ function Menu({ children, onClose }: { children: React.ReactNode; onClose: () =>
   return (
     <>
       <div className="fixed inset-0 z-40" onClick={onClose} />
-      <div className="absolute left-0 top-9 z-50 max-h-80 w-64 overflow-y-auto rounded-lg border border-line bg-panel p-1.5 shadow-2xl">{children}</div>
+      <div className="absolute left-0 top-9 z-50 max-h-[70vh] w-64 overflow-y-auto rounded-lg border border-line bg-panel p-1.5 shadow-2xl">{children}</div>
     </>
   );
 }

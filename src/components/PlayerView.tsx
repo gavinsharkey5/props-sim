@@ -40,7 +40,7 @@ interface LadderRow { line: number; over?: AltStep; under?: AltStep; all: BookRu
 
 
 /** One block per player with every market listed underneath, best edge first; overlapping plays flagged. */
-export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: OddsFormat }) {
+export default function PlayerView({ evals, fmt, mode = "player" }: { evals: EvalProp[]; fmt: OddsFormat; mode?: "player" | "ladders" }) {
   const floor = useApp((st) => st.edgePrefs.threshold) / 100; // edge floor, e.g. 22.5%
   const atdFloor = useApp((st) => st.edgePrefs.atdThreshold ?? 1) / 100; // Anytime TD "Yes" has its own floor
   const floorOf = (r: { e: EvalProp; over: boolean }) => (isAtdYes(r.e.market.key, r.over ? "over" : "under") ? atdFloor : floor);
@@ -330,14 +330,14 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
       </div>
     );
     const fairOf = (p?: number) => (p == null || p <= 0 || p >= 1 ? "—" : formatOdds(probToAmerican(p), fmt));
-    const cols = "grid-cols-[62px_36px_1fr_1fr]";
+    const cols = "grid-cols-[66px_36px_minmax(0,1fr)_minmax(0,1fr)]";
     const lad = ladderFor(r.e.player.id, r.e.market.key).filter((l) => l.line >= r.e.line); // main line and up
     const Cell = ({ s }: { s?: AltStep }) => s ? (
-      <div className={cx("flex items-center justify-between gap-1 rounded-md px-1.5 py-1", heat(s.edge))}>
-        <span className="flex items-center gap-1 font-bold tabular-nums text-strong">{formatOdds(s.odds, fmt)}<BookBadge book={s.book} size="sm" iconOnly />{s.books > 1 && <span className="text-[10px] font-normal text-dim">+{s.books - 1}</span>}</span>
+      <div className={cx("grid grid-cols-[1fr_66px_auto] items-center gap-1 rounded-md px-1.5 py-1", heat(s.edge))}>
+        <span className="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap font-bold tabular-nums text-strong">{formatOdds(s.odds, fmt)}<BookBadge book={s.book} size="sm" iconOnly /></span>
         {showFair
-          ? <span className="font-semibold tabular-nums text-fg" title={`Edge ${formatPct(s.edge)}`}>{fairOf(s.p)}</span>
-          : <span className={cx("font-bold tabular-nums", s.edge >= ap.threshold / 100 ? altEdgeCls(s.edge) : s.edge > 0 ? "text-muted" : "text-down")}>{formatPct(s.edge)}</span>}
+          ? <span className="text-right font-semibold tabular-nums text-fg" title={`Edge ${formatPct(s.edge)}`}>{fairOf(s.p)}</span>
+          : <span className={cx("text-right font-bold tabular-nums", s.edge >= ap.threshold / 100 ? altEdgeCls(s.edge) : s.edge > 0 ? "text-muted" : "text-down")}>{formatPct(s.edge)}</span>}
         <span className="flex items-center gap-1">{s.edge >= ap.threshold / 100 && s.p * 100 >= ap.minProb ? <PickButton o={altOpp(s)} compact /> : <span className="w-[62px]" />}{(() => { const k = placedKey(s.e.prop.id, s.side, s.line); const sp = slip[s.e.player.id]; return isPlaced(k) || (sp && sp.propId === s.e.prop.id && sp.side === s.side && sp.line === s.line) ? <PlacedToggle k={k} /> : null; })()}</span>
       </div>
     ) : <div className="px-2 text-dim">—</div>;
@@ -372,20 +372,19 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
             const open = allBooks !== openRungs.has(l.line);
             return (
               <div key={l.line} className="border-t border-line/40">
-                <div className={cx("grid items-center gap-x-2", cols, "px-3 py-1 text-[13px]", l.line === r.e.line && "bg-panel-2/70")}>
+                <div className={cx("grid items-center gap-x-2", cols, "px-3 py-1 text-[13px]", l.line === r.e.line && "bg-panel-2/70 shadow-[inset_3px_0_0_var(--color-pos)]")}>
                   <button onClick={() => toggleRung(l.line)} className="flex items-center gap-1 text-left font-semibold text-fg hover:text-pos" title={open ? "Hide books" : `Show all ${l.all.length} books at this line`}>
-                    <span className={cx("text-[10px] text-dim transition-transform", open && "rotate-90")}>▸</span>{fmtLine(l.line)}
-                    {l.line === r.e.line && <span className="text-[10px] uppercase text-dim">main</span>}
+                    <span className={cx("text-[10px] text-dim transition-transform", open && "rotate-90")}>▸</span>{fmtLine(l.line)}{l.line === r.e.line && <span className="text-[9px] font-bold uppercase text-pos" title="Main line">M</span>}
                   </button>
                   <span className="text-right tabular-nums text-muted">{l.over ? `${(l.over.p * 100).toFixed(0)}%` : "—"}</span>
                   <Cell s={l.over} />
                   <Cell s={l.under} />
                 </div>
                 {open && (
-                  <div className="mx-3 mb-1.5 rounded-md border border-line/60 bg-bg/40 py-0.5">
+                  <div className="border-t border-dashed border-line/60 bg-bg/50 py-0.5">
                     {l.all.map((b) => (
-                      <div key={b.book} className={cx("grid items-center gap-x-2", cols, "px-0 py-0.5 text-[12px]")}>
-                        <span className="col-span-2 flex items-center gap-1.5 truncate pl-2 text-muted"><BookBadge book={b.book} size="sm" /></span>
+                      <div key={b.book} className={cx("grid items-center gap-x-2", cols, "px-3 py-0.5 text-[12px]")}>
+                        <span className="col-span-2 flex min-w-0 items-center gap-1.5 truncate pl-3 text-muted"><BookBadge book={b.book} size="sm" /></span>
                         <Cell s={b.over} />
                         <Cell s={b.under} />
                       </div>
@@ -399,6 +398,57 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
       </div>
     );
   };
+
+  const LaddersTab = () => (
+    <div className="flex items-start gap-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-3 text-[12px] text-muted">
+          <h2 className="text-[15px] font-bold uppercase tracking-wide text-warn">Ladders to Target <span className="text-fg">{ladderTargets.length}</span></h2>
+          <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Rungs above the main line with at least this edge (and an 8%+ chance to hit)">
+            Rungs ≥
+            <input type="number" step={2.5} min={0} value={ladderMin} onChange={(e) => setGrid({ pvLadderMin: Math.max(0, +e.target.value || 0) })} className="w-12 bg-transparent font-semibold text-fg outline-none" />%
+          </label>
+          <span className="text-dim">Overs above the main line with 2+ rungs at this edge. Click one to open its full ladder.</span>
+        </div>
+        {ladderTargets.length === 0 ? (
+          <div className="rounded-xl border border-line bg-panel px-4 py-8 text-center text-[13px] text-muted">No ladders with 2+ rungs at {ladderMin}%+.</div>
+        ) : (
+          <div className={cx("grid gap-3", sel ? "grid-cols-1 2xl:grid-cols-2" : "grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3")}>
+            {ladderTargets.map(({ r, rungs }) => {
+              const k = `${r.e.player.id}|${r.e.market.key}`;
+              return (
+                <button key={k} onClick={() => setSel(sel === k ? null : k)} className={cx("rounded-xl border bg-panel px-4 py-3 text-left hover:border-warn/60", sel === k ? "border-warn/70 bg-warn/5" : "border-line")}>
+                  <div className="flex items-center gap-2.5">
+                    <span className="relative shrink-0">
+                      <Headshot name={r.e.player.name} color={r.e.team.color} size={34} src={r.e.player.headshot} />
+                      <span className="absolute -bottom-1 -right-1 rounded-full bg-panel p-px"><TeamLogo team={r.e.team} size={14} /></span>
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[15px] font-semibold text-strong">{r.e.player.name}</div>
+                      <div className="truncate text-[12px] text-muted">{r.e.market.label} · Proj <b className="text-fg">{projTxt(r)}</b> · main {fmtLine(r.e.line)} · <Matchup e={r.e} size={12} /></div>
+                    </div>
+                    <span className="shrink-0 rounded-md bg-warn/15 px-2 py-0.5 text-[12px] font-semibold text-warn">{rungs.length} rungs</span>
+                  </div>
+                  <div className="mt-2.5 space-y-1">
+                    {rungs.slice(0, 5).map((x) => (
+                      <div key={x.line} className={cx("grid grid-cols-[72px_44px_1fr_auto] items-center gap-3 rounded-md px-2.5 py-1 text-[13px] tabular-nums", heat(x.edge))}>
+                        <span className="font-semibold text-up">o{fmtLine(x.line)}</span>
+                        <span className="text-[12px] text-muted">{(x.p * 100).toFixed(0)}%</span>
+                        <span className="flex items-center gap-1.5 font-bold text-strong">{formatOdds(x.odds, fmt)}<BookBadge book={x.book} size="xs" /></span>
+                        <span className="font-bold text-pos">{formatPct(x.edge)}</span>
+                      </div>
+                    ))}
+                    {rungs.length > 5 && <div className="px-2.5 pt-0.5 text-[12px] text-dim">+{rungs.length - 5} more rungs ›</div>}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      {sel && <div className={cx("sticky top-0 hidden shrink-0 lg:block", showFair ? "w-[600px]" : "w-[560px]")}>{SidePanel()}</div>}
+    </div>
+  );
 
   const renderBody = (rows: MarketRow[], shown: MarketRow[]) => <PaneRows rows={rows} shown={shown} />;
 
@@ -527,7 +577,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
   return (
     <div className="flex h-[calc(100vh-190px)] min-h-[400px] gap-4">
     <div className="min-w-0 flex-1 overflow-auto pr-1">
-    {pvMode === "atd" && sport !== "NBA" ? AtdTable() : (<>
+    {mode === "ladders" ? LaddersTab() : pvMode === "atd" && sport !== "NBA" ? AtdTable() : (<>
     <div className="mb-2 flex items-center gap-3 text-[12px] text-muted">
       <label className="flex items-center gap-1.5 rounded-md border border-pos/40 px-2 py-1" title="Edge range for collapsed cards and Top Plays (blank max = no cap)">
         <span>Edge</span>
@@ -636,50 +686,11 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
         );
       })}
     </div>
-    {sel && <div className={cx("sticky top-0 hidden shrink-0 lg:block", showFair ? "w-[560px] min-[2400px]:w-[620px]" : "w-[500px] min-[2400px]:w-[580px]")}>{SidePanel()}</div>}
+    {sel && <div className={cx("sticky top-0 hidden shrink-0 lg:block", showFair ? "w-[600px] min-[2400px]:w-[660px]" : "w-[560px] min-[2400px]:w-[620px]")}>{SidePanel()}</div>}
     </div>
     </>)}
     </div>
-    <aside className="hidden w-[400px] shrink-0 flex-col gap-4 xl:flex">
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-warn/30 bg-panel">
-        <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-          <h2 className="text-[13px] font-bold uppercase tracking-wide text-warn">Ladders to Target</h2>
-          <label className="flex items-center gap-1 text-[12px] text-muted" title="Rungs above the main line with at least this edge (and an 8%+ chance to hit)">
-            Rungs ≥
-            <input type="number" step={2.5} min={0} value={ladderMin} onChange={(e) => setGrid({ pvLadderMin: Math.max(0, +e.target.value || 0) })} className="w-12 rounded border border-line bg-transparent px-1 text-right font-semibold text-fg outline-none" />%
-          </label>
-        </div>
-        {ladderTargets.length === 0 ? (
-          <div className="px-4 py-5 text-center text-[13px] text-muted">No ladders with 2+ rungs at {ladderMin}%+.</div>
-        ) : (
-          <ol className="min-h-0 flex-1 divide-y divide-line overflow-auto">
-            {ladderTargets.map(({ r, rungs }) => {
-              const k = `${r.e.player.id}|${r.e.market.key}`;
-              return (
-                <li key={k}>
-                  <button onClick={() => { setSel(k); jumpTo(r.e.player.id); }} className={cx("block w-full px-4 py-3 text-left hover:bg-panel-2/60", sel === k && "bg-warn/10")}>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="flex min-w-0 items-center gap-1.5"><TeamLogo team={r.e.team} size={18} /><span className="truncate text-[14px] font-semibold text-fg">{r.e.player.name}</span></span>
-                      <span className="shrink-0 text-[12px] font-semibold text-warn">{rungs.length} rungs</span>
-                    </div>
-                    <div className="truncate text-[12px] text-muted"><span className="text-dim">{r.e.team.abbr} {r.e.game.homeId === r.e.team.id ? "vs" : "@"} {r.e.opp.abbr}</span> · {r.e.market.label} · Proj <b className="text-fg">{projTxt(r)}</b> · main {fmtLine(r.e.line)}</div>
-                    <div className="mt-2 space-y-1">
-                      {rungs.slice(0, 4).map((x) => (
-                        <div key={x.line} className={cx("grid grid-cols-[72px_1fr_auto] items-center gap-3 rounded-md px-2.5 py-1 text-[13px] tabular-nums", heat(x.edge))}>
-                          <span className="font-semibold text-up">o{fmtLine(x.line)}</span>
-                          <span className="flex items-center gap-1.5 font-bold text-strong">{formatOdds(x.odds, fmt)}<BookBadge book={x.book} size="xs" /></span>
-                          <span className="font-bold text-pos">{formatPct(x.edge)}</span>
-                        </div>
-                      ))}
-                      {rungs.length > 4 && <div className="px-2.5 pt-0.5 text-[12px] text-dim">+{rungs.length - 4} more rungs ›</div>}
-                    </div>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </div>
+    <aside className={cx("hidden w-[400px] shrink-0 flex-col gap-4", mode === "ladders" ? "" : "xl:flex")}>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-panel">
         <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2.5">
           <div className="flex rounded-lg border border-line bg-panel-2/60 p-0.5 text-[12px]">

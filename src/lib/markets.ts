@@ -141,8 +141,6 @@ export const MARKETS: MarketDef[] = [
   FB("two_td", "2+ TDs", "2+ TD", { type: "atLeast", stats: ["rush_td", "rec_td"], k: 2 }, ["RB", "WR", "TE"], { binary: true }),
   FB("kick_pts", "Kicking Points", "KICK PTS", s("kick_pts"), ["K"]),
   FB("fgm", "Field Goals Made", "FGM", s("fgm"), ["K"]),
-  FB("tkl_ast", "Tackles+Assists", "TKL+AST", s("tkl_ast"), ["LB", "DB"]),
-  FB("sacks", "Sacks", "SACKS", s("sacks"), ["DL", "LB"]),
 ];
 
 export const MARKET_BY_KEY: Record<string, MarketDef> = Object.fromEntries(MARKETS.map((m) => [m.key, m]));
@@ -174,3 +172,22 @@ export function marketStats(m: MarketDef): string[] {
     case "none": return [];
   }
 }
+
+/** Market groups for the Market dropdown and Bet Types menu. */
+export const MARKET_GROUPS: Record<"NBA" | "FB", { label: string; keys: string[] }[]> = {
+  FB: [
+    { label: "Passing", keys: ["pass_yds", "pass_cmp", "pass_att", "pass_td", "pass_int", "pass_long"] },
+    { label: "Receiving", keys: ["rec_yds", "rec", "rec_long"] },
+    { label: "Rushing", keys: ["rush_yds", "rush_att", "rush_long"] },
+    { label: "Combos", keys: ["rush_rec_yds", "pass_rush_yds"] },
+    { label: "Touchdowns", keys: ["anytime_td", "first_td", "two_td"] },
+    { label: "Kicking", keys: ["kick_pts", "fgm"] },
+  ],
+  NBA: [
+    { label: "Main", keys: ["pts", "reb", "ast", "fg3m"] },
+    { label: "Combos", keys: ["pra", "pr", "pa", "ra"] },
+    { label: "Defense", keys: ["stl", "blk", "sb", "tov"] },
+    { label: "Specials", keys: ["dd", "td", "first_basket"] },
+    { label: "1st Quarter", keys: ["q1pts", "q1reb", "q1ast"] },
+  ],
+};
