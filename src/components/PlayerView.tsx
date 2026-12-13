@@ -2,7 +2,6 @@
 import { Fragment, useMemo, useState } from "react";
 import { useApp } from "@/store/app";
 import Link from "next/link";
-import { marketStats } from "@/lib/markets";
 import { formatOdds, formatPct, kellyFraction, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import { FloatingSlip, PickButton, Slip } from "./edges/common";
@@ -124,8 +123,6 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
     requestAnimationFrame(() => document.getElementById(`pv-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
 
-  const overlaps = (a: MarketRow, b: MarketRow) =>
-    a.over === b.over && a.e.market.key !== b.e.market.key && marketStats(a.e.market).some((s) => marketStats(b.e.market).includes(s));
   const MIN_SHOW = 0.05; // markets below this edge are folded away
   const edgeCls = (x: number | null) => (x == null ? "text-dim" : x >= 0.2 ? "text-up" : x > 0 ? "text-fg" : "text-down");
 
@@ -133,18 +130,11 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
   const heat = (x: number) => (x >= 0.5 ? "bg-pos/25" : x >= 0.35 ? "bg-pos/15" : x >= 0.2 ? "bg-pos/[0.08]" : "");
   const sideCls = (over: boolean) => (over ? "text-pos" : "text-neg");
   const projTxt = (r: MarketRow) => (r.e.projection == null ? "—" : r.e.market.binary ? `${(r.e.projection * 100).toFixed(0)}%` : r.e.projection.toFixed(1));
-  const covered = (r: MarketRow, rows: MarketRow[]) => {
-    const i = rows.indexOf(r);
-    return i > 0 && (r.edge ?? 0) > 0 ? rows.slice(0, i).find((x) => (x.edge ?? 0) > 0 && overlaps(x, r)) : undefined;
-  };
+
   const MarketName = ({ r, rows }: { r: MarketRow; rows: MarketRow[] }) => {
-    const cb = covered(r, rows);
     const star = rows.indexOf(r) === 0 && (r.edge ?? 0) > 0;
     return (
-      <span className="truncate">
-        <span className={cx("font-medium", cb ? "text-muted" : "text-strong")}>{star && <span className="mr-1.5 text-yellow-400">★</span>}{r.e.market.label}</span>
-        {cb && <span className="ml-2 text-[11px] text-dim" title={`Same lean as ${cb.lean} ${cb.e.market.label}, which has the bigger edge`}>≈ {cb.e.market.label}</span>}
-      </span>
+      <span className="truncate font-medium text-strong">{star && <span className="mr-1.5 text-yellow-400">★</span>}{r.e.market.label}</span>
     );
   };
   const Price = ({ odds, book, big }: { odds: number; book: string; big?: boolean }) => (
@@ -189,8 +179,8 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
   /** Side Panel: click a market; its full ladder (every line, over and under) opens in the open space. */
   const PaneRows = ({ rows, shown }: { rows: MarketRow[]; shown: MarketRow[] }) => (
     <table className="w-full table-fixed text-[14px]">
-      <colgroup><col /><col className="w-14" /><col className="w-28" /><col className="w-24" /><col className="w-[190px]" /><col className="w-[90px]" /><col className="w-[84px]" /></colgroup>
-      {head(["Market", "Proj", "Bet", "Edge", "Price", "Alts", ""], [1, 3])}
+      <colgroup><col /><col className="w-14" /><col className="w-28" /><col className="w-24" /><col className="w-[190px]" /><col className="w-[170px]" /><col className="w-[84px]" /></colgroup>
+      {head(["Market", "Proj", "Bet", "Edge", "Price", `Alts ${ap.threshold}%+`, ""], [1, 3])}
       <tbody>
         {shown.map((r) => {
           const k = `${r.e.player.id}|${r.e.market.key}`;
@@ -201,7 +191,13 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
               <td className="px-2"><span className={cx("whitespace-nowrap font-semibold", sideCls(r.over))}>{r.lean}</span></td>
               <td className="px-2 text-right"><span className={cx("font-bold tabular-nums", edgeCls(r.edge))}>{formatPct(r.edge)}</span></td>
               <td className="px-2">{r.best ? <Price odds={r.best.odds} book={r.best.book} big /> : <span className="text-dim">—</span>}</td>
-              <td className="px-2 text-[12px] font-semibold text-warn">{r.alts.length ? `${r.alts.length} ›` : <span className="text-dim">›</span>}</td>
+              <td className="px-2 text-[12px]">
+                {r.alts.length ? (
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-warn/50 bg-warn/15 px-2 py-0.5 font-semibold text-warn" title={`${r.alts.length} alt line${r.alts.length > 1 ? "s" : ""} at ${ap.threshold}%+ edge: click to see them`}>
+                    {r.alts.length} alt{r.alts.length > 1 ? "s" : ""} · <b className="tabular-nums">{formatPct(Math.max(...r.alts.map((a) => a.edge)))}</b> ›
+                  </span>
+                ) : <span className="text-dim">—</span>}
+              </td>
               <td className="pr-3 text-right" onClick={(ev) => ev.stopPropagation()}><MainPick r={r} /></td>
             </tr>
           );
