@@ -1,5 +1,5 @@
 "use client";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useApp } from "@/store/app";
 import type { EvalProp } from "@/lib/evaluate";
 import { americanToDecimal, decimalToAmerican, formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
@@ -214,18 +214,28 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: "
   );
 }
 
-/** Column header with a hover pop-up explaining it. */
-function Th({ tip, children, align = "center", pop, className }: { tip: string; children: React.ReactNode; align?: "left" | "center" | "right"; pop?: "left" | "center" | "right"; className?: string }) {
-  const side = pop ?? align;
+/** Column header with a hover pop-up explaining it. The pop-up is placed on screen (clamped to the window), so it never runs off an edge. */
+function Th({ tip, children, align = "center", className }: { tip: string; children: React.ReactNode; align?: "left" | "center" | "right"; pop?: string; className?: string }) {
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const W = 272; // pop-up width (px)
+  const show = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    const want = align === "center" ? r.left + r.width / 2 - W / 2 : r.left;
+    const left = Math.min(Math.max(8, want), window.innerWidth - W - 8);
+    setPos({ left, top: r.bottom + 8 });
+  };
   return (
     <th className={cx("px-3 py-2 font-semibold", align === "left" ? "text-left" : align === "right" ? "text-right" : "text-center", className)}>
-      <span className={cx("group relative cursor-help items-center gap-1", align === "left" ? "flex w-full" : "inline-flex border-b border-dotted border-dim/60")}>
+      <span onMouseEnter={(e) => show(e.currentTarget)} onMouseLeave={() => setPos(null)}
+        className={cx("relative cursor-help items-center gap-1", align === "left" ? "flex w-full" : "inline-flex border-b border-dotted border-dim/60")}>
         {children}
-        <span role="tooltip" className={cx(
-          "pointer-events-none absolute top-full z-40 mt-2 hidden w-64 rounded-lg border border-line bg-panel-2 px-3 py-2 text-left text-[12px] font-normal normal-case leading-snug tracking-normal text-fg shadow-xl group-hover:block",
-          side === "left" ? "left-0" : side === "right" ? "right-0" : "left-1/2 -translate-x-1/2",
-        )}>{tip}</span>
       </span>
+      {pos && (
+        <span role="tooltip" style={{ left: pos.left, top: pos.top, width: W }}
+          className="pointer-events-none fixed z-[100] rounded-lg border border-line bg-panel-2 px-3 py-2 text-left text-[12px] font-normal normal-case leading-snug tracking-normal text-fg shadow-xl">
+          {tip}
+        </span>
+      )}
     </th>
   );
 }
