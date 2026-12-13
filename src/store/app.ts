@@ -133,7 +133,8 @@ export interface GridPrefs {
   pvStarMin?: number; // Star Plays: lowest main-line edge shown, %
   pvStars?: string[]; // players you've starred as stars
   pvAsideTab?: "top" | "stars";
-  pvShowFair?: boolean; // ladder side panel: show fair odds // Player view: hide edges above this % (blank = no cap)
+  pvShowFair?: boolean;
+  pvHiddenBooks?: string[]; // books hidden on the Player view // ladder side panel: show fair odds // Player view: hide edges above this % (blank = no cap)
   pvAlts?: string; // retired: alt-line layout switch (Side Panel is the only layout)
   betTypes: string[]; // market keys; empty = all
   phase: "pregame" | "both" | "live";

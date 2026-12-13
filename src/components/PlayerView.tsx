@@ -57,7 +57,9 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
   const inRange = (o: number) => (minOdds == null || o >= minOdds) && (maxOdds == null || o <= maxOdds);
   const ap = useApp((st) => st.altPrefs);
   const setAltPrefs = useApp((st) => st.setAltPrefs);
-  const myBooks = useApp((st) => st.settings.myBooks);
+  const allMyBooks = useApp((st) => st.settings.myBooks);
+  const hiddenBooks = useApp((st) => st.grid.pvHiddenBooks) ?? NO_STARS;
+  const myBooks = useMemo(() => allMyBooks.filter((b) => !hiddenBooks.includes(b)), [allMyBooks, hiddenBooks]); // books shown on this page
   const [expandedCards, setExpandedCards] = useState<Set<string>>(new Set()); // collapsed by default
   const [open, setOpen] = useState<Set<string>>(new Set()); // "show markets under 5%" within an expanded card
   const toggleCard = (id: string) => setExpandedCards((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -101,7 +103,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
       if (e.prop.alt) continue;
       const over = e.side === "over";
       const bks = e.books
-        .filter((b) => b.line === e.line && (over ? b.over : b.under) != null)
+        .filter((b) => b.line === e.line && myBooks.includes(b.book) && (over ? b.over : b.under) != null)
         .map((b) => ({ book: b.book, odds: (over ? b.over : b.under)!, edge: (over ? b.edgeOver : b.edgeUnder) ?? null }))
         .filter((b) => inRange(b.odds))
         .sort((a, b) => b.odds - a.odds);
@@ -123,7 +125,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
       .map((rows) => rows.sort((a, b) => (b.edge ?? -9) - (a.edge ?? -9)))
       .sort((a, b) => (b[0].edge ?? -9) - (a[0].edge ?? -9));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [evals, minOdds, maxOdds, altsBy]);
+  }, [evals, minOdds, maxOdds, altsBy, myBooks]);
 
   const kellyMult = useApp((st) => st.settings.kellyFraction);
   const toOpp = (r: MarketRow): EdgeOpp | null => {
@@ -367,7 +369,25 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
       </label>
       <button onClick={() => setExpandedCards(new Set(players.map((r) => r[0].e.player.id)))} className="rounded-md border border-line px-2 py-1 hover:text-fg">Expand All</button>
       <button onClick={() => setExpandedCards(new Set())} className="rounded-md border border-line px-2 py-1 hover:text-fg">Collapse All</button>
-      <label className="ml-auto flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Only show prices inside this odds range (blank = no limit)">
+      <details className="relative ml-auto">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md border border-line px-2 py-1 hover:text-fg">
+          Books <b className="text-fg">{myBooks.length} of {allMyBooks.length}</b> ▾
+        </summary>
+        <div className="absolute right-0 z-30 mt-1 w-56 rounded-lg border border-line bg-panel p-2 shadow-xl">
+          <div className="mb-1 flex justify-between px-1 text-[11px] text-dim">
+            <button onClick={() => setGrid({ pvHiddenBooks: [] })} className="hover:text-fg">Show all</button>
+            <span>Prices on this page</span>
+          </div>
+          {allMyBooks.map((k) => (
+            <label key={k} className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 hover:bg-panel-2/60">
+              <input type="checkbox" checked={!hiddenBooks.includes(k)} onChange={(e) => setGrid({ pvHiddenBooks: e.target.checked ? hiddenBooks.filter((x) => x !== k) : [...hiddenBooks, k] })} />
+              <BookBadge book={k} size="sm" className="text-fg" />
+            </label>
+          ))}
+          <div className="mt-1 border-t border-line px-1 pt-1 text-[11px] text-dim">Books you can bet are set in Settings.</div>
+        </div>
+      </details>
+      <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Only show prices inside this odds range (blank = no limit)">
         <span>Odds</span>
         <input type="number" step={25} placeholder="Any" value={minOdds ?? ""} onChange={(e) => setGrid({ pvMinOdds: e.target.value === "" ? null : +e.target.value })} className="w-14 bg-transparent font-semibold text-fg outline-none placeholder:text-dim" />
         <span className="text-dim">to</span>
