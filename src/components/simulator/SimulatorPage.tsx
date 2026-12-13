@@ -18,7 +18,7 @@ const fmtAm = (a: number | null) => (a == null ? "—" : a > 0 ? `+${a}` : `${a}
 const fmtP = (p: number) => (p <= 0 || p >= 1 ? "—" : `${(p * 100).toFixed(1)}%`);
 const lineText = (l: number) => (Number.isInteger(l) ? l.toFixed(0) : l.toFixed(1));
 
-export default function SimulatorPage() {
+export default function SimulatorPage({ sportSwitch }: { sportSwitch?: React.ReactNode }) {
   const q = useSearchParams();
   const router = useRouter();
   const [pos, setPos] = useState<NbaPosition>(() => (NBA_POSITIONS.includes(q.get("pos") as NbaPosition) ? (q.get("pos") as NbaPosition) : "G"));
@@ -54,6 +54,7 @@ export default function SimulatorPage() {
   useEffect(() => {
     const t = setTimeout(() => {
       const p = new URLSearchParams();
+      p.set("sport", "NBA");
       p.set("pos", pos);
       for (const s of NBA_STATS) if (vals[s] !== "") p.set(s, vals[s]);
       if (market !== "Points") p.set("market", market);
@@ -72,7 +73,10 @@ export default function SimulatorPage() {
 
   return (
     <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-[320px_1fr]">
-      <h1 className="page-title text-xl font-bold lg:col-span-2">NBA simulator</h1>
+      <div className="flex items-center gap-3 lg:col-span-2">
+        <h1 className="page-title text-xl font-bold">NBA simulator</h1>
+        {sportSwitch}
+      </div>
 
       {/* ---------- inputs ---------- */}
       <section className="self-start rounded-xl border border-line bg-panel p-4">

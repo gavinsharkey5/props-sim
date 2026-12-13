@@ -57,7 +57,7 @@ export function usePageTitle(): { title: string; sub?: string } {
   if (path.startsWith("/player")) return { title: "Player", sub: sport };
   if (path.startsWith("/projections/archive")) return { title: "Projection archive", sub: "Every upload, by date" };
   if (path.startsWith("/projections")) return { title: "Projections", sub: "Upload and manage projection sets" };
-  if (path.startsWith("/simulator")) return { title: "Simulator", sub: "NBA projection → fair odds" };
+  if (path.startsWith("/simulator")) return { title: "Simulator", sub: "Projection → fair odds at every line" };
   if (path.startsWith("/markets")) return { title: "Markets", sub: sport };
   if (path.startsWith("/watchlist")) return { title: "Watchlist", sub: sport };
   if (path.startsWith("/settings")) return { title: "Settings" };

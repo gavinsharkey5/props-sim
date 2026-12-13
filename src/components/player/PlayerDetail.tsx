@@ -12,6 +12,7 @@ import SimHistogram from "./SimHistogram";
 import LineHistory from "./LineHistory";
 import DefensePanel from "./DefensePanel";
 import { simulatorHref } from "@/lib/nbaSim/link";
+import { nflSimulatorHref } from "@/lib/nflSim/link";
 import { BookBadge, GradeBadge, Headshot, Pill, TeamLogo, cx, edgeBg, fmtDay, fmtLine, fmtTime, hitColor } from "../ui";
 import { IChart, IShare, IStar } from "../icons";
 
@@ -244,7 +245,8 @@ export default function PlayerDetail() {
               <h2 className="text-[13px] font-bold uppercase tracking-wide">Simulation</h2>
               {e.projection != null && <span className="text-[13px] text-muted">Projection <b className="text-fg">{e.market.binary ? `${(e.projection * 100).toFixed(1)}%` : e.projection.toFixed(2)}</b></span>}
               {(() => {
-                const href = sport === "NBA" ? simulatorHref({ name: player.name, pos: player.pos, values: projections[player.id]?.values, market: e.market.key, line: e.line, over: e.best.over?.odds, under: e.best.under?.odds }) : null;
+                const args = { name: player.name, pos: player.pos, values: projections[player.id]?.values, market: e.market.key, line: e.line, over: e.best.over?.odds, under: e.best.under?.odds };
+                const href = sport === "NBA" ? simulatorHref(args) : nflSimulatorHref(args);
                 return href ? <Link href={href} className="rounded-md border border-line px-2 py-1 text-[12px] font-semibold text-pos hover:border-pos">Open in simulator ↗</Link> : null;
               })()}
               {e.model && !e.market.binary && (

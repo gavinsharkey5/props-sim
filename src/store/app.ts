@@ -128,6 +128,7 @@ export interface AltPrefs {
 export interface GridPrefs {
   pvMinOdds?: number | null; // Player view odds range (null = no limit)
   pvMaxOdds?: number | null;
+  pvMaxEdge?: number | null; // Player view: hide edges above this % (blank = no cap)
   pvAlts?: string; // retired: alt-line layout switch (Side Panel is the only layout)
   betTypes: string[]; // market keys; empty = all
   phase: "pregame" | "both" | "live";
