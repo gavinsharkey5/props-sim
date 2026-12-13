@@ -52,6 +52,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
   // Player view: every market for each player (ignores the Market dropdown)
   // main lines go through every filter; alt rungs only through game/team/position/search, so each
   // market's full ladder (e.g. 199.5 / 224.5 / 249.5 ... passing yards) reaches the side panel
+  const atdMode = (grid.layout ?? "compact") === "player" && grid.pvMode === "atd" && sport !== "NBA";
   // Player / Ladders tabs keep their own bet types (default: every market)
   const pvTypes = useMemo(() => {
     const avail = new Set(allMarkets.map((m) => m.key));
@@ -70,8 +71,8 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
       && (!selectedGames.length || selectedGames.includes(e.game.id))
       && (!filters.team || e.team.id === filters.team) && (!filters.position || e.player.pos === filters.position));
     const all = [...mains, ...alts];
-    return all.filter((e) => pvTypes.includes(e.market.key));
-  }, [evals, filters, selectedGames, grid.phase, q, pvTypes]);
+    return atdMode ? all : all.filter((e) => pvTypes.includes(e.market.key)); // ATD Allocation only looks at Anytime TD
+  }, [evals, filters, selectedGames, grid.phase, q, pvTypes, atdMode]);
   const rows: Row[] = useMemo(() => {
     const filtered = applyFilters(evals, filters, "all", selectedGames, { includeAlts: true }).filter((e) => {
       if (!betTypes.includes(e.market.key)) return false;
@@ -194,7 +195,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
             <button key={k} onClick={() => setGrid({ layout: k })} className={cx("rounded px-2.5", layout === k ? "bg-pos/15 font-semibold text-pos" : "text-muted hover:text-fg")}>{l}</button>
           ))}
         </div>
-        {(
+        {!atdMode && (
         <label className="flex h-8 items-center gap-2 rounded-md border border-pos/50 bg-pos/10 px-2.5 text-xs">
           <span className="font-semibold text-pos">Market</span>
           <select
@@ -213,7 +214,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
           </select>
         </label>
         )}
-        <div className="relative">
+        {!atdMode && <div className="relative">
           <button className={tb} onClick={() => setMenu(menu === "bets" ? null : "bets")}>Bet Types <b className="text-fg">{curTypes.length} of {allMarkets.length}</b></button>
           {menu === "bets" && (
             <Menu onClose={() => setMenu(null)}>
@@ -241,7 +242,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
               })}
             </Menu>
           )}
-        </div>
+        </div>}
         <div className="flex h-8 rounded-md border border-line bg-panel p-0.5 text-xs">
           {(["pregame", "both", "live"] as const).map((p) => (
             <button key={p} onClick={() => setGrid({ phase: p })} className={cx("rounded px-2 capitalize", grid.phase === p ? "bg-panel-2 text-fg" : "text-muted")}>{p}</button>
