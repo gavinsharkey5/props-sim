@@ -109,17 +109,26 @@ function lastSeasonEspn(sport: Sport, now = new Date()) {
 }
 
 // ---------- core build (cached per process for a short time on top of the fetch cache) ----------
-interface Built { slate: SlateBase; props: Prop[]; builtAt: number; meta?: OddsMeta }
+interface Built {
+  slate: SlateBase; props: Prop[];
+  builtAt: number; // last full-slate pull (drives the hourly schedule)
+  lastPull?: number; // last pull of any kind, incl. pre-tip game refreshes (shown as "Prices as of")
+  gameAt?: Record<string, number>; // per game: when its props were last pulled
+  meta?: OddsMeta;
+}
+/** Games starting within this window get their props re-pulled every PRE_TIP_MIN minutes. */
+const PRE_TIP_WINDOW_MIN = 60;
+const PRE_TIP_MIN = () => Math.max(5, Number(process.env.ODDS_PRE_TIP_MIN ?? 15));
 const memo = new Map<Sport, Promise<Built>>();
 
-async function build(sport: Sport): Promise<Built> {
+async function build(sport: Sport, only?: Set<string>): Promise<Built> {
   const tag = `odds-${sport}`;
   const espn = await espnTeams(sport);
   const events = (await oa<OaEvent[]>(`/v4/sports/${SPORT_KEY[sport]}/events`, TTL(), tag)) ?? [];
   const now = Date.now();
   const upcoming = events.filter((e) => {
     const t = new Date(e.commence_time).getTime();
-    return t > now - 10 * 60000 && t < now + HORIZON_H * 3600000;
+    return t > now - 10 * 60000 && t < now + HORIZON_H * 3600000 && (!only || only.has(e.id));
   });
 
   // spreads/totals for the slate (cheap: 2 markets x 1 book group per call)
@@ -320,7 +329,7 @@ async function build(sport: Sport): Promise<Built> {
   const currentSeason = Math.max(0, ...Object.values(logs).flatMap((l) => l.map((g) => g.season)));
   // defense vs position from this season's box scores (NBA); skipped if ESPN is slow on a cold cache
   let def: DefenseTables | null = null;
-  if (defenseSupported(sport)) {
+  if (defenseSupported(sport) && !only) {
     def = await Promise.race([
       leagueBoxScores().then(defenseTables).catch(() => null),
       new Promise<null>((r) => setTimeout(() => r(null), 20000)),
@@ -330,7 +339,41 @@ async function build(sport: Sport): Promise<Built> {
     sport, updatedAt: new Date().toISOString(), teams, games: games.filter((g) => [...byId.values()].some((p) => p.gameId === g.id) || true),
     players, logs, dvp: def?.dvp ?? {}, allowed: def?.allowed ?? {}, dvpTeams: def?.teams || (sport === "CFB" ? 134 : sport === "NFL" ? 32 : 30), currentSeason,
   };
-  return { slate, props: [...byId.values()], builtAt: Date.now(), meta: { ...lastMeta } };
+  const at = Date.now();
+  return { slate, props: [...byId.values()], builtAt: at, lastPull: at, gameAt: Object.fromEntries(games.map((g) => [g.id, at])), meta: { ...lastMeta } };
+}
+
+/** Games tipping off within the pre-tip window whose props are older than the pre-tip interval. */
+function preTipDue(b: Built, now = Date.now()): string[] {
+  return b.slate.games
+    .filter((g) => {
+      const t = new Date(g.start).getTime();
+      if (t <= now || t > now + PRE_TIP_WINDOW_MIN * 60000) return false;
+      return now - (b.gameAt?.[g.id] ?? b.builtAt) >= PRE_TIP_MIN() * 60000;
+    })
+    .map((g) => g.id);
+}
+
+/** Re-pull only the given games and splice them into the existing build. */
+async function refreshGames(sport: Sport, old: Built, gameIds: string[]): Promise<Built> {
+  const ids = new Set(gameIds);
+  const part = await build(sport, new Set(gameIds.map((g) => g.slice(sport.length + 1))));
+  if (!part.props.length) return { ...old, gameAt: { ...old.gameAt, ...Object.fromEntries(gameIds.map((g) => [g, Date.now()])) } }; // failed: try again next interval
+  const at = Date.now();
+  return {
+    ...old,
+    props: [...old.props.filter((p) => !ids.has(p.gameId)), ...part.props],
+    slate: {
+      ...old.slate,
+      games: old.slate.games.map((g) => part.slate.games.find((x) => x.id === g.id) ?? g),
+      players: { ...old.slate.players, ...part.slate.players },
+      logs: { ...old.slate.logs, ...part.slate.logs },
+      teams: { ...part.slate.teams, ...old.slate.teams },
+    },
+    lastPull: at,
+    gameAt: { ...old.gameAt, ...Object.fromEntries(gameIds.map((g) => [g, at])) },
+    meta: part.meta ?? old.meta,
+  };
 }
 
 // ---------- shared cache: one build per TTL for every server instance (Vercel Blob) ----------
@@ -359,14 +402,37 @@ async function loadOrBuild(sport: Sport, force: boolean): Promise<Built> {
   return b;
 }
 
+const memoPull = new Map<Sport, Built>(); // the resolved build, to check for pre-tip refreshes
+
 function getBuilt(sport: Sport, force = false): Promise<Built> {
   if (!force && memo.has(sport)) {
     const at = memoBuilt.get(sport);
-    if (at == null || Date.now() - at < TTL() * 1000) return memo.get(sport)!; // in flight, or still fresh
+    if (at == null) return memo.get(sport)!; // in flight
+    if (Date.now() - at < TTL() * 1000) {
+      const cur = memoPull.get(sport);
+      const due = cur ? preTipDue(cur) : [];
+      if (!due.length) return memo.get(sport)!; // still fresh
+      // a game tips off soon: re-pull just those games
+      memoBuilt.delete(sport);
+      // another server may already have refreshed these games: reuse its copy before spending credits
+      const p = loadCached(sport).then((c) => {
+        const base = c && c.builtAt >= cur!.builtAt ? c : cur!;
+        const still = preTipDue(base);
+        return still.length ? refreshGames(sport, base, still) : base;
+      }).then(
+        async (b) => {
+          if (archiveEnabled()) await writeJson(cachePath(sport), b).catch((e) => console.warn("odds cache write failed", e));
+          memoBuilt.set(sport, b.builtAt); memoPull.set(sport, b); return b;
+        },
+        (e) => { console.warn("pre-tip refresh failed", e); memoBuilt.set(sport, cur!.builtAt); return cur!; },
+      );
+      memo.set(sport, p);
+      return p;
+    }
   }
   memoBuilt.delete(sport);
   const p = loadOrBuild(sport, force).then(
-    (b) => { memoBuilt.set(sport, b.builtAt); return b; },
+    (b) => { memoBuilt.set(sport, b.builtAt); memoPull.set(sport, b); return b; },
     (e) => { memo.delete(sport); throw e; },
   );
   memo.set(sport, p);
@@ -387,7 +453,7 @@ export const oddsApiProvider: DataProvider = {
   },
   async getOdds(sport) {
     const b = await getBuilt(sport);
-    return { updatedAt: new Date(b.builtAt).toISOString(), props: b.props, meta: { ...(b.meta ?? lastMeta), provider: "oddsapi" } };
+    return { updatedAt: new Date(b.lastPull ?? b.builtAt).toISOString(), props: b.props, meta: { ...(b.meta ?? lastMeta), provider: "oddsapi" } };
   },
   /** Demo projections for live mode: each player's average over his last 10 games. */
   async sampleProjectionsCsv(sport) {
