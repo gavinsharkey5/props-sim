@@ -90,7 +90,7 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: "
   const setGrid = useApp((st) => st.setGrid);
   const key = kind === "atd" ? "pvParlay" : "pvLadParlay";
   const saved = useApp((st) => st.grid[key]);
-  const pr: ParlayPrefs = { ...(kind === "atd" ? DEFAULT_PARLAY : DEFAULT_LADDER_PARLAY), ...(saved ?? {}) };
+  const pr: ParlayPrefs = { ...(kind === "atd" ? DEFAULT_PARLAY : DEFAULT_LADDER_PARLAY), starsOnly: !!stars?.size, ...(saved ?? {}) }; // your stars by default
   const set = (patch: Partial<ParlayPrefs>) => setGrid({ [key]: { ...pr, ...patch } });
   const list = useMemo(() => combineParlays(pool, books, pr, stars), // eslint-disable-next-line react-hooks/exhaustive-deps
     [pool, books, stars, pr.legs, pr.sort, pr.minHit, pr.minEv, pr.minLegHit, pr.sameGame, pr.starsOnly]);
@@ -152,7 +152,9 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: "
               <Th align="left" tip={kind === "atd"
                 ? "Each player in the parlay, their Anytime TD price at this book, and their chance to score from your projection."
                 : "Each rung in the parlay (player, line and market), its price at this book, and its chance to hit from your projection."}>
-                Legs · price · {kind === "atd" ? "chance to score" : "chance to hit"}
+                <span className={cx("grid w-full items-center gap-3", kind === "atd" ? "grid-cols-[minmax(0,1fr)_64px_48px]" : "grid-cols-[minmax(0,1fr)_170px_64px_48px]")}>
+                  <span>Legs</span>{kind === "ladder" && <span>Bet</span>}<span className="text-right">Price</span><span className="text-right">{kind === "atd" ? "Score" : "Leg hit"}</span>
+                </span>
               </Th>
               <Th tip="The one book offering every leg. A parlay must be placed at a single book; if several books have all the legs, the best-paying one is shown.">Book</Th>
               <Th tip="What the parlay pays at this book: every leg's odds multiplied together.">Parlay</Th>
@@ -215,7 +217,7 @@ function Th({ tip, children, align = "center", pop, className }: { tip: string; 
   const side = pop ?? align;
   return (
     <th className={cx("px-3 py-2 font-semibold", align === "left" ? "text-left" : align === "right" ? "text-right" : "text-center", className)}>
-      <span className="group relative inline-flex cursor-help items-center gap-1 border-b border-dotted border-dim/60">
+      <span className={cx("group relative cursor-help items-center gap-1", align === "left" ? "flex w-full" : "inline-flex border-b border-dotted border-dim/60")}>
         {children}
         <span role="tooltip" className={cx(
           "pointer-events-none absolute top-full z-40 mt-2 hidden w-64 rounded-lg border border-line bg-panel-2 px-3 py-2 text-left text-[12px] font-normal normal-case leading-snug tracking-normal text-fg shadow-xl group-hover:block",

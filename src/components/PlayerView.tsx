@@ -407,6 +407,13 @@ export default function PlayerView({ evals, fmt, mode = "player" }: { evals: Eva
   };
 
   const ladView = useApp((st) => st.grid.pvLadView ?? "list");
+  const ladStarsOnly = useApp((st) => st.grid.pvLadStarsOnly ?? true);
+  /** Ladders list: your stars first (or only), then most rungs. */
+  const ladderList = useMemo(() => {
+    const isStar = (x: { r: MarketRow }) => starIds.has(x.r.e.player.id);
+    const list = ladStarsOnly ? ladderTargets.filter(isStar) : ladderTargets;
+    return [...list].sort((a, b) => Number(isStar(b)) - Number(isStar(a)) || b.rungs.length - a.rungs.length || b.score - a.score);
+  }, [ladderTargets, starIds, ladStarsOnly]);
   /** Ladder parlay legs: each target's rungs, at every book posting that line. */
   const ladderPool = useMemo(() => {
     const out: Leg[] = [];
@@ -425,7 +432,7 @@ export default function PlayerView({ evals, fmt, mode = "player" }: { evals: Eva
     <div className="flex items-start gap-4">
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3 text-[12px] text-muted">
-          <h2 className="text-[15px] font-bold uppercase tracking-wide text-warn">Ladders to Target <span className="text-fg">{ladderTargets.length}</span></h2>
+          <h2 className="text-[15px] font-bold uppercase tracking-wide text-warn">Ladders to Target <span className="text-fg">{ladderList.length}</span></h2>
           <div className="flex rounded-md border border-line p-0.5 text-[12px]">
             {([["list", "Ladders"], ["parlays", "Parlays"]] as const).map(([k, l]) => (
               <button key={k} onClick={() => setGrid({ pvLadView: k })} className={cx("rounded px-3 py-0.5 font-semibold", ladView === k ? "bg-warn/15 text-warn" : "text-muted hover:text-fg")}>{l}</button>
@@ -435,13 +442,18 @@ export default function PlayerView({ evals, fmt, mode = "player" }: { evals: Eva
             Rungs ≥
             <input type="number" step={2.5} min={0} value={ladderMin} onChange={(e) => setGrid({ pvLadderMin: Math.max(0, +e.target.value || 0) })} className="w-12 bg-transparent font-semibold text-fg outline-none" />%
           </label>
-          <span className="text-dim">Overs above the main line with 2+ rungs at this edge. Click one to open its full ladder.</span>
+          {ladView === "list" && (
+            <label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-warn/50 px-2 py-1 text-warn" title="Only show ladders for players on your star list (stars are always listed first)">
+              <input type="checkbox" checked={ladStarsOnly} onChange={(e) => setGrid({ pvLadStarsOnly: e.target.checked })} /> ★ Stars only
+            </label>
+          )}
+          <span className="text-dim">Overs above the main line with 2+ rungs at this edge. Stars first. Click one to open its full ladder.</span>
         </div>
-        {ladView === "parlays" ? <ParlayBoard kind="ladder" pool={ladderPool} books={myBooks} fmt={fmt} stars={starIds} /> : ladderTargets.length === 0 ? (
-          <div className="rounded-xl border border-line bg-panel px-4 py-8 text-center text-[13px] text-muted">No ladders with 2+ rungs at {ladderMin}%+.</div>
+        {ladView === "parlays" ? <ParlayBoard kind="ladder" pool={ladderPool} books={myBooks} fmt={fmt} stars={starIds} /> : ladderList.length === 0 ? (
+          <div className="rounded-xl border border-line bg-panel px-4 py-8 text-center text-[13px] text-muted">No {ladStarsOnly ? "star " : ""}ladders with 2+ rungs at {ladderMin}%+.{ladStarsOnly && " Untick ★ Stars only to see everyone."}</div>
         ) : (
           <div className={cx("grid gap-3", sel ? "grid-cols-1 2xl:grid-cols-2" : "grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3")}>
-            {ladderTargets.map(({ r, rungs }) => {
+            {ladderList.map(({ r, rungs }) => {
               const k = `${r.e.player.id}|${r.e.market.key}`;
               return (
                 <button key={k} onClick={() => setSel(sel === k ? null : k)} className={cx("rounded-xl border bg-panel px-4 py-3 text-left hover:border-warn/60", sel === k ? "border-warn/70 bg-warn/5" : "border-line")}>
@@ -451,7 +463,7 @@ export default function PlayerView({ evals, fmt, mode = "player" }: { evals: Eva
                       <span className="absolute -bottom-1 -right-1 rounded-full bg-panel p-px"><TeamLogo team={r.e.team} size={14} /></span>
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-[15px] font-semibold text-strong">{r.e.player.name}</div>
+                      <div className="truncate text-[15px] font-semibold text-strong">{r.e.player.name}{starIds.has(r.e.player.id) && <span className="ml-1.5 text-warn" title="On your star list">★</span>}</div>
                       <div className="truncate text-[12px] text-muted">{r.e.market.label} · Proj <b className="text-fg">{projTxt(r)}</b> · main {fmtLine(r.e.line)} · <Matchup e={r.e} size={12} /></div>
                     </div>
                     <span className="shrink-0 rounded-md bg-warn/15 px-2 py-0.5 text-[12px] font-semibold text-warn">{rungs.length} rungs</span>
