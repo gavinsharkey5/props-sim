@@ -137,7 +137,11 @@ export interface GridPrefs {
   pvAsideTab?: "top" | "stars";
   pvShowFair?: boolean;
   pvAllBooks?: boolean; // ladder panel: every book under each line
-  pvMode?: "cards" | "atd"; // Player view: cards or the Anytime TD allocation table
+  pvMode?: "cards" | "atd";
+  pvAtdView?: "singles" | "parlays";
+  pvParlay?: Partial<import("@/components/ParlayBoard").ParlayPrefs>; // ATD parlays
+  pvLadParlay?: Partial<import("@/components/ParlayBoard").ParlayPrefs>; // ladder parlays
+  pvLadView?: "list" | "parlays"; // Player view: cards or the Anytime TD allocation table
   pvHiddenBooks?: string[]; // books hidden on the Player view // ladder side panel: show fair odds // Player view: hide edges above this % (blank = no cap)
   pvAlts?: string; // retired: alt-line layout switch (Side Panel is the only layout)
   betTypes: string[]; // market keys; empty = all

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import { BetLink, FloatingSlip, PickButton, PlacedToggle, Slip, placedKey, toPick, usePlaced } from "./edges/common";
+import ParlayBoard, { atdLegs, type Leg } from "./ParlayBoard";
 import type { EvalProp, Side } from "@/lib/evaluate";
 import { ATD_EDGE_BANDS, ATD_TABLE, atdCell, atdStake, isAtdYes } from "@/lib/atd";
 import { resolveSet } from "@/lib/projections";
@@ -399,18 +400,38 @@ export default function PlayerView({ evals, fmt, mode = "player" }: { evals: Eva
     );
   };
 
+  const ladView = useApp((st) => st.grid.pvLadView ?? "list");
+  /** Ladder parlay legs: each target's rungs, at every book posting that line. */
+  const ladderPool = useMemo(() => {
+    const out: Leg[] = [];
+    for (const { r, rungs } of ladderTargets) {
+      const rows = ladderFor(r.e.player.id, r.e.market.key);
+      for (const x of rungs) {
+        const row = rows.find((l) => l.line === x.line);
+        for (const b of row?.all ?? [])
+          if (b.over) out.push({ e: b.over.e, label: `o${fmtLine(x.line)} ${r.e.market.label}`, book: b.book, odds: b.over.odds, p: b.over.p, edge: b.over.edge });
+      }
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ladderTargets, ladderMap]);
   const LaddersTab = () => (
     <div className="flex items-start gap-4">
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3 text-[12px] text-muted">
           <h2 className="text-[15px] font-bold uppercase tracking-wide text-warn">Ladders to Target <span className="text-fg">{ladderTargets.length}</span></h2>
+          <div className="flex rounded-md border border-line p-0.5 text-[12px]">
+            {([["list", "Ladders"], ["parlays", "Parlays"]] as const).map(([k, l]) => (
+              <button key={k} onClick={() => setGrid({ pvLadView: k })} className={cx("rounded px-3 py-0.5 font-semibold", ladView === k ? "bg-warn/15 text-warn" : "text-muted hover:text-fg")}>{l}</button>
+            ))}
+          </div>
           <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Rungs above the main line with at least this edge (and an 8%+ chance to hit)">
             Rungs ≥
             <input type="number" step={2.5} min={0} value={ladderMin} onChange={(e) => setGrid({ pvLadderMin: Math.max(0, +e.target.value || 0) })} className="w-12 bg-transparent font-semibold text-fg outline-none" />%
           </label>
           <span className="text-dim">Overs above the main line with 2+ rungs at this edge. Click one to open its full ladder.</span>
         </div>
-        {ladderTargets.length === 0 ? (
+        {ladView === "parlays" ? <ParlayBoard kind="ladder" pool={ladderPool} books={myBooks} fmt={fmt} /> : ladderTargets.length === 0 ? (
           <div className="rounded-xl border border-line bg-panel px-4 py-8 text-center text-[13px] text-muted">No ladders with 2+ rungs at {ladderMin}%+.</div>
         ) : (
           <div className={cx("grid gap-3", sel ? "grid-cols-1 2xl:grid-cols-2" : "grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3")}>
@@ -446,7 +467,7 @@ export default function PlayerView({ evals, fmt, mode = "player" }: { evals: Eva
           </div>
         )}
       </div>
-      {sel && <div className={cx("sticky top-0 hidden shrink-0 lg:block", showFair ? "w-[600px]" : "w-[560px]")}>{SidePanel()}</div>}
+      {sel && ladView === "list" && <div className={cx("sticky top-0 hidden shrink-0 lg:block", showFair ? "w-[600px]" : "w-[560px]")}>{SidePanel()}</div>}
     </div>
   );
 
@@ -455,6 +476,8 @@ export default function PlayerView({ evals, fmt, mode = "player" }: { evals: Eva
   // ---------- Anytime TD allocation: every ATD Yes above the ATD floor, staked from the user's table ----------
   const slip = useApp((st) => st.slip);
   const pick = useApp((st) => st.pick);
+  const atdView = useApp((st) => st.grid.pvAtdView ?? "singles");
+  const atdPool = useMemo(() => atdLegs(evals.filter((e) => e.market.key === "anytime_td" && !e.prop.alt)), [evals]);
   const AtdTable = () => {
     const rows = atdRows;
     const total = rows.reduce((n, r) => n + atdStake(r.best!.odds, r.edge!), 0);
@@ -473,11 +496,16 @@ export default function PlayerView({ evals, fmt, mode = "player" }: { evals: Eva
         <div className="flex flex-wrap items-center gap-3 text-[13px]">
           <button onClick={() => setGrid({ pvMode: "cards" })} className="rounded-md border border-line px-3 py-1.5 text-muted hover:text-fg">← Player cards</button>
           <h2 className="text-lg font-bold text-strong">Anytime TD Allocation</h2>
+          <div className="flex rounded-md border border-line p-0.5 text-[12px]">
+            {([["singles", "Singles"], ["parlays", "Parlays"]] as const).map(([k, l]) => (
+              <button key={k} onClick={() => setGrid({ pvAtdView: k })} className={cx("rounded px-3 py-0.5 font-semibold", atdView === k ? "bg-warn/15 text-warn" : "text-muted hover:text-fg")}>{l}</button>
+            ))}
+          </div>
           <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1 text-[12px] text-muted" title="Only ATD Yes plays at or above this edge">
             <span>ATD floor</span>
             <input type="number" step={0.5} min={0} value={atdFloor * 100} onChange={(e) => setEdgePrefs({ atdThreshold: Math.max(0, +e.target.value || 0) })} className="w-10 bg-transparent font-semibold text-fg outline-none" />%
           </label>
-          <span className="ml-auto flex items-center gap-5 text-muted">
+          <span className={cx("ml-auto flex items-center gap-5 text-muted", atdView === "parlays" && "hidden")}>
             <span>Players <b className="text-strong">{rows.length}</b></span>
             <span>Total to allocate <b className="text-lg text-strong">{usd(total)}</b></span>
             <span>Exp. profit <b className="text-pos">+{usd(Math.round(ev * 100) / 100)}</b></span>
@@ -486,6 +514,7 @@ export default function PlayerView({ evals, fmt, mode = "player" }: { evals: Eva
             </button>
           </span>
         </div>
+        {atdView === "parlays" ? <ParlayBoard kind="atd" pool={atdPool} books={myBooks} fmt={fmt} /> : (<>
 
         <div className="overflow-hidden rounded-xl border border-line bg-panel">
           <div className="border-b border-line px-4 py-2.5 text-[12px] font-semibold uppercase tracking-wide text-dim">Your stake table · players and $ in each cell today</div>
@@ -562,6 +591,7 @@ export default function PlayerView({ evals, fmt, mode = "player" }: { evals: Eva
             </tbody>
           </table>
         </div>
+        </>)}
       </div>
     );
   };

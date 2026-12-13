@@ -1,0 +1,202 @@
+"use client";
+import { useMemo } from "react";
+import { useApp } from "@/store/app";
+import type { EvalProp } from "@/lib/evaluate";
+import { americanToDecimal, decimalToAmerican, formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
+import { atdStake } from "@/lib/atd";
+import { BookBadge, Headshot, TeamLogo, cx } from "./ui";
+import { PlacedToggle } from "./edges/common";
+
+/** Exchanges don't take parlays. */
+const NO_PARLAY = new Set(["kalshi", "polymarket", "novig", "prophetx"]);
+
+/** One bet that can go in a parlay: a player's Anytime TD, or one ladder rung (e.g. o79.5 Rush+Rec Yards). */
+export interface Leg { e: EvalProp; label: string; book: string; odds: number; p: number; edge: number }
+export interface Parlay { key: string; book: string; legs: Leg[]; p: number; dec: number; odds: number; ev: number; sameGame: boolean }
+export type ParlaySort = "balanced" | "ev" | "likely";
+export type LegCount = 2 | 3 | 4;
+export interface ParlayPrefs { legs: LegCount; sort: ParlaySort; minHit: number; minEv: number; minLegHit: number; sameGame: boolean; maxPerPlayer: number }
+export const DEFAULT_PARLAY: ParlayPrefs = { legs: 2, sort: "balanced", minHit: 8, minEv: 15, minLegHit: 15, sameGame: false, maxPerPlayer: 3 };
+export const DEFAULT_LADDER_PARLAY: ParlayPrefs = { legs: 2, sort: "balanced", minHit: 15, minEv: 15, minLegHit: 25, sameGame: false, maxPerPlayer: 3 };
+/** default "Parlay hit" floor for each leg count */
+const HIT_FLOOR: Record<"atd" | "ladder", Record<LegCount, number>> = { atd: { 2: 8, 3: 3, 4: 1 }, ladder: { 2: 15, 3: 6, 4: 2.5 } };
+
+const POOL: Record<LegCount, number> = { 2: 80, 3: 40, 4: 24 }; // legs per book considered (best chance x edge first)
+
+/** Anytime TD legs: every book's Yes price. */
+export function atdLegs(evals: EvalProp[]): Leg[] {
+  const out: Leg[] = [];
+  for (const e of evals) {
+    if (e.market.key !== "anytime_td") continue;
+    for (const b of e.books)
+      if (b.over != null && b.pOver != null && b.edgeOver != null) out.push({ e, label: "Anytime TD", book: b.book, odds: b.over, p: b.pOver, edge: b.edgeOver });
+  }
+  return out;
+}
+
+/**
+ * Every 2-, 3- or 4-leg parlay at one book (a parlay has to be placed at a single book), one leg per player.
+ * Legs are treated as independent: chance all hit = product of each leg's chance; payout = product of decimal odds.
+ */
+export function combineParlays(pool: Leg[], books: string[], pr: ParlayPrefs): Parlay[] {
+  const byBook = new Map<string, Leg[]>();
+  for (const l of pool) {
+    if (!books.includes(l.book) || NO_PARLAY.has(l.book) || l.edge <= 0 || l.p * 100 < pr.minLegHit) continue;
+    const list = byBook.get(l.book) ?? [];
+    const dup = list.find((x) => x.e.player.id === l.e.player.id && x.label === l.label);
+    if (dup) { if (l.odds > dup.odds) Object.assign(dup, l); continue; }
+    list.push({ ...l });
+    byBook.set(l.book, list);
+  }
+  const out: Parlay[] = [];
+  const minHit = pr.minHit / 100, minEv = pr.minEv / 100;
+  for (const [book, all] of byBook) {
+    const legs = [...all].sort((a, b) => b.p * b.edge - a.p * a.edge).slice(0, POOL[pr.legs]);
+    const pick: Leg[] = [];
+    const walk = (from: number, p: number) => {
+      if (pick.length === pr.legs) {
+        const sameGame = new Set(pick.map((l) => l.e.game.id)).size < pick.length;
+        const dec = pick.reduce((a, l) => a * americanToDecimal(l.odds), 1);
+        const ev = p * dec - 1;
+        if (ev >= minEv) out.push({ key: `${book}|${pick.map((l) => `${l.e.player.id}:${l.label}`).sort().join("+")}`, book, legs: [...pick], p, dec, odds: decimalToAmerican(dec), ev, sameGame });
+        return;
+      }
+      for (let i = from; i < legs.length; i++) {
+        const l = legs[i];
+        if (p * l.p < minHit) continue; // chance only falls as legs are added
+        if (pick.some((x) => x.e.player.id === l.e.player.id)) continue;
+        if (!pr.sameGame && pick.some((x) => x.e.game.id === l.e.game.id)) continue;
+        pick.push(l); walk(i + 1, p * l.p); pick.pop();
+      }
+    };
+    walk(0, 1);
+  }
+  // the same legs at several books: keep the best-paying book
+  const best = new Map<string, Parlay>();
+  for (const x of out) {
+    const k = x.key.slice(x.key.indexOf("|") + 1);
+    const cur = best.get(k);
+    if (!cur || x.ev > cur.ev) best.set(k, x);
+  }
+  const score = (x: Parlay) => (pr.sort === "ev" ? x.ev : pr.sort === "likely" ? x.p : x.ev * x.p);
+  return [...best.values()].sort((a, b) => score(b) - score(a) || b.ev - a.ev);
+}
+
+/** Anytime TD parlays (kept for tests). */
+export const buildParlays = (evals: EvalProp[], books: string[], pr: ParlayPrefs) => combineParlays(atdLegs(evals), books, pr);
+
+export default function ParlayBoard({ kind, pool, books, fmt }: { kind: "atd" | "ladder"; pool: Leg[]; books: string[]; fmt: OddsFormat }) {
+  const setGrid = useApp((st) => st.setGrid);
+  const key = kind === "atd" ? "pvParlay" : "pvLadParlay";
+  const saved = useApp((st) => st.grid[key]);
+  const pr: ParlayPrefs = { ...(kind === "atd" ? DEFAULT_PARLAY : DEFAULT_LADDER_PARLAY), ...(saved ?? {}) };
+  const set = (patch: Partial<ParlayPrefs>) => setGrid({ [key]: { ...pr, ...patch } });
+  const list = useMemo(() => combineParlays(pool, books, pr), // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pool, books, pr.legs, pr.sort, pr.minHit, pr.minEv, pr.minLegHit, pr.sameGame]);
+  const counts: LegCount[] = kind === "atd" ? [2, 3] : [2, 3, 4];
+  // spread the list out: each player shows up in at most N parlays (0 = no limit)
+  const shown = useMemo(() => {
+    if (!pr.maxPerPlayer) return list.slice(0, 60);
+    const uses = new Map<string, number>(), out: Parlay[] = [];
+    for (const x of list) {
+      if (x.legs.some((l) => (uses.get(l.e.player.id) ?? 0) >= pr.maxPerPlayer)) continue;
+      for (const l of x.legs) uses.set(l.e.player.id, (uses.get(l.e.player.id) ?? 0) + 1);
+      out.push(x);
+      if (out.length === 60) break;
+    }
+    return out;
+  }, [list, pr.maxPerPlayer]);
+  const usd = (x: number) => `$${x % 1 ? x.toFixed(2) : x}`;
+  const num = "w-10 bg-transparent font-semibold text-fg outline-none";
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
+        <div className="flex rounded-md border border-line p-0.5">
+          {counts.map((n) => (
+            <button key={n} onClick={() => set({ legs: n, minHit: HIT_FLOOR[kind][n] })} className={cx("rounded px-2.5 py-0.5 font-semibold", pr.legs === n ? "bg-pos/15 text-pos" : "hover:text-fg")}>{n} legs</button>
+          ))}
+        </div>
+        <div className="flex rounded-md border border-line p-0.5" title="Balanced = EV x chance to hit">
+          {([["balanced", "Balanced"], ["ev", "Best EV"], ["likely", "Most likely"]] as [ParlaySort, string][]).map(([k, l]) => (
+            <button key={k} onClick={() => set({ sort: k })} className={cx("rounded px-2.5 py-0.5 font-semibold", pr.sort === k ? "bg-pos/15 text-pos" : "hover:text-fg")}>{l}</button>
+          ))}
+        </div>
+        <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title={kind === "atd" ? "Each player's chance to score" : "Each rung's chance to hit"}>
+          Leg hit ≥ <input type="number" step={5} min={0} value={pr.minLegHit} onChange={(e) => set({ minLegHit: Math.max(0, +e.target.value || 0) })} className={num} />%
+        </label>
+        <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Chance every leg hits">
+          Parlay hit ≥ <input type="number" step={1} min={0} value={pr.minHit} onChange={(e) => set({ minHit: Math.max(0, +e.target.value || 0) })} className={num} />%
+        </label>
+        <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1">
+          EV ≥ <input type="number" step={5} value={pr.minEv} onChange={(e) => set({ minEv: +e.target.value || 0 })} className={num} />%
+        </label>
+        <label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Same-game parlays are repriced by the book, so the payout shown may not be what you get">
+          <input type="checkbox" checked={pr.sameGame} onChange={(e) => set({ sameGame: e.target.checked })} /> Same-game legs
+        </label>
+        <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Each player appears in at most this many parlays in the list (0 = no limit)">
+          Max per player <input type="number" step={1} min={0} value={pr.maxPerPlayer} onChange={(e) => set({ maxPerPlayer: Math.max(0, Math.round(+e.target.value || 0)) })} className="w-8 bg-transparent font-semibold text-fg outline-none" />
+        </label>
+        <span className="ml-auto text-dim">{list.length} parlays · showing {shown.length}</span>
+      </div>
+
+      <div className="overflow-hidden rounded-xl border border-line bg-panel">
+        <table className="w-full text-[13px]">
+          <thead className="border-b border-line text-[11px] uppercase tracking-wider text-dim">
+            <tr>
+              <th className="w-10 px-3 py-2 text-right font-semibold">#</th>
+              <th className="px-3 py-2 text-left font-semibold">Legs · price · {kind === "atd" ? "chance to score" : "chance to hit"}</th>
+              <th className="px-3 py-2 text-center font-semibold">Book</th>
+              <th className="px-3 py-2 text-center font-semibold">Parlay</th>
+              <th className="px-3 py-2 text-center font-semibold">Hit</th>
+              <th className="px-3 py-2 text-center font-semibold">Fair</th>
+              <th className="px-3 py-2 text-center font-semibold">EV</th>
+              {kind === "atd" && <th className="px-3 py-2 text-center font-semibold">Stake</th>}
+              <th className="px-3 py-2 text-center font-semibold">Placed</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.length === 0 && (
+              <tr><td colSpan={kind === "atd" ? 9 : 8} className="px-4 py-8 text-center text-muted">No parlays clear these filters. Lower Parlay hit or EV, or switch to 2 legs.</td></tr>
+            )}
+            {shown.map((x, i) => (
+              <tr key={x.key} className="border-t border-line/50 align-middle">
+                <td className="px-3 py-2 text-right tabular-nums text-dim">{i + 1}</td>
+                <td className="px-3 py-2">
+                  <div className="flex flex-col gap-1">
+                    {x.legs.map((l) => (
+                      <div key={l.e.player.id} className={cx("grid items-center gap-3", kind === "atd" ? "grid-cols-[minmax(0,1fr)_64px_48px]" : "grid-cols-[minmax(0,1fr)_170px_64px_48px]")}>
+                        <span className="flex min-w-0 items-center gap-2">
+                          <Headshot name={l.e.player.name} color={l.e.team.color} size={22} src={l.e.player.headshot} />
+                          <TeamLogo team={l.e.team} size={14} />
+                          <span className="truncate font-semibold text-fg">{l.e.player.name}</span>
+                          <span className="shrink-0 text-[11px] text-dim">{l.e.player.pos} · {l.e.team.abbr} {l.e.game.homeId === l.e.team.id ? "vs" : "@"} {l.e.opp.abbr}</span>
+                        </span>
+                        {kind === "ladder" && <span className="truncate font-semibold text-up">{l.label}</span>}
+                        <span className="text-right font-bold tabular-nums text-strong">{formatOdds(l.odds, fmt)}</span>
+                        <span className="text-right tabular-nums text-muted">{(l.p * 100).toFixed(0)}%</span>
+                      </div>
+                    ))}
+                    {x.sameGame && <span className="text-[11px] text-warn">Same game: the book will reprice this</span>}
+                  </div>
+                </td>
+                <td className="px-3 py-2 text-center"><span className="inline-flex"><BookBadge book={x.book} size="sm" /></span></td>
+                <td className="px-3 py-2 text-center text-[14px] font-bold tabular-nums text-strong">{formatOdds(Math.round(x.odds), fmt)}</td>
+                <td className="px-3 py-2 text-center font-semibold tabular-nums text-fg">{(x.p * 100).toFixed(1)}%</td>
+                <td className="px-3 py-2 text-center tabular-nums text-muted">{formatOdds(Math.round(probToAmerican(x.p)), fmt)}</td>
+                <td className={cx("px-3 py-2 text-center font-bold tabular-nums", x.ev >= 0.5 ? "text-up" : "text-pos")}>{formatPct(x.ev)}</td>
+                {kind === "atd" && <td className="px-3 py-2 text-center font-semibold tabular-nums text-fg">{usd(atdStake(x.odds, x.ev))}</td>}
+                <td className="px-3 py-2 text-center"><span className="inline-flex"><PlacedToggle k={`parlay|${x.key}`} /></span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="border-t border-line px-4 py-2 text-[11px] text-dim">
+          Each parlay is priced at one book: payout = the legs&apos; odds multiplied; chance to hit = each leg&apos;s chance multiplied (treated as independent). One leg per player.
+          Kalshi and Polymarket are left out since they don&apos;t take parlays. Only legs with a positive edge are used.
+          {kind === "atd" ? " Stake comes from your ATD table at the parlay's odds and EV." : " Legs are rungs from the Ladders list (overs above the main line), at each book's own price."}
+        </div>
+      </div>
+    </div>
+  );
+}
