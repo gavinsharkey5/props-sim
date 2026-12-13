@@ -230,12 +230,12 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
           </div>
           <button onClick={() => setSel(null)} className="text-dim hover:text-fg">✕</button>
         </div>
-        <div className="grid grid-cols-[64px_44px_1fr_1fr] gap-x-2 border-b border-line px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-dim">
+        <div className="grid grid-cols-[76px_44px_1fr_1fr] gap-x-2 border-b border-line px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-dim">
           <span>Line</span><span className="text-right">Hit O</span><span className="text-pos">Over · Price · Edge</span><span className="text-neg">Under · Price · Edge</span>
         </div>
         <div className="max-h-[60vh] overflow-auto">
           {lad.map((l) => (
-            <div key={l.line} className={cx("grid grid-cols-[64px_44px_1fr_1fr] items-center gap-x-2 border-t border-line/40 px-3 py-1 text-[13px]", l.line === r.e.line && "bg-panel-2/70")}>
+            <div key={l.line} className={cx("grid grid-cols-[76px_44px_1fr_1fr] items-center gap-x-2 border-t border-line/40 px-3 py-1 text-[13px]", l.line === r.e.line && "bg-panel-2/70")}>
               <span className="font-semibold text-fg">{fmtLine(l.line)}{l.line === r.e.line && <span className="ml-1 text-[10px] uppercase text-dim">main</span>}</span>
               <span className="text-right tabular-nums text-muted">{l.over ? `${(l.over.p * 100).toFixed(0)}%` : "—"}</span>
               <Cell s={l.over} />
@@ -329,7 +329,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
         );
       })}
     </div>
-    {<div className="sticky top-0 hidden w-[480px] shrink-0 lg:block"><SidePanel /></div>}
+    {<div className="sticky top-0 hidden w-[560px] shrink-0 lg:block"><SidePanel /></div>}
     </div>
     </div>
     <aside className="hidden w-[360px] shrink-0 flex-col gap-3 overflow-auto xl:flex">
