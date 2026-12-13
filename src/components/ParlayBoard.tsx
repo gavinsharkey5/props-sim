@@ -15,7 +15,7 @@ export interface Leg { e: EvalProp; label: string; book: string; odds: number; p
 export interface Parlay { key: string; book: string; legs: Leg[]; p: number; dec: number; odds: number; ev: number; sameGame: boolean }
 export type ParlaySort = "balanced" | "ev" | "likely";
 export type LegCount = 2 | 3 | 4;
-export interface ParlayPrefs { legs: LegCount; sort: ParlaySort; minHit: number; minEv: number; minLegHit: number; sameGame: boolean; maxPerPlayer: number }
+export interface ParlayPrefs { legs: LegCount; sort: ParlaySort; minHit: number; minEv: number; minLegHit: number; sameGame: boolean; maxPerPlayer: number; starsOnly?: boolean }
 export const DEFAULT_PARLAY: ParlayPrefs = { legs: 2, sort: "balanced", minHit: 8, minEv: 15, minLegHit: 15, sameGame: false, maxPerPlayer: 3 };
 export const DEFAULT_LADDER_PARLAY: ParlayPrefs = { legs: 2, sort: "balanced", minHit: 15, minEv: 15, minLegHit: 25, sameGame: false, maxPerPlayer: 3 };
 /** default "Parlay hit" floor for each leg count */
@@ -38,10 +38,11 @@ export function atdLegs(evals: EvalProp[]): Leg[] {
  * Every 2-, 3- or 4-leg parlay at one book (a parlay has to be placed at a single book), one leg per player.
  * Legs are treated as independent: chance all hit = product of each leg's chance; payout = product of decimal odds.
  */
-export function combineParlays(pool: Leg[], books: string[], pr: ParlayPrefs): Parlay[] {
+export function combineParlays(pool: Leg[], books: string[], pr: ParlayPrefs, stars?: Set<string>): Parlay[] {
   const byBook = new Map<string, Leg[]>();
   for (const l of pool) {
     if (!books.includes(l.book) || NO_PARLAY.has(l.book) || l.edge <= 0 || l.p * 100 < pr.minLegHit) continue;
+    if (pr.starsOnly && stars && !stars.has(l.e.player.id)) continue;
     const list = byBook.get(l.book) ?? [];
     const dup = list.find((x) => x.e.player.id === l.e.player.id && x.label === l.label);
     if (dup) { if (l.odds > dup.odds) Object.assign(dup, l); continue; }
@@ -85,14 +86,14 @@ export function combineParlays(pool: Leg[], books: string[], pr: ParlayPrefs): P
 /** Anytime TD parlays (kept for tests). */
 export const buildParlays = (evals: EvalProp[], books: string[], pr: ParlayPrefs) => combineParlays(atdLegs(evals), books, pr);
 
-export default function ParlayBoard({ kind, pool, books, fmt }: { kind: "atd" | "ladder"; pool: Leg[]; books: string[]; fmt: OddsFormat }) {
+export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: "atd" | "ladder"; pool: Leg[]; books: string[]; fmt: OddsFormat; stars?: Set<string> }) {
   const setGrid = useApp((st) => st.setGrid);
   const key = kind === "atd" ? "pvParlay" : "pvLadParlay";
   const saved = useApp((st) => st.grid[key]);
   const pr: ParlayPrefs = { ...(kind === "atd" ? DEFAULT_PARLAY : DEFAULT_LADDER_PARLAY), ...(saved ?? {}) };
   const set = (patch: Partial<ParlayPrefs>) => setGrid({ [key]: { ...pr, ...patch } });
-  const list = useMemo(() => combineParlays(pool, books, pr), // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pool, books, pr.legs, pr.sort, pr.minHit, pr.minEv, pr.minLegHit, pr.sameGame]);
+  const list = useMemo(() => combineParlays(pool, books, pr, stars), // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pool, books, stars, pr.legs, pr.sort, pr.minHit, pr.minEv, pr.minLegHit, pr.sameGame, pr.starsOnly]);
   const counts: LegCount[] = kind === "atd" ? [2, 3] : [2, 3, 4];
   // spread the list out: each player shows up in at most N parlays (0 = no limit)
   const shown = useMemo(() => {
@@ -130,6 +131,9 @@ export default function ParlayBoard({ kind, pool, books, fmt }: { kind: "atd" | 
         </label>
         <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1">
           EV ≥ <input type="number" step={5} value={pr.minEv} onChange={(e) => set({ minEv: +e.target.value || 0 })} className={num} />%
+        </label>
+        <label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-warn/50 px-2 py-1 text-warn" title="Only use players on your star list (★ Stars)">
+          <input type="checkbox" checked={!!pr.starsOnly} onChange={(e) => set({ starsOnly: e.target.checked })} /> ★ Stars only
         </label>
         <label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Same-game parlays are repriced by the book, so the payout shown may not be what you get">
           <input type="checkbox" checked={pr.sameGame} onChange={(e) => set({ sameGame: e.target.checked })} /> Same-game legs
@@ -174,6 +178,7 @@ export default function ParlayBoard({ kind, pool, books, fmt }: { kind: "atd" | 
                           <Headshot name={l.e.player.name} color={l.e.team.color} size={22} src={l.e.player.headshot} />
                           <TeamLogo team={l.e.team} size={14} />
                           <span className="truncate font-semibold text-fg">{l.e.player.name}</span>
+                          {stars?.has(l.e.player.id) && <span className="text-[12px] text-warn" title="On your star list">★</span>}
                           <span className="shrink-0 text-[11px] text-dim">{l.e.player.pos} · {l.e.team.abbr} {l.e.game.homeId === l.e.team.id ? "vs" : "@"} {l.e.opp.abbr}</span>
                         </span>
                         {kind === "ladder" && <span className="truncate font-semibold text-up">{l.label}</span>}

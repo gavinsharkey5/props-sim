@@ -48,3 +48,14 @@ describe("ladder parlays", () => {
     }
   });
 });
+
+describe("NFL stars", () => {
+  it("matches names loosely", async () => {
+    const { isNflStar } = await import("@/lib/stars");
+    expect(isNflStar("Ja'Marr Chase")).toBe(true);
+    expect(isNflStar("JaMarr Chase")).toBe(true);
+    expect(isNflStar("Kenneth Walker III")).toBe(true);
+    expect(isNflStar("Mark Andrews")).toBe(false);
+    expect(isNflStar("Rhamondre Stevenson")).toBe(false);
+  });
+});

@@ -6,6 +6,7 @@ import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat }
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import { BetLink, FloatingSlip, PickButton, PlacedToggle, Slip, placedKey, toPick, usePlaced } from "./edges/common";
 import ParlayBoard, { atdLegs, type Leg } from "./ParlayBoard";
+import { isNflStar } from "@/lib/stars";
 import type { EvalProp, Side } from "@/lib/evaluate";
 import { ATD_EDGE_BANDS, ATD_TABLE, atdCell, atdStake, isAtdYes } from "@/lib/atd";
 import { resolveSet } from "@/lib/projections";
@@ -256,6 +257,11 @@ export default function PlayerView({ evals, fmt, mode = "player" }: { evals: Eva
   const myStars = useApp((st) => st.grid.pvStars) ?? NO_STARS;
   const asideTab = useApp((st) => st.grid.pvAsideTab ?? "top");
   const starIds = useMemo(() => {
+    if (sport === "NFL") { // the user's own star list
+      const ids = new Set<string>(myStars);
+      for (const rows of players) if (isNflStar(rows[0].e.player.name)) ids.add(rows[0].e.player.id);
+      return ids;
+    }
     const groups = new Map<string, { id: string; v: number }[]>();
     for (const rows of players) {
       const pl = rows[0].e.player;
@@ -431,7 +437,7 @@ export default function PlayerView({ evals, fmt, mode = "player" }: { evals: Eva
           </label>
           <span className="text-dim">Overs above the main line with 2+ rungs at this edge. Click one to open its full ladder.</span>
         </div>
-        {ladView === "parlays" ? <ParlayBoard kind="ladder" pool={ladderPool} books={myBooks} fmt={fmt} /> : ladderTargets.length === 0 ? (
+        {ladView === "parlays" ? <ParlayBoard kind="ladder" pool={ladderPool} books={myBooks} fmt={fmt} stars={starIds} /> : ladderTargets.length === 0 ? (
           <div className="rounded-xl border border-line bg-panel px-4 py-8 text-center text-[13px] text-muted">No ladders with 2+ rungs at {ladderMin}%+.</div>
         ) : (
           <div className={cx("grid gap-3", sel ? "grid-cols-1 2xl:grid-cols-2" : "grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3")}>
@@ -514,7 +520,7 @@ export default function PlayerView({ evals, fmt, mode = "player" }: { evals: Eva
             </button>
           </span>
         </div>
-        {atdView === "parlays" ? <ParlayBoard kind="atd" pool={atdPool} books={myBooks} fmt={fmt} /> : (<>
+        {atdView === "parlays" ? <ParlayBoard kind="atd" pool={atdPool} books={myBooks} fmt={fmt} stars={starIds} /> : (<>
 
         <div className="overflow-hidden rounded-xl border border-line bg-panel">
           <div className="border-b border-line px-4 py-2.5 text-[12px] font-semibold uppercase tracking-wide text-dim">Your stake table · players and $ in each cell today</div>
@@ -697,7 +703,7 @@ export default function PlayerView({ evals, fmt, mode = "player" }: { evals: Eva
                 <Link href={`/player/${p.player.id}`} onClick={(ev) => ev.stopPropagation()} className="text-[16px] font-semibold text-strong hover:text-pos">{p.player.name}</Link>
                 <div className="flex items-center gap-1.5 text-[12px] text-muted">{p.player.pos} · <Matchup e={p} /> · {fmtDay(p.game.start)} {fmtTime(p.game.start)}</div>
               </div>
-              <button onClick={(ev) => { ev.stopPropagation(); toggleStar(p.player.id); }} title={myStars.includes(p.player.id) ? "Remove from your stars" : starIds.has(p.player.id) ? "Auto star (top 20% at position). Click to pin" : "Mark as a star"}
+              <button onClick={(ev) => { ev.stopPropagation(); toggleStar(p.player.id); }} title={myStars.includes(p.player.id) ? "Remove from your stars" : starIds.has(p.player.id) ? (sport === "NFL" ? "On your NFL star list" : "Auto star (top 20% at position). Click to pin") : "Mark as a star"}
                 className={cx("text-[16px] leading-none", myStars.includes(p.player.id) ? "text-warn" : starIds.has(p.player.id) ? "text-warn/50" : "text-dim hover:text-warn")}>{starIds.has(p.player.id) ? "★" : "☆"}</button>
               {placedPlayers.has(p.player.id) && <span className="rounded-md bg-up/15 px-2 py-0.5 text-[12px] font-semibold text-up" title="You've marked a bet on this player as placed">✓ Bet placed</span>}
               {nAlts > 0 && <span className="rounded-md bg-warn/15 px-2 py-0.5 text-[12px] font-semibold text-warn">{nAlts} alt{nAlts > 1 ? "s" : ""}</span>}
@@ -737,7 +743,7 @@ export default function PlayerView({ evals, fmt, mode = "player" }: { evals: Eva
             </label>
           )}
         </div>
-        {asideTab === "stars" && <div className="border-b border-line px-4 py-1.5 text-[11px] text-dim">Top 20% at each position by projection, plus players you ★ on their card.</div>}
+        {asideTab === "stars" && <div className="border-b border-line px-4 py-1.5 text-[11px] text-dim">{sport === "NFL" ? "Your NFL star list" : "Top 20% at each position by projection"}, plus players you ★ on their card.</div>}
         {(() => {
           const list = asideTab === "top" ? topPlays : starPlays;
           if (!list.length) return <div className="px-4 py-6 text-center text-[13px] text-muted">{asideTab === "top" ? "No plays at the edge floor." : `No star plays between ${starMin}% and the floor.`}</div>;
