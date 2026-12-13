@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useApp } from "@/store/app";
 import Link from "next/link";
 import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
@@ -35,7 +35,8 @@ function Matchup({ e, size = 14 }: { e: EvalProp; size?: number }) {
     </span>
   );
 }
-interface LadderRow { line: number; over?: AltStep; under?: AltStep }
+interface BookRung { book: string; over?: AltStep; under?: AltStep }
+interface LadderRow { line: number; over?: AltStep; under?: AltStep; all: BookRung[] }
 
 
 /** One block per player with every market listed underneath, best edge first; overlapping plays flagged. */
@@ -208,19 +209,27 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
       all.set(pm, by);
       for (const b of e.books) {
         if (!myBooks.includes(b.book) || (b.liquidity != null && b.liquidity < 10)) continue;
-        const row = by.get(b.line) ?? { line: b.line };
+        const row = by.get(b.line) ?? { line: b.line, all: [] };
+        let br = row.all.find((x) => x.book === b.book); // a book can post the same line twice (main + alt feed)
+        if (!br) { br = { book: b.book }; row.all.push(br); }
         for (const side of ["over", "under"] as Side[]) {
           const odds = side === "over" ? b.over : b.under, edge = side === "over" ? b.edgeOver : b.edgeUnder, p = side === "over" ? b.pOver : b.pUnder;
           if (odds == null || edge == null || p == null) continue;
+          if (!br[side] || odds > br[side]!.odds) br[side] = { e, side, line: b.line, book: b.book, odds, edge, p, books: 1 };
           const cur = row[side];
           if (!cur) row[side] = { e, side, line: b.line, book: b.book, odds, edge, p, books: 1 };
-          else { cur.books++; if (odds > cur.odds) Object.assign(cur, { e, book: b.book, odds, edge, p }); }
+          else if (odds > cur.odds) Object.assign(cur, { e, book: b.book, odds, edge, p });
         }
         by.set(b.line, row);
       }
     }
     const out = new Map<string, LadderRow[]>();
-    for (const [k, by] of all) out.set(k, [...by.values()].sort((a, b) => a.line - b.line));
+    for (const [k, by] of all) {
+      const rows = [...by.values()].sort((a, b) => a.line - b.line);
+      for (const r of rows) for (const sd of ["over", "under"] as Side[]) { const c = r[sd]; if (c) c.books = r.all.filter((x) => x[sd]).length; }
+      for (const r of rows) r.all.sort((a, b) => (b.over?.odds ?? -1e9) - (a.over?.odds ?? -1e9) || (b.under?.odds ?? -1e9) - (a.under?.odds ?? -1e9));
+      out.set(k, rows);
+    }
     return out;
   }, [evals, myBooks]);
   const ladderFor = (playerId: string, marketKey: string) => ladderMap.get(`${playerId}|${marketKey}`) ?? [];
@@ -271,6 +280,10 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
   );
   const toggleStar = (id: string) => setGrid({ pvStars: myStars.includes(id) ? myStars.filter((x) => x !== id) : [...myStars, id] });
   const [sel, setSel] = useState<string | null>(null); // Side Panel: selected player|market
+  const [openRungs, setOpenRungs] = useState<Set<number>>(new Set()); // ladder lines expanded to every book
+  const allBooks = useApp((st) => st.grid.pvAllBooks ?? false);
+  useEffect(() => setOpenRungs(new Set()), [sel]);
+  const toggleRung = (line: number) => setOpenRungs((cur) => { const n = new Set(cur); if (n.has(line)) n.delete(line); else n.add(line); return n; });
 
   const head = (cols: string[], right: number[] = []) => (
     <thead>
@@ -321,7 +334,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
     const lad = ladderFor(r.e.player.id, r.e.market.key).filter((l) => l.line >= r.e.line); // main line and up
     const Cell = ({ s }: { s?: AltStep }) => s ? (
       <div className={cx("flex items-center justify-between gap-1 rounded-md px-1.5 py-1", heat(s.edge))}>
-        <span className="flex items-center gap-1 font-bold tabular-nums text-strong">{formatOdds(s.odds, fmt)}<BookBadge book={s.book} size="sm" iconOnly /></span>
+        <span className="flex items-center gap-1 font-bold tabular-nums text-strong">{formatOdds(s.odds, fmt)}<BookBadge book={s.book} size="sm" iconOnly />{s.books > 1 && <span className="text-[10px] font-normal text-dim">+{s.books - 1}</span>}</span>
         {showFair
           ? <span className="font-semibold tabular-nums text-fg" title={`Edge ${formatPct(s.edge)}`}>{fairOf(s.p)}</span>
           : <span className={cx("font-bold tabular-nums", s.edge >= ap.threshold / 100 ? altEdgeCls(s.edge) : s.edge > 0 ? "text-muted" : "text-down")}>{formatPct(s.edge)}</span>}
@@ -333,7 +346,8 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
         <div className="flex items-center gap-3 border-b border-line px-4 py-3">
           <Headshot name={r.e.player.name} color={r.e.team.color} size={34} src={r.e.player.headshot} />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[15px] font-semibold text-strong">{r.e.player.name} · {r.e.market.label}</div>
+            <div className="truncate text-[15px] font-semibold text-strong">{r.e.player.name}</div>
+            <div className="truncate text-[13px] font-semibold text-pos">{r.e.market.label}</div>
             <div className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-muted">Proj <b className="text-fg">{projTxt(r)}</b> · main line {fmtLine(r.e.line)} · <Matchup e={r.e} /></div>
           </div>
           {(() => {
@@ -342,6 +356,8 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
             const href = sport === "NBA" ? simulatorHref(args) : nflSimulatorHref(args);
             return href ? <Link href={href} className="rounded-md border border-line px-2 py-1 text-[12px] font-semibold text-pos hover:border-pos">Simulate ↗</Link> : null;
           })()}
+          <button onClick={() => { setGrid({ pvAllBooks: !allBooks }); setOpenRungs(new Set()); }} title="Show every book's price under each line"
+            className={cx("rounded-md border px-2 py-1 text-[12px] font-semibold", allBooks ? "border-pos/60 bg-pos/15 text-pos" : "border-line text-muted hover:text-fg")}>All books</button>
           <button onClick={() => setGrid({ pvShowFair: !showFair })} title={showFair ? "Showing fair odds: click to show edge %" : "Showing edge %: click to show fair odds"}
             className={cx("rounded-md border px-2 py-1 text-[12px] font-semibold", showFair ? "border-pos/60 bg-pos/15 text-pos" : "border-line text-muted hover:text-fg")}>Fair</button>
           <button onClick={() => setSel(null)} className="text-dim hover:text-fg">✕</button>
@@ -352,14 +368,33 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
           <span className="text-neg">Under · Price · {showFair ? "Fair" : "Edge"}</span>
         </div>
         <div className="max-h-[calc(100vh-330px)] min-h-[200px] overflow-y-auto overscroll-contain">
-          {lad.map((l) => (
-            <div key={l.line} className={cx("grid items-center gap-x-2", cols, "border-t border-line/40 px-3 py-1 text-[13px]", l.line === r.e.line && "bg-panel-2/70")}>
-              <span className="font-semibold text-fg">{fmtLine(l.line)}{l.line === r.e.line && <span className="ml-1 text-[10px] uppercase text-dim">main</span>}</span>
-              <span className="text-right tabular-nums text-muted">{l.over ? `${(l.over.p * 100).toFixed(0)}%` : "—"}</span>
-              <Cell s={l.over} />
-              <Cell s={l.under} />
-            </div>
-          ))}
+          {lad.map((l) => {
+            const open = allBooks !== openRungs.has(l.line);
+            return (
+              <div key={l.line} className="border-t border-line/40">
+                <div className={cx("grid items-center gap-x-2", cols, "px-3 py-1 text-[13px]", l.line === r.e.line && "bg-panel-2/70")}>
+                  <button onClick={() => toggleRung(l.line)} className="flex items-center gap-1 text-left font-semibold text-fg hover:text-pos" title={open ? "Hide books" : `Show all ${l.all.length} books at this line`}>
+                    <span className={cx("text-[10px] text-dim transition-transform", open && "rotate-90")}>▸</span>{fmtLine(l.line)}
+                    {l.line === r.e.line && <span className="text-[10px] uppercase text-dim">main</span>}
+                  </button>
+                  <span className="text-right tabular-nums text-muted">{l.over ? `${(l.over.p * 100).toFixed(0)}%` : "—"}</span>
+                  <Cell s={l.over} />
+                  <Cell s={l.under} />
+                </div>
+                {open && (
+                  <div className="mx-3 mb-1.5 rounded-md border border-line/60 bg-bg/40 py-0.5">
+                    {l.all.map((b) => (
+                      <div key={b.book} className={cx("grid items-center gap-x-2", cols, "px-0 py-0.5 text-[12px]")}>
+                        <span className="col-span-2 flex items-center gap-1.5 truncate pl-2 text-muted"><BookBadge book={b.book} size="sm" /></span>
+                        <Cell s={b.over} />
+                        <Cell s={b.under} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     );
@@ -601,7 +636,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
         );
       })}
     </div>
-    {sel && <div className={cx("sticky top-0 hidden shrink-0 lg:block", showFair ? "w-[520px] min-[2400px]:w-[600px]" : "w-[460px] min-[2400px]:w-[560px]")}>{SidePanel()}</div>}
+    {sel && <div className={cx("sticky top-0 hidden shrink-0 lg:block", showFair ? "w-[560px] min-[2400px]:w-[620px]" : "w-[500px] min-[2400px]:w-[580px]")}>{SidePanel()}</div>}
     </div>
     </>)}
     </div>
