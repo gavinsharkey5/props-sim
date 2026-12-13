@@ -10,7 +10,7 @@ import { isAtdYes } from "@/lib/atd";
 import { resolveSet } from "@/lib/projections";
 import { nflSimulatorHref } from "@/lib/nflSim/link";
 import { simulatorHref } from "@/lib/nbaSim/link";
-import { BookBadge, Headshot, cx, fmtDay, fmtLine, fmtTime } from "./ui";
+import { BookBadge, Headshot, TeamLogo, cx, fmtDay, fmtLine, fmtTime } from "./ui";
 
 interface MarketRow {
   e: EvalProp;
@@ -25,6 +25,16 @@ interface MarketRow {
 
 interface AltStep { e: EvalProp; side: Side; line: number; book: string; odds: number; edge: number; p: number; books: number }
 const NO_STARS: string[] = [];
+/** "[logo] CLE vs [logo] ATL" */
+function Matchup({ e, size = 14 }: { e: EvalProp; size?: number }) {
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+      <TeamLogo team={e.team} size={size} /><span>{e.team.abbr}</span>
+      <span className="text-dim">{e.game.homeId === e.team.id ? "vs" : "@"}</span>
+      <TeamLogo team={e.opp} size={size} /><span>{e.opp.abbr}</span>
+    </span>
+  );
+}
 interface LadderRow { line: number; over?: AltStep; under?: AltStep }
 
 
@@ -248,26 +258,26 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
   /** Side Panel: click a market; its full ladder (every line, over and under) opens in the open space. */
   const PaneRows = ({ rows, shown }: { rows: MarketRow[]; shown: MarketRow[] }) => (
     <table className="w-full table-fixed text-[14px]">
-      <colgroup><col /><col className="w-16" /><col className="w-28" /><col className="w-24" /><col className={sel ? "w-[104px]" : "w-[176px]"} /><col className={sel ? "w-16" : "w-[156px]"} /><col className="w-[80px]" /></colgroup>
+      <colgroup><col /><col className={sel ? "w-12" : "w-16"} /><col className={sel ? "w-24" : "w-28"} /><col className={sel ? "w-[84px]" : "w-24"} /><col className={sel ? "w-[92px]" : "w-[176px]"} /><col className={sel ? "w-14" : "w-[156px]"} /><col className="w-[76px]" /></colgroup>
       {head(["Market", "Proj", "Bet", "Edge", "Price", sel ? "Alts" : `Alts ${ap.threshold}%+`, ""])}
       <tbody>
         {shown.map((r) => {
           const k = `${r.e.player.id}|${r.e.market.key}`;
           return (
             <tr key={r.e.prop.id} onClick={() => setSel(k)} className={cx("cursor-pointer border-t border-line/50 hover:bg-panel-2/50", sel === k && "bg-warn/10 outline outline-1 outline-warn/40")}>
-              <td className="px-3 py-2.5 text-center"><MarketName r={r} rows={rows} /></td>
-              <td className="px-3 text-center tabular-nums text-fg">{projTxt(r)}</td>
-              <td className="px-3 text-center"><span className={cx("whitespace-nowrap font-semibold", sideCls(r.over))}>{r.lean}</span></td>
-              <td className="px-3 text-center"><span className={cx("font-bold tabular-nums", edgeCls(r.edge))}>{formatPct(r.edge)}</span></td>
-              <td className="px-3 text-center">{r.best ? <span title={r.best.book}><Price odds={r.best.odds} book={r.best.book} big center iconOnly={!!sel} /></span> : <span className="text-dim">—</span>}</td>
-              <td className="px-3 text-center text-[12px]">
+              <td className={cx(sel ? "px-1.5" : "px-3", "py-2.5 text-center")}><MarketName r={r} rows={rows} /></td>
+              <td className={cx(sel ? "px-1.5" : "px-3", "text-center tabular-nums text-fg")}>{projTxt(r)}</td>
+              <td className={cx(sel ? "px-1.5" : "px-3", "text-center")}><span className={cx("whitespace-nowrap font-semibold", sideCls(r.over))}>{r.lean}</span></td>
+              <td className={cx(sel ? "px-1.5" : "px-3", "text-center")}><span className={cx("font-bold tabular-nums", edgeCls(r.edge))}>{formatPct(r.edge)}</span></td>
+              <td className={cx(sel ? "px-1.5" : "px-3", "text-center")}>{r.best ? <span title={r.best.book}><Price odds={r.best.odds} book={r.best.book} big center iconOnly={!!sel} /></span> : <span className="text-dim">—</span>}</td>
+              <td className={cx(sel ? "px-1.5" : "px-3", "text-center text-[12px]")}>
                 {r.alts.length ? (
                   <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-warn/50 bg-warn/15 px-2 py-0.5 font-semibold text-warn" title={`${r.alts.length} alt line${r.alts.length > 1 ? "s" : ""} at ${ap.threshold}%+ edge: click to see them`}>
                     {sel ? <>{r.alts.length} ›</> : <>{r.alts.length} alt{r.alts.length > 1 ? "s" : ""} · <b className="tabular-nums">{formatPct(Math.max(...r.alts.map((a) => a.edge)))}</b> ›</>}
                   </span>
                 ) : <span className="text-dim">—</span>}
               </td>
-              <td className="px-3 text-center" onClick={(ev) => ev.stopPropagation()}><MainPick r={r} /></td>
+              <td className={cx(sel ? "px-1.5" : "px-3", "text-center")} onClick={(ev) => ev.stopPropagation()}><MainPick r={r} /></td>
             </tr>
           );
         })}
@@ -282,12 +292,14 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
       </div>
     );
     const fairOf = (p?: number) => (p == null || p <= 0 || p >= 1 ? "—" : formatOdds(probToAmerican(p), fmt));
-    const cols = showFair ? "grid-cols-[58px_32px_54px_1fr_1fr]" : "grid-cols-[62px_36px_1fr_1fr]";
+    const cols = "grid-cols-[62px_36px_1fr_1fr]";
     const lad = ladderFor(r.e.player.id, r.e.market.key).filter((l) => l.line >= r.e.line); // main line and up
     const Cell = ({ s }: { s?: AltStep }) => s ? (
       <div className={cx("flex items-center justify-between gap-1 rounded-md px-1.5 py-1", heat(s.edge))}>
         <span className="flex items-center gap-1 font-bold tabular-nums text-strong">{formatOdds(s.odds, fmt)}<BookBadge book={s.book} size="sm" iconOnly /></span>
-        <span className={cx("font-bold tabular-nums", s.edge >= ap.threshold / 100 ? altEdgeCls(s.edge) : s.edge > 0 ? "text-muted" : "text-down")}>{formatPct(s.edge)}</span>
+        {showFair
+          ? <span className="font-semibold tabular-nums text-fg" title={`Edge ${formatPct(s.edge)}`}>{fairOf(s.p)}</span>
+          : <span className={cx("font-bold tabular-nums", s.edge >= ap.threshold / 100 ? altEdgeCls(s.edge) : s.edge > 0 ? "text-muted" : "text-down")}>{formatPct(s.edge)}</span>}
         {s.edge >= ap.threshold / 100 && s.p * 100 >= ap.minProb ? <PickButton o={altOpp(s)} compact /> : <span className="w-[52px]" />}
       </div>
     ) : <div className="px-2 text-dim">—</div>;
@@ -297,7 +309,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
           <Headshot name={r.e.player.name} color={r.e.team.color} size={34} src={r.e.player.headshot} />
           <div className="min-w-0 flex-1">
             <div className="truncate text-[15px] font-semibold text-strong">{r.e.player.name} · {r.e.market.label}</div>
-            <div className="text-[12px] text-muted">Proj <b className="text-fg">{projTxt(r)}</b> · main line {fmtLine(r.e.line)} · {r.e.team.abbr} {r.e.game.homeId === r.e.team.id ? "vs" : "@"} {r.e.opp.abbr}</div>
+            <div className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-muted">Proj <b className="text-fg">{projTxt(r)}</b> · main line {fmtLine(r.e.line)} · <Matchup e={r.e} /></div>
           </div>
           {(() => {
             const best = (side: Side) => lad.find((l) => l.line === r.e.line)?.[side]?.odds;
@@ -305,26 +317,20 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
             const href = sport === "NBA" ? simulatorHref(args) : nflSimulatorHref(args);
             return href ? <Link href={href} className="rounded-md border border-line px-2 py-1 text-[12px] font-semibold text-pos hover:border-pos">Simulate ↗</Link> : null;
           })()}
-          <button onClick={() => setGrid({ pvShowFair: !showFair })} title="Show fair odds for each line"
+          <button onClick={() => setGrid({ pvShowFair: !showFair })} title={showFair ? "Showing fair odds: click to show edge %" : "Showing edge %: click to show fair odds"}
             className={cx("rounded-md border px-2 py-1 text-[12px] font-semibold", showFair ? "border-pos/60 bg-pos/15 text-pos" : "border-line text-muted hover:text-fg")}>Fair</button>
           <button onClick={() => setSel(null)} className="text-dim hover:text-fg">✕</button>
         </div>
         <div className={cx("grid gap-x-2 border-b border-line px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-dim", cols)}>
           <span>Line</span><span className="text-right">Hit O</span>
-          {showFair && <span className="text-right">Fair O/U</span>}<span className="text-pos">Over · Price · Edge</span>
-          <span className="text-neg">Under · Price · Edge</span>
+          <span className="text-pos">Over · Price · {showFair ? "Fair" : "Edge"}</span>
+          <span className="text-neg">Under · Price · {showFair ? "Fair" : "Edge"}</span>
         </div>
         <div className="max-h-[calc(100vh-330px)] min-h-[200px] overflow-y-auto overscroll-contain">
           {lad.map((l) => (
             <div key={l.line} className={cx("grid items-center gap-x-2", cols, "border-t border-line/40 px-3 py-1 text-[13px]", l.line === r.e.line && "bg-panel-2/70")}>
               <span className="font-semibold text-fg">{fmtLine(l.line)}{l.line === r.e.line && <span className="ml-1 text-[10px] uppercase text-dim">main</span>}</span>
               <span className="text-right tabular-nums text-muted">{l.over ? `${(l.over.p * 100).toFixed(0)}%` : "—"}</span>
-              {showFair && (
-                <span className="text-right text-[12px] leading-tight tabular-nums">
-                  <span className="block text-up/80">{fairOf(l.over?.p ?? (l.under ? 1 - l.under.p : undefined))}</span>
-                  <span className="block text-down/80">{fairOf(l.under?.p ?? (l.over ? 1 - l.over.p : undefined))}</span>
-                </span>
-              )}
               <Cell s={l.over} />
               <Cell s={l.under} />
             </div>
@@ -405,10 +411,13 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
           <section key={p.player.id} id={`pv-${p.player.id}`} className="w-full overflow-hidden rounded-xl border border-line bg-panel">
             <header onClick={() => toggleCard(p.player.id)} className="flex cursor-pointer select-none items-center gap-3 px-4 py-2.5 hover:bg-panel-2/60">
               <span className={cx("w-3 text-[11px] text-dim transition-transform", cardOpen && "rotate-90")}>▶</span>
-              <Headshot name={p.player.name} color={p.team.color} size={36} src={p.player.headshot} />
+              <span className="relative shrink-0">
+                <Headshot name={p.player.name} color={p.team.color} size={38} src={p.player.headshot} />
+                <span className="absolute -bottom-1 -right-1 rounded-full bg-panel p-px"><TeamLogo team={p.team} size={16} /></span>
+              </span>
               <div className="min-w-0 flex-1">
                 <Link href={`/player/${p.player.id}`} onClick={(ev) => ev.stopPropagation()} className="text-[16px] font-semibold text-strong hover:text-pos">{p.player.name}</Link>
-                <div className="text-[12px] text-muted">{p.player.pos} · {p.team.abbr} {p.game.homeId === p.team.id ? "vs" : "@"} {p.opp.abbr} · {fmtDay(p.game.start)} {fmtTime(p.game.start)}</div>
+                <div className="flex items-center gap-1.5 text-[12px] text-muted">{p.player.pos} · <Matchup e={p} /> · {fmtDay(p.game.start)} {fmtTime(p.game.start)}</div>
               </div>
               <button onClick={(ev) => { ev.stopPropagation(); toggleStar(p.player.id); }} title={myStars.includes(p.player.id) ? "Remove from your stars" : starIds.has(p.player.id) ? "Auto star (top 20% at position). Click to pin" : "Mark as a star"}
                 className={cx("text-[16px] leading-none", myStars.includes(p.player.id) ? "text-warn" : starIds.has(p.player.id) ? "text-warn/50" : "text-dim hover:text-warn")}>{starIds.has(p.player.id) ? "★" : "☆"}</button>
@@ -431,7 +440,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
     {sel && <div className={cx("sticky top-0 hidden shrink-0 lg:block", showFair ? "w-[520px] min-[1920px]:w-[600px]" : "w-[460px] min-[1920px]:w-[560px]")}>{SidePanel()}</div>}
     </div>
     </div>
-    <aside className="hidden w-[360px] shrink-0 flex-col gap-3 overflow-auto xl:flex">
+    <aside className="hidden w-[420px] shrink-0 flex-col gap-3 overflow-auto xl:flex">
       <div className="rounded-xl border border-warn/30 bg-panel">
         <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
           <h2 className="text-[13px] font-bold uppercase tracking-wide text-warn">Ladders to Target</h2>
@@ -443,20 +452,20 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
         {ladderTargets.length === 0 ? (
           <div className="px-4 py-5 text-center text-[13px] text-muted">No ladders with 2+ rungs at {ladderMin}%+.</div>
         ) : (
-          <ol className="max-h-[34vh] divide-y divide-line overflow-auto">
+          <ol className="max-h-[46vh] divide-y divide-line overflow-auto">
             {ladderTargets.map(({ r, rungs }) => {
               const k = `${r.e.player.id}|${r.e.market.key}`;
               return (
                 <li key={k}>
                   <button onClick={() => { setSel(k); jumpTo(r.e.player.id); }} className={cx("block w-full px-4 py-2 text-left hover:bg-panel-2/60", sel === k && "bg-warn/10")}>
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="truncate text-[13px] font-semibold text-fg">{r.e.player.name}</span>
+                      <span className="flex min-w-0 items-center gap-1.5"><TeamLogo team={r.e.team} size={18} /><span className="truncate text-[14px] font-semibold text-fg">{r.e.player.name}</span></span>
                       <span className="shrink-0 text-[12px] font-semibold text-warn">{rungs.length} rungs</span>
                     </div>
-                    <div className="truncate text-[12px] text-muted">{r.e.market.label} · Proj <b className="text-fg">{projTxt(r)}</b> · main {fmtLine(r.e.line)}</div>
+                    <div className="truncate text-[12px] text-muted"><span className="text-dim">{r.e.team.abbr} {r.e.game.homeId === r.e.team.id ? "vs" : "@"} {r.e.opp.abbr}</span> · {r.e.market.label} · Proj <b className="text-fg">{projTxt(r)}</b> · main {fmtLine(r.e.line)}</div>
                     <div className="mt-1 flex flex-wrap gap-1">
                       {rungs.slice(0, 4).map((x) => (
-                        <span key={x.line} className={cx("rounded px-1.5 py-0.5 text-[11px] tabular-nums", heat(x.edge))}>
+                        <span key={x.line} className={cx("rounded px-1.5 py-0.5 text-[12px] tabular-nums", heat(x.edge))}>
                           o{fmtLine(x.line)} <b className="text-strong">{formatOdds(x.odds, fmt)}</b> <span className="text-pos">{formatPct(x.edge)}</span>
                         </span>
                       ))}
@@ -490,14 +499,14 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
           const list = asideTab === "top" ? topPlays : starPlays;
           if (!list.length) return <div className="px-4 py-6 text-center text-[13px] text-muted">{asideTab === "top" ? "No plays at the edge floor." : `No star plays between ${starMin}% and the floor.`}</div>;
           return (
-            <ol className="max-h-[34vh] divide-y divide-line overflow-auto">
+            <ol className="max-h-[46vh] divide-y divide-line overflow-auto">
               {list.map((r, i) => {
                 const o = toOpp(r);
                 return (
                   <li key={r.e.prop.id} className="flex items-center gap-3 px-4 py-2">
                     <span className="w-4 text-right text-[12px] tabular-nums text-dim">{i + 1}</span>
                     <button onClick={() => jumpTo(r.e.player.id)} className="min-w-0 flex-1 text-left">
-                      <div className="truncate text-[13px] font-semibold text-fg hover:underline">{r.e.player.name}</div>
+                      <div className="flex items-center gap-1.5"><TeamLogo team={r.e.team} size={18} /><span className="truncate text-[14px] font-semibold text-fg hover:underline">{r.e.player.name}</span></div>
                       <div className="truncate text-[12px] text-muted">
                         <span className={r.over ? "text-up" : "text-down"}>{r.lean}</span> {r.e.market.label}
                       </div>
