@@ -6,6 +6,7 @@ import { formatOdds, formatPct, kellyFraction, type OddsFormat } from "@/lib/odd
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import { FloatingSlip, PickButton, Slip } from "./edges/common";
 import type { EvalProp, Side } from "@/lib/evaluate";
+import { isAtdYes } from "@/lib/atd";
 import { BookBadge, Headshot, cx, fmtDay, fmtLine, fmtTime } from "./ui";
 
 interface MarketRow {
@@ -25,9 +26,12 @@ interface AltStep { e: EvalProp; side: Side; line: number; book: string; odds: n
 /** One block per player with every market listed underneath, best edge first; overlapping plays flagged. */
 export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: OddsFormat }) {
   const floor = useApp((st) => st.edgePrefs.threshold) / 100; // edge floor, e.g. 22.5%
+  const atdFloor = useApp((st) => st.edgePrefs.atdThreshold ?? 1) / 100; // Anytime TD "Yes" has its own floor
+  const floorOf = (r: { e: EvalProp; over: boolean }) => (isAtdYes(r.e.market.key, r.over ? "over" : "under") ? atdFloor : floor);
   const minOdds = useApp((st) => st.grid.pvMinOdds ?? null);
   const maxOdds = useApp((st) => st.grid.pvMaxOdds ?? null);
   const setGrid = useApp((st) => st.setGrid);
+  const setEdgePrefs = useApp((st) => st.setEdgePrefs);
   const inRange = (o: number) => (minOdds == null || o >= minOdds) && (maxOdds == null || o <= maxOdds);
   const ap = useApp((st) => st.altPrefs);
   const setAltPrefs = useApp((st) => st.setAltPrefs);
@@ -115,8 +119,9 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
   const altEdgeCls = (x: number) => (x >= 0.5 ? "text-up" : x >= 0.25 ? "text-pos" : "text-fg");
   const altTotal = players.reduce((n, rows) => n + rows.reduce((m, r) => m + r.alts.length, 0), 0);
   const topPlays = useMemo(
-    () => players.flatMap((rows) => rows.filter((r) => (r.edge ?? 0) >= floor)).sort((a, b) => (b.edge ?? 0) - (a.edge ?? 0)),
-    [players, floor],
+    () => players.flatMap((rows) => rows.filter((r) => (r.edge ?? 0) >= floorOf(r))).sort((a, b) => (b.edge ?? 0) - (a.edge ?? 0)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [players, floor, atdFloor],
   );
   const jumpTo = (id: string) => {
     setExpandedCards((s) => new Set(s).add(id));
@@ -137,9 +142,9 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
       <span className="truncate font-medium text-strong">{star && <span className="mr-1.5 text-yellow-400">★</span>}{r.e.market.label}</span>
     );
   };
-  const Price = ({ odds, book, big }: { odds: number; book: string; big?: boolean }) => (
-    <span className="flex items-center gap-2 whitespace-nowrap">
-      <span className={cx("w-12 text-right font-bold tabular-nums text-strong", big ? "text-[15px]" : "text-[13px]")}>{formatOdds(odds, fmt)}</span>
+  const Price = ({ odds, book, big, center }: { odds: number; book: string; big?: boolean; center?: boolean }) => (
+    <span className={cx("flex items-center gap-2 whitespace-nowrap", center && "justify-center")}>
+      <span className={cx(center ? "" : "w-12 text-right", " font-bold tabular-nums text-strong", big ? "text-[15px]" : "text-[13px]")}>{formatOdds(odds, fmt)}</span>
       <BookBadge book={book} size="sm" className={cx("text-fg", big ? "text-[13px]" : "text-[12px]")} />
     </span>
   );
@@ -170,8 +175,8 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
 
   const head = (cols: string[], right: number[] = []) => (
     <thead>
-      <tr className="text-left text-[11px] font-semibold uppercase tracking-wider text-dim">
-        {cols.map((c, i) => <th key={i} className={cx("py-1.5 font-semibold", i === 0 ? "px-4" : "px-2", right.includes(i) && "text-right")}>{c}</th>)}
+      <tr className="text-center text-[11px] font-semibold uppercase tracking-wider text-dim">
+        {cols.map((c, i) => <th key={i} className={cx("px-2 py-1.5 font-semibold", right.includes(i) && "text-right")}>{c}</th>)}
       </tr>
     </thead>
   );
@@ -180,25 +185,25 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
   const PaneRows = ({ rows, shown }: { rows: MarketRow[]; shown: MarketRow[] }) => (
     <table className="w-full table-fixed text-[14px]">
       <colgroup><col /><col className="w-14" /><col className="w-28" /><col className="w-24" /><col className="w-[190px]" /><col className="w-[170px]" /><col className="w-[84px]" /></colgroup>
-      {head(["Market", "Proj", "Bet", "Edge", "Price", `Alts ${ap.threshold}%+`, ""], [1, 3])}
+      {head(["Market", "Proj", "Bet", "Edge", "Price", `Alts ${ap.threshold}%+`, ""])}
       <tbody>
         {shown.map((r) => {
           const k = `${r.e.player.id}|${r.e.market.key}`;
           return (
             <tr key={r.e.prop.id} onClick={() => setSel(k)} className={cx("cursor-pointer border-t border-line/50 hover:bg-panel-2/50", sel === k && "bg-warn/10 outline outline-1 outline-warn/40")}>
-              <td className="py-2 pl-4 pr-2"><MarketName r={r} rows={rows} /></td>
-              <td className="px-2 text-right tabular-nums text-fg">{projTxt(r)}</td>
-              <td className="px-2"><span className={cx("whitespace-nowrap font-semibold", sideCls(r.over))}>{r.lean}</span></td>
-              <td className="px-2 text-right"><span className={cx("font-bold tabular-nums", edgeCls(r.edge))}>{formatPct(r.edge)}</span></td>
-              <td className="px-2">{r.best ? <Price odds={r.best.odds} book={r.best.book} big /> : <span className="text-dim">—</span>}</td>
-              <td className="px-2 text-[12px]">
+              <td className="px-2 py-2 text-center"><MarketName r={r} rows={rows} /></td>
+              <td className="px-2 text-center tabular-nums text-fg">{projTxt(r)}</td>
+              <td className="px-2 text-center"><span className={cx("whitespace-nowrap font-semibold", sideCls(r.over))}>{r.lean}</span></td>
+              <td className="px-2 text-center"><span className={cx("font-bold tabular-nums", edgeCls(r.edge))}>{formatPct(r.edge)}</span></td>
+              <td className="px-2 text-center">{r.best ? <Price odds={r.best.odds} book={r.best.book} big center /> : <span className="text-dim">—</span>}</td>
+              <td className="px-2 text-center text-[12px]">
                 {r.alts.length ? (
                   <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-warn/50 bg-warn/15 px-2 py-0.5 font-semibold text-warn" title={`${r.alts.length} alt line${r.alts.length > 1 ? "s" : ""} at ${ap.threshold}%+ edge: click to see them`}>
                     {r.alts.length} alt{r.alts.length > 1 ? "s" : ""} · <b className="tabular-nums">{formatPct(Math.max(...r.alts.map((a) => a.edge)))}</b> ›
                   </span>
                 ) : <span className="text-dim">—</span>}
               </td>
-              <td className="pr-3 text-right" onClick={(ev) => ev.stopPropagation()}><MainPick r={r} /></td>
+              <td className="px-2 text-center" onClick={(ev) => ev.stopPropagation()}><MainPick r={r} /></td>
             </tr>
           );
         })}
@@ -262,6 +267,10 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
     <div className="min-w-0 flex-1 overflow-auto pr-1">
     <div className="mb-2 flex items-center gap-3 text-[12px] text-muted">
       <span>Collapsed cards show edges of {(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ only.</span>
+      <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Anytime TD Yes is the one market with its own edge floor; its stake comes from your ATD stake table">
+        <span>Anytime TD floor</span>
+        <input type="number" step={0.5} min={0} value={atdFloor * 100} onChange={(e) => setEdgePrefs({ atdThreshold: Math.max(0, +e.target.value || 0) })} className="w-10 bg-transparent font-semibold text-fg outline-none" />%
+      </label>
       <button onClick={() => setExpandedCards(new Set(players.map((r) => r[0].e.player.id)))} className="rounded-md border border-line px-2 py-1 hover:text-fg">Expand All</button>
       <button onClick={() => setExpandedCards(new Set())} className="rounded-md border border-line px-2 py-1 hover:text-fg">Collapse All</button>
       <label className="ml-auto flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Only show prices inside this odds range (blank = no limit)">
@@ -298,9 +307,9 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
         const p = rows[0].e;
         const cardOpen = expandedCards.has(p.player.id);
         const expanded = open.has(p.player.id);
-        const strong = rows.filter((r) => (r.edge ?? 0) >= floor || r.alts.length > 0);
+        const strong = rows.filter((r) => (r.edge ?? 0) >= floorOf(r) || r.alts.length > 0);
         const positive = rows.filter((r) => (r.edge ?? 0) >= MIN_SHOW || r.alts.length > 0);
-        const nMain = rows.filter((r) => (r.edge ?? 0) >= floor).length;
+        const nMain = rows.filter((r) => (r.edge ?? 0) >= floorOf(r)).length;
         const nAlts = rows.reduce((n, r) => n + r.alts.length, 0);
         const shown = !cardOpen ? strong : expanded ? rows : positive;
         const hidden = cardOpen ? rows.length - positive.length : 0;

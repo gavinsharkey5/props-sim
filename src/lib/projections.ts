@@ -170,7 +170,7 @@ function jaroWinkler(a: string, b: string): number {
   return jaro + l * 0.1 * (1 - jaro);
 }
 
-const TEAM_ALIASES: Record<string, string> = { ARZ: "ARI", JAC: "JAX", WSH: "WAS", LA: "LAR", GS: "GSW", NO: "NO", NY: "NYK", SA: "SAS", PHO: "PHX", BRK: "BKN", CHO: "CHA", NOR: "NOP", UTAH: "UTA" };
+const TEAM_ALIASES: Record<string, string> = { CLV: "CLE", BLT: "BAL", HST: "HOU", ARZ: "ARI", JAC: "JAX", WSH: "WAS", LA: "LAR", GS: "GSW", NO: "NO", NY: "NYK", SA: "SAS", PHO: "PHX", BRK: "BKN", CHO: "CHA", NOR: "NOP", UTAH: "UTA" };
 function teamAlias(t: string) {
   return TEAM_ALIASES[t] ?? t;
 }
@@ -194,6 +194,9 @@ export function matchPlayer(
     if (s > bestScore) { bestScore = s; best = p; }
   }
   if (best && bestScore >= 0.93) return { playerId: best.id, score: Math.min(1, bestScore) };
+  // an exact name with an unfamiliar team code (e.g. a site's own abbreviations) still matches if only one player has it
+  const exact = players.filter((p) => normName(p.name) === n);
+  if (exact.length === 1) return { playerId: exact[0].id, score: 0.95 };
   return { playerId: null, score: bestScore };
 }
 

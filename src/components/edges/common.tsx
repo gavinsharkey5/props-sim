@@ -6,9 +6,10 @@ import type { EdgeOpp } from "@/lib/edges";
 import { formatOdds, formatPct } from "@/lib/odds";
 import { BookBadge, Headshot, TeamLogo, cx, edgeBg, fmtTime } from "../ui";
 import type { EvalProp } from "@/lib/evaluate";
+import { atdStake, isAtdYes } from "@/lib/atd";
 
 export function stakeFor(o: EdgeOpp, s: Settings): number {
-  if (s.stakeMode === "flat") return s.flatStakes?.[o.e.player.sport] ?? 20;
+  if (s.stakeMode === "flat") return isAtdYes(o.e.market.key, o.side) ? atdStake(o.odds, o.edge) : s.flatStakes?.[o.e.player.sport] ?? 20;
   return Math.max(1, Math.round(o.kelly * s.bankroll));
 }
 
@@ -93,7 +94,7 @@ export function Slip() {
     <aside className="rounded-xl border border-line bg-panel">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <h2 className="font-semibold">Bet slip <span className="text-xs font-normal text-muted">{picks.length} · 1 per player</span></h2>
-        <span className="text-xs text-muted">{settings.stakeMode === "flat" ? `Flat $${settings.flatStakes?.[sport] ?? 20} ${sport}` : `$${settings.bankroll.toLocaleString()} · ${settings.kellyFraction}× Kelly`}</span>
+        <span className="text-xs text-muted">{settings.stakeMode === "flat" ? `Flat $${settings.flatStakes?.[sport] ?? 20} ${sport}${sport !== "NBA" ? " · ATD by table" : ""}` : `$${settings.bankroll.toLocaleString()} · ${settings.kellyFraction}× Kelly`}</span>
       </div>
       {!picks.length ? (
         <p className="px-4 py-6 text-center text-sm text-muted">Pick one market per player. Picking another market for the same player swaps it.</p>

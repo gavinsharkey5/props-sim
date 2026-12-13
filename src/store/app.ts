@@ -114,6 +114,7 @@ export interface EdgePrefs {
   minOdds: number; // e.g. -400
   maxOdds: number; // e.g. +300
   requireAgree: boolean; // projection on the bet's side of the line
+  atdThreshold: number; // percent: edge floor for Anytime TD "Yes" (the one exception to the main floor)
 }
 
 export interface AltPrefs {
@@ -210,7 +211,7 @@ export const useApp = create<AppState>()(
       grid: { betTypes: [], phase: "pregame", showEdge: false, hiddenBooks: [], bookOrder: [], collapsed: [], layout: "compact" },
       slip: {},
       altPrefs: { threshold: 25, minOdds: -400, maxOdds: 600, minProb: 20, requireAgree: false },
-      edgePrefs: { threshold: 22.5, includeAlts: true, minLiquidity: 10, sort: "edge", view: "list", minOdds: -400, maxOdds: 300, requireAgree: true },
+      edgePrefs: { threshold: 22.5, includeAlts: true, minLiquidity: 10, sort: "edge", view: "list", minOdds: -400, maxOdds: 300, requireAgree: true, atdThreshold: 1 },
 
       set: (p) => set(p),
       setSport: (sport) => set({ sport, market: "all", selectedGames: [], grid: { ...get().grid, betTypes: [] }, filters: { ...get().filters, team: "", position: "" } }),

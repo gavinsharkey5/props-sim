@@ -51,16 +51,21 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
   }, [grid.bookOrder, grid.hiddenBooks, evals]);
 
   // Player view: every market for each player (ignores the Market dropdown)
-  const playerEvals = useMemo(
-    () =>
-      applyFilters(evals, filters, "all", selectedGames).filter((e) => {
-        if (grid.phase === "pregame" && e.game.status !== "pregame") return false;
-        if (grid.phase === "live" && e.game.status !== "live") return false;
-        if (q && !e.player.name.toLowerCase().includes(q.toLowerCase()) && !e.team.abbr.toLowerCase().includes(q.toLowerCase())) return false;
-        return true;
-      }),
-    [evals, filters, selectedGames, grid.phase, q],
-  );
+  // main lines go through every filter; alt rungs only through game/team/position/search, so each
+  // market's full ladder (e.g. 199.5 / 224.5 / 249.5 ... passing yards) reaches the side panel
+  const playerEvals = useMemo(() => {
+    const keep = (e: EvalProp) => {
+      if (grid.phase === "pregame" && e.game.status !== "pregame") return false;
+      if (grid.phase === "live" && e.game.status !== "live") return false;
+      if (q && !e.player.name.toLowerCase().includes(q.toLowerCase()) && !e.team.abbr.toLowerCase().includes(q.toLowerCase())) return false;
+      return true;
+    };
+    const mains = applyFilters(evals, filters, "all", selectedGames).filter(keep);
+    const alts = evals.filter((e) => e.prop.alt && keep(e)
+      && (!selectedGames.length || selectedGames.includes(e.game.id))
+      && (!filters.team || e.team.id === filters.team) && (!filters.position || e.player.pos === filters.position));
+    return [...mains, ...alts];
+  }, [evals, filters, selectedGames, grid.phase, q]);
   const rows: Row[] = useMemo(() => {
     const filtered = applyFilters(evals, filters, "all", selectedGames, { includeAlts: true }).filter((e) => {
       if (!betTypes.includes(e.market.key)) return false;

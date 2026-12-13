@@ -1,3 +1,4 @@
+import { isAtdYes } from "./atd";
 import { marketStats } from "./markets";
 import { kellyFraction } from "./odds";
 import type { EvalProp, Side } from "./evaluate";
@@ -38,7 +39,7 @@ export function oppLabel(e: EvalProp, side: Side, line: number) {
 export function findEdges(
   evals: EvalProp[],
   opts: {
-    myBooks: string[]; threshold: number; includeAlts: boolean; kellyMult: number; games?: string[]; minLiquidity?: number;
+    myBooks: string[]; threshold: number; atdThreshold?: number; includeAlts: boolean; kellyMult: number; games?: string[]; minLiquidity?: number;
     minOdds?: number; maxOdds?: number; requireAgree?: boolean;
   },
 ): EdgeOpp[] {
@@ -58,8 +59,9 @@ export function findEdges(
         const edge = side === "over" ? b.edgeOver : b.edgeUnder;
         const odds = side === "over" ? b.over : b.under;
         const p = side === "over" ? b.pOver : b.pUnder;
-        if (edge == null || odds == null || p == null || edge * 100 < opts.threshold) continue;
-        if (opts.maxOdds != null && odds > opts.maxOdds) continue;
+        const atd = isAtdYes(e.market.key, side);
+        if (edge == null || odds == null || p == null || edge * 100 < (atd ? opts.atdThreshold ?? 1 : opts.threshold)) continue;
+        if (!atd && opts.maxOdds != null && odds > opts.maxOdds) continue;
         if (opts.minOdds != null && odds < opts.minOdds) continue;
         if (opts.requireAgree && e.projection != null && !e.market.binary) {
           // projection must sit on the bet's side of the line (filters long-shot tail edges)

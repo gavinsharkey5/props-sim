@@ -32,11 +32,11 @@ export default function EdgesPage() {
   const opps = useMemo(
     () =>
       findEdges(upcoming, {
-        myBooks: settings.myBooks, threshold: edgePrefs.threshold, includeAlts: edgePrefs.includeAlts,
+        myBooks: settings.myBooks, threshold: edgePrefs.threshold, atdThreshold: edgePrefs.atdThreshold ?? 1, includeAlts: edgePrefs.includeAlts,
         kellyMult: settings.kellyFraction, games: selectedGames, minLiquidity: edgePrefs.minLiquidity ?? 10,
         minOdds: edgePrefs.minOdds ?? -400, maxOdds: edgePrefs.maxOdds ?? 300, requireAgree: edgePrefs.requireAgree ?? true,
       }),
-    [upcoming, settings.myBooks, settings.kellyFraction, edgePrefs.threshold, edgePrefs.includeAlts, edgePrefs.minLiquidity, edgePrefs.minOdds, edgePrefs.maxOdds, edgePrefs.requireAgree, selectedGames],
+    [upcoming, settings.myBooks, settings.kellyFraction, edgePrefs.threshold, edgePrefs.atdThreshold, edgePrefs.includeAlts, edgePrefs.minLiquidity, edgePrefs.minOdds, edgePrefs.maxOdds, edgePrefs.requireAgree, selectedGames],
   );
   const [mk, setMk] = useState("all");
   const up = useQuickUpload();

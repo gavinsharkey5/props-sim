@@ -158,3 +158,26 @@ describe("double-double correction (fitted to real games)", () => {
     expect(Math.abs(c(0.3) - 0.29)).toBeLessThan(0.015);
   });
 });
+
+describe("FantasyPros team codes", () => {
+  it("matches CLV/BLT/HST players", async () => {
+    const { matchPlayer } = await import("@/lib/projections");
+    const teams = { "NFL-CLE": { id: "NFL-CLE", abbr: "CLE", name: "Cleveland Browns" }, "NFL-BAL": { id: "NFL-BAL", abbr: "BAL", name: "Baltimore Ravens" } } as never;
+    const players = [{ id: "a", name: "Shedeur Sanders", teamId: "NFL-CLE" }, { id: "b", name: "Lamar Jackson", teamId: "NFL-BAL" }] as never;
+    expect(matchPlayer("Shedeur Sanders", "CLV", players, teams, {}).playerId).toBe("a");
+    expect(matchPlayer("Lamar Jackson", "BLT", players, teams, {}).playerId).toBe("b");
+  });
+});
+
+describe("Anytime TD stake table", () => {
+  it("odds band x edge band", async () => {
+    const { atdStake } = await import("@/lib/atd");
+    expect(atdStake(150, 0.05)).toBe(20);
+    expect(atdStake(275, 0.12)).toBe(25);
+    expect(atdStake(300, 0.16)).toBe(25);
+    expect(atdStake(500, 0.11)).toBe(15);
+    expect(atdStake(900, 0.08)).toBe(7.5);
+    expect(atdStake(900, 0.16)).toBe(12.5);
+    expect(atdStake(900, 0.25)).toBe(15);
+  });
+});
