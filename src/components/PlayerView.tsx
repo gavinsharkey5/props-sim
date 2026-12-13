@@ -3,7 +3,7 @@ import { Fragment, useMemo, useState } from "react";
 import { useApp } from "@/store/app";
 import Link from "next/link";
 import { marketStats } from "@/lib/markets";
-import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
+import { formatOdds, formatPct, kellyFraction, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import { FloatingSlip, PickButton, Slip } from "./edges/common";
 import type { EvalProp, Side } from "@/lib/evaluate";
@@ -22,8 +22,6 @@ interface MarketRow {
 
 interface AltStep { e: EvalProp; side: Side; line: number; book: string; odds: number; edge: number; p: number; books: number }
 
-const ALT_VIEWS = [["nested", "1 · Nested"], ["split", "2 · Split"], ["ladder", "3 · Ladder"], ["tiles", "4 · Tiles"], ["pane", "5 · Side Panel"], ["off", "Off"]] as const;
-const ALT_KEYS: string[] = ALT_VIEWS.map((v) => v[0]);
 
 /** One block per player with every market listed underneath, best edge first; overlapping plays flagged. */
 export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: OddsFormat }) {
@@ -32,12 +30,9 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
   const maxOdds = useApp((st) => st.grid.pvMaxOdds ?? null);
   const setGrid = useApp((st) => st.setGrid);
   const inRange = (o: number) => (minOdds == null || o >= minOdds) && (maxOdds == null || o <= maxOdds);
-  const altViewRaw = useApp((st) => st.grid.pvAlts);
-  const altView = altViewRaw && ALT_KEYS.includes(altViewRaw) ? altViewRaw : "nested";
   const ap = useApp((st) => st.altPrefs);
   const setAltPrefs = useApp((st) => st.setAltPrefs);
   const myBooks = useApp((st) => st.settings.myBooks);
-  const [altOpen, setAltOpen] = useState<Set<string>>(new Set()); // markets with their alt rows expanded
   const [expandedCards, setExpandedCards] = useState<Set<string>>(new Set()); // collapsed by default
   const [open, setOpen] = useState<Set<string>>(new Set()); // "show markets under 5%" within an expanded card
   const toggleCard = (id: string) => setExpandedCards((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -92,7 +87,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
         fair: e.fair ? (over ? e.fair.over : e.fair.under) : null,
         best: bks[0] ? { book: bks[0].book, odds: bks[0].odds } : undefined,
         bookCount: bks.length,
-        alts: altView === "off" ? [] : altsBy.get(`${e.player.id}|${e.market.key}`) ?? [],
+        alts: altsBy.get(`${e.player.id}|${e.market.key}`) ?? [],
       };
       const list = by.get(e.player.id) ?? [];
       list.push(row);
@@ -102,7 +97,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
       .map((rows) => rows.sort((a, b) => (b.edge ?? -9) - (a.edge ?? -9)))
       .sort((a, b) => (b[0].edge ?? -9) - (a[0].edge ?? -9));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [evals, minOdds, maxOdds, altsBy, altView]);
+  }, [evals, minOdds, maxOdds, altsBy]);
 
   const kellyMult = useApp((st) => st.settings.kellyFraction);
   const toOpp = (r: MarketRow): EdgeOpp | null => {
@@ -118,8 +113,6 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
     key: `${a.e.prop.id}|${a.side}|${a.line}`, e: a.e, side: a.side, line: a.line, book: a.book, odds: a.odds, edge: a.edge, p: a.p,
     kelly: kellyFraction(a.odds, a.p) * kellyMult, altCount: 0, label: oppLabel(a.e, a.side, a.line), bookCount: a.books,
   });
-  const altLabel = (a: AltStep, short = false) => (a.e.market.binary ? (a.side === "over" ? "Yes" : "No") : `${short ? (a.side === "over" ? "o" : "u") : a.side === "over" ? "Over " : "Under "}${fmtLine(a.line)}`);
-  const bestAlt = (r: MarketRow) => r.alts.reduce<AltStep | null>((m, a) => (!m || a.edge > m.edge ? a : m), null);
   const altEdgeCls = (x: number) => (x >= 0.5 ? "text-up" : x >= 0.25 ? "text-pos" : "text-fg");
   const altTotal = players.reduce((n, rows) => n + rows.reduce((m, r) => m + r.alts.length, 0), 0);
   const topPlays = useMemo(
@@ -139,7 +132,6 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
   // ---------- alt-line layouts ----------
   const heat = (x: number) => (x >= 0.5 ? "bg-pos/25" : x >= 0.35 ? "bg-pos/15" : x >= 0.2 ? "bg-pos/[0.08]" : "");
   const sideCls = (over: boolean) => (over ? "text-pos" : "text-neg");
-  const toggleKey = (k: string) => setAltOpen((st) => { const n = new Set(st); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const projTxt = (r: MarketRow) => (r.e.projection == null ? "—" : r.e.market.binary ? `${(r.e.projection * 100).toFixed(0)}%` : r.e.projection.toFixed(1));
   const covered = (r: MarketRow, rows: MarketRow[]) => {
     const i = rows.indexOf(r);
@@ -162,11 +154,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
     </span>
   );
   const MainPick = ({ r }: { r: MarketRow }) => { const o = toOpp(r); return o && (r.edge ?? 0) > 0 ? <PickButton o={o} compact /> : null; };
-  const AltChip = ({ r }: { r: MarketRow }) => {
-    const ba = bestAlt(r);
-    if (!ba) return <span className="text-[12px] text-dim">—</span>;
-    return <span className="whitespace-nowrap text-[12px] font-semibold text-warn">{r.alts.length} alt{r.alts.length > 1 ? "s" : ""} · up to {formatPct(ba.edge)}</span>;
-  };
+
 
   /** Every line posted for one player + market, best over and under at your books. */
   const ladderFor = (playerId: string, marketKey: string) => {
@@ -198,184 +186,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
     </thead>
   );
 
-  /** 1 · Nested: click a market to fold its alt lines open underneath, in their own small table. */
-  const Nested = ({ rows, shown }: { rows: MarketRow[]; shown: MarketRow[] }) => (
-    <table className="w-full table-fixed text-[14px]">
-      <colgroup><col className="w-8" /><col /><col className="w-16" /><col className="w-28" /><col className="w-24" /><col className="w-[200px]" /><col className="w-[180px]" /><col className="w-[84px]" /></colgroup>
-      {head(["", "Market", "Proj", "Bet", "Edge", "Price", "Alt Lines", ""], [2, 4])}
-      <tbody>
-        {shown.map((r) => {
-          const k = `${r.e.player.id}|${r.e.market.key}`;
-          const isOpen = altOpen.has(k) && r.alts.length > 0;
-          return (
-            <Fragment key={r.e.prop.id}>
-              <tr onClick={() => r.alts.length && toggleKey(k)} className={cx("border-t border-line/50", r.alts.length > 0 && "cursor-pointer hover:bg-panel-2/50", isOpen && "bg-panel-2/40")}>
-                <td className="pl-4 text-[11px] text-warn">{r.alts.length > 0 && (isOpen ? "▾" : "▸")}</td>
-                <td className="py-2 pr-2"><MarketName r={r} rows={rows} /></td>
-                <td className="px-2 text-right tabular-nums text-fg">{projTxt(r)}</td>
-                <td className="px-2"><span className={cx("whitespace-nowrap font-semibold", sideCls(r.over))}>{r.lean}</span></td>
-                <td className="px-2 text-right"><span className={cx("font-bold tabular-nums", edgeCls(r.edge))}>{formatPct(r.edge)}</span></td>
-                <td className="px-2">{r.best ? <Price odds={r.best.odds} book={r.best.book} big /> : <span className="text-dim">—</span>}</td>
-                <td className="px-2"><AltChip r={r} /></td>
-                <td className="pr-3 text-right" onClick={(ev) => ev.stopPropagation()}><MainPick r={r} /></td>
-              </tr>
-              {isOpen && (
-                <tr className="bg-panel-2/40">
-                  <td />
-                  <td colSpan={7} className="pb-3 pr-4">
-                    <div className="overflow-hidden rounded-lg border border-warn/30 bg-panel">
-                      <div className="grid grid-cols-[1fr_70px_70px_100px_200px_80px] items-center gap-2 border-b border-line px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-dim">
-                        <span>Alt Line</span><span className="text-right">Hit</span><span className="text-right">Fair</span><span className="text-right">Edge</span><span>Price</span><span />
-                      </div>
-                      {r.alts.map((a) => (
-                        <div key={`${a.side}${a.line}`} className={cx("grid grid-cols-[1fr_70px_70px_100px_200px_80px] items-center gap-2 border-t border-line/40 px-3 py-1.5 text-[13px] first:border-t-0", heat(a.edge))}>
-                          <span className={cx("font-semibold", sideCls(a.side === "over"))}>{a === bestAlt(r) && <span className="mr-1 text-yellow-400">★</span>}{altLabel(a)}</span>
-                          <span className="text-right tabular-nums text-fg">{(a.p * 100).toFixed(0)}%</span>
-                          <span className="text-right tabular-nums text-muted">{formatOdds(probToAmerican(a.p), fmt)}</span>
-                          <span className={cx("text-right font-bold tabular-nums", altEdgeCls(a.edge))}>{formatPct(a.edge)}</span>
-                          <Price odds={a.odds} book={a.book} />
-                          <span className="text-right"><PickButton o={altOpp(a)} compact /></span>
-                        </div>
-                      ))}
-                    </div>
-                  </td>
-                </tr>
-              )}
-            </Fragment>
-          );
-        })}
-      </tbody>
-    </table>
-  );
-
-  /** 2 · Split: main line on the left half, its alt lines listed on the right half. */
-  const Split = ({ rows, shown }: { rows: MarketRow[]; shown: MarketRow[] }) => (
-    <div className="text-[14px]">
-      <div className="grid grid-cols-2 border-b border-line/50 text-[11px] font-semibold uppercase tracking-wider text-dim">
-        <div className="grid grid-cols-[1fr_56px_100px_84px_170px_70px] gap-2 px-4 py-1.5"><span>Market</span><span className="text-right">Proj</span><span>Bet</span><span className="text-right">Edge</span><span>Price</span><span /></div>
-        <div className="grid grid-cols-[100px_60px_84px_1fr_70px] gap-2 border-l border-line/60 px-4 py-1.5 text-warn"><span>Alt Line</span><span className="text-right">Hit</span><span className="text-right">Edge</span><span>Price</span><span /></div>
-      </div>
-      {shown.map((r) => (
-        <div key={r.e.prop.id} className="grid grid-cols-2 border-t border-line/50 first:border-t-0">
-          <div className="grid grid-cols-[1fr_56px_100px_84px_170px_70px] items-center gap-2 px-4 py-2">
-            <MarketName r={r} rows={rows} />
-            <span className="text-right tabular-nums text-fg">{projTxt(r)}</span>
-            <span className={cx("whitespace-nowrap font-semibold", sideCls(r.over))}>{r.lean}</span>
-            <span className={cx("text-right font-bold tabular-nums", edgeCls(r.edge))}>{formatPct(r.edge)}</span>
-            {r.best ? <Price odds={r.best.odds} book={r.best.book} big /> : <span className="text-dim">—</span>}
-            <span className="text-right"><MainPick r={r} /></span>
-          </div>
-          <div className="border-l border-line/60 px-4 py-1">
-            {r.alts.length === 0 ? <div className="py-1 text-[12px] text-dim">No alt lines at {ap.threshold}%+</div> : r.alts.map((a) => (
-              <div key={`${a.side}${a.line}`} className={cx("grid grid-cols-[100px_60px_84px_1fr_70px] items-center gap-2 rounded px-1 py-1 text-[13px]", heat(a.edge))}>
-                <span className={cx("font-semibold", sideCls(a.side === "over"))}>{a === bestAlt(r) && <span className="mr-1 text-yellow-400">★</span>}{altLabel(a)}</span>
-                <span className="text-right tabular-nums text-fg">{(a.p * 100).toFixed(0)}%</span>
-                <span className={cx("text-right font-bold tabular-nums", altEdgeCls(a.edge))}>{formatPct(a.edge)}</span>
-                <Price odds={a.odds} book={a.book} />
-                <span className="text-right"><PickButton o={altOpp(a)} compact /></span>
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-
-  /** 3 · Ladder: each market's lines laid out left to right (low to high), main line outlined. */
-  const LadderView = ({ rows, shown }: { rows: MarketRow[]; shown: MarketRow[] }) => (
-    <div className="text-[14px]">
-      {shown.map((r) => {
-        const k = `${r.e.player.id}|${r.e.market.key}`;
-        const isOpen = !altOpen.has(k) && r.alts.length > 0; // ladders start open
-        const steps = [...r.alts, ...(r.best && r.edge != null && r.e.fair ? [{ e: r.e, side: (r.over ? "over" : "under") as Side, line: r.e.line, book: r.best.book, odds: r.best.odds, edge: r.edge, p: r.over ? r.e.fair.pOver : r.e.fair.pUnder, books: r.bookCount, main: true }] : [])]
-          .sort((a, b) => (a.side === b.side ? a.line - b.line : a.side === "over" ? -1 : 1)) as (AltStep & { main?: boolean })[];
-        return (
-          <div key={r.e.prop.id} className="border-t border-line/50 first:border-t-0">
-            <div onClick={() => r.alts.length && toggleKey(k)} className={cx("grid grid-cols-[20px_1fr_60px_110px_90px_200px_160px_76px] items-center gap-2 px-4 py-2", r.alts.length > 0 && "cursor-pointer hover:bg-panel-2/50")}>
-              <span className="text-[11px] text-warn">{r.alts.length > 0 && (isOpen ? "▾" : "▸")}</span>
-              <MarketName r={r} rows={rows} />
-              <span className="text-right tabular-nums text-fg">{projTxt(r)}</span>
-              <span className={cx("whitespace-nowrap font-semibold", sideCls(r.over))}>{r.lean}</span>
-              <span className={cx("text-right font-bold tabular-nums", edgeCls(r.edge))}>{formatPct(r.edge)}</span>
-              {r.best ? <Price odds={r.best.odds} book={r.best.book} big /> : <span className="text-dim">—</span>}
-              <AltChip r={r} />
-              <span className="text-right" onClick={(ev) => ev.stopPropagation()}><MainPick r={r} /></span>
-            </div>
-            {isOpen && (
-              <div className="overflow-x-auto px-4 pb-3 pl-10">
-                <table className="border-separate border-spacing-x-1 text-[13px]">
-                  <tbody>
-                    <tr>
-                      <th className="pr-2 text-left text-[11px] font-semibold uppercase tracking-wider text-dim">Line</th>
-                      {steps.map((s) => <th key={`${s.side}${s.line}`} className={cx("min-w-[92px] rounded-t-md px-2 pt-1.5 text-center font-semibold", sideCls(s.side === "over"), s.main && "border-x border-t border-fg/40")}>{s.main && <div className="text-[10px] uppercase tracking-wider text-dim">Main</div>}{altLabel(s)}</th>)}
-                    </tr>
-                    <tr>
-                      <th className="pr-2 text-left text-[11px] font-semibold uppercase tracking-wider text-dim">Price</th>
-                      {steps.map((s) => <td key={`${s.side}${s.line}`} className={cx("px-2 py-1 text-center", s.main && "border-x border-fg/40")}><span className="inline-flex items-center gap-1 font-bold tabular-nums text-strong">{formatOdds(s.odds, fmt)}<BookBadge book={s.book} size="sm" iconOnly /></span></td>)}
-                    </tr>
-                    <tr>
-                      <th className="pr-2 text-left text-[11px] font-semibold uppercase tracking-wider text-dim">Hit</th>
-                      {steps.map((s) => <td key={`${s.side}${s.line}`} className={cx("px-2 py-0.5 text-center tabular-nums text-fg", s.main && "border-x border-fg/40")}>{(s.p * 100).toFixed(0)}%</td>)}
-                    </tr>
-                    <tr>
-                      <th className="pr-2 text-left text-[11px] font-semibold uppercase tracking-wider text-dim">Edge</th>
-                      {steps.map((s) => <td key={`${s.side}${s.line}`} className={cx("rounded-md px-2 py-1 text-center font-bold tabular-nums", heat(s.edge), altEdgeCls(s.edge), s.main && "rounded-none border-x border-fg/40")}>{formatPct(s.edge)}</td>)}
-                    </tr>
-                    <tr>
-                      <th />
-                      {steps.map((s) => <td key={`${s.side}${s.line}`} className={cx("px-2 pb-1.5 pt-1 text-center", s.main && "rounded-b-md border-x border-b border-fg/40")}>{s.main ? <MainPick r={r} /> : <PickButton o={altOpp(s)} compact />}</td>)}
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-
-  /** 4 · Tiles: one tile per market across the card's width; the alt lines sit inside each tile. */
-  const Tiles = ({ rows, shown }: { rows: MarketRow[]; shown: MarketRow[] }) => (
-    <div className="grid grid-cols-1 gap-2 p-3 lg:grid-cols-2 2xl:grid-cols-3">
-      {shown.map((r) => {
-        const cb = covered(r, rows);
-        return (
-          <div key={r.e.prop.id} className={cx("flex flex-col rounded-lg border bg-panel-2/40", rows.indexOf(r) === 0 && (r.edge ?? 0) > 0 ? "border-pos/40" : "border-line", cb && "opacity-70")}>
-            <div className="flex items-center justify-between px-3 pt-2.5 text-[12px] text-muted">
-              <MarketName r={r} rows={rows} />
-              <span className="whitespace-nowrap">Proj <b className="text-fg">{projTxt(r)}</b></span>
-            </div>
-            <div className="flex items-center gap-3 px-3 pb-2.5 pt-1.5">
-              <div className="min-w-0 flex-1">
-                <div className={cx("text-[17px] font-bold", sideCls(r.over))}>{r.lean}</div>
-                {r.best ? <div className="mt-0.5 flex items-center gap-1.5 text-[13px]"><b className="tabular-nums text-strong">{formatOdds(r.best.odds, fmt)}</b><BookBadge book={r.best.book} size="sm" className="text-[12px] text-fg" /></div> : <div className="text-[12px] text-dim">No price</div>}
-              </div>
-              <div className={cx("text-[20px] font-black tabular-nums", edgeCls(r.edge))}>{formatPct(r.edge)}</div>
-              <MainPick r={r} />
-            </div>
-            {r.alts.length > 0 && (
-              <div className="border-t border-warn/30 px-3 py-1.5">
-                <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-warn">Alt lines</div>
-                {r.alts.map((a) => (
-                  <div key={`${a.side}${a.line}`} className={cx("flex items-center gap-2 rounded px-1 py-1 text-[13px]", heat(a.edge))}>
-                    <span className={cx("w-[72px] font-semibold", sideCls(a.side === "over"))}>{a === bestAlt(r) && <span className="mr-0.5 text-yellow-400">★</span>}{altLabel(a, true)}</span>
-                    <b className="w-12 text-right tabular-nums text-strong">{formatOdds(a.odds, fmt)}</b>
-                    <BookBadge book={a.book} size="sm" iconOnly />
-                    <span className="flex-1 text-[11px] text-dim">hits {(a.p * 100).toFixed(0)}%</span>
-                    <span className={cx("font-bold tabular-nums", altEdgeCls(a.edge))}>{formatPct(a.edge)}</span>
-                    <PickButton o={altOpp(a)} compact />
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-
-  /** 5 · Side Panel: click a market; its full ladder (every line, over and under) opens in the open space. */
+  /** Side Panel: click a market; its full ladder (every line, over and under) opens in the open space. */
   const PaneRows = ({ rows, shown }: { rows: MarketRow[]; shown: MarketRow[] }) => (
     <table className="w-full table-fixed text-[14px]">
       <colgroup><col /><col className="w-14" /><col className="w-28" /><col className="w-24" /><col className="w-[190px]" /><col className="w-[90px]" /><col className="w-[84px]" /></colgroup>
@@ -440,12 +251,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
     );
   };
 
-  const renderBody = (rows: MarketRow[], shown: MarketRow[]) =>
-    altView === "split" ? <Split rows={rows} shown={shown} />
-    : altView === "ladder" ? <LadderView rows={rows} shown={shown} />
-    : altView === "tiles" ? <Tiles rows={rows} shown={shown} />
-    : altView === "pane" ? <PaneRows rows={rows} shown={shown} />
-    : <Nested rows={rows} shown={shown} />;
+  const renderBody = (rows: MarketRow[], shown: MarketRow[]) => <PaneRows rows={rows} shown={shown} />;
 
   if (!players.length)
     return (
@@ -472,12 +278,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
     </div>
     <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px] text-muted">
       <span className="font-semibold uppercase tracking-wide text-dim">Alt Lines</span>
-      <div className="flex overflow-hidden rounded-md border border-line">
-        {ALT_VIEWS.map(([k, label]) => (
-          <button key={k} onClick={() => setGrid({ pvAlts: k })} className={cx("px-2.5 py-1 font-semibold", altView === k ? "bg-warn/20 text-warn" : "hover:text-fg")}>{label}</button>
-        ))}
-      </div>
-      {altView !== "off" && (
+      {(
         <>
           <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Only show alt lines with at least this edge">
             <span>Min Edge</span>
@@ -496,7 +297,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
       )}
     </div>
     <div className="flex items-start gap-4">
-    <div className={cx("flex min-w-0 flex-1 flex-col gap-2", altView === "pane" && "max-w-[860px]")}>
+    <div className={cx("flex min-w-0 flex-1 flex-col gap-2", "max-w-[860px]")}>
       {players.map((rows) => {
         const p = rows[0].e;
         const cardOpen = expandedCards.has(p.player.id);
@@ -532,7 +333,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
         );
       })}
     </div>
-    {altView === "pane" && <div className="sticky top-0 hidden w-[480px] shrink-0 lg:block"><SidePanel /></div>}
+    {<div className="sticky top-0 hidden w-[480px] shrink-0 lg:block"><SidePanel /></div>}
     </div>
     </div>
     <aside className="hidden w-[360px] shrink-0 flex-col gap-3 overflow-auto xl:flex">
