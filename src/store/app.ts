@@ -116,7 +116,17 @@ export interface EdgePrefs {
   requireAgree: boolean; // projection on the bet's side of the line
 }
 
+export interface AltPrefs {
+  threshold: number; // percent
+  minOdds: number;
+  maxOdds: number;
+  minProb: number; // percent chance to hit
+  requireAgree: boolean;
+}
+
 export interface GridPrefs {
+  pvMinOdds?: number | null; // Player view odds range (null = no limit)
+  pvMaxOdds?: number | null;
   betTypes: string[]; // market keys; empty = all
   phase: "pregame" | "both" | "live";
   showEdge: boolean;
@@ -144,6 +154,7 @@ interface AppState {
   grid: GridPrefs;
   slip: Record<string, SlipPick>; // playerId -> pick (one bet per player)
   edgePrefs: EdgePrefs;
+  altPrefs: AltPrefs;
 
   set: (p: Partial<AppState>) => void;
   setSport: (s: Sport) => void;
@@ -160,6 +171,7 @@ interface AppState {
   pick: (p: SlipPick) => void;
   unpick: (playerId: string) => void;
   setEdgePrefs: (p: Partial<EdgePrefs>) => void;
+  setAltPrefs: (p: Partial<AltPrefs>) => void;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -196,6 +208,7 @@ export const useApp = create<AppState>()(
       settings: DEFAULT_SETTINGS,
       grid: { betTypes: [], phase: "pregame", showEdge: false, hiddenBooks: [], bookOrder: [], collapsed: [], layout: "compact" },
       slip: {},
+      altPrefs: { threshold: 25, minOdds: -400, maxOdds: 600, minProb: 20, requireAgree: false },
       edgePrefs: { threshold: 22.5, includeAlts: true, minLiquidity: 10, sort: "edge", view: "list", minOdds: -400, maxOdds: 300, requireAgree: true },
 
       set: (p) => set(p),
@@ -232,6 +245,7 @@ export const useApp = create<AppState>()(
         set({ slip: s });
       },
       setEdgePrefs: (p) => set({ edgePrefs: { ...get().edgePrefs, ...p } }),
+      setAltPrefs: (p) => set({ altPrefs: { ...get().altPrefs, ...p } }),
       setOverride: (key, v) => {
         const o = { ...get().overrides };
         if (v == null || !isFinite(v)) delete o[key];
@@ -278,6 +292,7 @@ export const useApp = create<AppState>()(
           },
           grid: { ...current.grid, ...(p.grid ?? {}) },
           edgePrefs: { ...current.edgePrefs, ...(p.edgePrefs ?? {}) },
+          altPrefs: { ...current.altPrefs, ...(p.altPrefs ?? {}) },
         };
       },
     },

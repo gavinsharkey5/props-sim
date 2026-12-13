@@ -22,6 +22,10 @@ interface MarketRow {
 /** One block per player with every market listed underneath, best edge first; overlapping plays flagged. */
 export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: OddsFormat }) {
   const floor = useApp((st) => st.edgePrefs.threshold) / 100; // edge floor, e.g. 22.5%
+  const minOdds = useApp((st) => st.grid.pvMinOdds ?? null);
+  const maxOdds = useApp((st) => st.grid.pvMaxOdds ?? null);
+  const setGrid = useApp((st) => st.setGrid);
+  const inRange = (o: number) => (minOdds == null || o >= minOdds) && (maxOdds == null || o <= maxOdds);
   const [expandedCards, setExpandedCards] = useState<Set<string>>(new Set()); // collapsed by default
   const [open, setOpen] = useState<Set<string>>(new Set()); // "show markets under 5%" within an expanded card
   const toggleCard = (id: string) => setExpandedCards((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -34,7 +38,9 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
       const bks = e.books
         .filter((b) => b.line === e.line && (over ? b.over : b.under) != null)
         .map((b) => ({ book: b.book, odds: (over ? b.over : b.under)!, edge: (over ? b.edgeOver : b.edgeUnder) ?? null }))
+        .filter((b) => inRange(b.odds))
         .sort((a, b) => b.odds - a.odds);
+      if (!bks.length && (minOdds != null || maxOdds != null)) continue; // no price inside the odds range
       const row: MarketRow = {
         e, over,
         lean: e.market.binary ? (over ? "Yes" : "No") : `${over ? "Over" : "Under"} ${fmtLine(e.line)}`,
@@ -50,7 +56,8 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
     return [...by.values()]
       .map((rows) => rows.sort((a, b) => (b.edge ?? -9) - (a.edge ?? -9)))
       .sort((a, b) => (b[0].edge ?? -9) - (a[0].edge ?? -9));
-  }, [evals]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [evals, minOdds, maxOdds]);
 
   const kellyMult = useApp((st) => st.settings.kellyFraction);
   const toOpp = (r: MarketRow): EdgeOpp | null => {
@@ -76,7 +83,13 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
   const MIN_SHOW = 0.05; // markets below this edge are folded away
   const edgeCls = (x: number | null) => (x == null ? "text-dim" : x >= 0.2 ? "text-up" : x > 0 ? "text-fg" : "text-down");
 
-  if (!players.length) return <div className="rounded-xl border border-line bg-panel p-10 text-center text-muted">No props match.</div>;
+  if (!players.length)
+    return (
+      <div className="rounded-xl border border-line bg-panel p-10 text-center text-muted">
+        No props match.{" "}
+        {(minOdds != null || maxOdds != null) && <button onClick={() => setGrid({ pvMinOdds: null, pvMaxOdds: null })} className="font-semibold text-pos underline">Clear the odds range</button>}
+      </div>
+    );
 
   return (
     <div className="flex h-[calc(100vh-190px)] min-h-[400px] gap-4">
@@ -85,6 +98,13 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
       <span>Collapsed cards show edges of {(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ only.</span>
       <button onClick={() => setExpandedCards(new Set(players.map((r) => r[0].e.player.id)))} className="rounded-md border border-line px-2 py-1 hover:text-fg">Expand All</button>
       <button onClick={() => setExpandedCards(new Set())} className="rounded-md border border-line px-2 py-1 hover:text-fg">Collapse All</button>
+      <label className="ml-auto flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Only show prices inside this odds range (blank = no limit)">
+        <span>Odds</span>
+        <input type="number" step={25} placeholder="Any" value={minOdds ?? ""} onChange={(e) => setGrid({ pvMinOdds: e.target.value === "" ? null : +e.target.value })} className="w-14 bg-transparent font-semibold text-fg outline-none placeholder:text-dim" />
+        <span className="text-dim">to</span>
+        <input type="number" step={25} placeholder="Any" value={maxOdds ?? ""} onChange={(e) => setGrid({ pvMaxOdds: e.target.value === "" ? null : +e.target.value })} className="w-14 bg-transparent font-semibold text-fg outline-none placeholder:text-dim" />
+        {(minOdds != null || maxOdds != null) && <button onClick={() => setGrid({ pvMinOdds: null, pvMaxOdds: null })} className="ml-1 text-dim hover:text-fg" title="Clear odds range">✕</button>}
+      </label>
     </div>
     <div className="flex flex-col gap-2">
       {players.map((rows) => {

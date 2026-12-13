@@ -14,6 +14,7 @@ import { MARKET_BY_KEY, marketsFor } from "@/lib/markets";
 import { BookBadge, cx } from "../ui";
 import LayoutCards from "./LayoutCards";
 import LayoutList from "./LayoutList";
+import AltLadder from "./AltLadder";
 
 // Archived alternatives (not linked in the UI). Reachable with /edges?layout=b or /edges?layout=c.
 const LayoutMatrix = dynamic(() => import("./archive/LayoutMatrix"));
@@ -137,6 +138,9 @@ export default function EdgesPage() {
           <button onClick={() => setMk("all")} className={cx("shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium", mk === "all" ? "border-pos/50 bg-pos/15 text-pos" : "border-line bg-panel text-muted hover:text-fg")}>
             Best per player <span className="opacity-60">{opps.length ? groupByPlayer(opps).length : 0}</span>
           </button>
+          <button onClick={() => setMk("alts")} className={cx("shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold", mk === "alts" ? "border-warn/60 bg-warn/15 text-warn" : "border-warn/40 bg-panel text-warn/80 hover:text-warn")}>
+            Alt Ladder {app.altPrefs.threshold}%+
+          </button>
           {marketsFor(sport).filter((m) => mkCounts[m.key]).map((m) => (
             <button key={m.key} onClick={() => setMk(m.key)} className={cx("shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium", mk === m.key ? "border-pos/50 bg-pos/15 text-pos" : "border-line bg-panel text-muted hover:text-fg")}>
               {MARKET_BY_KEY[m.key].label} <span className="opacity-60">{mkCounts[m.key]}</span>
@@ -155,6 +159,8 @@ export default function EdgesPage() {
           </div>
           {up.toast && <div className="mt-3">{up.toast}</div>}
         </div>
+      ) : mk === "alts" ? (
+        <AltLadder evals={selectedGames.length ? upcoming.filter((e) => selectedGames.includes(e.game.id)) : upcoming} />
       ) : !players.length ? (
         <div className="rounded-xl border border-line bg-panel p-10 text-center text-muted">No {mk === "all" ? "" : `${MARKET_BY_KEY[mk]?.label} `}props at {edgePrefs.threshold}%+ edge at your books right now. Try a lower min edge, or turn off “Projection agrees”.</div>
       ) : layout === "b" ? (
