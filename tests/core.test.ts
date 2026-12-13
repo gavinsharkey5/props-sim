@@ -222,3 +222,22 @@ describe("Anytime TD stake table", () => {
     expect(atdStake(900, 0.25)).toBe(15);
   });
 });
+
+describe("basic login", () => {
+  it("parses users, checks passwords and signs sessions", async () => {
+    const { parseUsers, checkPassword, makeSession, readSession } = await import("@/lib/auth");
+    process.env.AUTH_USERS = "A@x.com:pa:ss, b@y.com:two";
+    expect(parseUsers(process.env.AUTH_USERS)).toEqual([{ email: "a@x.com", password: "pa:ss" }, { email: "b@y.com", password: "two" }]);
+    expect(checkPassword("a@x.com", "pa:ss")).toBe(true);
+    expect(checkPassword("A@X.com ", "pa:ss")).toBe(true);
+    expect(checkPassword("a@x.com", "nope")).toBe(false);
+    expect(checkPassword("c@z.com", "two")).toBe(false);
+    const tok = await makeSession("b@y.com");
+    expect(await readSession(tok)).toBe("b@y.com");
+    expect(await readSession(tok.replace(/.$/, (c) => (c === "A" ? "B" : "A")))).toBe(null); // tampered
+    expect(await readSession(await makeSession("b@y.com", Date.now() - 40 * 864e5))).toBe(null); // expired
+    process.env.AUTH_USERS = "a@x.com:pa:ss";
+    expect(await readSession(tok)).toBe(null); // removed from the list / list changed
+    delete process.env.AUTH_USERS;
+  });
+});

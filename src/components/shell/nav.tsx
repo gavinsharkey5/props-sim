@@ -153,6 +153,20 @@ function ShellGlyph({ k, on }: { k: Shell; on: boolean }) {
 }
 
 /** Palette button: pick the look and the layout. */
+/** "Signed in as … · Sign out" (hidden when login isn't on) */
+function SignedIn() {
+  const [email, setEmail] = useState<string | null>(null);
+  useEffect(() => { fetch("/api/auth/me").then((r) => r.json()).then((d: { email: string | null }) => setEmail(d.email)).catch(() => {}); }, []);
+  if (!email) return null;
+  return (
+    <div className="flex items-center justify-between gap-2 border-t border-line pt-3 text-[12px]">
+      <span className="truncate text-muted">Signed in as <b className="text-fg">{email}</b></span>
+      <button onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); window.location.href = "/login"; }}
+        className="shrink-0 rounded-md border border-line px-2 py-1 font-semibold text-fg hover:border-neg hover:text-neg">Sign out</button>
+    </div>
+  );
+}
+
 export function AppearanceMenu() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -178,6 +192,7 @@ export function AppearanceMenu() {
             <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Layout</div>
             <ShellOptions />
           </div>
+          <SignedIn />
         </div>
       )}
     </div>

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import Sidebar from "./Sidebar";
 import TopBar from "./TopBar";
 import NewsTicker from "./NewsTicker";
@@ -17,7 +18,23 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
   const shell = useApp((s) => s.settings.shell ?? "rail");
   useEffect(() => { document.documentElement.dataset.shell = shell; }, [shell]);
-  useDailyRollover(ready);
+  const onLogin = usePathname() === "/login";
+  // signed out (session expired or password changed): any API call answering 401 sends you to the sign-in page
+  useEffect(() => {
+    const w = window as Window & { __psFetch?: boolean };
+    if (w.__psFetch) return;
+    w.__psFetch = true;
+    const orig = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const res = await orig(input, init);
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (res.status === 401 && /^(\/|https?:\/\/[^/]*\/)api\//.test(url.replace(location.origin, "")) && !url.includes("/api/auth/") && location.pathname !== "/login")
+        location.href = `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
+      return res;
+    };
+  }, []);
+  useDailyRollover(ready && !onLogin);
+  if (onLogin) return <>{children}</>;
   if (ready && shell === "topnav") return <TopNavShell ready={ready}>{children}</TopNavShell>;
   if (ready && shell === "rail") return <RailShell ready={ready}>{children}</RailShell>;
   if (ready && shell === "workflow") return <WorkflowShell ready={ready}>{children}</WorkflowShell>;
