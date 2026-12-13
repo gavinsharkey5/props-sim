@@ -9,7 +9,7 @@ const path = (id: string) => `projections/sets/${id.replace(/[^a-zA-Z0-9_-]/g, "
 const LOCAL = process.env.ARCHIVE_DIR;
 export const archiveEnabled = () => !!process.env.BLOB_READ_WRITE_TOKEN || !!LOCAL;
 
-async function readJson<T>(p: string): Promise<T | null> {
+export async function readJson<T>(p: string): Promise<T | null> {
   if (LOCAL) {
     const fs = await import("node:fs/promises");
     return fs.readFile(`${LOCAL}/${p.replace(/\//g, "__")}`, "utf8").then((t) => JSON.parse(t) as T).catch(() => null);
@@ -18,7 +18,7 @@ async function readJson<T>(p: string): Promise<T | null> {
   if (!r || r.statusCode !== 200) return null;
   return (await new Response(r.stream).json()) as T;
 }
-async function writeJson(p: string, data: unknown) {
+export async function writeJson(p: string, data: unknown) {
   if (LOCAL) {
     const fs = await import("node:fs/promises");
     await fs.mkdir(LOCAL, { recursive: true });

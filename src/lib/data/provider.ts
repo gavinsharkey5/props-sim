@@ -17,6 +17,8 @@ export interface DataProvider {
   getOdds(sport: Sport): Promise<{ updatedAt: string; props: Prop[]; meta?: OddsMeta }>;
   /** Force-refresh cached odds (live providers only). */
   refresh?(sport: Sport): Promise<OddsMeta>;
+  /** When live odds were last pulled (ms), shared across server instances. */
+  builtAt?(sport: Sport): Promise<number | null>;
   getLineHistory(sport: Sport, propId: string, book: string): Promise<{ t: string; over: number | null; under?: number | null }[]>;
   /** Optional: a sample projections CSV for demos. */
   sampleProjectionsCsv?(sport: Sport): Promise<string>;

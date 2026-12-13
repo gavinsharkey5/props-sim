@@ -13,7 +13,8 @@ export async function POST(_req: Request, { params }: { params: Promise<{ sport:
   if (!sport) return NextResponse.json({ error: "unknown sport" }, { status: 404 });
   const p = getProvider();
   if (!p.refresh) return NextResponse.json({ ok: true, provider: p.name, note: "mock data refreshes itself" });
-  const since = Date.now() - (last[sport] ?? 0);
+  const builtAt = (await p.builtAt?.(sport)) ?? 0;
+  const since = Date.now() - Math.max(last[sport] ?? 0, builtAt);
   if (since < 5 * 60000) return NextResponse.json({ ok: false, error: `Refreshed ${Math.round(since / 1000)}s ago — try again in ${Math.ceil((5 * 60000 - since) / 60000)} min` }, { status: 429 });
   last = { ...last, [sport]: Date.now() };
   const meta = await p.refresh(sport);

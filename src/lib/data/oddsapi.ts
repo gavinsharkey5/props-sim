@@ -6,6 +6,7 @@
  * The /events list and /sports calls are free.
  */
 import { revalidateTag } from "next/cache";
+import { archiveEnabled, readJson, writeJson } from "../archive/server";
 import { normName, matchPlayer } from "../projections";
 import { MARKET_BY_KEY } from "../markets";
 import type { BookPrice, Game, GameLog, Player, Prop, Sport, Team } from "../types";
@@ -75,11 +76,13 @@ let lastMeta: OddsMeta = {};
 async function oa<T>(path: string, revalidate: number, tag: string): Promise<T | null> {
   const key = process.env.ODDS_API_KEY;
   if (!key) return null;
-  const r = await fetch(`https://api.the-odds-api.com${path}`, { headers: { "x-api-key": key }, next: { revalidate, tags: [tag, "odds"] } });
+  // revalidate 0 = always fetch (the event-odds responses are over Next's 2MB fetch-cache limit; the built slate is cached in Blob instead)
+  const r = await fetch(`https://api.the-odds-api.com${path}`, revalidate > 0 ? { headers: { "x-api-key": key }, next: { revalidate, tags: [tag, "odds"] } } : { headers: { "x-api-key": key }, cache: "no-store" });
   const rem = r.headers.get("x-requests-remaining");
   if (rem != null) lastMeta = { ...lastMeta, creditsRemaining: Number(rem), creditsUsed: Number(r.headers.get("x-requests-used") ?? 0) };
   if (!r.ok) {
     lastMeta = { ...lastMeta, error: `Odds API ${r.status}` };
+    console.warn(`Odds API ${r.status} for ${path.split("?")[0]}`);
     return null;
   }
   return (await r.json()) as T;
@@ -105,9 +108,8 @@ function lastSeasonEspn(sport: Sport, now = new Date()) {
 }
 
 // ---------- core build (cached per process for a short time on top of the fetch cache) ----------
-interface Built { slate: SlateBase; props: Prop[]; builtAt: number }
+interface Built { slate: SlateBase; props: Prop[]; builtAt: number; meta?: OddsMeta }
 const memo = new Map<Sport, Promise<Built>>();
-const memoAt = new Map<Sport, number>();
 
 async function build(sport: Sport): Promise<Built> {
   const tag = `odds-${sport}`;
@@ -156,7 +158,7 @@ async function build(sport: Sport): Promise<Built> {
   const marketParam = Object.keys(mk).join(",");
   const bookParam = Object.keys(BOOKS).join(",");
   const odds = await pool(upcoming.filter((e) => evTeams.has(e.id)), 4, (e) =>
-    oa<OaEventOdds>(`/v4/sports/${SPORT_KEY[sport]}/events/${e.id}/odds?bookmakers=${bookParam}&markets=${marketParam}&oddsFormat=american&includeLinks=true&includeBetLimits=true`, TTL(), tag),
+    oa<OaEventOdds>(`/v4/sports/${SPORT_KEY[sport]}/events/${e.id}/odds?bookmakers=${bookParam}&markets=${marketParam}&oddsFormat=american&includeLinks=true&includeBetLimits=true`, 0, tag),
   );
 
   // rosters for team assignment / headshots
@@ -312,19 +314,54 @@ async function build(sport: Sport): Promise<Built> {
     sport, updatedAt: new Date().toISOString(), teams, games: games.filter((g) => [...byId.values()].some((p) => p.gameId === g.id) || true),
     players, logs, dvp: def?.dvp ?? {}, allowed: def?.allowed ?? {}, dvpTeams: def?.teams || (sport === "CFB" ? 134 : sport === "NFL" ? 32 : 30), currentSeason,
   };
-  return { slate, props: [...byId.values()], builtAt: Date.now() };
+  return { slate, props: [...byId.values()], builtAt: Date.now(), meta: { ...lastMeta } };
+}
+
+// ---------- shared cache: one build per TTL for every server instance (Vercel Blob) ----------
+const cachePath = (sport: Sport) => `odds-cache/${sport}.json`;
+async function loadCached(sport: Sport): Promise<Built | null> {
+  if (!archiveEnabled()) return null;
+  return readJson<Built>(cachePath(sport)).catch(() => null);
+}
+const memoBuilt = new Map<Sport, number>(); // builtAt of the resolved memo (absent while in flight)
+const fresh = (b: { builtAt: number }) => Date.now() - b.builtAt < TTL() * 1000;
+
+async function loadOrBuild(sport: Sport, force: boolean): Promise<Built> {
+  if (!force) {
+    const c = await loadCached(sport);
+    if (c && fresh(c)) return c;
+  }
+  const b = await build(sport);
+  // a build with games but no props means the Odds API calls failed: keep serving the last good data
+  const good = b.props.length > 0 || b.slate.games.length === 0;
+  if (good) {
+    if (archiveEnabled()) await writeJson(cachePath(sport), b).catch((e) => console.warn("odds cache write failed", e));
+    return b;
+  }
+  const c = await loadCached(sport);
+  if (c) return { ...c, builtAt: Math.max(c.builtAt, Date.now() - TTL() * 1000 + 5 * 60000) }; // retry in ~5 min
+  return b;
 }
 
 function getBuilt(sport: Sport, force = false): Promise<Built> {
-  const at = memoAt.get(sport) ?? 0;
-  if (!force && memo.has(sport) && Date.now() - at < 120000) return memo.get(sport)!;
-  const p = build(sport).catch((e) => {
-    memo.delete(sport);
-    throw e;
-  });
+  if (!force && memo.has(sport)) {
+    const at = memoBuilt.get(sport);
+    if (at == null || Date.now() - at < TTL() * 1000) return memo.get(sport)!; // in flight, or still fresh
+  }
+  memoBuilt.delete(sport);
+  const p = loadOrBuild(sport, force).then(
+    (b) => { memoBuilt.set(sport, b.builtAt); return b; },
+    (e) => { memo.delete(sport); throw e; },
+  );
   memo.set(sport, p);
-  memoAt.set(sport, Date.now());
   return p;
+}
+
+/** When the shared odds for a sport were last pulled (for the Refresh throttle across instances). */
+export async function oddsBuiltAt(sport: Sport): Promise<number | null> {
+  const at = memoBuilt.get(sport);
+  if (at != null) return at;
+  return (await loadCached(sport))?.builtAt ?? null;
 }
 
 export const oddsApiProvider: DataProvider = {
@@ -334,7 +371,7 @@ export const oddsApiProvider: DataProvider = {
   },
   async getOdds(sport) {
     const b = await getBuilt(sport);
-    return { updatedAt: new Date(b.builtAt).toISOString(), props: b.props, meta: { ...lastMeta, provider: "oddsapi" } };
+    return { updatedAt: new Date(b.builtAt).toISOString(), props: b.props, meta: { ...(b.meta ?? lastMeta), provider: "oddsapi" } };
   },
   /** Demo projections for live mode: each player's average over his last 10 games. */
   async sampleProjectionsCsv(sport) {
@@ -361,4 +398,5 @@ export const oddsApiProvider: DataProvider = {
     await getBuilt(sport, true);
     return { ...lastMeta, provider: "oddsapi" };
   },
+  builtAt: oddsBuiltAt,
 };
