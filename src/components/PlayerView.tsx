@@ -2,7 +2,7 @@
 import { Fragment, useMemo, useState } from "react";
 import { useApp } from "@/store/app";
 import Link from "next/link";
-import { formatOdds, formatPct, kellyFraction, type OddsFormat } from "@/lib/odds";
+import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import { FloatingSlip, PickButton, Slip } from "./edges/common";
 import type { EvalProp, Side } from "@/lib/evaluate";
@@ -24,6 +24,8 @@ interface MarketRow {
 }
 
 interface AltStep { e: EvalProp; side: Side; line: number; book: string; odds: number; edge: number; p: number; books: number }
+const NO_STARS: string[] = [];
+interface LadderRow { line: number; over?: AltStep; under?: AltStep }
 
 
 /** One block per player with every market listed underneath, best edge first; overlapping plays flagged. */
@@ -32,6 +34,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
   const atdFloor = useApp((st) => st.edgePrefs.atdThreshold ?? 1) / 100; // Anytime TD "Yes" has its own floor
   const floorOf = (r: { e: EvalProp; over: boolean }) => (isAtdYes(r.e.market.key, r.over ? "over" : "under") ? atdFloor : floor);
   const maxEdgePct = useApp((st) => st.grid.pvMaxEdge ?? null);
+  const showFair = useApp((st) => !!st.grid.pvShowFair); // ladder panel: fair odds columns
   const sport = useApp((st) => st.sport);
   const projSets = useApp((st) => st.projectionSets);
   const activeSetId = useApp((st) => st.activeSet[st.sport]);
@@ -149,23 +152,25 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
   const MarketName = ({ r, rows }: { r: MarketRow; rows: MarketRow[] }) => {
     const star = rows.indexOf(r) === 0 && (r.edge ?? 0) > 0;
     return (
-      <span className="truncate font-medium text-strong">{star && <span className="mr-1.5 text-yellow-400">★</span>}{r.e.market.label}</span>
+      <span className="block truncate font-medium text-strong" title={r.e.market.label}>{star && <span className="mr-1.5 text-yellow-400">★</span>}{r.e.market.label}</span>
     );
   };
-  const Price = ({ odds, book, big, center }: { odds: number; book: string; big?: boolean; center?: boolean }) => (
+  const Price = ({ odds, book, big, center, iconOnly }: { odds: number; book: string; big?: boolean; center?: boolean; iconOnly?: boolean }) => (
     <span className={cx("flex items-center gap-2 whitespace-nowrap", center && "justify-center")}>
       <span className={cx(center ? "" : "w-12 text-right", " font-bold tabular-nums text-strong", big ? "text-[15px]" : "text-[13px]")}>{formatOdds(odds, fmt)}</span>
-      <BookBadge book={book} size="sm" className={cx("text-fg", big ? "text-[13px]" : "text-[12px]")} />
+      <BookBadge book={book} size="sm" iconOnly={iconOnly} className={cx("text-fg", big ? "text-[13px]" : "text-[12px]")} />
     </span>
   );
   const MainPick = ({ r }: { r: MarketRow }) => { const o = toOpp(r); return o && (r.edge ?? 0) > 0 ? <PickButton o={o} compact /> : null; };
 
 
-  /** Every line posted for one player + market, best over and under at your books. */
-  const ladderFor = (playerId: string, marketKey: string) => {
-    const by = new Map<number, { line: number; over?: AltStep; under?: AltStep }>();
+  /** Every line posted for each player + market, best over and under at your books (built once). */
+  const ladderMap = useMemo(() => {
+    const all = new Map<string, Map<number, LadderRow>>();
     for (const e of evals) {
-      if (e.player.id !== playerId || e.market.key !== marketKey) continue;
+      const pm = `${e.player.id}|${e.market.key}`;
+      const by = all.get(pm) ?? new Map<number, LadderRow>();
+      all.set(pm, by);
       for (const b of e.books) {
         if (!myBooks.includes(b.book) || (b.liquidity != null && b.liquidity < 10)) continue;
         const row = by.get(b.line) ?? { line: b.line };
@@ -179,14 +184,63 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
         by.set(b.line, row);
       }
     }
-    return [...by.values()].sort((a, b) => a.line - b.line);
-  };
+    const out = new Map<string, LadderRow[]>();
+    for (const [k, by] of all) out.set(k, [...by.values()].sort((a, b) => a.line - b.line));
+    return out;
+  }, [evals, myBooks]);
+  const ladderFor = (playerId: string, marketKey: string) => ladderMap.get(`${playerId}|${marketKey}`) ?? [];
+
+  /** Ladders to Target: overs above the main line where several rungs still carry an edge. */
+  const ladderMin = useApp((st) => st.grid.pvLadderMin ?? 15);
+  const ladderTargets = useMemo(() => {
+    const out: { r: MarketRow; rungs: AltStep[]; score: number }[] = [];
+    for (const r of players.flat()) {
+      if (r.e.market.binary) continue;
+      const rungs = (ladderMap.get(`${r.e.player.id}|${r.e.market.key}`) ?? [])
+        .filter((l) => l.line > r.e.line && l.over && l.over.edge * 100 >= ladderMin && l.over.p >= 0.08 && inRange(l.over.odds))
+        .map((l) => l.over!);
+      if (rungs.length < 2) continue;
+      out.push({ r, rungs, score: rungs.reduce((a, x) => a + x.edge, 0) });
+    }
+    return out.sort((a, b) => b.rungs.length - a.rungs.length || b.score - a.score);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [players, ladderMap, ladderMin, minOdds, maxOdds]);
+
+  /** Star Plays: main-line edges below the floor for the top players at each position (plus ones you star). */
+  const starMin = useApp((st) => st.grid.pvStarMin ?? 2);
+  const myStars = useApp((st) => st.grid.pvStars) ?? NO_STARS;
+  const asideTab = useApp((st) => st.grid.pvAsideTab ?? "top");
+  const starIds = useMemo(() => {
+    const groups = new Map<string, { id: string; v: number }[]>();
+    for (const rows of players) {
+      const pl = rows[0].e.player;
+      const v = projections[pl.id]?.values;
+      if (!v) continue;
+      const pos = pl.pos.toUpperCase();
+      const score = sport === "NBA" ? (v.pts ?? 0) + 1.2 * (v.reb ?? 0) + 1.5 * (v.ast ?? 0)
+        : pos === "QB" ? (v.pass_yds ?? 0) : (v.rush_yds ?? 0) + (v.rec_yds ?? 0);
+      const g = sport === "NBA" ? "all" : pos === "QB" || pos === "RB" || pos === "TE" ? pos : "WR";
+      groups.set(g, [...(groups.get(g) ?? []), { id: pl.id, v: score }]);
+    }
+    const ids = new Set<string>(myStars);
+    for (const list of groups.values()) {
+      list.sort((a, b) => b.v - a.v);
+      for (const x of list.slice(0, Math.max(3, Math.round(list.length * 0.2)))) if (x.v > 0) ids.add(x.id);
+    }
+    return ids;
+  }, [players, projections, sport, myStars]);
+  const starPlays = useMemo(
+    () => players.flat().filter((r) => starIds.has(r.e.player.id) && !r.e.market.binary && r.edge != null && r.edge * 100 >= starMin && r.edge < floorOf(r)).sort((a, b) => (b.edge ?? 0) - (a.edge ?? 0)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [players, starIds, starMin, floor],
+  );
+  const toggleStar = (id: string) => setGrid({ pvStars: myStars.includes(id) ? myStars.filter((x) => x !== id) : [...myStars, id] });
   const [sel, setSel] = useState<string | null>(null); // Side Panel: selected player|market
 
   const head = (cols: string[], right: number[] = []) => (
     <thead>
       <tr className="text-center text-[11px] font-semibold uppercase tracking-wider text-dim">
-        {cols.map((c, i) => <th key={i} className={cx("px-2 py-1.5 font-semibold", right.includes(i) && "text-right")}>{c}</th>)}
+        {cols.map((c, i) => <th key={i} className={cx("px-3 py-2 font-semibold", right.includes(i) && "text-right")}>{c}</th>)}
       </tr>
     </thead>
   );
@@ -194,26 +248,26 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
   /** Side Panel: click a market; its full ladder (every line, over and under) opens in the open space. */
   const PaneRows = ({ rows, shown }: { rows: MarketRow[]; shown: MarketRow[] }) => (
     <table className="w-full table-fixed text-[14px]">
-      <colgroup><col /><col className="w-12" /><col className="w-24" /><col className="w-20" /><col className="w-[160px]" /><col className="w-[140px]" /><col className="w-[72px]" /></colgroup>
-      {head(["Market", "Proj", "Bet", "Edge", "Price", `Alts ${ap.threshold}%+`, ""])}
+      <colgroup><col /><col className="w-16" /><col className="w-28" /><col className="w-24" /><col className={sel ? "w-[104px]" : "w-[176px]"} /><col className={sel ? "w-16" : "w-[156px]"} /><col className="w-[80px]" /></colgroup>
+      {head(["Market", "Proj", "Bet", "Edge", "Price", sel ? "Alts" : `Alts ${ap.threshold}%+`, ""])}
       <tbody>
         {shown.map((r) => {
           const k = `${r.e.player.id}|${r.e.market.key}`;
           return (
             <tr key={r.e.prop.id} onClick={() => setSel(k)} className={cx("cursor-pointer border-t border-line/50 hover:bg-panel-2/50", sel === k && "bg-warn/10 outline outline-1 outline-warn/40")}>
-              <td className="px-2 py-2 text-center"><MarketName r={r} rows={rows} /></td>
-              <td className="px-2 text-center tabular-nums text-fg">{projTxt(r)}</td>
-              <td className="px-2 text-center"><span className={cx("whitespace-nowrap font-semibold", sideCls(r.over))}>{r.lean}</span></td>
-              <td className="px-2 text-center"><span className={cx("font-bold tabular-nums", edgeCls(r.edge))}>{formatPct(r.edge)}</span></td>
-              <td className="px-2 text-center">{r.best ? <Price odds={r.best.odds} book={r.best.book} big center /> : <span className="text-dim">—</span>}</td>
-              <td className="px-2 text-center text-[12px]">
+              <td className="px-3 py-2.5 text-center"><MarketName r={r} rows={rows} /></td>
+              <td className="px-3 text-center tabular-nums text-fg">{projTxt(r)}</td>
+              <td className="px-3 text-center"><span className={cx("whitespace-nowrap font-semibold", sideCls(r.over))}>{r.lean}</span></td>
+              <td className="px-3 text-center"><span className={cx("font-bold tabular-nums", edgeCls(r.edge))}>{formatPct(r.edge)}</span></td>
+              <td className="px-3 text-center">{r.best ? <span title={r.best.book}><Price odds={r.best.odds} book={r.best.book} big center iconOnly={!!sel} /></span> : <span className="text-dim">—</span>}</td>
+              <td className="px-3 text-center text-[12px]">
                 {r.alts.length ? (
                   <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-warn/50 bg-warn/15 px-2 py-0.5 font-semibold text-warn" title={`${r.alts.length} alt line${r.alts.length > 1 ? "s" : ""} at ${ap.threshold}%+ edge: click to see them`}>
-                    {r.alts.length} alt{r.alts.length > 1 ? "s" : ""} · <b className="tabular-nums">{formatPct(Math.max(...r.alts.map((a) => a.edge)))}</b> ›
+                    {sel ? <>{r.alts.length} ›</> : <>{r.alts.length} alt{r.alts.length > 1 ? "s" : ""} · <b className="tabular-nums">{formatPct(Math.max(...r.alts.map((a) => a.edge)))}</b> ›</>}
                   </span>
                 ) : <span className="text-dim">—</span>}
               </td>
-              <td className="px-2 text-center" onClick={(ev) => ev.stopPropagation()}><MainPick r={r} /></td>
+              <td className="px-3 text-center" onClick={(ev) => ev.stopPropagation()}><MainPick r={r} /></td>
             </tr>
           );
         })}
@@ -227,6 +281,8 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
         Click any market on the left to see its full ladder here: every line, Over and Under, with the price, hit chance and edge at your best book.
       </div>
     );
+    const fairOf = (p?: number) => (p == null || p <= 0 || p >= 1 ? "—" : formatOdds(probToAmerican(p), fmt));
+    const cols = showFair ? "grid-cols-[58px_32px_54px_1fr_1fr]" : "grid-cols-[62px_36px_1fr_1fr]";
     const lad = ladderFor(r.e.player.id, r.e.market.key).filter((l) => l.line >= r.e.line); // main line and up
     const Cell = ({ s }: { s?: AltStep }) => s ? (
       <div className={cx("flex items-center justify-between gap-1 rounded-md px-1.5 py-1", heat(s.edge))}>
@@ -249,16 +305,26 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
             const href = sport === "NBA" ? simulatorHref(args) : nflSimulatorHref(args);
             return href ? <Link href={href} className="rounded-md border border-line px-2 py-1 text-[12px] font-semibold text-pos hover:border-pos">Simulate ↗</Link> : null;
           })()}
+          <button onClick={() => setGrid({ pvShowFair: !showFair })} title="Show fair odds for each line"
+            className={cx("rounded-md border px-2 py-1 text-[12px] font-semibold", showFair ? "border-pos/60 bg-pos/15 text-pos" : "border-line text-muted hover:text-fg")}>Fair</button>
           <button onClick={() => setSel(null)} className="text-dim hover:text-fg">✕</button>
         </div>
-        <div className="grid grid-cols-[62px_36px_1fr_1fr] gap-x-2 border-b border-line px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-dim">
-          <span>Line</span><span className="text-right">Hit O</span><span className="text-pos">Over · Price · Edge</span><span className="text-neg">Under · Price · Edge</span>
+        <div className={cx("grid gap-x-2 border-b border-line px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-dim", cols)}>
+          <span>Line</span><span className="text-right">Hit O</span>
+          {showFair && <span className="text-right">Fair O/U</span>}<span className="text-pos">Over · Price · Edge</span>
+          <span className="text-neg">Under · Price · Edge</span>
         </div>
         <div className="max-h-[calc(100vh-330px)] min-h-[200px] overflow-y-auto overscroll-contain">
           {lad.map((l) => (
-            <div key={l.line} className={cx("grid grid-cols-[62px_36px_1fr_1fr] items-center gap-x-2 border-t border-line/40 px-3 py-1 text-[13px]", l.line === r.e.line && "bg-panel-2/70")}>
+            <div key={l.line} className={cx("grid items-center gap-x-2", cols, "border-t border-line/40 px-3 py-1 text-[13px]", l.line === r.e.line && "bg-panel-2/70")}>
               <span className="font-semibold text-fg">{fmtLine(l.line)}{l.line === r.e.line && <span className="ml-1 text-[10px] uppercase text-dim">main</span>}</span>
               <span className="text-right tabular-nums text-muted">{l.over ? `${(l.over.p * 100).toFixed(0)}%` : "—"}</span>
+              {showFair && (
+                <span className="text-right text-[12px] leading-tight tabular-nums">
+                  <span className="block text-up/80">{fairOf(l.over?.p ?? (l.under ? 1 - l.under.p : undefined))}</span>
+                  <span className="block text-down/80">{fairOf(l.under?.p ?? (l.over ? 1 - l.over.p : undefined))}</span>
+                </span>
+              )}
               <Cell s={l.over} />
               <Cell s={l.under} />
             </div>
@@ -324,7 +390,7 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
       )}
     </div>
     <div className="flex items-start gap-4">
-    <div className={cx("flex min-w-0 flex-1 flex-col gap-2", "max-w-[860px]")}>
+    <div className={cx("flex min-w-0 flex-1 flex-col gap-2", "max-w-[1040px]")}>
       {players.map((rows) => {
         const p = rows[0].e;
         const cardOpen = expandedCards.has(p.player.id);
@@ -344,6 +410,8 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
                 <Link href={`/player/${p.player.id}`} onClick={(ev) => ev.stopPropagation()} className="text-[16px] font-semibold text-strong hover:text-pos">{p.player.name}</Link>
                 <div className="text-[12px] text-muted">{p.player.pos} · {p.team.abbr} {p.game.homeId === p.team.id ? "vs" : "@"} {p.opp.abbr} · {fmtDay(p.game.start)} {fmtTime(p.game.start)}</div>
               </div>
+              <button onClick={(ev) => { ev.stopPropagation(); toggleStar(p.player.id); }} title={myStars.includes(p.player.id) ? "Remove from your stars" : starIds.has(p.player.id) ? "Auto star (top 20% at position). Click to pin" : "Mark as a star"}
+                className={cx("text-[16px] leading-none", myStars.includes(p.player.id) ? "text-warn" : starIds.has(p.player.id) ? "text-warn/50" : "text-dim hover:text-warn")}>{starIds.has(p.player.id) ? "★" : "☆"}</button>
               {nAlts > 0 && <span className="rounded-md bg-warn/15 px-2 py-0.5 text-[12px] font-semibold text-warn">{nAlts} alt{nAlts > 1 ? "s" : ""}</span>}
               <span className={cx("text-[12px]", nMain ? "font-semibold text-pos" : "text-dim")}>
                 {nMain ? `${nMain} edge${nMain > 1 ? "s" : ""} ≥ ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%` : `No ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ main lines`}
@@ -360,40 +428,91 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
         );
       })}
     </div>
-    {<div className="sticky top-0 hidden w-[460px] shrink-0 lg:block min-[1920px]:w-[560px]">{SidePanel()}</div>}
+    {sel && <div className={cx("sticky top-0 hidden shrink-0 lg:block", showFair ? "w-[520px] min-[1920px]:w-[600px]" : "w-[460px] min-[1920px]:w-[560px]")}>{SidePanel()}</div>}
     </div>
     </div>
     <aside className="hidden w-[360px] shrink-0 flex-col gap-3 overflow-auto xl:flex">
-      <div className="rounded-xl border border-line bg-panel">
-        <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
-          <h2 className="text-[13px] font-bold uppercase tracking-wide text-fg">Top Plays</h2>
-          <span className="text-[12px] text-muted">{topPlays.length} at {(floor * 100).toFixed(1).replace(/\.0$/, "")}%+</span>
+      <div className="rounded-xl border border-warn/30 bg-panel">
+        <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
+          <h2 className="text-[13px] font-bold uppercase tracking-wide text-warn">Ladders to Target</h2>
+          <label className="flex items-center gap-1 text-[12px] text-muted" title="Rungs above the main line with at least this edge (and an 8%+ chance to hit)">
+            Rungs ≥
+            <input type="number" step={2.5} min={0} value={ladderMin} onChange={(e) => setGrid({ pvLadderMin: Math.max(0, +e.target.value || 0) })} className="w-12 rounded border border-line bg-transparent px-1 text-right font-semibold text-fg outline-none" />%
+          </label>
         </div>
-        {topPlays.length === 0 ? (
-          <div className="px-4 py-6 text-center text-[13px] text-muted">No plays at the edge floor.</div>
+        {ladderTargets.length === 0 ? (
+          <div className="px-4 py-5 text-center text-[13px] text-muted">No ladders with 2+ rungs at {ladderMin}%+.</div>
         ) : (
-          <ol className="max-h-[44vh] divide-y divide-line overflow-auto">
-            {topPlays.map((r, i) => {
-              const o = toOpp(r);
+          <ol className="max-h-[34vh] divide-y divide-line overflow-auto">
+            {ladderTargets.map(({ r, rungs }) => {
+              const k = `${r.e.player.id}|${r.e.market.key}`;
               return (
-                <li key={r.e.prop.id} className="flex items-center gap-3 px-4 py-2">
-                  <span className="w-4 text-right text-[12px] tabular-nums text-dim">{i + 1}</span>
-                  <button onClick={() => jumpTo(r.e.player.id)} className="min-w-0 flex-1 text-left">
-                    <div className="truncate text-[13px] font-semibold text-fg hover:underline">{r.e.player.name}</div>
-                    <div className="truncate text-[12px] text-muted">
-                      <span className={r.over ? "text-up" : "text-down"}>{r.lean}</span> {r.e.market.label}
+                <li key={k}>
+                  <button onClick={() => { setSel(k); jumpTo(r.e.player.id); }} className={cx("block w-full px-4 py-2 text-left hover:bg-panel-2/60", sel === k && "bg-warn/10")}>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="truncate text-[13px] font-semibold text-fg">{r.e.player.name}</span>
+                      <span className="shrink-0 text-[12px] font-semibold text-warn">{rungs.length} rungs</span>
+                    </div>
+                    <div className="truncate text-[12px] text-muted">{r.e.market.label} · Proj <b className="text-fg">{projTxt(r)}</b> · main {fmtLine(r.e.line)}</div>
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {rungs.slice(0, 4).map((x) => (
+                        <span key={x.line} className={cx("rounded px-1.5 py-0.5 text-[11px] tabular-nums", heat(x.edge))}>
+                          o{fmtLine(x.line)} <b className="text-strong">{formatOdds(x.odds, fmt)}</b> <span className="text-pos">{formatPct(x.edge)}</span>
+                        </span>
+                      ))}
+                      {rungs.length > 4 && <span className="px-1 text-[11px] text-dim">+{rungs.length - 4}</span>}
                     </div>
                   </button>
-                  <div className="text-right">
-                    <div className="text-[13px] font-bold tabular-nums text-up">{formatPct(r.edge)}</div>
-                    {r.best && <div className="flex items-center justify-end gap-1 text-[12px] tabular-nums text-fg">{formatOdds(r.best.odds, fmt)} <BookBadge book={r.best.book} size="xs" /></div>}
-                  </div>
-                  {o && <PickButton o={o} compact />}
                 </li>
               );
             })}
           </ol>
         )}
+      </div>
+      <div className="rounded-xl border border-line bg-panel">
+        <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
+          <div className="flex rounded-lg border border-line bg-panel-2/60 p-0.5 text-[12px]">
+            {([["top", `Top Plays ${topPlays.length}`], ["stars", `★ Stars ${starPlays.length}`]] as ["top" | "stars", string][]).map(([k, l]) => (
+              <button key={k} onClick={() => setGrid({ pvAsideTab: k })} className={cx("h-7 rounded-md px-2.5 font-semibold uppercase tracking-wide", asideTab === k ? "bg-panel text-fg shadow-sm" : "text-muted hover:text-fg")}>{l}</button>
+            ))}
+          </div>
+          {asideTab === "top" ? (
+            <span className="text-[12px] text-muted">{(floor * 100).toFixed(1).replace(/\.0$/, "")}%+</span>
+          ) : (
+            <label className="flex items-center gap-1 text-[12px] text-muted" title="Main-line edges for star players, from this % up to your edge floor">
+              <input type="number" step={1} min={0} value={starMin} onChange={(e) => setGrid({ pvStarMin: Math.max(0, +e.target.value || 0) })} className="w-8 rounded border border-line bg-transparent px-1 text-right font-semibold text-fg outline-none" />
+              –{(floor * 100).toFixed(1).replace(/\.0$/, "")}%
+            </label>
+          )}
+        </div>
+        {asideTab === "stars" && <div className="border-b border-line px-4 py-1.5 text-[11px] text-dim">Top 20% at each position by projection, plus players you ★ on their card.</div>}
+        {(() => {
+          const list = asideTab === "top" ? topPlays : starPlays;
+          if (!list.length) return <div className="px-4 py-6 text-center text-[13px] text-muted">{asideTab === "top" ? "No plays at the edge floor." : `No star plays between ${starMin}% and the floor.`}</div>;
+          return (
+            <ol className="max-h-[34vh] divide-y divide-line overflow-auto">
+              {list.map((r, i) => {
+                const o = toOpp(r);
+                return (
+                  <li key={r.e.prop.id} className="flex items-center gap-3 px-4 py-2">
+                    <span className="w-4 text-right text-[12px] tabular-nums text-dim">{i + 1}</span>
+                    <button onClick={() => jumpTo(r.e.player.id)} className="min-w-0 flex-1 text-left">
+                      <div className="truncate text-[13px] font-semibold text-fg hover:underline">{r.e.player.name}</div>
+                      <div className="truncate text-[12px] text-muted">
+                        <span className={r.over ? "text-up" : "text-down"}>{r.lean}</span> {r.e.market.label}
+                      </div>
+                    </button>
+                    <div className="text-right">
+                      <div className={cx("text-[13px] font-bold tabular-nums", asideTab === "top" ? "text-up" : "text-fg")}>{formatPct(r.edge)}</div>
+                      {r.best && <div className="flex items-center justify-end gap-1 text-[12px] tabular-nums text-fg">{formatOdds(r.best.odds, fmt)} <BookBadge book={r.best.book} size="xs" /></div>}
+                    </div>
+                    {o && <PickButton o={o} compact />}
+                  </li>
+                );
+              })}
+            </ol>
+          );
+        })()}
       </div>
       <Slip />
     </aside>

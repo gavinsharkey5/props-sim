@@ -128,7 +128,12 @@ export interface AltPrefs {
 export interface GridPrefs {
   pvMinOdds?: number | null; // Player view odds range (null = no limit)
   pvMaxOdds?: number | null;
-  pvMaxEdge?: number | null; // Player view: hide edges above this % (blank = no cap)
+  pvMaxEdge?: number | null;
+  pvLadderMin?: number; // Ladders to Target: rung edge floor, %
+  pvStarMin?: number; // Star Plays: lowest main-line edge shown, %
+  pvStars?: string[]; // players you've starred as stars
+  pvAsideTab?: "top" | "stars";
+  pvShowFair?: boolean; // ladder side panel: show fair odds // Player view: hide edges above this % (blank = no cap)
   pvAlts?: string; // retired: alt-line layout switch (Side Panel is the only layout)
   betTypes: string[]; // market keys; empty = all
   phase: "pregame" | "both" | "live";
