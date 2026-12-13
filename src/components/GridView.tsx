@@ -416,7 +416,7 @@ function LeanCells({ e, fmt, layout, bookCols, changed, now }: { e: EvalProp; fm
   const bestEdge = e.sideEdge?.edge ?? null;
   const priceOf = (b: EvalBook) => (isOver ? b.over : b.under);
   const edgeOf = (b: EvalBook) => (isOver ? b.edgeOver : b.edgeUnder);
-  const leanLabel = e.market.binary ? (isOver ? "Yes" : "No") : `${isOver ? "Over" : "Under"} ${fmtLine(e.line)}`;
+  const leanLabel = e.market.binary ? (isOver ? "Yes" : "No") : `${isOver ? "o" : "u"}${fmtLine(e.line)}`;
   const tint = (x: number | null | undefined) => (x == null || x < 0.03 ? undefined : x >= 0.2 ? "rgba(34,197,94,0.35)" : x >= 0.1 ? "rgba(34,197,94,0.2)" : "rgba(34,197,94,0.09)");
   // column order: Proj, Bet, Edge %, Fair, Best price (then books)
   const cells = [

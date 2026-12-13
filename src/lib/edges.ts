@@ -31,7 +31,7 @@ export interface PlayerEdges {
 }
 
 export function oppLabel(e: EvalProp, side: Side, line: number) {
-  const s = e.market.binary ? (side === "over" ? "Yes" : "No") : `${side === "over" ? "O" : "U"} ${fmtLine(line)}`;
+  const s = e.market.binary ? (side === "over" ? "Yes" : "No") : `${side === "over" ? "o" : "u"}${fmtLine(line)}`;
   return `${s} ${e.market.label}`;
 }
 

@@ -2,7 +2,12 @@ import { calibrateDoubleDouble } from "./ddCalibration";
 import { makeDist, makeHurdleGamma, rng, hashStr, normInv, type Dist, type DistKind } from "./dist";
 
 /** Receiving-yards spread when a receptions projection is present (fitted to Unabated, Dec 2026). */
-export const REC_HURDLE = { sdK: 1.9, sdPow: 0.7, rbTe: { sdK: 1.7, sdPow: 0.75, nbR: 4 } }; // RB / TE: more no-catch games (fitted to Unabated, Dec 13)
+// receiving yards shape, fitted to Unabated's fair odds (Dec 12-13 screenshots)
+export const REC_HURDLE = {
+  sdK: 2.1, sdPow: 0.67, ypcPow: 0.4, // WR: spread grows with yards per catch
+  te: { sdK: 1.9, sdPow: 0.7 },
+  rb: { sdK: 1.7, sdPow: 0.75, nbR: 4 }, // more no-catch games
+}; // RB / TE: more no-catch games (fitted to Unabated, Dec 13)
 
 import { COMBOS, STATS, type MarketDef, type StatDef } from "./markets";
 import type { Sport } from "./types";
@@ -14,6 +19,8 @@ export interface SimSettings {
   stats: Record<string, StatSetting>; // keyed `${sport}:${stat}`
   correlation: number; // between combo components
   mcRuns: number;
+  /** true once the user edits the shapes in Settings; otherwise the Unabated-matched defaults are always used */
+  custom?: boolean;
 }
 
 export function defaultStatSettings(): Record<string, StatSetting> {
@@ -54,7 +61,8 @@ function statDist(sport: Sport, stat: string, mean: number, sd: number | undefin
   // receiving yards: no-catch chance from the receptions projection (matches Unabated)
   if (stat === "rec_yds" && sport !== "NBA" && sd == null && st.dist === "gamma" && receptions != null && receptions > 0 && mean > 0)
     {
-    const h = /^(RB|FB|TE)/i.test(pos) ? REC_HURDLE.rbTe : { ...REC_HURDLE, nbR: undefined };
+    const h: { sdK: number; sdPow: number; nbR?: number } = /^(RB|FB)/i.test(pos) ? REC_HURDLE.rb : /^TE/i.test(pos) ? REC_HURDLE.te
+      : { sdK: REC_HURDLE.sdK * Math.pow(mean / receptions / 12, REC_HURDLE.ypcPow), sdPow: REC_HURDLE.sdPow };
     return makeHurdleGamma(mean, receptions, h.sdK, h.sdPow, h.nbR);
   }
   let kind = st.dist;

@@ -126,13 +126,13 @@ describe("matches Unabated NFL fair odds", () => {
     });
   }
   // receiving yards with a receptions projection: [yards, receptions, line, Unabated fair over]
-  const recYds: [number, number, number, number][] = [
-    [5.7, 0.6, 9.5, 335], [5.7, 0.6, 11.5, 426], [51.7, 4.3, 29.5, -300], [6.4, 0.8, 9.5, 285], [6.4, 0.8, 5.5, 178],
-    [6.6, 0.7, 5.5, 186], [13.6, 1.2, 9.5, 104], [32.7, 3.8, 19.5, -203], [10.1, 0.7, 12.5, 223],
+  const recYds: [number, number, number, number, string][] = [
+    [5.7, 0.6, 9.5, 335, "WR"], [5.7, 0.6, 11.5, 426, "WR"], [51.7, 4.3, 29.5, -300, "WR"], [6.4, 0.8, 9.5, 285, "RB"], [6.4, 0.8, 5.5, 178, "RB"],
+    [6.6, 0.7, 5.5, 186, "RB"], [13.6, 1.2, 9.5, 104, "TE"], [32.7, 3.8, 19.5, -203, "TE"], [10.1, 0.7, 12.5, 223, "WR"],
   ];
-  for (const [yds, rec, line, fair] of recYds) {
-    it(`rec_yds ${yds} (${rec} rec) vs ${line} ≈ ${fair}`, () => {
-      const m = buildModel("NFL", MARKET_BY_KEY.rec_yds, { rec_yds: yds, rec }, {}, DEFAULT_SIM_SETTINGS)!;
+  for (const [yds, rec, line, fair, pos] of recYds) {
+    it(`rec_yds ${pos} ${yds} (${rec} rec) vs ${line} ≈ ${fair}`, () => {
+      const m = buildModel("NFL", MARKET_BY_KEY.rec_yds, { rec_yds: yds, rec }, {}, DEFAULT_SIM_SETTINGS, "", pos)!;
       expect(Math.abs(noPushProbs(m.at(line)).over - am(fair))).toBeLessThan(0.015);
     });
   }
@@ -169,7 +169,7 @@ describe("matches Unabated NFL fair odds", () => {
   for (const [pos, y, r, l, f] of REC_YDS)
     it(`rec_yds ${pos} ${y} (${r} rec) vs ${l} ≈ ${f}`, () => {
       const m = buildModel("NFL", MARKET_BY_KEY.rec_yds, { rec_yds: y, rec: r }, {}, DEFAULT_SIM_SETTINGS, "", pos)!;
-      expect(Math.abs(noPushProbs(m.at(l)).over - am(f))).toBeLessThan(y === 37.4 ? 0.025 : 0.015);
+      expect(Math.abs(noPushProbs(m.at(l)).over - am(f))).toBeLessThan(0.015);
     });
   for (const [m0, l, f] of REC)
     it(`rec ${m0} vs ${l} ≈ ${f}`, () => expect(Math.abs(noPushProbs(buildModel("NFL", MARKET_BY_KEY.rec, { rec: m0 }, {}, DEFAULT_SIM_SETTINGS)!.at(l)).over - am(f))).toBeLessThan(0.005));

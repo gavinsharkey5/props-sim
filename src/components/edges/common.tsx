@@ -79,7 +79,7 @@ export function PickButton({ o, compact }: { o: EdgeOpp; compact?: boolean }) {
       onClick={() => (on ? unpick(o.e.player.id) : pick(toPick(o, settings)))}
       className={cx(
         "shrink-0 whitespace-nowrap rounded-md border text-xs font-semibold transition",
-        compact ? "px-2 py-1" : "px-3 py-1.5",
+        compact ? "inline-flex h-7 w-[62px] items-center justify-center" : "px-3 py-1.5",
         on ? "border-pos bg-pos text-on-accent" : other ? "border-line text-dim hover:border-line-2 hover:text-muted" : "border-pos/50 text-pos hover:bg-pos/10",
       )}
       title={other ? "Replaces this player's current pick (1 bet per player)" : undefined}
@@ -199,10 +199,10 @@ export function BetLink({ p }: { p: { link?: string; book: string; stake: number
   const b = betHref(p, state);
   if (!b) return null;
   if (b.needsState)
-    return <Link href={b.href} className="h-7 whitespace-nowrap rounded-md border border-warn/60 px-2 text-xs font-semibold leading-7 text-warn" title="This book's bet links need your state. Set it in Settings.">Set state</Link>;
+    return <Link href={b.href} className="inline-flex h-7 w-[76px] shrink-0 items-center justify-center whitespace-nowrap rounded-md border border-warn/60 text-xs font-semibold text-warn" title="This book's bet links need your state. Set it in Settings.">Set state</Link>;
   return (
     <a href={b.href} target="_blank" rel="noopener noreferrer"
-      className={cx("h-7 whitespace-nowrap rounded-md px-2 text-xs font-semibold leading-7", b.exact ? "bg-pos text-on-accent" : "border border-line text-muted hover:text-fg")}
+      className={cx("inline-flex h-7 w-[76px] shrink-0 items-center justify-center whitespace-nowrap rounded-md text-xs font-semibold", b.exact ? "bg-pos text-on-accent" : "border border-line text-muted hover:text-fg")}
       title={b.exact ? "Opens this exact bet in the book's bet slip" : "This book doesn't send bet links; opens the book's site"}>
       {b.exact ? "Bet ↗" : "Open ↗"}
     </a>

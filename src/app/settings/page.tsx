@@ -18,7 +18,7 @@ export default function SettingsPage() {
   const card = "rounded-xl border border-line bg-panel p-4";
   const input = "h-8 rounded-md border border-line bg-panel-2 px-2 text-sm";
   const setStat = (key: string, p: Partial<{ dist: DistKind; cv: number; minSd: number; disp: number | undefined; sdK: number | undefined; sdPow: number | undefined }>) =>
-    setSettings({ sim: { ...sim, stats: { ...sim.stats, [key]: { ...sim.stats[key], ...p } } } });
+    setSettings({ sim: { ...sim, custom: true, stats: { ...sim.stats, [key]: { ...sim.stats[key], ...p } } } });
   const e = edgeFromOdds(parseFloat(book), parseFloat(fair));
 
   return (
@@ -118,14 +118,15 @@ export default function SettingsPage() {
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <h2 className="font-semibold">Simulation</h2>
           <label className="flex items-center gap-2 text-sm">Combo correlation
-            <input type="number" step={0.05} min={0} max={0.9} className={cx(input, "w-20")} value={sim.correlation} onChange={(ev) => setSettings({ sim: { ...sim, correlation: Math.min(0.9, Math.max(0, +ev.target.value)) } })} />
+            <input type="number" step={0.05} min={0} max={0.9} className={cx(input, "w-20")} value={sim.correlation} onChange={(ev) => setSettings({ sim: { ...sim, custom: true, correlation: Math.min(0.9, Math.max(0, +ev.target.value)) } })} />
           </label>
           <label className="flex items-center gap-2 text-sm">Monte Carlo runs
-            <select className={input} value={sim.mcRuns} onChange={(ev) => setSettings({ sim: { ...sim, mcRuns: +ev.target.value } })}>
+            <select className={input} value={sim.mcRuns} onChange={(ev) => setSettings({ sim: { ...sim, custom: true, mcRuns: +ev.target.value } })}>
               {[2000, 5000, 10000, 25000].map((n) => <option key={n} value={n}>{n.toLocaleString()}</option>)}
             </select>
           </label>
-          <button onClick={() => setSettings({ sim: { ...DEFAULT_SETTINGS.sim, stats: defaultStatSettings() } })} className="ml-auto text-xs text-muted hover:text-fg">Reset to defaults</button>
+          <span className={cx("ml-auto rounded-md px-2 py-1 text-xs font-semibold", sim.custom ? "bg-warn/15 text-warn" : "bg-pos/15 text-pos")}>{sim.custom ? "Custom shapes (not Unabated)" : "✓ Unabated-matched shapes"}</span>
+          <button onClick={() => setSettings({ sim: { ...DEFAULT_SETTINGS.sim, stats: defaultStatSettings(), custom: false } })} className="text-xs text-muted hover:text-fg">Reset to Unabated shapes</button>
         </div>
         <div className="mb-2 flex rounded-lg border border-line bg-panel-2 p-0.5 text-xs" style={{ width: "fit-content" }}>
           {SPORTS.map((s) => <button key={s} onClick={() => setSport(s)} className={cx("rounded-md px-3 py-1", sport === s ? "bg-bg text-fg" : "text-muted")}>{s}</button>)}

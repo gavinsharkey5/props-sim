@@ -274,7 +274,7 @@ export const useApp = create<AppState>()(
     }),
     {
       name: "propsim-v1",
-      version: 10,
+      version: 11,
       migrate: (persisted, version) => {
         const p = (persisted ?? {}) as Partial<AppState>;
         if (version < 2 && p.settings) {
@@ -296,6 +296,7 @@ export const useApp = create<AppState>()(
           for (const k of Object.keys(fresh)) if (k.startsWith("NFL:") || k.startsWith("CFB:")) stats[k] = fresh[k];
           p.settings = { ...p.settings, sim: { ...p.settings.sim, stats } };
         }
+        if (version < 11 && p.settings?.sim) p.settings = { ...p.settings, sim: { ...DEFAULT_SIM_SETTINGS, stats: defaultStatSettings(), custom: false } }; // Unabated shapes are the standard
         return p as AppState;
       },
       merge: (persisted, current) => {
@@ -307,7 +308,10 @@ export const useApp = create<AppState>()(
           settings: {
             ...DEFAULT_SETTINGS,
             ...(p.settings ?? {}),
-            sim: { ...DEFAULT_SIM_SETTINGS, ...(p.settings?.sim ?? {}), stats: { ...defaultStatSettings(), ...(p.settings?.sim?.stats ?? {}) } },
+            // the Unabated-matched shapes are always used unless the user has customized them in Settings
+            sim: p.settings?.sim?.custom
+              ? { ...DEFAULT_SIM_SETTINGS, ...p.settings.sim, stats: { ...defaultStatSettings(), ...(p.settings.sim.stats ?? {}) } }
+              : { ...DEFAULT_SIM_SETTINGS, stats: defaultStatSettings(), custom: false },
           },
           grid: { ...current.grid, ...(p.grid ?? {}) },
           edgePrefs: { ...current.edgePrefs, ...(p.edgePrefs ?? {}) },
