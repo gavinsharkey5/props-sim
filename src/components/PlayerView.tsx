@@ -44,7 +44,8 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
   const atdFloor = useApp((st) => st.edgePrefs.atdThreshold ?? 1) / 100; // Anytime TD "Yes" has its own floor
   const floorOf = (r: { e: EvalProp; over: boolean }) => (isAtdYes(r.e.market.key, r.over ? "over" : "under") ? atdFloor : floor);
   const maxEdgePct = useApp((st) => st.grid.pvMaxEdge ?? null);
-  const showFair = useApp((st) => !!st.grid.pvShowFair); // ladder panel: fair odds columns
+  const showFair = useApp((st) => !!st.grid.pvShowFair);
+  const slipCount = useApp((st) => Object.keys(st.slip).length); // ladder panel: fair odds columns
   const sport = useApp((st) => st.sport);
   const projSets = useApp((st) => st.projectionSets);
   const activeSetId = useApp((st) => st.activeSet[st.sport]);
@@ -457,12 +458,12 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
         );
       })}
     </div>
-    {sel && <div className={cx("sticky top-0 hidden shrink-0 lg:block", showFair ? "w-[520px] min-[1920px]:w-[600px]" : "w-[460px] min-[1920px]:w-[560px]")}>{SidePanel()}</div>}
+    {sel && <div className={cx("sticky top-0 hidden shrink-0 lg:block", showFair ? "w-[520px] min-[2400px]:w-[600px]" : "w-[460px] min-[2400px]:w-[560px]")}>{SidePanel()}</div>}
     </div>
     </div>
-    <aside className="hidden w-[420px] shrink-0 flex-col gap-3 overflow-auto xl:flex">
-      <div className="rounded-xl border border-warn/30 bg-panel">
-        <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
+    <aside className="hidden w-[400px] shrink-0 flex-col gap-4 xl:flex">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-warn/30 bg-panel">
+        <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
           <h2 className="text-[13px] font-bold uppercase tracking-wide text-warn">Ladders to Target</h2>
           <label className="flex items-center gap-1 text-[12px] text-muted" title="Rungs above the main line with at least this edge (and an 8%+ chance to hit)">
             Rungs ≥
@@ -472,24 +473,26 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
         {ladderTargets.length === 0 ? (
           <div className="px-4 py-5 text-center text-[13px] text-muted">No ladders with 2+ rungs at {ladderMin}%+.</div>
         ) : (
-          <ol className="max-h-[46vh] divide-y divide-line overflow-auto">
+          <ol className="min-h-0 flex-1 divide-y divide-line overflow-auto">
             {ladderTargets.map(({ r, rungs }) => {
               const k = `${r.e.player.id}|${r.e.market.key}`;
               return (
                 <li key={k}>
-                  <button onClick={() => { setSel(k); jumpTo(r.e.player.id); }} className={cx("block w-full px-4 py-2 text-left hover:bg-panel-2/60", sel === k && "bg-warn/10")}>
+                  <button onClick={() => { setSel(k); jumpTo(r.e.player.id); }} className={cx("block w-full px-4 py-3 text-left hover:bg-panel-2/60", sel === k && "bg-warn/10")}>
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="flex min-w-0 items-center gap-1.5"><TeamLogo team={r.e.team} size={18} /><span className="truncate text-[14px] font-semibold text-fg">{r.e.player.name}</span></span>
                       <span className="shrink-0 text-[12px] font-semibold text-warn">{rungs.length} rungs</span>
                     </div>
                     <div className="truncate text-[12px] text-muted"><span className="text-dim">{r.e.team.abbr} {r.e.game.homeId === r.e.team.id ? "vs" : "@"} {r.e.opp.abbr}</span> · {r.e.market.label} · Proj <b className="text-fg">{projTxt(r)}</b> · main {fmtLine(r.e.line)}</div>
-                    <div className="mt-1 flex flex-wrap gap-1">
+                    <div className="mt-2 space-y-1">
                       {rungs.slice(0, 4).map((x) => (
-                        <span key={x.line} className={cx("rounded px-1.5 py-0.5 text-[12px] tabular-nums", heat(x.edge))}>
-                          o{fmtLine(x.line)} <b className="text-strong">{formatOdds(x.odds, fmt)}</b> <span className="text-pos">{formatPct(x.edge)}</span>
-                        </span>
+                        <div key={x.line} className={cx("grid grid-cols-[72px_1fr_auto] items-center gap-3 rounded-md px-2.5 py-1 text-[13px] tabular-nums", heat(x.edge))}>
+                          <span className="font-semibold text-up">Over {fmtLine(x.line)}</span>
+                          <span className="flex items-center gap-1.5 font-bold text-strong">{formatOdds(x.odds, fmt)}<BookBadge book={x.book} size="xs" /></span>
+                          <span className="font-bold text-pos">{formatPct(x.edge)}</span>
+                        </div>
                       ))}
-                      {rungs.length > 4 && <span className="px-1 text-[11px] text-dim">+{rungs.length - 4}</span>}
+                      {rungs.length > 4 && <div className="px-2.5 pt-0.5 text-[12px] text-dim">+{rungs.length - 4} more rungs ›</div>}
                     </div>
                   </button>
                 </li>
@@ -498,8 +501,8 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
           </ol>
         )}
       </div>
-      <div className="rounded-xl border border-line bg-panel">
-        <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-panel">
+        <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2.5">
           <div className="flex rounded-lg border border-line bg-panel-2/60 p-0.5 text-[12px]">
             {([["top", `Top Plays ${topPlays.length}`], ["stars", `★ Stars ${starPlays.length}`]] as ["top" | "stars", string][]).map(([k, l]) => (
               <button key={k} onClick={() => setGrid({ pvAsideTab: k })} className={cx("h-7 rounded-md px-2.5 font-semibold uppercase tracking-wide", asideTab === k ? "bg-panel text-fg shadow-sm" : "text-muted hover:text-fg")}>{l}</button>
@@ -519,11 +522,11 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
           const list = asideTab === "top" ? topPlays : starPlays;
           if (!list.length) return <div className="px-4 py-6 text-center text-[13px] text-muted">{asideTab === "top" ? "No plays at the edge floor." : `No star plays between ${starMin}% and the floor.`}</div>;
           return (
-            <ol className="max-h-[46vh] divide-y divide-line overflow-auto">
+            <ol className="min-h-0 flex-1 divide-y divide-line overflow-auto">
               {list.map((r, i) => {
                 const o = toOpp(r);
                 return (
-                  <li key={r.e.prop.id} className="flex items-center gap-3 px-4 py-2">
+                  <li key={r.e.prop.id} className="flex items-center gap-3 px-4 py-2.5">
                     <span className="w-4 text-right text-[12px] tabular-nums text-dim">{i + 1}</span>
                     <button onClick={() => jumpTo(r.e.player.id)} className="min-w-0 flex-1 text-left">
                       <div className="flex items-center gap-1.5"><TeamLogo team={r.e.team} size={18} /><span className="truncate text-[14px] font-semibold text-fg hover:underline">{r.e.player.name}</span></div>
@@ -543,8 +546,11 @@ export default function PlayerView({ evals, fmt }: { evals: EvalProp[]; fmt: Odd
           );
         })()}
       </div>
-      <Slip />
+      {slipCount > 0
+        ? <div className="max-h-[40%] shrink-0 overflow-auto min-[2100px]:hidden"><Slip /></div>
+        : <div className="shrink-0 rounded-xl border border-line bg-panel px-4 py-3 text-[13px] text-muted min-[2100px]:hidden"><b className="text-fg">Bet slip</b> · empty. Pick a play to add it.</div>}
     </aside>
+    <aside className="hidden w-[340px] shrink-0 overflow-auto min-[2100px]:block"><Slip /></aside>
     <div className="xl:hidden"><FloatingSlip /></div>
     </div>
   );
