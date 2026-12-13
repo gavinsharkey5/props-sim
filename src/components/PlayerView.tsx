@@ -532,7 +532,7 @@ export default function PlayerView({ evals, fmt, mode = "player" }: { evals: Eva
             </button>
           </span>
         </div>
-        {atdView === "parlays" ? <ParlayBoard kind="atd" pool={atdPool} books={myBooks} fmt={fmt} stars={starIds} /> : (<>
+        {atdView === "parlays" ? <ParlayBoard kind="atd" pool={atdPool} books={myBooks} fmt={fmt} /> : (<>
 
         <div className="overflow-hidden rounded-xl border border-line bg-panel">
           <div className="border-b border-line px-4 py-2.5 text-[12px] font-semibold uppercase tracking-wide text-dim">Your stake table · players and $ in each cell today</div>

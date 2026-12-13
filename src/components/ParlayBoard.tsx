@@ -132,9 +132,11 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: "
         <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1">
           EV ≥ <input type="number" step={5} value={pr.minEv} onChange={(e) => set({ minEv: +e.target.value || 0 })} className={num} />%
         </label>
-        <label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-warn/50 px-2 py-1 text-warn" title="Only use players on your star list (★ Stars)">
-          <input type="checkbox" checked={!!pr.starsOnly} onChange={(e) => set({ starsOnly: e.target.checked })} /> ★ Stars only
-        </label>
+        {stars && (
+          <label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-warn/50 px-2 py-1 text-warn" title="Only use players on your star list (★ Stars)">
+            <input type="checkbox" checked={!!pr.starsOnly} onChange={(e) => set({ starsOnly: e.target.checked })} /> ★ Stars only
+          </label>
+        )}
         <label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Same-game parlays are repriced by the book, so the payout shown may not be what you get">
           <input type="checkbox" checked={pr.sameGame} onChange={(e) => set({ sameGame: e.target.checked })} /> Same-game legs
         </label>
