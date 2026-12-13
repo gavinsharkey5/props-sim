@@ -1,3 +1,4 @@
+import { calibrateDoubleDouble } from "../ddCalibration";
 /**
  * NBA player simulator: 10,000 correlated games from per-game projection means.
  * Pure TypeScript (no React / Next imports) so it runs in the browser, an API route or a cron.
@@ -188,7 +189,7 @@ export function simulateNbaPlayer(input: NbaSimInput): NbaSimResult {
     if (k === 3) td++;
   }
   const t1 = typeof performance !== "undefined" ? performance.now() : Date.now();
-  return { markets, doubleDouble: dd / n, tripleDouble: td / n, nSims: n, ms: t1 - t0 };
+  return { markets, doubleDouble: calibrateDoubleDouble(dd / n), tripleDouble: td / n, nSims: n, ms: t1 - t0 };
 }
 
 function summarize(market: NbaMarket, tot: Int32Array): MarketResult {

@@ -1,3 +1,4 @@
+import { calibrateDoubleDouble } from "./ddCalibration";
 import { makeDist, makeHurdleGamma, rng, hashStr, normInv, type Dist, type DistKind } from "./dist";
 
 /** Receiving-yards spread when a receptions projection is present (fitted to Unabated, Dec 2026). */
@@ -251,7 +252,8 @@ export function buildModel(
         for (const arr of samples) if (arr[i] >= 10) c++;
         if (c >= need) yes++;
       }
-      const p = yes / settings.mcRuns;
+      const raw = yes / settings.mcRuns;
+      const p = need === 2 && sport === "NBA" ? calibrateDoubleDouble(raw) : raw;
       model = {
         mean: p,
         at: () => ({ over: p, under: 1 - p, push: 0 }),

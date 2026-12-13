@@ -148,3 +148,13 @@ describe("matches Unabated NFL fair odds", () => {
     });
   }
 });
+
+describe("double-double correction (fitted to real games)", () => {
+  it("lowers role players, raises stars", async () => {
+    const { calibrateDoubleDouble: c } = await import("../src/lib/ddCalibration");
+    expect(c(0.1)).toBeGreaterThan(0.07); expect(c(0.1)).toBeLessThan(0.08);
+    expect(c(0.019)).toBeLessThan(0.014);
+    expect(c(0.656)).toBeGreaterThan(0.68);
+    expect(Math.abs(c(0.3) - 0.29)).toBeLessThan(0.015);
+  });
+});
