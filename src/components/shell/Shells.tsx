@@ -1,4 +1,5 @@
 "use client";
+import NewsTicker from "../NewsTicker";
 import Link from "next/link";
 import { useState } from "react";
 import { useApp } from "@/store/app";
@@ -109,7 +110,7 @@ export function TopNavShell({ children, ready }: { children: React.ReactNode; re
           </div>
         )}
       </header>
-      <main className="mx-auto w-full min-w-0 max-w-[1680px] flex-1 px-3 pb-10 pt-4 sm:px-5">{ready ? children : <div className="p-8 text-muted">Loading…</div>}</main>
+      <main className="mx-auto w-full min-w-0 max-w-[1680px] flex-1 px-3 pb-10 pt-4 sm:px-5">{ready ? <><NewsTicker />{children}</> : <div className="p-8 text-muted">Loading…</div>}</main>
     </div>
   );
 }
@@ -146,7 +147,7 @@ export function RailShell({ children, ready }: { children: React.ReactNode; read
       <MobileDrawer open={drawer} onClose={() => setDrawer(false)}><WorkflowNav onNavigate={() => setDrawer(false)} /></MobileDrawer>
       <div className="flex min-w-0 flex-1 flex-col">
         <PageHeader onMenu={() => setDrawer(true)} ready={ready} />
-        <main className="min-w-0 flex-1 px-3 pb-10 pt-4 sm:px-5">{ready ? children : <div className="p-8 text-muted">Loading…</div>}</main>
+        <main className="min-w-0 flex-1 px-3 pb-10 pt-4 sm:px-5">{ready ? <><NewsTicker />{children}</> : <div className="p-8 text-muted">Loading…</div>}</main>
       </div>
     </div>
   );
@@ -206,7 +207,7 @@ export function WorkflowShell({ children, ready }: { children: React.ReactNode; 
       <MobileDrawer open={drawer} onClose={() => setDrawer(false)}><WorkflowNav onNavigate={() => setDrawer(false)} /></MobileDrawer>
       <div className="flex min-w-0 flex-1 flex-col">
         <PageHeader onMenu={() => setDrawer(true)} ready={ready} />
-        <main className="min-w-0 flex-1 px-3 pb-10 pt-4 sm:px-5">{ready ? children : <div className="p-8 text-muted">Loading…</div>}</main>
+        <main className="min-w-0 flex-1 px-3 pb-10 pt-4 sm:px-5">{ready ? <><NewsTicker />{children}</> : <div className="p-8 text-muted">Loading…</div>}</main>
       </div>
     </div>
   );

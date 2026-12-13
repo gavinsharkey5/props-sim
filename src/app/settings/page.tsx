@@ -31,6 +31,10 @@ export default function SettingsPage() {
         <div className="grid gap-4 md:grid-cols-2">
           <div><div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">Look</div><LookOptions /></div>
           <div><div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">Layout</div><ShellOptions /></div>
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <input type="checkbox" checked={!settings.hideNews} onChange={(e) => setSettings({ hideNews: !e.target.checked })} />
+            Injury news bar at the top of the page
+          </label>
         </div>
       </section>
 

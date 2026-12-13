@@ -84,6 +84,7 @@ export interface Settings {
   theme?: Theme;
   /** site layout: classic sidebar, top nav, command rail, or workflow sidebar */
   shell?: Shell;
+  hideNews?: boolean; // hide the injury news ticker
 }
 
 export type Shell = "classic" | "topnav" | "rail" | "workflow";

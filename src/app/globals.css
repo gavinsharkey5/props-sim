@@ -84,3 +84,12 @@ body { font-feature-settings: "tnum" 1; }
 .changed { box-shadow: inset 0 0 0 1px #eab30899; }
 
 input, select { color-scheme: dark; }
+
+/* injury news ticker: scrolls left, pauses on hover */
+@keyframes news-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.news-track { animation: news-scroll linear infinite; }
+.news-ticker:hover .news-track { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .news-track { animation: none; }
+  .news-ticker { overflow-x: auto; }
+}

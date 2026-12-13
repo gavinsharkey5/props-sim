@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Sidebar from "./Sidebar";
 import TopBar from "./TopBar";
+import NewsTicker from "./NewsTicker";
 import { useApp } from "@/store/app";
 import { cx } from "./ui";
 import { RailShell, TopNavShell, WorkflowShell } from "./shell/Shells";
@@ -38,7 +39,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar onMenu={() => setMobileNav(true)} ready={ready} />
-        <main className="min-w-0 flex-1 px-3 pb-10 pt-3 sm:px-5">{ready ? children : <div className="p-8 text-muted">Loading…</div>}</main>
+        <main className="min-w-0 flex-1 px-3 pb-10 pt-3 sm:px-5">{ready ? <><NewsTicker />{children}</> : <div className="p-8 text-muted">Loading…</div>}</main>
       </div>
     </div>
   );
