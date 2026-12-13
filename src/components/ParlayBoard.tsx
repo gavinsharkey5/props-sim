@@ -144,15 +144,19 @@ export default function ParlayBoard({ kind, pool, books, fmt }: { kind: "atd" | 
         <table className="w-full text-[13px]">
           <thead className="border-b border-line text-[11px] uppercase tracking-wider text-dim">
             <tr>
-              <th className="w-10 px-3 py-2 text-right font-semibold">#</th>
-              <th className="px-3 py-2 text-left font-semibold">Legs · price · {kind === "atd" ? "chance to score" : "chance to hit"}</th>
-              <th className="px-3 py-2 text-center font-semibold">Book</th>
-              <th className="px-3 py-2 text-center font-semibold">Parlay</th>
-              <th className="px-3 py-2 text-center font-semibold">Hit</th>
-              <th className="px-3 py-2 text-center font-semibold">Fair</th>
-              <th className="px-3 py-2 text-center font-semibold">EV</th>
-              {kind === "atd" && <th className="px-3 py-2 text-center font-semibold">Stake</th>}
-              <th className="px-3 py-2 text-center font-semibold">Placed</th>
+              <Th align="right" className="w-10" tip="Rank under the current sort (Balanced, Best EV or Most likely).">#</Th>
+              <Th align="left" tip={kind === "atd"
+                ? "Each player in the parlay, their Anytime TD price at this book, and their chance to score from your projection."
+                : "Each rung in the parlay (player, line and market), its price at this book, and its chance to hit from your projection."}>
+                Legs · price · {kind === "atd" ? "chance to score" : "chance to hit"}
+              </Th>
+              <Th tip="The one book offering every leg. A parlay must be placed at a single book; if several books have all the legs, the best-paying one is shown.">Book</Th>
+              <Th tip="What the parlay pays at this book: every leg's odds multiplied together.">Parlay</Th>
+              <Th tip="Chance every leg hits: each leg's chance multiplied together (treated as independent).">Hit</Th>
+              <Th tip="Fair odds for the parlay from its Hit chance, the price it would pay with no edge either way. Parlay odds longer than this mean you have an edge.">Fair</Th>
+              <Th tip="Expected value per $1: Hit chance × payout − 1, the same edge formula used across the site. +50% means you expect $0.50 profit per $1 over time.">EV</Th>
+              {kind === "atd" && <Th tip="Suggested stake from your ATD stake table, using the parlay's odds and EV.">Stake</Th>}
+              <Th pop="right" tip="Mark the parlay as placed so you can keep track. Marks clear after about a day.">Placed</Th>
             </tr>
           </thead>
           <tbody>
@@ -198,5 +202,21 @@ export default function ParlayBoard({ kind, pool, books, fmt }: { kind: "atd" | 
         </div>
       </div>
     </div>
+  );
+}
+
+/** Column header with a hover pop-up explaining it. */
+function Th({ tip, children, align = "center", pop, className }: { tip: string; children: React.ReactNode; align?: "left" | "center" | "right"; pop?: "left" | "center" | "right"; className?: string }) {
+  const side = pop ?? align;
+  return (
+    <th className={cx("px-3 py-2 font-semibold", align === "left" ? "text-left" : align === "right" ? "text-right" : "text-center", className)}>
+      <span className="group relative inline-flex cursor-help items-center gap-1 border-b border-dotted border-dim/60">
+        {children}
+        <span role="tooltip" className={cx(
+          "pointer-events-none absolute top-full z-40 mt-2 hidden w-64 rounded-lg border border-line bg-panel-2 px-3 py-2 text-left text-[12px] font-normal normal-case leading-snug tracking-normal text-fg shadow-xl group-hover:block",
+          side === "left" ? "left-0" : side === "right" ? "right-0" : "left-1/2 -translate-x-1/2",
+        )}>{tip}</span>
+      </span>
+    </th>
   );
 }
