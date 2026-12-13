@@ -6,6 +6,7 @@ export const REC_HURDLE = { sdK: 1.9, sdPow: 0.7 };
 
 import { COMBOS, STATS, type MarketDef, type StatDef } from "./markets";
 import type { Sport } from "./types";
+import { PASS_YDS_PRICING, yardsCdf } from "./nflSim/engine";
 
 /** disp (variance ÷ mean), when set, sizes the spread instead of cv/minSd — e.g. NBA points ≈ 2.1. */
 export interface StatSetting { dist: DistKind; cv: number; minSd: number; disp?: number; sdK?: number; sdPow?: number }
@@ -36,7 +37,19 @@ export interface PropModel {
   hist(): { x: number; p: number }[];
 }
 
-function statDist(sport: Sport, stat: string, mean: number, sd: number | undefined, settings: SimSettings, receptions?: number): Dist {
+/** Passing yards from completions x yards per completion (the simulator method), when completions are projected. */
+function passYdsDist(mean: number, completions: number): Dist {
+  const y = yardsCdf("QB", "Passing", completions, mean, PASS_YDS_PRICING);
+  const inv = (u: number) => {
+    let lo = -50, hi = Math.max(100, mean * 4);
+    for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (y.cdf(mid) < u) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  };
+  return { kind: "gamma", mean: y.mean, sd: y.sd, discrete: false, cdf: y.cdf, inv };
+}
+
+function statDist(sport: Sport, stat: string, mean: number, sd: number | undefined, settings: SimSettings, receptions?: number, completions?: number): Dist {
+  if (stat === "pass_yds" && sport !== "NBA" && sd == null && completions != null && completions > 0 && mean > 0) return passYdsDist(mean, completions);
   const st: StatSetting = settings.stats[`${sport}:${stat}`] ?? { dist: "normal", cv: 0.3, minSd: 1 };
   // receiving yards: no-catch chance from the receptions projection (matches Unabated)
   if (stat === "rec_yds" && sport !== "NBA" && sd == null && st.dist === "gamma" && receptions != null && receptions > 0 && mean > 0)
@@ -212,14 +225,14 @@ export function buildModel(
     if (lambdas.every((x) => x == null)) return null;
   } else if (stats.some((k) => means[k] == null)) return null;
 
-  const key = JSON.stringify([sport, market.key, stats.map((k) => [means[k], sds[k]]), m.type === "single" || m.type === "atLeast" ? 0 : [settings.correlation, settings.mcRuns], stats.map((k) => settings.stats[`${sport}:${k}`]), seedKey, m.type === "atLeast" ? pos : "", stats.includes("rec_yds") ? means.rec : null]);
+  const key = JSON.stringify([sport, market.key, stats.map((k) => [means[k], sds[k]]), m.type === "single" || m.type === "atLeast" ? 0 : [settings.correlation, settings.mcRuns], stats.map((k) => settings.stats[`${sport}:${k}`]), seedKey, m.type === "atLeast" ? pos : "", stats.includes("rec_yds") ? means.rec : null, stats.includes("pass_yds") ? means.pass_cmp : null]);
   const hit = cache.get(key);
   if (hit) return hit;
 
   let model: PropModel;
   const comboSetting = m.type === "sum" ? settings.stats[`${sport}:${market.key}`] : undefined;
   if (m.type === "single") {
-    model = analyticModel(statDist(sport, m.stat, means[m.stat]!, sds[m.stat], settings, means.rec));
+    model = analyticModel(statDist(sport, m.stat, means[m.stat]!, sds[m.stat], settings, means.rec, means.pass_cmp));
   } else if (comboSetting?.disp != null && stats.every((k) => sds[k] == null)) {
     // combo as one stat on the summed projection (matches Unabated)
     const mean = stats.reduce((a, k) => a + (means[k] ?? 0), 0);
@@ -238,7 +251,7 @@ export function buildModel(
       hist: () => analyticModel(d).hist(),
     };
   } else {
-    const dists = stats.map((k) => statDist(sport, k, means[k]!, sds[k], settings, means.rec));
+    const dists = stats.map((k) => statDist(sport, k, means[k]!, sds[k], settings, means.rec, means.pass_cmp));
     const samples = correlatedSamples(dists, settings.correlation, settings.mcRuns);
     if (m.type === "sum") {
       const tot = new Int32Array(settings.mcRuns);

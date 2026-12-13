@@ -136,6 +136,19 @@ describe("matches Unabated NFL fair odds", () => {
       expect(Math.abs(noPushProbs(m.at(line)).over - am(fair))).toBeLessThan(0.015);
     });
   }
+  // passing yards with a completions projection (simulator method): [yards, completions, line, Unabated fair over]
+  const passYds: [number, number, number, number, number][] = [
+    [224, 20.1, 199.5, -223, 0.01], [224, 20.1, 201.5, -203, 0.01], [224, 20.1, 200.5, -213, 0.01],
+    [217.8, 20.8, 199.5, -178, 0.01], [217.8, 20.8, 208.5, -127, 0.01], [217.8, 20.8, 202.5, -156, 0.01], [217.8, 20.8, 205.5, -138, 0.012],
+    [224.2, 20.1, 199.5, -223, 0.01], [222.7, 18.2, 231.5, 156, 0.015], [278.7, 21.5, 255.5, -194, 0.025],
+  ];
+  for (const [yds, cmp, line, fair, tol] of passYds) {
+    it(`pass_yds ${yds} (${cmp} cmp) vs ${line} ≈ ${fair}`, () => {
+      const m = buildModel("NFL", MARKET_BY_KEY.pass_yds, { pass_yds: yds, pass_cmp: cmp }, {}, DEFAULT_SIM_SETTINGS)!;
+      expect(Math.abs(noPushProbs(m.at(line)).over - am(fair))).toBeLessThan(tol);
+      expect(Math.abs(m.mean - yds)).toBeLessThan(0.5);
+    });
+  }
   // anytime TD: [position, expected TDs, Unabated fair yes] (Dec 13 2026 screenshot)
   const atd: [string, number, number][] = [
     ["RB", 0.18, 532], ["RB", 0.25, 377], ["RB", 0.34, 271],

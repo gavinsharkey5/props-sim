@@ -241,3 +241,52 @@ export function nflSeed(key: string) {
   for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); }
   return h >>> 0;
 }
+
+// ---------- exact-ish pricing (no sampling noise) for the props pages ----------
+function normCdf(z: number) {
+  const t = 1 / (1 + 0.2316419 * Math.abs(z));
+  const d = 0.3989422804014327 * Math.exp(-z * z / 2);
+  const p = d * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  return z > 0 ? 1 - p : p;
+}
+/**
+ * The simulator's yards distribution without sampling: P(total yards <= x) =
+ * sum over counts k of P(count = k) * P(sum of k per-play draws <= x). The sum of k lognormal
+ * draws is approximated by one lognormal with the same mean and variance (Fenton-Wilkinson).
+ * Matches simulate() to within ~0.3 points on half-point lines.
+ */
+export function yardsCdf(pos: NflPosition, stat: NflStat, projCount: number, projYards: number, over?: Partial<NflStatConfig>): { cdf: (x: number) => number; mean: number; sd: number } {
+  const cfg = { ...statConfig(pos, stat), ...(over ?? {}) };
+  const cd = countDist(cfg.count, projCount, cfg.countDispersion);
+  const shift = cfg.ype === "shiftedLognormal" ? cfg.shift : 0;
+  const m = Math.max(projYards / projCount - shift, 1e-6);
+  const v1 = (cfg.ypeCV * m) ** 2;
+  const terms: { w: number; k: number; lmu: number; ls: number }[] = [];
+  let mean = 0, ex2 = 0, tot = 0;
+  for (let k = 0; k < cd.pmf.length; k++) {
+    const w = cd.pmf[k];
+    if (w < 1e-10) continue;
+    tot += w;
+    if (k === 0) { terms.push({ w, k, lmu: 0, ls: 0 }); continue; }
+    const km = k * m, kv = k * v1;
+    const s2 = Math.log(1 + kv / (km * km));
+    terms.push({ w, k, lmu: Math.log(km) - s2 / 2, ls: Math.sqrt(s2) });
+    const mk = km + k * shift;
+    mean += w * mk; ex2 += w * (kv + mk * mk);
+  }
+  mean /= tot; ex2 /= tot;
+  const cdf = (x: number) => {
+    let acc = 0;
+    for (const t of terms) {
+      if (t.k === 0) { if (x >= 0) acc += t.w; continue; }
+      const y = x - t.k * shift;
+      if (y <= 0) continue;
+      acc += t.w * normCdf((Math.log(y) - t.lmu) / t.ls);
+    }
+    return acc / tot;
+  };
+  return { cdf, mean, sd: Math.sqrt(Math.max(ex2 - mean * mean, 1e-9)) };
+}
+
+/** Passing yards as priced on the props pages: the simulator method with settings fitted to Unabated's grid prices. */
+export const PASS_YDS_PRICING: Partial<NflStatConfig> = { countDispersion: 0.1, ypeCV: 0.85 };
