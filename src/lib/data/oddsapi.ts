@@ -114,6 +114,8 @@ interface Built {
   lastPull?: number; // last pull of any kind, incl. pre-tip game refreshes (shown as "Prices as of")
   gameAt?: Record<string, number>; // per game: when its props were last pulled
   meta?: OddsMeta;
+  /** true only when the build really found an empty slate (no events in the window), not a failed lookup */
+  trulyEmpty?: boolean;
 }
 /** Games starting within this window get their props re-pulled every PRE_TIP_MIN minutes. */
 const PRE_TIP_WINDOW_MIN = 60;
@@ -124,7 +126,8 @@ const memo = new Map<Sport, Promise<Built>>();
 async function build(sport: Sport, only?: Set<string>): Promise<Built> {
   const tag = `odds-${sport}`;
   const espn = await espnTeams(sport);
-  const events = (await oa<OaEvent[]>(`/v4/sports/${SPORT_KEY[sport]}/events`, TTL(), tag)) ?? [];
+  const eventsRaw = await oa<OaEvent[]>(`/v4/sports/${SPORT_KEY[sport]}/events`, TTL(), tag);
+  const events = eventsRaw ?? [];
   const now = Date.now();
   const upcoming = events.filter((e) => {
     const t = new Date(e.commence_time).getTime();
@@ -340,7 +343,9 @@ async function build(sport: Sport, only?: Set<string>): Promise<Built> {
     players, logs, dvp: def?.dvp ?? {}, allowed: def?.allowed ?? {}, dvpTeams: def?.teams || (sport === "CFB" ? 134 : sport === "NFL" ? 32 : 30), currentSeason,
   };
   const at = Date.now();
-  return { slate, props: [...byId.values()], builtAt: at, lastPull: at, gameAt: Object.fromEntries(games.map((g) => [g.id, at])), meta: { ...lastMeta } };
+  // an empty slate is real only if the events call worked, ESPN teams loaded, and no event fell in the window
+  const trulyEmpty = eventsRaw != null && espn.length > 0 && upcoming.length === 0;
+  return { slate, props: [...byId.values()], builtAt: at, lastPull: at, gameAt: Object.fromEntries(games.map((g) => [g.id, at])), meta: { ...lastMeta }, trulyEmpty };
 }
 
 /** Games tipping off within the pre-tip window whose props are older than the pre-tip interval. */
@@ -392,8 +397,9 @@ async function loadOrBuild(sport: Sport, force: boolean): Promise<Built> {
     if (c && fresh(c)) return c;
   }
   const b = await build(sport);
-  // a build with games but no props means the Odds API calls failed: keep serving the last good data
-  const good = b.props.length > 0 || b.slate.games.length === 0;
+  // a build with no props is only kept when the slate really is empty (no games in the window);
+  // otherwise an Odds API / ESPN hiccup would replace a good slate with an empty one for an hour
+  const good = b.props.length > 0 || (b.slate.games.length === 0 && !!b.trulyEmpty);
   if (good) {
     if (archiveEnabled()) await writeJson(cachePath(sport), b).catch((e) => console.warn("odds cache write failed", e));
     return b;

@@ -1,10 +1,17 @@
 "use client";
+import { useEffect } from "react";
 import { useApp } from "@/store/app";
 import type { SlateBase } from "@/lib/data/provider";
 import { TeamLogo, cx, fmtDay, fmtTime } from "./ui";
 
 export default function GameStrip({ slate, bare }: { slate: SlateBase; bare?: boolean }) {
   const { selectedGames, toggleGame, set } = useApp();
+  // drop picks for games that are no longer on the slate (e.g. yesterday's), or they would hide every prop
+  useEffect(() => {
+    const ids = new Set(slate.games.map((g) => g.id));
+    const keep = selectedGames.filter((id) => ids.has(id));
+    if (keep.length !== selectedGames.length) set({ selectedGames: keep });
+  }, [slate.games, selectedGames, set]);
   const byDay: { day: string; games: typeof slate.games }[] = [];
   for (const g of [...slate.games].sort((a, b) => a.start.localeCompare(b.start))) {
     const d = fmtDay(g.start);
@@ -12,6 +19,8 @@ export default function GameStrip({ slate, bare }: { slate: SlateBase; bare?: bo
     if (!grp) byDay.push((grp = { day: d, games: [] }));
     grp.games.push(g);
   }
+  if (!slate.games.length)
+    return <div className={cx("flex items-center text-[13px] text-muted", !bare && "px-1")}>No games found for this slate. Press Refresh to pull again.</div>;
   return (
     <div className={cx("no-scrollbar flex items-stretch gap-2 overflow-x-auto", !bare && "-mx-3 px-3 sm:-mx-5 sm:px-5")}>
       {byDay.map((grp) => (
