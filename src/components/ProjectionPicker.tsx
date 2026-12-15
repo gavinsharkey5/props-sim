@@ -60,11 +60,30 @@ export function useQuickUpload() {
   return { open: () => ref.current?.click(), input, toast };
 }
 
-export default function ProjectionPicker({ compact }: { compact?: boolean }) {
+export default function ProjectionPicker({ compact, toolbar }: { compact?: boolean; toolbar?: boolean }) {
   const { sport, projectionSets, activeSet, set } = useApp();
   const up = useQuickUpload();
   const sets = projectionSets.filter((s) => s.sport === sport);
   const active = activeSet[sport] ?? "";
+  if (toolbar)
+    // Grid toolbar: active file picker + one green Upload button; upload result pops up underneath
+    return (
+      <span className="relative inline-flex items-center gap-2">
+        {sets.length > 0 && (
+          <select value={active} onChange={(e) => set({ activeSet: { ...activeSet, [sport]: e.target.value || null } })} title="Projection file in use"
+            className="h-9 max-w-44 rounded-lg border border-line bg-panel px-2 text-[13px] text-fg outline-none hover:border-muted/50">
+            <option value="">No projections</option>
+            {[...sets].reverse().map((s) => <option key={s.id} value={s.id}>{s.name}{s.blend ? " (blend)" : ""}</option>)}
+          </select>
+        )}
+        <button onClick={up.open} title="Upload a RotoGrinders / FantasyPros / Unabated CSV — columns are detected automatically"
+          className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-pos px-3 text-[13px] font-semibold text-black hover:bg-up">
+          <IUpload className="h-3.5 w-3.5" /> Upload
+        </button>
+        {up.input}
+        {up.toast && <span className="absolute right-0 top-11 z-40 whitespace-nowrap shadow-xl">{up.toast}</span>}
+      </span>
+    );
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       {sets.length > 0 && (

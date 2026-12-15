@@ -1,5 +1,6 @@
 "use client";
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useApp } from "@/store/app";
 import Link from "next/link";
 import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
@@ -42,7 +43,12 @@ interface LadderRow { line: number; over?: AltStep; under?: AltStep; all: BookRu
 
 
 /** One block per player with every market listed underneath, best edge first; overlapping plays flagged. */
-export default function PlayerView({ evals, fmt, mode = "player" }: { evals: EvalProp[]; fmt: OddsFormat; mode?: "player" | "ladders" }) {
+export interface ToolbarSlots { main: HTMLElement | null; more: HTMLElement | null; showMore?: boolean }
+const pc = "flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-panel px-3 text-[13px] text-muted";
+
+export default function PlayerView({ evals, fmt, mode = "player", slots }: { evals: EvalProp[]; fmt: OddsFormat; mode?: "player" | "ladders"; slots?: ToolbarSlots }) {
+  // Filters render into the Grid toolbar when it gives us slots; on their own row otherwise
+  const Portal = (el: HTMLElement | null | undefined, node: React.ReactNode) => (el ? createPortal(node, el) : slots ? null : <div className="mb-2 flex flex-wrap items-center gap-2">{node}</div>);
   const floor = useApp((st) => st.edgePrefs.threshold) / 100; // edge floor, e.g. 22.5%
   const atdFloor = useApp((st) => st.edgePrefs.atdThreshold ?? 1) / 100; // Anytime TD "Yes" has its own floor
   const floorOf = (r: { e: EvalProp; over: boolean }) => (isAtdYes(r.e.market.key, r.over ? "over" : "under") ? atdFloor : floor);
@@ -626,30 +632,19 @@ export default function PlayerView({ evals, fmt, mode = "player" }: { evals: Eva
     <div className="flex h-[calc(100vh-190px)] min-h-[400px] gap-4">
     <div className="min-w-0 flex-1 overflow-auto pr-1">
     {mode === "ladders" ? LaddersTab() : pvMode === "atd" && sport !== "NBA" ? AtdTable() : (<>
-    <div className="mb-2 flex items-center gap-3 text-[12px] text-muted">
-      <label className="flex items-center gap-1.5 rounded-md border border-pos/40 px-2 py-1" title="Edge range for collapsed cards and Top Plays (blank max = no cap)">
-        <span>Edge</span>
-        <input type="number" step={0.5} min={0} value={floor * 100} onChange={(e) => setEdgePrefs({ threshold: Math.max(0, +e.target.value || 0) })} className="w-12 bg-transparent font-semibold text-fg outline-none" />
+    {Portal(slots?.main, <>
+      <label className={cx(pc, "border-pos/40")} title="Edge range for collapsed cards and Top Plays (blank max = no cap)">
+        <span className="text-dim">Edge</span>
+        <input type="number" step={0.5} min={0} value={floor * 100} onChange={(e) => setEdgePrefs({ threshold: Math.max(0, +e.target.value || 0) })} className="w-11 bg-transparent font-semibold text-fg outline-none" />
         <span className="text-dim">to</span>
-        <input type="number" step={5} min={0} placeholder="Any" value={maxEdgePct ?? ""} onChange={(e) => setGrid({ pvMaxEdge: e.target.value === "" ? null : Math.max(0, +e.target.value) })} className="w-12 bg-transparent font-semibold text-fg outline-none placeholder:text-dim" />%
-        {maxEdgePct != null && <button onClick={() => setGrid({ pvMaxEdge: null })} className="ml-1 text-dim hover:text-fg" title="Clear max edge">✕</button>}
+        <input type="number" step={5} min={0} placeholder="Any" value={maxEdgePct ?? ""} onChange={(e) => setGrid({ pvMaxEdge: e.target.value === "" ? null : Math.max(0, +e.target.value) })} className="w-10 bg-transparent font-semibold text-fg outline-none placeholder:text-dim" /><span className="text-dim">%</span>
+        {maxEdgePct != null && <button onClick={() => setGrid({ pvMaxEdge: null })} className="text-dim hover:text-fg" title="Clear max edge">✕</button>}
       </label>
-      <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Anytime TD Yes is the one market with its own edge floor; its stake comes from your ATD stake table">
-        <span>Anytime TD floor</span>
-        <input type="number" step={0.5} min={0} value={atdFloor * 100} onChange={(e) => setEdgePrefs({ atdThreshold: Math.max(0, +e.target.value || 0) })} className="w-10 bg-transparent font-semibold text-fg outline-none" />%
-      </label>
-      {sport !== "NBA" && (
-        <button onClick={() => setGrid({ pvMode: "atd" })} className="rounded-md border border-warn/60 bg-warn/10 px-2.5 py-1 font-semibold text-warn hover:bg-warn/20" title="Every Anytime TD play above your ATD floor, with the stake from your table">
-          ATD Allocation <span className="text-fg">{atdRows.length}</span> →
-        </button>
-      )}
-      <button onClick={() => setExpandedCards(new Set(players.map((r) => r[0].e.player.id)))} className="rounded-md border border-line px-2 py-1 hover:text-fg">Expand All</button>
-      <button onClick={() => setExpandedCards(new Set())} className="rounded-md border border-line px-2 py-1 hover:text-fg">Collapse All</button>
-      <details className="relative ml-auto">
-        <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md border border-line px-2 py-1 hover:text-fg">
-          Books <b className="text-fg">{myBooks.length} of {allMyBooks.length}</b> ▾
+      <details className="relative">
+        <summary className={cx(pc, "cursor-pointer list-none")}>
+          <span className="text-dim">Books</span> <b className="text-fg">{myBooks.length}/{allMyBooks.length}</b> <span className="text-[10px] text-dim">▾</span>
         </summary>
-        <div className="absolute right-0 z-30 mt-1 w-56 rounded-lg border border-line bg-panel p-2 shadow-xl">
+        <div className="absolute left-0 z-50 mt-1 w-56 rounded-lg border border-line bg-panel p-2 shadow-xl">
           <div className="mb-1 flex justify-between px-1 text-[11px] text-dim">
             <button onClick={() => setGrid({ pvHiddenBooks: [] })} className="hover:text-fg">Show all</button>
             <span>Prices on this page</span>
@@ -663,33 +658,46 @@ export default function PlayerView({ evals, fmt, mode = "player" }: { evals: Eva
           <div className="mt-1 border-t border-line px-1 pt-1 text-[11px] text-dim">Books you can bet are set in Settings.</div>
         </div>
       </details>
-      <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Only show prices inside this odds range (blank = no limit)">
-        <span>Odds</span>
-        <input type="number" step={25} placeholder="Any" value={minOdds ?? ""} onChange={(e) => setGrid({ pvMinOdds: e.target.value === "" ? null : +e.target.value })} className="w-14 bg-transparent font-semibold text-fg outline-none placeholder:text-dim" />
-        <span className="text-dim">to</span>
-        <input type="number" step={25} placeholder="Any" value={maxOdds ?? ""} onChange={(e) => setGrid({ pvMaxOdds: e.target.value === "" ? null : +e.target.value })} className="w-14 bg-transparent font-semibold text-fg outline-none placeholder:text-dim" />
-        {(minOdds != null || maxOdds != null) && <button onClick={() => setGrid({ pvMinOdds: null, pvMaxOdds: null })} className="ml-1 text-dim hover:text-fg" title="Clear odds range">✕</button>}
-      </label>
-    </div>
-    <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px] text-muted">
-      <span className="font-semibold uppercase tracking-wide text-dim">Alt Lines</span>
-      {(
-        <>
-          <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Only show alt lines with at least this edge">
-            <span>Min Edge</span>
-            <input type="number" step={2.5} value={ap.threshold} onChange={(e) => setAltPrefs({ threshold: +e.target.value || 0 })} className="w-12 bg-transparent font-semibold text-fg outline-none" />%
-          </label>
-          <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Hide long shots: alt lines must hit at least this often">
-            <span>Min Hit</span>
-            <input type="number" step={5} value={ap.minProb} onChange={(e) => setAltPrefs({ minProb: +e.target.value || 0 })} className="w-10 bg-transparent font-semibold text-fg outline-none" />%
-          </label>
-          <label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Only alts on the side of the line your projection is on">
-            <input type="checkbox" checked={ap.requireAgree} onChange={(e) => setAltPrefs({ requireAgree: e.target.checked })} />
-            <span>Projection agrees</span>
-          </label>
-          <span className="text-dim">{altTotal} alt line{altTotal === 1 ? "" : "s"} · odds {minOdds ?? ap.minOdds} to {maxOdds != null ? maxOdds : `+${ap.maxOdds}`}</span>
-        </>
+      {sport !== "NBA" && (
+        <button onClick={() => setGrid({ pvMode: "atd" })} className={cx(pc, "border-warn/60 bg-warn/10 font-semibold text-warn hover:bg-warn/20")} title="Every Anytime TD play above your ATD floor, with the stake from your table">
+          ATD Allocation <span className="text-fg">{atdRows.length}</span> →
+        </button>
       )}
+    </>)}
+    {Portal(slots?.more, <>
+      <label className={pc} title="Only show prices inside this odds range (blank = no limit)">
+        <span className="text-dim">Odds</span>
+        <input type="number" step={25} placeholder="Any" value={minOdds ?? ""} onChange={(e) => setGrid({ pvMinOdds: e.target.value === "" ? null : +e.target.value })} className="w-12 bg-transparent font-semibold text-fg outline-none placeholder:text-dim" />
+        <span className="text-dim">to</span>
+        <input type="number" step={25} placeholder="Any" value={maxOdds ?? ""} onChange={(e) => setGrid({ pvMaxOdds: e.target.value === "" ? null : +e.target.value })} className="w-12 bg-transparent font-semibold text-fg outline-none placeholder:text-dim" />
+        {(minOdds != null || maxOdds != null) && <button onClick={() => setGrid({ pvMinOdds: null, pvMaxOdds: null })} className="text-dim hover:text-fg" title="Clear odds range">✕</button>}
+      </label>
+      <label className={pc} title="Anytime TD Yes is the one market with its own edge floor; its stake comes from your ATD stake table">
+        <span className="text-dim">ATD floor</span>
+        <input type="number" step={0.5} min={0} value={atdFloor * 100} onChange={(e) => setEdgePrefs({ atdThreshold: Math.max(0, +e.target.value || 0) })} className="w-9 bg-transparent font-semibold text-fg outline-none" /><span className="text-dim">%</span>
+      </label>
+      <span className="mx-1 h-6 w-px bg-line" />
+      <span className="text-[11px] font-bold uppercase tracking-wider text-dim">Alt lines</span>
+      <label className={pc} title="Only show alt lines with at least this edge">
+        <span className="text-dim">Min edge</span>
+        <input type="number" step={2.5} value={ap.threshold} onChange={(e) => setAltPrefs({ threshold: +e.target.value || 0 })} className="w-9 bg-transparent font-semibold text-fg outline-none" /><span className="text-dim">%</span>
+      </label>
+      <label className={pc} title="Hide long shots: alt lines must hit at least this often">
+        <span className="text-dim">Min hit</span>
+        <input type="number" step={5} value={ap.minProb} onChange={(e) => setAltPrefs({ minProb: +e.target.value || 0 })} className="w-8 bg-transparent font-semibold text-fg outline-none" /><span className="text-dim">%</span>
+      </label>
+      <label className={cx(pc, "cursor-pointer")} title="Only alts on the side of the line your projection is on">
+        <input type="checkbox" checked={ap.requireAgree} onChange={(e) => setAltPrefs({ requireAgree: e.target.checked })} className="accent-green-500" />
+        <span>Projection agrees</span>
+      </label>
+      <span className="text-[12px] text-dim">{altTotal} alt line{altTotal === 1 ? "" : "s"}</span>
+    </>)}
+    <div className="mb-2 flex items-center justify-between text-[12px] text-muted">
+      <span>{players.length} player{players.length === 1 ? "" : "s"}</span>
+      <span className="flex gap-3">
+        <button onClick={() => setExpandedCards(new Set(players.map((r) => r[0].e.player.id)))} className="hover:text-fg">Expand all</button>
+        <button onClick={() => setExpandedCards(new Set())} className="hover:text-fg">Collapse all</button>
+      </span>
     </div>
     <div className="flex items-start gap-4">
     <div className={cx("flex min-w-0 flex-1 flex-col gap-2", "max-w-[1040px]")}>

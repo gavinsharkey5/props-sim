@@ -11,6 +11,8 @@ import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
 import type { EvalBook, EvalProp } from "@/lib/evaluate";
 import type { SlateBase } from "@/lib/data/provider";
 import ProjectionPicker from "./ProjectionPicker";
+import GameStrip from "./GameStrip";
+import DataStatus from "./DataStatus";
 import PlayerView from "./PlayerView";
 import { BookBadge, Headshot, cx, edgeBg, fmtDay, fmtLine, fmtTime } from "./ui";
 import { IChevron, IChevronDown, IDownload, ISearch, IArrowDown, IArrowUp } from "./icons";
@@ -30,7 +32,11 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
   const [q, setQ] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [sort, setSort] = useState<{ col: SortCol; dir: 1 | -1 }>({ col: "edge", dir: -1 });
-  const [menu, setMenu] = useState<null | "bets" | "events" | "books">(null);
+  const [menu, setMenu] = useState<null | "bets" | "events" | "books" | "more">(null);
+  const [more, setMore] = useState(false);
+  // Player view renders its own filters (edge, books, odds, ATD, alt lines) into these toolbar slots
+  const [mainSlot, setMainSlot] = useState<HTMLElement | null>(null);
+  const [moreSlot, setMoreSlot] = useState<HTMLElement | null>(null);
   const fmt = settings.oddsFormat;
 
   const allMarkets = useMemo(() => marketsFor(sport).filter((m) => evals.some((e) => e.market.key === m.key)), [sport, evals]);
@@ -181,27 +187,37 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
     XLSX.writeFile(wb, `propsim-${sport.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.${type}`, { bookType: type });
   };
 
-  const tb = "h-8 rounded-md border border-line bg-panel px-2.5 text-xs text-muted hover:text-fg";
+  const ctl = "flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-panel px-3 text-[13px] text-muted transition-colors hover:border-muted/50 hover:text-fg";
+  const seg = "flex h-9 shrink-0 items-center rounded-lg border border-line bg-panel p-0.5 text-[13px]";
+  const segBtn = (on: boolean) => cx("flex h-full items-center rounded-md px-3 transition-colors", on ? "bg-pos/15 font-semibold text-pos" : "text-muted hover:text-fg");
+  const nChanged = Object.keys(changed).length;
+  const moreCount = (grid.phase !== "pregame" ? 1 : 0) + (selectedGames.length ? 1 : 0) + (!atdMode && curTypes.length !== allMarkets.length ? 1 : 0);
 
   return (
-    <div className="space-y-2">
-      {/* toolbar */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <select value={sport} onChange={(e) => setSport(e.target.value as Sport)} className={cx(tb, "font-semibold text-fg")}>
+    <div className="space-y-3">
+      {/* toolbar: sport + games + prices in one card, then view / key filters / search */}
+      <div className="flex items-center gap-4 rounded-xl border border-line bg-panel px-4 py-3">
+        <select value={sport} onChange={(e) => setSport(e.target.value as Sport)} className={cx(ctl, "w-24 bg-panel-2 font-semibold text-fg")}>
           {SPORTS.map((s) => <option key={s}>{s}</option>)}
         </select>
-        <div className="flex h-8 rounded-md border border-line bg-panel p-0.5 text-xs" title="Grid layout">
+        <div className="min-w-0 flex-1"><GameStrip slate={slate} bare /></div>
+        <div className="shrink-0"><DataStatus sport={sport} /></div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className={seg} title="Grid layout">
           {([["player", "Player"], ["ladders", "Ladders"], ["compact", "Compact"], ["full", "Full"]] as const).map(([k, l]) => (
-            <button key={k} onClick={() => setGrid({ layout: k })} className={cx("rounded px-2.5", layout === k ? "bg-pos/15 font-semibold text-pos" : "text-muted hover:text-fg")}>{l}</button>
+            <button key={k} onClick={() => setGrid({ layout: k })} className={segBtn(layout === k)}>{l}</button>
           ))}
         </div>
+        <span className="mx-2 h-6 w-px bg-line" />
         {!atdMode && (
-        <label className="flex h-8 items-center gap-2 rounded-md border border-pos/50 bg-pos/10 px-2.5 text-xs">
+        <label className="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-pos/50 bg-pos/10 px-3 text-[13px]">
           <span className="font-semibold text-pos">Market</span>
           <select
             value={curSingle}
             onChange={(e) => { const v = e.target.value; setTypes(v === "all" ? allMarkets.map((m) => m.key) : v.startsWith("g:") ? groups.find((g) => `g:${g.label}` === v)?.keys ?? [] : [v]); }}
-            className="bg-transparent font-semibold text-fg outline-none"
+            className="bg-transparent pr-1 font-semibold text-fg outline-none"
           >
             <option value="all">All markets</option>
             {groups.map((g) => (
@@ -214,8 +230,58 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
           </select>
         </label>
         )}
-        {!atdMode && <div className="relative">
-          <button className={tb} onClick={() => setMenu(menu === "bets" ? null : "bets")}>Bet Types <b className="text-fg">{curTypes.length} of {allMarkets.length}</b></button>
+        {layout === "player" && <span ref={setMainSlot} className="contents" />}
+        {(layout === "compact" || layout === "full") && (
+          <div className="relative">
+            <button className={ctl} onClick={() => setMenu(menu === "books" ? null : "books")}>Books <b className="text-fg">{bookCols.length}</b> <IChevronDown className="h-3 w-3 text-dim" /></button>
+          {menu === "books" && (
+            <Menu onClose={() => setMenu(null)}>
+              {(grid.bookOrder.length ? [...grid.bookOrder, ...BOOKS.map((b) => b.key).filter((k) => !grid.bookOrder.includes(k))] : BOOKS.map((b) => b.key)).map((k, i, arr) => (
+                <div key={k} className="flex items-center gap-2 rounded px-2 py-1 text-xs hover:bg-panel-2">
+                  <input type="checkbox" className="accent-green-500" checked={!grid.hiddenBooks.includes(k)} onChange={() => setGrid({ hiddenBooks: grid.hiddenBooks.includes(k) ? grid.hiddenBooks.filter((x) => x !== k) : [...grid.hiddenBooks, k] })} />
+                  <BookBadge book={k} className="flex-1" />
+                  <button disabled={i === 0} className="px-1 text-muted disabled:opacity-30" onClick={() => { const a = [...arr]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; setGrid({ bookOrder: a }); }}>↑</button>
+                  <button disabled={i === arr.length - 1} className="px-1 text-muted disabled:opacity-30" onClick={() => { const a = [...arr]; [a[i + 1], a[i]] = [a[i], a[i + 1]]; setGrid({ bookOrder: a }); }}>↓</button>
+                </div>
+              ))}
+            </Menu>
+          )}
+          </div>
+        )}
+        <button onClick={() => setMore(!more)} className={cx("flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold transition-colors hover:bg-panel hover:text-fg", more ? "text-fg" : "text-muted")}>
+          {more ? "− Fewer filters" : "+ More filters"}{!more && moreCount > 0 && <span className="rounded-full bg-pos px-1.5 text-[11px] text-black">{moreCount}</span>}
+        </button>
+        <div className="ml-auto flex items-center gap-2">
+          <div className="relative">
+            <ISearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-dim" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search players, teams…" className="h-9 w-52 rounded-lg border border-line bg-panel pl-8 pr-3 text-[13px] text-fg outline-none placeholder:text-dim focus:border-pos/60" />
+          </div>
+          <ProjectionPicker toolbar />
+          <div className="relative">
+            <button className={cx(ctl, "px-3 font-bold text-fg")} onClick={() => setMenu(menu === "more" ? null : "more")} title="Export, odds format, updates">⋯{nChanged > 0 && <span className="h-1.5 w-1.5 rounded-full bg-warn" />}</button>
+            {menu === "more" && (
+              <Menu onClose={() => setMenu(null)} right>
+                <div className="px-2 pb-1 pt-1 text-[10px] font-bold uppercase tracking-wider text-dim">Odds format</div>
+                <div className="mb-1 flex gap-1 px-2">
+                  {(["american", "decimal", "implied"] as OddsFormat[]).map((f) => (
+                    <button key={f} onClick={() => setSettings({ oddsFormat: f })} className={cx("flex-1 rounded-md border px-2 py-1 text-xs", fmt === f ? "border-pos/50 bg-pos/10 font-semibold text-pos" : "border-line text-muted hover:text-fg")}>{f === "american" ? "US" : f === "decimal" ? "Dec" : "%"}</button>
+                  ))}
+                </div>
+                <button onClick={() => setGrid({ showEdge: !grid.showEdge })} className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2">Show Edge % in cells <span className={grid.showEdge ? "text-pos" : "text-dim"}>{grid.showEdge ? "On" : "Off"}</span></button>
+                <button onClick={() => { clearUpdates(); setMenu(null); }} className="block w-full rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2">Clear updates{nChanged ? ` (${nChanged})` : ""}</button>
+                <div className="my-1 border-t border-line" />
+                <button onClick={() => { exportGrid("csv"); setMenu(null); }} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2"><IDownload className="h-3.5 w-3.5 text-dim" /> Export CSV</button>
+                <button onClick={() => { exportGrid("xlsx"); setMenu(null); }} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2"><IDownload className="h-3.5 w-3.5 text-dim" /> Export XLSX</button>
+              </Menu>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {more && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-panel/60 px-3 py-2.5">
+          {!atdMode && <div className="relative">
+            <button className={ctl} onClick={() => setMenu(menu === "bets" ? null : "bets")}>Bet types <b className="text-fg">{curTypes.length} of {allMarkets.length}</b> <IChevronDown className="h-3 w-3 text-dim" /></button>
           {menu === "bets" && (
             <Menu onClose={() => setMenu(null)}>
               <label className="flex items-center gap-2 rounded border-b border-line px-2 py-1.5 text-xs font-semibold text-fg hover:bg-panel-2">
@@ -242,14 +308,9 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
               })}
             </Menu>
           )}
-        </div>}
-        <div className="flex h-8 rounded-md border border-line bg-panel p-0.5 text-xs">
-          {(["pregame", "both", "live"] as const).map((p) => (
-            <button key={p} onClick={() => setGrid({ phase: p })} className={cx("rounded px-2 capitalize", grid.phase === p ? "bg-panel-2 text-fg" : "text-muted")}>{p}</button>
-          ))}
-        </div>
-        <div className="relative">
-          <button className={tb} onClick={() => setMenu(menu === "events" ? null : "events")}>Events <b className="text-fg">{selectedGames.length || slate.games.length} of {slate.games.length}</b></button>
+          </div>}
+          <div className="relative">
+            <button className={ctl} onClick={() => setMenu(menu === "events" ? null : "events")}>Games <b className="text-fg">{selectedGames.length || slate.games.length} of {slate.games.length}</b> <IChevronDown className="h-3 w-3 text-dim" /></button>
           {menu === "events" && (
             <Menu onClose={() => setMenu(null)}>
               <button className="mb-1 px-2 text-[11px] text-pos" onClick={() => app.set({ selectedGames: [] })}>All events</button>
@@ -261,43 +322,18 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
               ))}
             </Menu>
           )}
+          </div>
+          <div className={seg}>
+            {(["pregame", "both", "live"] as const).map((p) => (
+              <button key={p} onClick={() => setGrid({ phase: p })} className={cx(segBtn(grid.phase === p), "capitalize")}>{p}</button>
+            ))}
+          </div>
+          {layout === "player" && <span ref={setMoreSlot} className="contents" />}
         </div>
-        <select className={tb} defaultValue="all" title="Event statuses">
-          <option value="all">Statuses: All</option><option>Scheduled</option><option>In progress</option>
-        </select>
-        <ProjectionPicker compact />
-        <div className="flex h-8 rounded-md border border-line bg-panel p-0.5 text-xs">
-          {(["american", "decimal", "implied"] as OddsFormat[]).map((f) => (
-            <button key={f} onClick={() => setSettings({ oddsFormat: f })} className={cx("rounded px-2", fmt === f ? "bg-panel-2 text-fg" : "text-muted")}>{f === "american" ? "US" : f === "decimal" ? "Dec" : "%"}</button>
-          ))}
-        </div>
-        <button onClick={() => setGrid({ showEdge: !grid.showEdge })} className={cx(tb, grid.showEdge && "border-pos/50 text-pos")}>Edge %</button>
-        <button onClick={clearUpdates} className={tb}>Clear Updates{Object.keys(changed).length ? ` (${Object.keys(changed).length})` : ""}</button>
-        <div className="relative">
-          <button className={tb} onClick={() => setMenu(menu === "books" ? null : "books")}>Columns</button>
-          {menu === "books" && (
-            <Menu onClose={() => setMenu(null)}>
-              {(grid.bookOrder.length ? [...grid.bookOrder, ...BOOKS.map((b) => b.key).filter((k) => !grid.bookOrder.includes(k))] : BOOKS.map((b) => b.key)).map((k, i, arr) => (
-                <div key={k} className="flex items-center gap-2 rounded px-2 py-1 text-xs hover:bg-panel-2">
-                  <input type="checkbox" className="accent-green-500" checked={!grid.hiddenBooks.includes(k)} onChange={() => setGrid({ hiddenBooks: grid.hiddenBooks.includes(k) ? grid.hiddenBooks.filter((x) => x !== k) : [...grid.hiddenBooks, k] })} />
-                  <BookBadge book={k} className="flex-1" />
-                  <button disabled={i === 0} className="px-1 text-muted disabled:opacity-30" onClick={() => { const a = [...arr]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; setGrid({ bookOrder: a }); }}>↑</button>
-                  <button disabled={i === arr.length - 1} className="px-1 text-muted disabled:opacity-30" onClick={() => { const a = [...arr]; [a[i + 1], a[i]] = [a[i], a[i + 1]]; setGrid({ bookOrder: a }); }}>↓</button>
-                </div>
-              ))}
-            </Menu>
-          )}
-        </div>
-        <button onClick={() => exportGrid("csv")} className={tb}><IDownload className="inline h-3.5 w-3.5" /> CSV</button>
-        <button onClick={() => exportGrid("xlsx")} className={tb}><IDownload className="inline h-3.5 w-3.5" /> XLSX</button>
-        <div className="relative ml-auto">
-          <ISearch className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-dim" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" className="h-8 w-40 rounded-md border border-line bg-panel pl-7 pr-2 text-xs outline-none" />
-        </div>
-      </div>
+      )}
 
       {/* grid */}
-      {layout === "player" || layout === "ladders" ? <PlayerView evals={playerEvals} fmt={fmt} mode={layout} /> : (
+      {layout === "player" || layout === "ladders" ? <PlayerView evals={playerEvals} fmt={fmt} mode={layout} slots={{ main: mainSlot, more: more ? moreSlot : null, showMore: more }} /> : (
       <div ref={parentRef} className="h-[calc(100vh-190px)] min-h-[400px] overflow-auto rounded-xl border border-line bg-panel">
         <table className={cx("w-max min-w-full border-separate border-spacing-0", layout === "full" ? "text-[13px]" : "text-xs")}>
           <thead className="sticky top-0 z-20">
@@ -433,11 +469,11 @@ function BookCell({ b, e, fmt, showEdge }: { b: EvalBook; e: EvalProp; fmt: Odds
   );
 }
 
-function Menu({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+function Menu({ children, onClose, right }: { children: React.ReactNode; onClose: () => void; right?: boolean }) {
   return (
     <>
       <div className="fixed inset-0 z-40" onClick={onClose} />
-      <div className="absolute left-0 top-9 z-50 max-h-[70vh] w-64 overflow-y-auto rounded-lg border border-line bg-panel p-1.5 shadow-2xl">{children}</div>
+      <div className={cx("absolute top-10 z-50 max-h-[70vh] w-64", right ? "right-0" : "left-0", "overflow-y-auto rounded-lg border border-line bg-panel p-1.5 shadow-2xl")}>{children}</div>
     </>
   );
 }

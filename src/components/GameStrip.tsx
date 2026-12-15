@@ -3,7 +3,7 @@ import { useApp } from "@/store/app";
 import type { SlateBase } from "@/lib/data/provider";
 import { TeamLogo, cx, fmtDay, fmtTime } from "./ui";
 
-export default function GameStrip({ slate }: { slate: SlateBase }) {
+export default function GameStrip({ slate, bare }: { slate: SlateBase; bare?: boolean }) {
   const { selectedGames, toggleGame, set } = useApp();
   const byDay: { day: string; games: typeof slate.games }[] = [];
   for (const g of [...slate.games].sort((a, b) => a.start.localeCompare(b.start))) {
@@ -13,7 +13,7 @@ export default function GameStrip({ slate }: { slate: SlateBase }) {
     grp.games.push(g);
   }
   return (
-    <div className="no-scrollbar -mx-3 flex items-stretch gap-2 overflow-x-auto px-3 sm:-mx-5 sm:px-5">
+    <div className={cx("no-scrollbar flex items-stretch gap-2 overflow-x-auto", !bare && "-mx-3 px-3 sm:-mx-5 sm:px-5")}>
       {byDay.map((grp) => (
         <div key={grp.day} className="flex items-stretch gap-2">
           <button

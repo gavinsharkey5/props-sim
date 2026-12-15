@@ -347,7 +347,7 @@ function Lab() {
     <MenuCtx.Provider value={{ open, setOpen }}>
       <div className="min-h-screen bg-bg pb-10">
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-6 py-3">
-          <span className="mr-2 text-[11px] font-bold uppercase tracking-wider text-dim">Toolbar mockups</span>
+          <span className="mr-2 text-[11px] font-bold uppercase tracking-wider text-dim">Archived toolbar mockups · 5 is live on Grid</span>
           {NAMES.map((n, i) => (
             <button key={n} onClick={() => { setV(i + 1); setOpen(null); }} className={cx("rounded-lg border px-3 py-1.5 text-[13px]", v === i + 1 ? "border-pos/60 bg-pos/10 font-semibold text-pos" : "border-line text-muted hover:text-fg")}>{i + 1}. {n}</button>
           ))}

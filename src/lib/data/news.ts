@@ -2,7 +2,7 @@ import "server-only";
 import type { Sport } from "../types";
 
 /** Latest injury / status news per sport from ESPN's public injuries feed, trimmed for the ticker. */
-export interface NewsItem { id: string; name: string; pos: string; team: string; status: string; text: string; long?: string; date: string; headshot?: string; espnId?: string }
+export interface NewsItem { id: string; name: string; pos: string; team: string; status: string; text: string; long?: string; date: string; headshot?: string; espnId?: string; injury?: string; back?: string; logo?: string }
 
 const PATH: Record<Sport, string> = { NFL: "football/nfl", NBA: "basketball/nba", CFB: "football/college-football" };
 const SKILL: Record<Sport, RegExp | null> = { NFL: /^(QB|RB|WR|TE|FB|K)$/, CFB: /^(QB|RB|WR|TE|FB|K)$/, NBA: null };
@@ -11,7 +11,8 @@ const cache = new Map<Sport, { at: number; items: NewsItem[] }>();
 
 interface EspnInjury {
   id: string; shortComment?: string; longComment?: string; status?: string; date?: string;
-  athlete?: { id?: string; displayName?: string; headshot?: { href?: string }; position?: { abbreviation?: string }; team?: { abbreviation?: string }; links?: { href?: string }[] };
+  athlete?: { id?: string; displayName?: string; headshot?: { href?: string }; position?: { abbreviation?: string }; team?: { abbreviation?: string; logos?: { href?: string }[] }; links?: { href?: string }[] };
+  details?: { type?: string; detail?: string; side?: string; returnDate?: string };
 }
 
 // "Jeremy Fowler of ESPN" / "Ian Rapoport of NFL Network and Adam Schefter of ESPN"
@@ -41,6 +42,24 @@ export function cleanNote(text: string): string {
   return src ? `${s} (${src})` : s;
 }
 
+/** "Left" + "Ankle" + "Sprain" -> "L ankle sprain"; skips ESPN's "Not Specified" placeholders. */
+export function shortInjury(d?: EspnInjury["details"]): string | undefined {
+  if (!d) return undefined;
+  const ok = (x?: string) => (x && !/not specified|other/i.test(x) ? x : "");
+  const side = ok(d.side) ? `${d.side![0].toUpperCase()} ` : "";
+  const type = ok(d.type).toLowerCase();
+  const detail = ok(d.detail).toLowerCase();
+  const out = `${side}${type}${detail && detail !== type ? ` ${detail}` : ""}`.trim();
+  return out || undefined;
+}
+/** Expected return date as "Dec 19", only when it is still ahead. */
+export function backDate(iso?: string, now = Date.now()): string | undefined {
+  if (!iso) return undefined;
+  const t = Date.parse(iso.length === 10 ? `${iso}T12:00:00Z` : iso);
+  if (!Number.isFinite(t) || t < now - 12 * 3600e3) return undefined;
+  return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+}
+
 export async function getNews(sport: Sport): Promise<NewsItem[]> {
   const hit = cache.get(sport);
   if (hit && Date.now() - hit.at < TTL) return hit.items;
@@ -58,6 +77,7 @@ export async function getNews(sport: Sport): Promise<NewsItem[]> {
     items.push({
       id: i.id, name: a.displayName ?? "", pos, team: a.team?.abbreviation ?? "", status: i.status ?? "",
       text: cleanNote(i.shortComment), long: i.longComment, date: i.date, headshot: a.headshot?.href, espnId: a.id ?? idFromLink,
+      injury: shortInjury(i.details), back: backDate(i.details?.returnDate), logo: a.team?.logos?.[0]?.href,
     });
   }
   items.sort((x, y) => y.date.localeCompare(x.date));

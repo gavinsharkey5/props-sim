@@ -19,8 +19,8 @@ export default function Home() {
   return (
     <div className="space-y-3">
       {view === "card" && <MarketTabs evals={evals} />}
-      <DataStatus sport={sport} />
-      <GameStrip slate={slate} />
+      {view === "card" && <DataStatus sport={sport} />}
+      {view === "card" && <GameStrip slate={slate} />}
       {view === "card" ? <CardView slate={slate} evals={evals} hasProjections={hasProjections} /> : <GridView slate={slate} evals={evals} />}
     </div>
   );
