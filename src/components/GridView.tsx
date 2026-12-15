@@ -204,20 +204,49 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
         <div className="shrink-0"><DataStatus sport={sport} /></div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      {/* row 1: view + search / projections / upload / menu */}
+      <div className="flex items-center gap-3">
         <div className={seg} title="Grid layout">
           {([["player", "Player"], ["ladders", "Ladders"], ["compact", "Compact"], ["full", "Full"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setGrid({ layout: k })} className={segBtn(layout === k)}>{l}</button>
           ))}
         </div>
-        <span className="mx-2 h-6 w-px bg-line" />
+        <div className="ml-auto flex min-w-0 items-center gap-2">
+          <div className="relative w-64 shrink">
+            <ISearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-dim" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search players, teams…" className="h-9 w-full rounded-lg border border-line bg-panel pl-8 pr-3 text-[13px] text-fg outline-none placeholder:text-dim focus:border-pos/60" />
+          </div>
+          <ProjectionPicker toolbar />
+          <div className="relative">
+            <button className={cx(ctl, "px-3 font-bold text-fg")} onClick={() => setMenu(menu === "more" ? null : "more")} title="Export, odds format, updates">⋯{nChanged > 0 && <span className="h-1.5 w-1.5 rounded-full bg-warn" />}</button>
+            {menu === "more" && (
+              <Menu onClose={() => setMenu(null)} right>
+                <div className="px-2 pb-1 pt-1 text-[10px] font-bold uppercase tracking-wider text-dim">Odds format</div>
+                <div className="mb-1 flex gap-1 px-2">
+                  {(["american", "decimal", "implied"] as OddsFormat[]).map((f) => (
+                    <button key={f} onClick={() => setSettings({ oddsFormat: f })} className={cx("flex-1 rounded-md border px-2 py-1 text-xs", fmt === f ? "border-pos/50 bg-pos/10 font-semibold text-pos" : "border-line text-muted hover:text-fg")}>{f === "american" ? "US" : f === "decimal" ? "Dec" : "%"}</button>
+                  ))}
+                </div>
+                <button onClick={() => setGrid({ showEdge: !grid.showEdge })} className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2">Show Edge % in cells <span className={grid.showEdge ? "text-pos" : "text-dim"}>{grid.showEdge ? "On" : "Off"}</span></button>
+                <button onClick={() => { clearUpdates(); setMenu(null); }} className="block w-full rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2">Clear updates{nChanged ? ` (${nChanged})` : ""}</button>
+                <div className="my-1 border-t border-line" />
+                <button onClick={() => { exportGrid("csv"); setMenu(null); }} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2"><IDownload className="h-3.5 w-3.5 text-dim" /> Export CSV</button>
+                <button onClick={() => { exportGrid("xlsx"); setMenu(null); }} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2"><IDownload className="h-3.5 w-3.5 text-dim" /> Export XLSX</button>
+              </Menu>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* row 2: the filters you use most */}
+      <div className="flex flex-wrap items-center gap-2">
         {!atdMode && (
         <label className="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-pos/50 bg-pos/10 px-3 text-[13px]">
           <span className="font-semibold text-pos">Market</span>
           <select
             value={curSingle}
             onChange={(e) => { const v = e.target.value; setTypes(v === "all" ? allMarkets.map((m) => m.key) : v.startsWith("g:") ? groups.find((g) => `g:${g.label}` === v)?.keys ?? [] : [v]); }}
-            className="bg-transparent pr-1 font-semibold text-fg outline-none"
+            className="max-w-[11rem] truncate bg-transparent pr-1 font-semibold text-fg outline-none"
           >
             <option value="all">All markets</option>
             {groups.map((g) => (
@@ -251,31 +280,6 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
         <button onClick={() => setMore(!more)} className={cx("flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold transition-colors hover:bg-panel hover:text-fg", more ? "text-fg" : "text-muted")}>
           {more ? "− Fewer filters" : "+ More filters"}{!more && moreCount > 0 && <span className="rounded-full bg-pos px-1.5 text-[11px] text-black">{moreCount}</span>}
         </button>
-        <div className="ml-auto flex items-center gap-2">
-          <div className="relative">
-            <ISearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-dim" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search players, teams…" className="h-9 w-52 rounded-lg border border-line bg-panel pl-8 pr-3 text-[13px] text-fg outline-none placeholder:text-dim focus:border-pos/60" />
-          </div>
-          <ProjectionPicker toolbar />
-          <div className="relative">
-            <button className={cx(ctl, "px-3 font-bold text-fg")} onClick={() => setMenu(menu === "more" ? null : "more")} title="Export, odds format, updates">⋯{nChanged > 0 && <span className="h-1.5 w-1.5 rounded-full bg-warn" />}</button>
-            {menu === "more" && (
-              <Menu onClose={() => setMenu(null)} right>
-                <div className="px-2 pb-1 pt-1 text-[10px] font-bold uppercase tracking-wider text-dim">Odds format</div>
-                <div className="mb-1 flex gap-1 px-2">
-                  {(["american", "decimal", "implied"] as OddsFormat[]).map((f) => (
-                    <button key={f} onClick={() => setSettings({ oddsFormat: f })} className={cx("flex-1 rounded-md border px-2 py-1 text-xs", fmt === f ? "border-pos/50 bg-pos/10 font-semibold text-pos" : "border-line text-muted hover:text-fg")}>{f === "american" ? "US" : f === "decimal" ? "Dec" : "%"}</button>
-                  ))}
-                </div>
-                <button onClick={() => setGrid({ showEdge: !grid.showEdge })} className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2">Show Edge % in cells <span className={grid.showEdge ? "text-pos" : "text-dim"}>{grid.showEdge ? "On" : "Off"}</span></button>
-                <button onClick={() => { clearUpdates(); setMenu(null); }} className="block w-full rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2">Clear updates{nChanged ? ` (${nChanged})` : ""}</button>
-                <div className="my-1 border-t border-line" />
-                <button onClick={() => { exportGrid("csv"); setMenu(null); }} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2"><IDownload className="h-3.5 w-3.5 text-dim" /> Export CSV</button>
-                <button onClick={() => { exportGrid("xlsx"); setMenu(null); }} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2"><IDownload className="h-3.5 w-3.5 text-dim" /> Export XLSX</button>
-              </Menu>
-            )}
-          </div>
-        </div>
       </div>
 
       {more && (

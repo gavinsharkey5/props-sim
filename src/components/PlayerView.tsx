@@ -620,27 +620,17 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
     );
   };
 
-  if (!players.length)
-    return (
-      <div className="rounded-xl border border-line bg-panel p-10 text-center text-muted">
-        No props match.{" "}
-        {(minOdds != null || maxOdds != null) && <button onClick={() => setGrid({ pvMinOdds: null, pvMaxOdds: null })} className="font-semibold text-pos underline">Clear the odds range</button>}
-      </div>
-    );
-
-  return (
-    <div className="flex h-[calc(100vh-190px)] min-h-[400px] gap-4">
-    <div className="min-w-0 flex-1 overflow-auto pr-1">
-    {mode === "ladders" ? LaddersTab() : pvMode === "atd" && sport !== "NBA" ? AtdTable() : (<>
+  // toolbar filters (rendered into the Grid toolbar), shown even when nothing matches
+  const toolbarPortals = (<>
     {Portal(slots?.main, <>
       <label className={cx(pc, "border-pos/40")} title="Edge range for collapsed cards and Top Plays (blank max = no cap)">
         <span className="text-dim">Edge</span>
-        <input type="number" step={0.5} min={0} value={floor * 100} onChange={(e) => setEdgePrefs({ threshold: Math.max(0, +e.target.value || 0) })} className="w-11 bg-transparent font-semibold text-fg outline-none" />
+        <input type="number" step={0.5} min={0} value={floor * 100} onChange={(e) => setEdgePrefs({ threshold: Math.max(0, +e.target.value || 0) })} className="w-9 bg-transparent font-semibold text-fg outline-none" />
         <span className="text-dim">to</span>
-        <input type="number" step={5} min={0} placeholder="Any" value={maxEdgePct ?? ""} onChange={(e) => setGrid({ pvMaxEdge: e.target.value === "" ? null : Math.max(0, +e.target.value) })} className="w-10 bg-transparent font-semibold text-fg outline-none placeholder:text-dim" /><span className="text-dim">%</span>
+        <input type="number" step={5} min={0} placeholder="Any" value={maxEdgePct ?? ""} onChange={(e) => setGrid({ pvMaxEdge: e.target.value === "" ? null : Math.max(0, +e.target.value) })} className="w-8 bg-transparent font-semibold text-fg outline-none placeholder:text-dim" /><span className="text-dim">%</span>
         {maxEdgePct != null && <button onClick={() => setGrid({ pvMaxEdge: null })} className="text-dim hover:text-fg" title="Clear max edge">✕</button>}
       </label>
-      <details className="relative">
+      <details className="relative shrink-0">
         <summary className={cx(pc, "cursor-pointer list-none")}>
           <span className="text-dim">Books</span> <b className="text-fg">{myBooks.length}/{allMyBooks.length}</b> <span className="text-[10px] text-dim">▾</span>
         </summary>
@@ -692,6 +682,22 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
       </label>
       <span className="text-[12px] text-dim">{altTotal} alt line{altTotal === 1 ? "" : "s"}</span>
     </>)}
+  </>);
+
+  if (!players.length)
+    return (
+      <div className="rounded-xl border border-line bg-panel p-10 text-center text-muted">
+        {mode === "player" && toolbarPortals}
+        No props match.{" "}
+        {(minOdds != null || maxOdds != null) && <button onClick={() => setGrid({ pvMinOdds: null, pvMaxOdds: null })} className="font-semibold text-pos underline">Clear the odds range</button>}
+      </div>
+    );
+
+  return (
+    <div className="flex h-[calc(100vh-190px)] min-h-[400px] gap-4">
+    <div className="min-w-0 flex-1 overflow-auto pr-1">
+    {mode === "ladders" ? LaddersTab() : pvMode === "atd" && sport !== "NBA" ? AtdTable() : (<>
+    {toolbarPortals}
     <div className="mb-2 flex items-center justify-between text-[12px] text-muted">
       <span>{players.length} player{players.length === 1 ? "" : "s"}</span>
       <span className="flex gap-3">

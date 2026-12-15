@@ -71,7 +71,7 @@ export default function ProjectionPicker({ compact, toolbar }: { compact?: boole
       <span className="relative inline-flex items-center gap-2">
         {sets.length > 0 && (
           <select value={active} onChange={(e) => set({ activeSet: { ...activeSet, [sport]: e.target.value || null } })} title="Projection file in use"
-            className="h-9 max-w-44 rounded-lg border border-line bg-panel px-2 text-[13px] text-fg outline-none hover:border-muted/50">
+            className="h-9 w-36 shrink-0 truncate rounded-lg border border-line bg-panel px-2 text-[13px] text-fg outline-none hover:border-muted/50">
             <option value="">No projections</option>
             {[...sets].reverse().map((s) => <option key={s.id} value={s.id}>{s.name}{s.blend ? " (blend)" : ""}</option>)}
           </select>

@@ -93,3 +93,7 @@ input, select { color-scheme: dark; }
   .news-track { animation: none; }
   .news-ticker { overflow-x: auto; }
 }
+
+/* number inputs: no spinner arrows (they ate the room for values like 22.5) */
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
