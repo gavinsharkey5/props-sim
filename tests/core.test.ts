@@ -98,6 +98,18 @@ describe("matches Unabated fair odds", () => {
     ["pa", { pts: 24.48, ast: 5.85 }, 34.5, 236], ["pa", { pts: 10.67, ast: 1.55 }, 10.5, -148],
     ["ra", { reb: 5.41, ast: 7.36 }, 11.5, -140], ["ra", { reb: 3.4, ast: 4.5 }, 9.5, 240],
   ];
+  // Rebounds, Dec 16 2026 screenshot: [projection, line, Unabated fair over]
+  const reb: [number, number, number][] = [
+    [2.66, 2.5, 122], [2.66, 3.5, 246], [4.52, 4.5, 126], [4.52, 5.5, 217], [2.88, 2.5, -104], [2.88, 3.5, 205], [2.96, 3.5, 192],
+    [7.03, 6.5, 101], [7.03, 7.5, 152], [7.27, 6.5, -117], [7.27, 5.5, -192], [2.45, 1.5, -181], [2.45, 2.5, 137], [4.19, 3.5, -129],
+    [4.19, 4.5, 149], [5.86, 5.5, 108], [5.86, 4.5, -150], [8, 7.5, -101], [8, 6.5, -156], [1.84, 1.5, -101], [4.81, 4.5, 107], [4.81, 5.5, 183],
+  ];
+  for (const [mean, line, fair] of reb) {
+    it(`reb ${mean} vs ${line} ≈ ${fair} (Dec 16)`, () => {
+      const m = buildModel("NBA", MARKET_BY_KEY.reb, { reb: mean }, {}, DEFAULT_SIM_SETTINGS)!;
+      expect(Math.abs(noPushProbs(m.at(line)).over - am(fair))).toBeLessThan(0.025);
+    });
+  }
   // PRA, Dec 15 2026 screenshot: [projection pts/reb/ast, line, Unabated fair over] — must match tightly
   const pra: [[number, number, number], number, number][] = [
     [[18.09, 5.66, 7.53], 33.5, 165], [[11.65, 4.95, 2.08], 16.5, -149], [[11.65, 4.95, 2.08], 17.5, -117], [[11.65, 4.95, 2.08], 14.5, -249],
