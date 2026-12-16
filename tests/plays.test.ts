@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { collectPlays } from "@/components/PlaysList";
+import { MARKET_BY_KEY } from "@/lib/markets";
+import type { EvalProp } from "@/lib/evaluate";
+
+const ev = (player: string, market: string, line: number, books: [string, number, number][], alt = false) =>
+  ({
+    prop: { id: `${player}-${market}-${line}`, alt }, player: { id: player, name: player }, team: { id: "t" }, opp: { id: "o" }, game: { id: "g" },
+    market: MARKET_BY_KEY[market], side: "over", line,
+    books: books.map(([book, odds, edge]) => ({ book, line, over: odds, under: -odds, edgeOver: edge, edgeUnder: -0.5, pOver: 0.5, pUnder: 0.5 })),
+  }) as unknown as EvalProp;
+
+describe("plays list", () => {
+  const opts = { myBooks: ["dk", "fd"], floor: 0.25, alts: false };
+  it("keeps only the best of overlapping markets, but keeps unrelated ones", () => {
+    const plays = collectPlays([
+      ev("a", "pts", 20.5, [["dk", 120, 0.22]]),
+      ev("a", "pra", 30.5, [["dk", 130, 0.27], ["fd", 125, 0.26]]),
+      ev("a", "pr", 25.5, [["dk", 130, 0.26]]),
+      ev("a", "stl", 1.5, [["fd", 200, 0.3]]),
+    ], opts);
+    expect(plays.map((p) => p.e.market.key)).toEqual(["stl", "pra"]);
+    expect(plays[1].books.map((b) => b.book)).toEqual(["dk", "fd"]);
+  });
+  it("respects the floor and the user's books", () => {
+    const plays = collectPlays([ev("b", "reb", 8.5, [["mgm", 150, 0.4], ["dk", 110, 0.2]])], opts);
+    expect(plays).toHaveLength(0);
+  });
+  it("skips alt lines unless asked", () => {
+    const list = [ev("c", "ast", 9.5, [["dk", 300, 0.4]], true)];
+    expect(collectPlays(list, opts)).toHaveLength(0);
+    expect(collectPlays(list, { ...opts, alts: true })).toHaveLength(1);
+  });
+});

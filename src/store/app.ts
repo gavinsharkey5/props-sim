@@ -151,7 +151,8 @@ export interface GridPrefs {
   hiddenBooks: string[];
   bookOrder: string[];
   collapsed: string[]; // market keys
-  layout: "player" | "ladders" | "tiles" | "compact" | "best" | "full";
+  layout: "player" | "plays" | "ladders" | "tiles" | "compact" | "best" | "full";
+  playsAlts?: boolean; // Plays list: include alt lines
   pvBetTypes?: string[]; // Player / Ladders tabs: markets shown (empty = all)
 }
 

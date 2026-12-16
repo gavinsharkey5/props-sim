@@ -13,6 +13,7 @@ import type { SlateBase } from "@/lib/data/provider";
 import ProjectionPicker from "./ProjectionPicker";
 import GameStrip from "./GameStrip";
 import DataStatus from "./DataStatus";
+import PlaysList from "./PlaysList";
 import PlayerView from "./PlayerView";
 import { BookBadge, Headshot, cx, edgeBg, fmtDay, fmtLine, fmtTime } from "./ui";
 import { IChevron, IChevronDown, IDownload, ISearch, IArrowDown, IArrowUp } from "./icons";
@@ -141,7 +142,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
   // Tiles was replaced by Player; Best Line is archived (open it with ?layout=best)
   const [archivedBest] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("layout") === "best");
   const layout = archivedBest ? "best" : grid.layout === "tiles" ? "player" : grid.layout === "best" ? "compact" : grid.layout ?? "compact";
-  const isPV = layout === "player" || layout === "ladders";
+  const isPV = layout === "player" || layout === "ladders" || layout === "plays";
   const curTypes = isPV ? pvTypes : betTypes;
   // groups of markets present today, plus any leftover market in "Other"
   const groups = useMemo(() => {
@@ -207,7 +208,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
       {/* row 1: view + search / projections / upload / menu */}
       <div className="flex items-center gap-3">
         <div className={seg} title="Grid layout">
-          {([["player", "Player"], ["ladders", "Ladders"], ["compact", "Compact"], ["full", "Full"]] as const).map(([k, l]) => (
+          {([["player", "Player"], ["plays", "Plays"], ["ladders", "Ladders"], ["compact", "Compact"], ["full", "Full"]] as const).map(([k, l]) => (
             <button key={k} onClick={() => setGrid({ layout: k })} className={segBtn(layout === k)}>{l}</button>
           ))}
         </div>
@@ -337,7 +338,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
       )}
 
       {/* grid */}
-      {layout === "player" || layout === "ladders" ? <PlayerView evals={playerEvals} fmt={fmt} mode={layout} slots={{ main: mainSlot, more: more ? moreSlot : null, showMore: more }} /> : (
+      {layout === "plays" ? <PlaysList evals={playerEvals} fmt={fmt} /> : layout === "player" || layout === "ladders" ? <PlayerView evals={playerEvals} fmt={fmt} mode={layout} slots={{ main: mainSlot, more: more ? moreSlot : null, showMore: more }} /> : (
       <div ref={parentRef} className="h-[calc(100vh-190px)] min-h-[400px] overflow-auto rounded-xl border border-line bg-panel">
         <table className={cx("w-max min-w-full border-separate border-spacing-0", layout === "full" ? "text-[13px]" : "text-xs")}>
           <thead className="sticky top-0 z-20">
