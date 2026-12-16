@@ -16,7 +16,7 @@ export interface Play { e: EvalProp; side: Side; line: number; edge: number; p: 
 /**
  * Every play at or above the edge floor, one per bet a player can make: when a player's markets share a stat
  * (Points vs Pts+Reb+Ast) only the highest edge survives; unrelated markets (Points and Steals) both stay.
- * Anytime TD is left out (it has its own floor and the ATD Allocation table).
+ * Anytime TD (own floor and table) and double/triple-doubles (not yet verified) are left out.
  */
 export function collectPlays(
   evals: EvalProp[],
@@ -24,7 +24,7 @@ export function collectPlays(
 ): Play[] {
   const best = new Map<string, Play>(); // player|market|side -> best line
   for (const e of evals) {
-    if (e.market.key === "anytime_td") continue;
+    if (e.market.key === "anytime_td" || e.market.model.type === "multiDouble") continue; // ATD has its own table; DD/TD not yet verified against Unabated
     if (!o.alts && e.prop.alt) continue;
     for (const side of ["over", "under"] as Side[]) {
       const byLine = new Map<number, BookPx[]>();
@@ -107,7 +107,7 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
           <input type="checkbox" checked={alts} onChange={(e) => setGrid({ playsAlts: e.target.checked })} className="accent-[var(--color-pos)]" />
           Include alt lines
         </label>
-        <span className="text-[12px] text-dim">One play per bet: overlapping markets (Points vs PRA) show only the best edge. Anytime TD lives in ATD Allocation.</span>
+        <span className="text-[12px] text-dim">One play per bet: overlapping markets (Points vs PRA) show only the best edge. Double/triple-doubles and Anytime TD are left out.</span>
       </div>
 
       {plays.length === 0 ? (
