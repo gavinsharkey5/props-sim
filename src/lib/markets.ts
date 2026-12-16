@@ -59,11 +59,12 @@ export const STATS: Record<Sport, StatDef[]> = { NBA: NBA_STATS, NFL: FB_STATS, 
  * (variance = disp x mean), which is how Unabated's fair odds behave. Combos without an entry
  * are simulated from their components (Monte Carlo with correlation).
  */
-export const COMBOS: Record<Sport, { key: string; label: string; disp: number }[]> = {
+/** `shift` is added to the summed projection before pricing (Unabated prices PRA as if the mean were slightly higher). */
+export const COMBOS: Record<Sport, { key: string; label: string; disp: number; shift?: number }[]> = {
   NBA: [
     { key: "pa", label: "Pts+Ast", disp: 2.2 },
     { key: "pr", label: "Pts+Reb", disp: 2.6 },
-    { key: "pra", label: "Pts+Reb+Ast", disp: 2.45 },
+    { key: "pra", label: "Pts+Reb+Ast", disp: 2.51, shift: 0.14 }, // fitted to Unabated fair odds (10 lines, within ~0.3%)
     { key: "ra", label: "Reb+Ast", disp: 1.65 },
     { key: "sb", label: "Stl+Blk", disp: 1.15 },
   ],

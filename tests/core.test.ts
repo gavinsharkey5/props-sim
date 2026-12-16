@@ -98,6 +98,18 @@ describe("matches Unabated fair odds", () => {
     ["pa", { pts: 24.48, ast: 5.85 }, 34.5, 236], ["pa", { pts: 10.67, ast: 1.55 }, 10.5, -148],
     ["ra", { reb: 5.41, ast: 7.36 }, 11.5, -140], ["ra", { reb: 3.4, ast: 4.5 }, 9.5, 240],
   ];
+  // PRA, Dec 15 2026 screenshot: [projection pts/reb/ast, line, Unabated fair over] — must match tightly
+  const pra: [[number, number, number], number, number][] = [
+    [[18.09, 5.66, 7.53], 33.5, 165], [[11.65, 4.95, 2.08], 16.5, -149], [[11.65, 4.95, 2.08], 17.5, -117], [[11.65, 4.95, 2.08], 14.5, -249],
+    [[23.28, 4.67, 4.87], 34.5, 147], [[23.28, 4.67, 4.87], 36.5, 209], [[8.75, 2.75, 1.51], 14.5, 173],
+    [[8.87, 2.48, 2.01], 11.5, -149], [[8.87, 2.48, 2.01], 12.5, -111], [[8.87, 2.48, 2.01], 14.5, 158],
+  ];
+  for (const [[pts, reb, ast], line, fair] of pra) {
+    it(`pra ${pts}/${reb}/${ast} vs ${line} ≈ ${fair} (tight)`, () => {
+      const m = buildModel("NBA", MARKET_BY_KEY.pra, { pts, reb, ast }, {}, DEFAULT_SIM_SETTINGS)!;
+      expect(Math.abs(noPushProbs(m.at(line)).over - am(fair))).toBeLessThan(0.006);
+    });
+  }
   for (const [mk, means, line, fair] of combos) {
     it(`${mk} ${JSON.stringify(means)} vs ${line} ≈ ${fair}`, () => {
       const m = buildModel("NBA", MARKET_BY_KEY[mk], means, {}, DEFAULT_SIM_SETTINGS)!;

@@ -14,7 +14,7 @@ import type { Sport } from "./types";
 import { PASS_YDS_PRICING, yardsCdf } from "./nflSim/engine";
 
 /** disp (variance ÷ mean), when set, sizes the spread instead of cv/minSd — e.g. NBA points ≈ 2.1. */
-export interface StatSetting { dist: DistKind; cv: number; minSd: number; disp?: number; sdK?: number; sdPow?: number }
+export interface StatSetting { dist: DistKind; cv: number; minSd: number; disp?: number; shift?: number; sdK?: number; sdPow?: number }
 export interface SimSettings {
   stats: Record<string, StatSetting>; // keyed `${sport}:${stat}`
   correlation: number; // between combo components
@@ -27,7 +27,7 @@ export function defaultStatSettings(): Record<string, StatSetting> {
   const out: Record<string, StatSetting> = {};
   for (const sport of ["NBA", "NFL", "CFB"] as Sport[]) {
     for (const st of STATS[sport]) out[`${sport}:${st.key}`] = { dist: st.dist, cv: st.cv, minSd: st.minSd, ...(st.disp != null ? { disp: st.disp } : {}), ...(st.sdK != null ? { sdK: st.sdK, sdPow: st.sdPow ?? 0.5 } : {}) };
-    for (const c of COMBOS[sport]) out[`${sport}:${c.key}`] = { dist: "negbin", cv: 0, minSd: 0, disp: c.disp };
+    for (const c of COMBOS[sport]) out[`${sport}:${c.key}`] = { dist: "negbin", cv: 0, minSd: 0, disp: c.disp, ...(c.shift ? { shift: c.shift } : {}) };
   }
   return out;
 }
@@ -246,7 +246,7 @@ export function buildModel(
     model = analyticModel(statDist(sport, m.stat, means[m.stat]!, sds[m.stat], settings, means.rec, means.pass_cmp, pos));
   } else if (comboSetting?.disp != null && stats.every((k) => sds[k] == null)) {
     // combo as one stat on the summed projection (matches Unabated)
-    const mean = stats.reduce((a, k) => a + (means[k] ?? 0), 0);
+    const mean = stats.reduce((a, k) => a + (means[k] ?? 0), 0) + (comboSetting.shift ?? 0);
     const kind = comboSetting.disp <= 1 ? "poisson" : "negbin";
     model = analyticModel(makeDist(kind, mean, kind === "poisson" ? undefined : Math.sqrt(comboSetting.disp * mean)));
   } else if (m.type === "atLeast") {
