@@ -13,11 +13,13 @@ export interface StatDef {
   disp?: number; // if set: variance = disp × mean (overrides cv/minSd)
   sdK?: number; // if set: sd = sdK × mean^sdPow (fitted to Unabated fair odds)
   sdPow?: number;
+  /** NBA: variance = disp x mean by position group (guard / forward / center); overrides disp */
+  dispByPos?: { G: number; F: number; C: number };
 }
 
 const NBA_STATS: StatDef[] = [
   { key: "pts", label: "Points", dist: "negbin", cv: 0.38, minSd: 3, disp: 2.1 },
-  { key: "reb", label: "Rebounds", dist: "negbin", cv: 0.45, minSd: 1.5, sdK: 1.1136, sdPow: 0.6 }, // variance = 1.24 x mean^1.2, fitted to Unabated (Dec 11 + Dec 16)
+  { key: "reb", label: "Rebounds", dist: "negbin", cv: 0.45, minSd: 1.5, disp: 1.7, dispByPos: { G: 1.45, F: 1.76, C: 2.04 } }, // by position, fitted to Unabated (Dec 16, within ~0.5%)
   { key: "ast", label: "Assists", dist: "negbin", cv: 0.5, minSd: 1.2, disp: 1.1 },
   { key: "fg3m", label: "3-Pointers Made", dist: "negbin", cv: 0, minSd: 0, disp: 1.2 },
   { key: "stl", label: "Steals", dist: "negbin", cv: 0, minSd: 0, disp: 1.15 },

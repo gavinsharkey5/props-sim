@@ -14,7 +14,7 @@ import type { Sport } from "./types";
 import { PASS_YDS_PRICING, yardsCdf } from "./nflSim/engine";
 
 /** disp (variance ÷ mean), when set, sizes the spread instead of cv/minSd — e.g. NBA points ≈ 2.1. */
-export interface StatSetting { dist: DistKind; cv: number; minSd: number; disp?: number; shift?: number; sdK?: number; sdPow?: number }
+export interface StatSetting { dist: DistKind; cv: number; minSd: number; disp?: number; dispByPos?: { G: number; F: number; C: number }; shift?: number; sdK?: number; sdPow?: number }
 export interface SimSettings {
   stats: Record<string, StatSetting>; // keyed `${sport}:${stat}`
   correlation: number; // between combo components
@@ -26,7 +26,7 @@ export interface SimSettings {
 export function defaultStatSettings(): Record<string, StatSetting> {
   const out: Record<string, StatSetting> = {};
   for (const sport of ["NBA", "NFL", "CFB"] as Sport[]) {
-    for (const st of STATS[sport]) out[`${sport}:${st.key}`] = { dist: st.dist, cv: st.cv, minSd: st.minSd, ...(st.disp != null ? { disp: st.disp } : {}), ...(st.sdK != null ? { sdK: st.sdK, sdPow: st.sdPow ?? 0.5 } : {}) };
+    for (const st of STATS[sport]) out[`${sport}:${st.key}`] = { dist: st.dist, cv: st.cv, minSd: st.minSd, ...(st.disp != null ? { disp: st.disp } : {}), ...(st.dispByPos ? { dispByPos: st.dispByPos } : {}), ...(st.sdK != null ? { sdK: st.sdK, sdPow: st.sdPow ?? 0.5 } : {}) };
     for (const c of COMBOS[sport]) out[`${sport}:${c.key}`] = { dist: "negbin", cv: 0, minSd: 0, disp: c.disp, ...(c.shift ? { shift: c.shift } : {}) };
   }
   return out;
@@ -66,10 +66,12 @@ function statDist(sport: Sport, stat: string, mean: number, sd: number | undefin
     return makeHurdleGamma(mean, receptions, h.sdK, h.sdPow, h.nbR);
   }
   let kind = st.dist;
+  const g = st.dispByPos ? posGroup(pos) : null;
+  const disp = g ? st.dispByPos![g] : st.disp;
   const sdUse =
     sd ??
-    (st.disp != null
-      ? Math.sqrt(st.disp * mean)
+    (disp != null
+      ? Math.sqrt(disp * mean)
       : st.sdK != null
         ? st.sdK * Math.pow(Math.max(mean, 0.01), st.sdPow ?? 0.5)
         : Math.max(st.minSd, st.cv * mean));
@@ -77,6 +79,15 @@ function statDist(sport: Sport, stat: string, mean: number, sd: number | undefin
   if (kind === "poisson" && sd != null && sd * sd > mean * 1.05) kind = "negbin";
   if (kind === "negbin" && sdUse * sdUse <= mean) kind = "poisson";
   return makeDist(kind, mean, kind === "poisson" ? undefined : sdUse);
+}
+
+/** NBA position group: PG/SG/G -> G, SF/PF/F -> F, C -> C; hybrids (G-F, F-C) use the first listed */
+export function posGroup(pos: string): "G" | "F" | "C" | null {
+  const p = pos.toUpperCase().split(/[-/ ]/)[0];
+  if (p === "C") return "C";
+  if (p.endsWith("G")) return "G";
+  if (p.endsWith("F")) return "F";
+  return null;
 }
 
 function isWhole(x: number) {
@@ -236,7 +247,7 @@ export function buildModel(
     if (lambdas.every((x) => x == null)) return null;
   } else if (stats.some((k) => means[k] == null)) return null;
 
-  const key = JSON.stringify([sport, market.key, stats.map((k) => [means[k], sds[k]]), m.type === "single" || m.type === "atLeast" ? 0 : [settings.correlation, settings.mcRuns], stats.map((k) => settings.stats[`${sport}:${k}`]), seedKey, m.type === "atLeast" || stats.includes("rec_yds") ? pos : "", stats.includes("rec_yds") ? means.rec : null, stats.includes("pass_yds") ? means.pass_cmp : null]);
+  const key = JSON.stringify([sport, market.key, stats.map((k) => [means[k], sds[k]]), m.type === "single" || m.type === "atLeast" ? 0 : [settings.correlation, settings.mcRuns], stats.map((k) => settings.stats[`${sport}:${k}`]), seedKey, m.type === "atLeast" || stats.includes("rec_yds") || stats.some((k) => settings.stats[`${sport}:${k}`]?.dispByPos) ? pos : "", stats.includes("rec_yds") ? means.rec : null, stats.includes("pass_yds") ? means.pass_cmp : null]);
   const hit = cache.get(key);
   if (hit) return hit;
 
