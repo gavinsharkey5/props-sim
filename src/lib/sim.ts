@@ -26,8 +26,8 @@ export interface SimSettings {
 export function defaultStatSettings(): Record<string, StatSetting> {
   const out: Record<string, StatSetting> = {};
   for (const sport of ["NBA", "NFL", "CFB"] as Sport[]) {
-    for (const st of STATS[sport]) out[`${sport}:${st.key}`] = { dist: st.dist, cv: st.cv, minSd: st.minSd, ...(st.disp != null ? { disp: st.disp } : {}), ...(st.dispByPos ? { dispByPos: st.dispByPos } : {}), ...(st.sdK != null ? { sdK: st.sdK, sdPow: st.sdPow ?? 0.5 } : {}) };
-    for (const c of COMBOS[sport]) out[`${sport}:${c.key}`] = { dist: "negbin", cv: 0, minSd: 0, disp: c.disp, ...(c.shift ? { shift: c.shift } : {}) };
+    for (const st of STATS[sport]) out[`${sport}:${st.key}`] = { dist: st.dist, cv: st.cv, minSd: st.minSd, ...(st.disp != null ? { disp: st.disp } : {}), ...(st.dispByPos ? { dispByPos: st.dispByPos } : {}), ...(st.shift ? { shift: st.shift } : {}), ...(st.sdK != null ? { sdK: st.sdK, sdPow: st.sdPow ?? 0.5 } : {}) };
+    for (const c of COMBOS[sport]) out[`${sport}:${c.key}`] = { dist: "negbin", cv: 0, minSd: 0, disp: c.disp, ...(c.shift ? { shift: c.shift } : {}), ...(c.dispByPos ? { dispByPos: c.dispByPos } : {}) };
   }
   return out;
 }
@@ -65,6 +65,7 @@ function statDist(sport: Sport, stat: string, mean: number, sd: number | undefin
       : { sdK: REC_HURDLE.sdK * Math.pow(mean / receptions / 12, REC_HURDLE.ypcPow), sdPow: REC_HURDLE.sdPow };
     return makeHurdleGamma(mean, receptions, h.sdK, h.sdPow, h.nbR);
   }
+  if (sd == null && st.shift) mean += st.shift;
   let kind = st.dist;
   const g = st.dispByPos ? posGroup(pos) : null;
   const disp = g ? st.dispByPos![g] : st.disp;
@@ -247,7 +248,7 @@ export function buildModel(
     if (lambdas.every((x) => x == null)) return null;
   } else if (stats.some((k) => means[k] == null)) return null;
 
-  const key = JSON.stringify([sport, market.key, stats.map((k) => [means[k], sds[k]]), m.type === "single" || m.type === "atLeast" ? 0 : [settings.correlation, settings.mcRuns], stats.map((k) => settings.stats[`${sport}:${k}`]), seedKey, m.type === "atLeast" || stats.includes("rec_yds") || stats.some((k) => settings.stats[`${sport}:${k}`]?.dispByPos) ? pos : "", stats.includes("rec_yds") ? means.rec : null, stats.includes("pass_yds") ? means.pass_cmp : null]);
+  const key = JSON.stringify([sport, market.key, stats.map((k) => [means[k], sds[k]]), m.type === "single" || m.type === "atLeast" ? 0 : [settings.correlation, settings.mcRuns], stats.map((k) => settings.stats[`${sport}:${k}`]), seedKey, m.type === "atLeast" || stats.includes("rec_yds") || (stats.some((k) => settings.stats[`${sport}:${k}`]?.dispByPos) || settings.stats[`${sport}:${market.key}`]?.dispByPos) ? pos : "", stats.includes("rec_yds") ? means.rec : null, stats.includes("pass_yds") ? means.pass_cmp : null]);
   const hit = cache.get(key);
   if (hit) return hit;
 
@@ -255,11 +256,15 @@ export function buildModel(
   const comboSetting = m.type === "sum" ? settings.stats[`${sport}:${market.key}`] : undefined;
   if (m.type === "single") {
     model = analyticModel(statDist(sport, m.stat, means[m.stat]!, sds[m.stat], settings, means.rec, means.pass_cmp, pos));
+    if (settings.stats[`${sport}:${m.stat}`]?.shift && sds[m.stat] == null) model = { ...model, mean: means[m.stat]! }; // show the projection, not the shifted mean
   } else if (comboSetting?.disp != null && stats.every((k) => sds[k] == null)) {
     // combo as one stat on the summed projection (matches Unabated)
-    const mean = stats.reduce((a, k) => a + (means[k] ?? 0), 0) + (comboSetting.shift ?? 0);
-    const kind = comboSetting.disp <= 1 ? "poisson" : "negbin";
-    model = analyticModel(makeDist(kind, mean, kind === "poisson" ? undefined : Math.sqrt(comboSetting.disp * mean)));
+    const proj = stats.reduce((a, k) => a + (means[k] ?? 0), 0);
+    const mean = proj + (comboSetting.shift ?? 0);
+    const g = comboSetting.dispByPos ? posGroup(pos) : null;
+    const disp = g ? comboSetting.dispByPos![g] : comboSetting.disp;
+    const kind = disp <= 1 ? "poisson" : "negbin";
+    model = { ...analyticModel(makeDist(kind, mean, kind === "poisson" ? undefined : Math.sqrt(disp * mean))), mean: proj };
   } else if (m.type === "atLeast") {
     const lambda = stats.reduce((a, k) => a + (means[k] ?? 0), 0);
     // Unabated prices RB touchdowns with extra spread (negative binomial, r = 2: var = λ + λ²/2);

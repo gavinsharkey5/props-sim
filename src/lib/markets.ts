@@ -15,14 +15,16 @@ export interface StatDef {
   sdPow?: number;
   /** NBA: variance = disp x mean by position group (guard / forward / center); overrides disp */
   dispByPos?: { G: number; F: number; C: number };
+  /** added to the projection before pricing (Unabated prices points as if the mean were ~0.2 higher); the shown projection is unchanged */
+  shift?: number;
 }
 
 const NBA_STATS: StatDef[] = [
-  { key: "pts", label: "Points", dist: "negbin", cv: 0.38, minSd: 3, disp: 2.1 },
+  { key: "pts", label: "Points", dist: "negbin", cv: 0.38, minSd: 3, disp: 2.51, shift: 0.2 }, // Unabated audit Dec 16: 31 lines within 0.4%
   { key: "reb", label: "Rebounds", dist: "negbin", cv: 0.45, minSd: 1.5, disp: 1.7, dispByPos: { G: 1.45, F: 1.76, C: 2.04 } }, // by position, fitted to Unabated (Dec 16, within ~0.5%)
-  { key: "ast", label: "Assists", dist: "negbin", cv: 0.5, minSd: 1.2, disp: 1.1 },
+  { key: "ast", label: "Assists", dist: "negbin", cv: 0.5, minSd: 1.2, disp: 1.13 }, // audit Dec 16: 20 lines within 0.3%
   { key: "fg3m", label: "3-Pointers Made", dist: "negbin", cv: 0, minSd: 0, disp: 1.2 },
-  { key: "stl", label: "Steals", dist: "negbin", cv: 0, minSd: 0, disp: 1.15 },
+  { key: "stl", label: "Steals", dist: "negbin", cv: 0, minSd: 0, disp: 1.12 }, // audit Dec 16
   { key: "blk", label: "Blocks", dist: "negbin", cv: 0, minSd: 0, disp: 1.15 },
   { key: "tov", label: "Turnovers", dist: "poisson", cv: 0, minSd: 0 },
   { key: "fga", label: "Field Goal Attempts", dist: "normal", cv: 0.3, minSd: 2 },
@@ -62,12 +64,13 @@ export const STATS: Record<Sport, StatDef[]> = { NBA: NBA_STATS, NFL: FB_STATS, 
  * are simulated from their components (Monte Carlo with correlation).
  */
 /** `shift` is added to the summed projection before pricing (Unabated prices PRA as if the mean were slightly higher). */
-export const COMBOS: Record<Sport, { key: string; label: string; disp: number; shift?: number }[]> = {
+export const COMBOS: Record<Sport, { key: string; label: string; disp: number; shift?: number; dispByPos?: { G: number; F: number; C: number } }[]> = {
   NBA: [
-    { key: "pa", label: "Pts+Ast", disp: 2.2 },
-    { key: "pr", label: "Pts+Reb", disp: 2.6 },
-    { key: "pra", label: "Pts+Reb+Ast", disp: 2.51, shift: 0.14 }, // fitted to Unabated fair odds (10 lines, within ~0.3%)
-    { key: "ra", label: "Reb+Ast", disp: 1.65 },
+    // fitted to Unabated's fair odds (Dec 15-16 audit screenshots); combos with points carry a small projection shift
+    { key: "pa", label: "Pts+Ast", disp: 2.33, shift: 0.14 }, // 23 lines within 0.3%
+    { key: "pr", label: "Pts+Reb", disp: 2.73, shift: 0.16 }, // 19 lines within 0.5%
+    { key: "pra", label: "Pts+Reb+Ast", disp: 2.55, shift: 0.12, dispByPos: { G: 2.44, F: 2.54, C: 2.78 } }, // 43 lines within 0.6%
+    { key: "ra", label: "Reb+Ast", disp: 1.7, dispByPos: { G: 1.64, F: 1.78, C: 2.12 } }, // 21 lines within 0.5%
     { key: "sb", label: "Stl+Blk", disp: 1.15 },
   ],
   NFL: [],
