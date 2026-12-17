@@ -222,6 +222,9 @@ describe("matches Unabated NFL fair odds", () => {
   const atd: [string, number, number][] = [
     ["RB", 0.18, 532], ["RB", 0.25, 377], ["RB", 0.34, 271],
     ["QB", 0.14, 666], ["QB", 0.27, 323], ["TE", 0.04, 2458], ["TE", 0.12, 789], ["TE", 0.07, 1384],
+    // Dec 17 screenshot (SF @ LAC)
+    ["QB", 0.32, 265], ["RB", 0.1, 976], ["RB", 0.22, 431], ["TE", 0.1, 956],
+    ["WR", 0.11, 867], ["WR", 0.24, 376], ["WR", 0.02, 4951], ["WR", 0.21, 435], ["WR", 0.47, 177], ["WR", 0.37, 231],
   ];
   for (const [pos, lam, fair] of atd) {
     it(`anytime TD ${pos} ${lam} ≈ +${fair}`, () => {

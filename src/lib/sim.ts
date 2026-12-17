@@ -274,9 +274,11 @@ export function buildModel(
   } else if (m.type === "atLeast") {
     const lambda = stats.reduce((a, k) => a + (means[k] ?? 0), 0);
     // Unabated prices RB touchdowns with extra spread (negative binomial, r = 2: var = λ + λ²/2);
-    // QB / WR / TE touchdowns are plain Poisson. Fitted to Unabated's anytime-TD fair odds.
-    const rb = sport !== "NBA" && pos.toUpperCase().startsWith("RB");
-    const d = rb && lambda > 0 ? makeDist("negbin", lambda, Math.sqrt(lambda + (lambda * lambda) / 2)) : makeDist("poisson", lambda);
+    // QB / TE touchdowns are plain Poisson. Fitted to Unabated's anytime-TD fair odds.
+    // WRs get a little extra spread too (r = 5, fitted Dec 17: six WRs within 0.2%)
+    const P = sport !== "NBA" ? pos.toUpperCase() : "";
+    const r = P.startsWith("RB") ? 2 : P.startsWith("WR") ? 5 : 0;
+    const d = r && lambda > 0 ? makeDist("negbin", lambda, Math.sqrt(lambda + (lambda * lambda) / r)) : makeDist("poisson", lambda);
     const k = m.k;
     model = {
       mean: lambda,
