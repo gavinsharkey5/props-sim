@@ -31,6 +31,16 @@ describe("plays list", () => {
     expect(collectPlays(list, opts)).toHaveLength(0);
     expect(collectPlays(list, { ...opts, alts: true })).toHaveLength(1);
   });
+  it("labels an alt with its main line (Morez Johnson P+A o14.5 +200, main 11.5)", () => {
+    const plays = collectPlays([ev("m", "pa", 11.5, [["fd", -122, -0.2]]), ev("m", "pa", 14.5, [["dk", 200, 0.364]], true)], { ...opts, alts: true });
+    expect(plays).toHaveLength(1);
+    expect(plays[0]).toMatchObject({ line: 14.5, main: 11.5 });
+  });
+  it("alt-only list leaves the main line to the main list, and caps alt odds", () => {
+    const list = [ev("m", "pa", 11.5, [["fd", 110, 0.3]]), ev("m", "pa", 14.5, [["dk", 200, 0.364]], true), ev("m", "pa", 19.5, [["dk", 900, 0.8]], true)];
+    expect(collectPlays(list, opts).map((p) => p.line)).toEqual([11.5]);
+    expect(collectPlays(list, { ...opts, altsOnly: true, maxOdds: 400 }).map((p) => p.line)).toEqual([14.5]);
+  });
   it("adds Anytime TD Yes at its own floor only when asked, and never the No side", () => {
     const atd = ev("d", "anytime_td", 0.5, [["dk", 250, 0.05]]);
     expect(collectPlays([atd], opts)).toHaveLength(0);
