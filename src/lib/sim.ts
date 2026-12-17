@@ -73,8 +73,7 @@ function statDist(sport: Sport, stat: string, mean: number, sd: number | undefin
     return makeHurdleGamma(mean, rushAtt, RUSH_HURDLE.sdK, RUSH_HURDLE.sdPow);
   if (sd == null && st.shift) mean += st.shift;
   let kind = st.dist;
-  const g = st.dispByPos ? posGroup(pos) : null;
-  const disp = g ? st.dispByPos![g] : st.disp;
+  const disp = st.dispByPos ? posDisp(st.dispByPos, pos) ?? st.disp : st.disp;
   const sdUse =
     sd ??
     (disp != null
@@ -88,7 +87,13 @@ function statDist(sport: Sport, stat: string, mean: number, sd: number | undefin
   return makeDist(kind, mean, kind === "poisson" ? undefined : sdUse);
 }
 
-/** NBA position group: PG/SG/G -> G, SF/PF/F -> F, C -> C; hybrids (G-F, F-C) use the first listed */
+/** Spread for a position; hybrids (G-F, F-G, C-F) take the average of both positions (fitted to Unabated, Dec 17). */
+export function posDisp(by: { G: number; F: number; C: number }, pos: string): number | undefined {
+  const gs = pos.split(/[-/ ]/).map(posGroup).filter((g): g is "G" | "F" | "C" => g != null);
+  return gs.length ? gs.reduce((a, g) => a + by[g], 0) / gs.length : undefined;
+}
+
+/** NBA position group: PG/SG/G -> G, SF/PF/F -> F, C -> C; hybrids use the first listed */
 export function posGroup(pos: string): "G" | "F" | "C" | null {
   const p = pos.toUpperCase().split(/[-/ ]/)[0];
   if (p === "C") return "C";
@@ -267,8 +272,7 @@ export function buildModel(
     // combo as one stat on the summed projection (matches Unabated)
     const proj = stats.reduce((a, k) => a + (means[k] ?? 0), 0);
     const mean = proj + (comboSetting.shift ?? 0);
-    const g = comboSetting.dispByPos ? posGroup(pos) : null;
-    const disp = g ? comboSetting.dispByPos![g] : comboSetting.disp;
+    const disp = comboSetting.dispByPos ? posDisp(comboSetting.dispByPos, pos) ?? comboSetting.disp : comboSetting.disp;
     const kind = disp <= 1 ? "poisson" : "negbin";
     model = { ...analyticModel(makeDist(kind, mean, kind === "poisson" ? undefined : Math.sqrt(disp * mean))), mean: proj };
   } else if (m.type === "atLeast") {

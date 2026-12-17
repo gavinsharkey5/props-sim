@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { edgeFromOdds, probToAmerican, noVig, kellyFraction } from "../src/lib/odds";
-import { buildModel, noPushProbs, DEFAULT_SIM_SETTINGS } from "../src/lib/sim";
+import { buildModel, noPushProbs, DEFAULT_SIM_SETTINGS, posDisp } from "../src/lib/sim";
 import { MARKET_BY_KEY } from "../src/lib/markets";
 import { gammaP } from "../src/lib/dist";
 
@@ -282,5 +282,24 @@ describe("Anytime TD stake table", () => {
     expect(atdStake(900, 0.08)).toBe(7.5);
     expect(atdStake(900, 0.16)).toBe(12.5);
     expect(atdStake(900, 0.25)).toBe(15);
+  });
+});
+
+describe("NBA positions (Unabated, Dec 17 POR @ IND)", () => {
+  const am = (a: number) => (a > 0 ? 100 / (a + 100) : -a / (-a + 100));
+  // [market, position, projection, line, Unabated fair over]
+  const pts: [string, string, number, number, number][] = [
+    ["stl", "C", 0.63, 0.5, 114], ["stl", "C", 0.4, 0.5, 203], ["stl", "C-F", 0.5, 0.5, 154],
+    ["reb", "G-F", 2.75, 1.5, -211], ["reb", "G-F", 2.75, 2.5, 112], ["reb", "C-F", 6.23, 5.5, -113], ["reb", "C-F", 6.23, 6.5, 141],
+  ];
+  for (const [k, pos, m, l, f] of pts)
+    it(`${k} ${pos} ${m} vs ${l} ≈ ${f}`, () => {
+      const model = buildModel("NBA", MARKET_BY_KEY[k], { [k]: m }, {}, DEFAULT_SIM_SETTINGS, "", pos)!;
+      expect(Math.abs(noPushProbs(model.at(l)).over - am(f))).toBeLessThan(0.01);
+    });
+  it("hybrids average both positions", () => {
+    expect(posDisp({ G: 1, F: 2, C: 3 }, "G-F")).toBe(1.5);
+    expect(posDisp({ G: 1, F: 2, C: 3 }, "C")).toBe(3);
+    expect(posDisp({ G: 1, F: 2, C: 3 }, "")).toBeUndefined();
   });
 });
