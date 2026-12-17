@@ -17,7 +17,7 @@ import type { Sport } from "./types";
 import { PASS_YDS_PRICING, yardsCdf } from "./nflSim/engine";
 
 /** disp (variance ÷ mean), when set, sizes the spread instead of cv/minSd — e.g. NBA points ≈ 2.1. */
-export interface StatSetting { dist: DistKind; cv: number; minSd: number; disp?: number; dispByPos?: { G: number; F: number; C: number }; shift?: number; sdK?: number; sdPow?: number }
+export interface StatSetting { dist: DistKind; cv: number; minSd: number; disp?: number; dispByPos?: { G: number; F: number; C: number; centerHybrids?: boolean }; shift?: number; sdK?: number; sdPow?: number }
 export interface SimSettings {
   stats: Record<string, StatSetting>; // keyed `${sport}:${stat}`
   correlation: number; // between combo components
@@ -88,8 +88,9 @@ function statDist(sport: Sport, stat: string, mean: number, sd: number | undefin
 }
 
 /** Spread for a position; hybrids (G-F, F-G, C-F) take the average of both positions (fitted to Unabated, Dec 17). */
-export function posDisp(by: { G: number; F: number; C: number }, pos: string): number | undefined {
+export function posDisp(by: { G: number; F: number; C: number; centerHybrids?: boolean }, pos: string): number | undefined {
   const gs = pos.split(/[-/ ]/).map(posGroup).filter((g): g is "G" | "F" | "C" => g != null);
+  if (by.centerHybrids && gs.includes("C")) return by.C; // steals: any center listing prices like a center (Unabated, Dec 16-17)
   return gs.length ? gs.reduce((a, g) => a + by[g], 0) / gs.length : undefined;
 }
 

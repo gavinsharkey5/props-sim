@@ -289,7 +289,7 @@ describe("NBA positions (Unabated, Dec 17 POR @ IND)", () => {
   const am = (a: number) => (a > 0 ? 100 / (a + 100) : -a / (-a + 100));
   // [market, position, projection, line, Unabated fair over]
   const pts: [string, string, number, number, number][] = [
-    ["stl", "C", 0.63, 0.5, 114], ["stl", "C", 0.4, 0.5, 203], ["stl", "C-F", 0.5, 0.5, 154],
+    ["stl", "C", 0.63, 0.5, 114], ["stl", "C", 0.4, 0.5, 203], ["stl", "C-F", 0.5, 0.5, 154], ["stl", "C-F", 0.87, 0.5, -139], ["stl", "F-C", 0.82, 0.5, -127],
     ["reb", "G-F", 2.75, 1.5, -211], ["reb", "G-F", 2.75, 2.5, 112], ["reb", "C-F", 6.23, 5.5, -113], ["reb", "C-F", 6.23, 6.5, 141],
   ];
   for (const [k, pos, m, l, f] of pts)
@@ -301,5 +301,7 @@ describe("NBA positions (Unabated, Dec 17 POR @ IND)", () => {
     expect(posDisp({ G: 1, F: 2, C: 3 }, "G-F")).toBe(1.5);
     expect(posDisp({ G: 1, F: 2, C: 3 }, "C")).toBe(3);
     expect(posDisp({ G: 1, F: 2, C: 3 }, "")).toBeUndefined();
+    expect(posDisp({ G: 1, F: 2, C: 3, centerHybrids: true }, "F-C")).toBe(3);
+    expect(posDisp({ G: 1, F: 2, C: 3, centerHybrids: true }, "G-F")).toBe(1.5);
   });
 });

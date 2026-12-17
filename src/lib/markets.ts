@@ -14,7 +14,7 @@ export interface StatDef {
   sdK?: number; // if set: sd = sdK × mean^sdPow (fitted to Unabated fair odds)
   sdPow?: number;
   /** NBA: variance = disp x mean by position group (guard / forward / center); overrides disp */
-  dispByPos?: { G: number; F: number; C: number };
+  dispByPos?: { G: number; F: number; C: number; centerHybrids?: boolean }; // centerHybrids: C-F / F-C priced as C instead of the average
   /** added to the projection before pricing (Unabated prices points as if the mean were ~0.2 higher); the shown projection is unchanged */
   shift?: number;
 }
@@ -24,7 +24,7 @@ const NBA_STATS: StatDef[] = [
   { key: "reb", label: "Rebounds", dist: "negbin", cv: 0.45, minSd: 1.5, disp: 1.7, dispByPos: { G: 1.45, F: 1.76, C: 2.04 } }, // by position, fitted to Unabated (Dec 16, within ~0.5%)
   { key: "ast", label: "Assists", dist: "negbin", cv: 0.5, minSd: 1.2, disp: 1.13 }, // audit Dec 16: 20 lines within 0.3%
   { key: "fg3m", label: "3-Pointers Made", dist: "negbin", cv: 0, minSd: 0, disp: 1.2 },
-  { key: "stl", label: "Steals", dist: "negbin", cv: 0, minSd: 0, disp: 1.12, dispByPos: { G: 1.13, F: 1.12, C: 1 } }, // audit Dec 16-17: centers are plain Poisson
+  { key: "stl", label: "Steals", dist: "negbin", cv: 0, minSd: 0, disp: 1.12, dispByPos: { G: 1.13, F: 1.12, C: 1, centerHybrids: true } }, // audit Dec 16-17: centers (and C-F / F-C) are plain Poisson
   { key: "blk", label: "Blocks", dist: "negbin", cv: 0, minSd: 0, disp: 1.15 },
   { key: "tov", label: "Turnovers", dist: "poisson", cv: 0, minSd: 0 },
   { key: "fga", label: "Field Goal Attempts", dist: "normal", cv: 0.3, minSd: 2 },
