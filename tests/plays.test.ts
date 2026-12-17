@@ -31,4 +31,10 @@ describe("plays list", () => {
     expect(collectPlays(list, opts)).toHaveLength(0);
     expect(collectPlays(list, { ...opts, alts: true })).toHaveLength(1);
   });
+  it("adds Anytime TD Yes at its own floor only when asked, and never the No side", () => {
+    const atd = ev("d", "anytime_td", 0.5, [["dk", 250, 0.05]]);
+    expect(collectPlays([atd], opts)).toHaveLength(0);
+    const plays = collectPlays([atd, ev("d", "rec_yds", 40.5, [["fd", -110, 0.3]])], { ...opts, atdFloor: 0.01, maxOdds: 200 });
+    expect(plays.map((p) => `${p.e.market.key}|${p.side}`).sort()).toEqual(["anytime_td|over", "rec_yds|over"]);
+  });
 });

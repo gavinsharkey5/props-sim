@@ -153,6 +153,7 @@ export interface GridPrefs {
   collapsed: string[]; // market keys
   layout: "player" | "plays" | "ladders" | "tiles" | "compact" | "best" | "full";
   playsAlts?: boolean; // Plays list: include alt lines
+  playsFair?: boolean; // Plays list: show fair odds instead of edge
   pvBetTypes?: string[]; // Player / Ladders tabs: markets shown (empty = all)
 }
 

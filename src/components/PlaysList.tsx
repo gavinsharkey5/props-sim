@@ -1,7 +1,7 @@
 "use client";
 import { useMemo } from "react";
 import { useApp } from "@/store/app";
-import { formatOdds, formatPct, kellyFraction, type OddsFormat } from "@/lib/odds";
+import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import { marketStats } from "@/lib/markets";
 import type { EvalProp, Side } from "@/lib/evaluate";
@@ -16,17 +16,19 @@ export interface Play { e: EvalProp; side: Side; line: number; edge: number; p: 
 /**
  * Every play at or above the edge floor, one per bet a player can make: when a player's markets share a stat
  * (Points vs Pts+Reb+Ast) only the highest edge survives; unrelated markets (Points and Steals) both stay.
- * Anytime TD (own floor and table) and double/triple-doubles (not yet verified) are left out.
+ * Anytime TD "Yes" uses its own floor (`atdFloor`; left out when null). Double/triple-doubles (not yet verified) are left out.
  */
 export function collectPlays(
   evals: EvalProp[],
-  o: { myBooks: string[]; floor: number; alts: boolean; minOdds?: number | null; maxOdds?: number | null; maxEdge?: number | null },
+  o: { myBooks: string[]; floor: number; alts: boolean; minOdds?: number | null; maxOdds?: number | null; maxEdge?: number | null; atdFloor?: number | null },
 ): Play[] {
   const best = new Map<string, Play>(); // player|market|side -> best line
   for (const e of evals) {
-    if (e.market.key === "anytime_td" || e.market.model.type === "multiDouble") continue; // ATD has its own table; DD/TD not yet verified against Unabated
+    const atd = e.market.key === "anytime_td";
+    if ((atd && o.atdFloor == null) || e.market.model.type === "multiDouble") continue; // DD/TD not yet verified against Unabated
     if (!o.alts && e.prop.alt) continue;
-    for (const side of ["over", "under"] as Side[]) {
+    for (const side of (atd ? ["over"] : ["over", "under"]) as Side[]) {
+      const floor = atd ? o.atdFloor! : o.floor;
       const byLine = new Map<number, BookPx[]>();
       let p: Record<number, number> = {};
       for (const b of e.books) {
@@ -36,8 +38,8 @@ export function collectPlays(
         const odds = side === "over" ? b.over : b.under, edge = side === "over" ? b.edgeOver : b.edgeUnder;
         const pp = side === "over" ? b.pOver : b.pUnder;
         if (odds == null || edge == null || pp == null) continue;
-        if (edge < o.floor || (o.maxEdge != null && edge > o.maxEdge)) continue;
-        if ((o.minOdds != null && odds < o.minOdds) || (o.maxOdds != null && odds > o.maxOdds)) continue;
+        if (edge < floor || (o.maxEdge != null && edge > o.maxEdge)) continue;
+        if ((o.minOdds != null && odds < o.minOdds) || (!atd && o.maxOdds != null && odds > o.maxOdds)) continue; // long-shot ATD prices are the point
         byLine.set(b.line, [...(byLine.get(b.line) ?? []), { book: b.book, odds, edge }]);
         p = { ...p, [b.line]: pp };
       }
@@ -79,11 +81,15 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
   const maxOdds = useApp((s) => s.grid.pvMaxOdds ?? null);
   const maxEdgePct = useApp((s) => s.grid.pvMaxEdge ?? null);
   const kellyMult = useApp((s) => s.settings.kellyFraction);
+  const sport = useApp((s) => s.sport);
+  const atdPct = useApp((s) => s.edgePrefs.atdThreshold ?? 1);
+  const showFair = useApp((s) => !!s.grid.playsFair);
+  const football = sport !== "NBA";
   const myBooks = useMemo(() => allMyBooks.filter((b) => !hidden.includes(b)), [allMyBooks, hidden]);
 
   const plays = useMemo(
-    () => collectPlays(evals, { myBooks, floor: floorPct / 100, alts, minOdds, maxOdds, maxEdge: maxEdgePct == null ? null : maxEdgePct / 100 }),
-    [evals, myBooks, floorPct, alts, minOdds, maxOdds, maxEdgePct],
+    () => collectPlays(evals, { myBooks, floor: floorPct / 100, alts, minOdds, maxOdds, maxEdge: maxEdgePct == null ? null : maxEdgePct / 100, atdFloor: football ? atdPct / 100 : null }),
+    [evals, myBooks, floorPct, alts, minOdds, maxOdds, maxEdgePct, football, atdPct],
   );
   const players = new Set(plays.map((p) => p.e.player.id)).size;
 
@@ -103,16 +109,27 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
           Edge ≥
           <input type="number" step={0.5} min={0} value={floorPct} onChange={(e) => setEdgePrefs({ threshold: Math.max(0, +e.target.value || 0) })} className="w-8 bg-transparent text-right font-semibold text-fg outline-none" /><span>%</span>
         </label>
+        {football && (
+          <label className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-panel px-3 text-[13px] text-muted" title="Anytime TD Yes has its own edge floor">
+            ATD ≥
+            <input type="number" step={0.5} min={0} value={atdPct} onChange={(e) => setEdgePrefs({ atdThreshold: Math.max(0, +e.target.value || 0) })} className="w-8 bg-transparent text-right font-semibold text-fg outline-none" /><span>%</span>
+          </label>
+        )}
+        <div className="flex h-9 items-center rounded-lg border border-line bg-panel p-0.5 text-[13px]" title="Show the edge or the fair odds">
+          {([[false, "Edge %"], [true, "Fair odds"]] as const).map(([v, l]) => (
+            <button key={l} onClick={() => setGrid({ playsFair: v })} className={cx("h-full rounded-md px-3 font-semibold", showFair === v ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>{l}</button>
+          ))}
+        </div>
         <label className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-line bg-panel px-3 text-[13px] text-muted">
           <input type="checkbox" checked={alts} onChange={(e) => setGrid({ playsAlts: e.target.checked })} className="accent-[var(--color-pos)]" />
           Include alt lines
         </label>
-        <span className="text-[12px] text-dim">One play per bet: overlapping markets (Points vs PRA) show only the best edge. Double/triple-doubles and Anytime TD are left out.</span>
+        <span className="text-[12px] text-dim">One play per bet: overlapping markets (Points vs PRA) show only the best edge. Double/triple-doubles are left out.{football ? " Anytime TD uses its own floor." : ""}</span>
       </div>
 
       {plays.length === 0 ? (
         <div className="rounded-xl border border-line bg-panel px-6 py-10 text-center text-sm text-muted">
-          No plays at {floorPct}%+ edge right now{evals.some((e) => e.fair) ? "" : " (load a projection set to price props)"}.
+          No plays at {floorPct}%+ edge{football ? ` (ATD ${atdPct}%+)` : ""} right now{evals.some((e) => e.fair) ? "" : " (load a projection set to price props)"}.
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-line bg-panel">
@@ -124,7 +141,9 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
                 <th className={cx(th, "text-center")}>Team</th>
                 <th className={th}>Market</th>
                 <th className={cx(th, "text-center")}>Bet</th>
-                <th className={cx(th, "text-center")}>Edge</th>
+                <th className={cx(th, "text-center")}>
+                  <button onClick={() => setGrid({ playsFair: !showFair })} className="uppercase tracking-wider hover:text-fg" title="Click to switch between edge and fair odds">{showFair ? "Fair" : "Edge"} ⇄</button>
+                </th>
                 <th className={th}>Books</th>
                 <th className={th} />
               </tr>
@@ -153,7 +172,9 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
                     </td>
                     <td className={cx(td, "whitespace-nowrap text-fg")}>{pl.e.market.label}{pl.e.prop.alt || pl.line !== pl.e.line ? <span className="ml-1.5 rounded bg-warn/15 px-1.5 py-0.5 text-[10px] font-semibold text-warn">ALT</span> : null}</td>
                     <td className={cx(td, "text-center text-[15px] font-bold tabular-nums text-strong")}>{bet}</td>
-                    <td className={cx(td, "text-center text-[16px] font-bold tabular-nums", edgeCls(pl.edge))}>{formatPct(pl.edge)}</td>
+                    <td className={cx(td, "text-center text-[16px] font-bold tabular-nums", showFair ? "text-strong" : edgeCls(pl.edge))} title={showFair ? `${formatPct(pl.edge)} edge` : `Fair ${formatOdds(probToAmerican(pl.p), fmt)}`}>
+                      {showFair ? formatOdds(probToAmerican(pl.p), fmt) : formatPct(pl.edge)}
+                    </td>
                     <td className={td}>
                       <div className="flex flex-nowrap gap-1.5">
                         {pl.books.slice(0, 4).map((b, j) => (
