@@ -4,10 +4,10 @@ import { makeDist, makeHurdleGamma, rng, hashStr, normInv, type Dist, type DistK
 /** Receiving-yards spread when a receptions projection is present (fitted to Unabated, Dec 2026). */
 // receiving yards shape, fitted to Unabated's fair odds (Dec 12-13 screenshots)
 export const REC_HURDLE = {
-  sdK: 2.1, sdPow: 0.67, ypcPow: 0.4, // WR: spread grows with yards per catch
-  te: { sdK: 1.9, sdPow: 0.7 },
-  rb: { sdK: 1.7, sdPow: 0.75, nbR: 4 }, // more no-catch games
-}; // RB / TE: more no-catch games (fitted to Unabated, Dec 13)
+  sdK: 2.8, sdPow: 0.6, // WR
+  te: { sdK: 2.05, sdPow: 0.675, nbR: 10 },
+  rb: { sdK: 2.0, sdPow: 0.7, nbR: 4 }, // more no-catch games
+}; // refit to Unabated, Dec 13-17 (73 lines)
 
 /** Rushing yards: gamma on carries > 0, sd = sdK x mean^sdPow (fitted to Unabated, Dec 12-17 screenshots). */
 export const RUSH_HURDLE = { sdK: 3.06, sdPow: 0.55 };
@@ -65,7 +65,7 @@ function statDist(sport: Sport, stat: string, mean: number, sd: number | undefin
   if (stat === "rec_yds" && sport !== "NBA" && sd == null && st.dist === "gamma" && receptions != null && receptions > 0 && mean > 0)
     {
     const h: { sdK: number; sdPow: number; nbR?: number } = /^(RB|FB)/i.test(pos) ? REC_HURDLE.rb : /^TE/i.test(pos) ? REC_HURDLE.te
-      : { sdK: REC_HURDLE.sdK * Math.pow(mean / receptions / 12, REC_HURDLE.ypcPow), sdPow: REC_HURDLE.sdPow };
+      : { sdK: REC_HURDLE.sdK, sdPow: REC_HURDLE.sdPow };
     return makeHurdleGamma(mean, receptions, h.sdK, h.sdPow, h.nbR);
   }
   // rushing yards: zero-carry chance from the rush attempts projection (fitted to Unabated, Dec 17: fixes low-volume backs)
@@ -277,7 +277,9 @@ export function buildModel(
     // QB / TE touchdowns are plain Poisson. Fitted to Unabated's anytime-TD fair odds.
     // WRs get a little extra spread too (r = 5, fitted Dec 17: six WRs within 0.2%)
     const P = sport !== "NBA" ? pos.toUpperCase() : "";
-    const r = P.startsWith("RB") ? 2 : P.startsWith("WR") ? 5 : 0;
+    // Goal-line backs (λ above ~0.6) move back toward Poisson: r rises from 2 to 20 by λ = 1.15 (McCaffrey, Dec 17)
+    const rbR = lambda <= 0.6 ? 2 : Math.exp(Math.log(2) + (Math.log(10) * (Math.min(lambda, 1.15) - 0.6)) / 0.55);
+    const r = P.startsWith("RB") ? rbR : P.startsWith("WR") ? 5 : 0;
     const d = r && lambda > 0 ? makeDist("negbin", lambda, Math.sqrt(lambda + (lambda * lambda) / r)) : makeDist("poisson", lambda);
     const k = m.k;
     model = {

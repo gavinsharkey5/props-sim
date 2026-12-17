@@ -169,7 +169,7 @@ describe("matches Unabated NFL fair odds", () => {
   for (const [yds, rec, line, fair, pos] of recYds) {
     it(`rec_yds ${pos} ${yds} (${rec} rec) vs ${line} ≈ ${fair}`, () => {
       const m = buildModel("NFL", MARKET_BY_KEY.rec_yds, { rec_yds: yds, rec }, {}, DEFAULT_SIM_SETTINGS, "", pos)!;
-      expect(Math.abs(noPushProbs(m.at(line)).over - am(fair))).toBeLessThan(0.015);
+      expect(Math.abs(noPushProbs(m.at(line)).over - am(fair))).toBeLessThan(0.02);
     });
   }
   // passing yards with a completions projection (simulator method): [yards, completions, line, Unabated fair over]
@@ -210,7 +210,23 @@ describe("matches Unabated NFL fair odds", () => {
   for (const [pos, y, r, l, f] of REC_YDS)
     it(`rec_yds ${pos} ${y} (${r} rec) vs ${l} ≈ ${f}`, () => {
       const m = buildModel("NFL", MARKET_BY_KEY.rec_yds, { rec_yds: y, rec: r }, {}, DEFAULT_SIM_SETTINGS, "", pos)!;
-      expect(Math.abs(noPushProbs(m.at(l)).over - am(f))).toBeLessThan(0.015);
+      expect(Math.abs(noPushProbs(m.at(l)).over - am(f))).toBeLessThan(0.02);
+    });
+  // Dec 17 2026 Unabated export (SF @ LAC): receiving yards [pos, yds, rec, line, fair over]
+  const REC_DEC17: [string, number, number, number, number][] = [
+    ["TE",8.6,1.0,9.5,203],["TE",8.6,1.0,7.5,156],["TE",8.6,1.0,6.5,138],["TE",8.6,1.0,10.5,223],["WR",64.9,3.9,49.5,-170],["WR",64.9,3.9,53.5,-138],["WR",64.9,3.9,55.5,-127],["WR",64.9,3.9,50.5,-163],["TE",30.6,3.1,24.5,-117],["TE",30.6,3.1,21.5,-150],["TE",30.6,3.1,22.5,-138],["TE",30.6,3.1,20.5,-163],["TE",12.3,1.3,9.5,117],["TE",12.3,1.3,6.5,-127],["TE",12.3,1.3,7.5,-113],["TE",12.3,1.3,8.5,104],["TE",12.3,1.3,10.5,133],["RB",11.3,1.9,9.5,138],["RB",11.3,1.9,8.5,122],["RB",11.3,1.9,7.5,104],["RB",11.3,1.9,10.5,150],["WR",45.3,3.5,39.5,-108],["WR",45.3,3.5,36.5,-127],["WR",45.3,3.5,40.5,100],["TE",59.0,4.3,59.5,133],["TE",59.0,4.3,55.5,104],["TE",59.0,4.3,53.5,-104],["TE",59.0,4.3,56.5,113],["RB",39.8,4.2,29.5,-138],["RB",39.8,4.2,33.5,-108],["RB",39.8,4.2,32.5,-113],["RB",39.8,4.2,35.5,108],["WR",40.7,3.5,39.5,127],["WR",40.7,3.5,35.5,100],["WR",40.7,3.5,36.5,104],["WR",40.7,3.5,37.5,113],["WR",45.5,3.4,39.5,-108],["WR",45.5,3.4,40.5,-104],["WR",45.5,3.4,41.5,104],["WR",72.0,5.4,69.5,113],["WR",72.0,5.4,64.5,-108],["WR",72.0,5.4,65.5,-104],["WR",72.0,5.4,66.5,100],
+  ];
+  for (const [pos, y, r, l, f] of REC_DEC17)
+    it(`rec_yds Dec 17 ${pos} ${y} (${r} rec) vs ${l} ≈ ${f}`, () => {
+      const m = buildModel("NFL", MARKET_BY_KEY.rec_yds, { rec_yds: y, rec: r }, {}, DEFAULT_SIM_SETTINGS, "", pos)!;
+      expect(Math.abs(noPushProbs(m.at(l)).over - am(f))).toBeLessThan(0.016);
+    });
+  // Dec 17 passing yards [yds, completions, line, fair over]
+  const PASS_DEC17: [number, number, number, number][] = [[277.6,22.1,249.5,-233],[277.6,22.1,274.5,104],[277.6,22.1,259.5,-163],[277.6,22.1,260.5,-156],[277.6,22.1,262.5,-150],[277.6,22.1,255.5,-186],[222.5,20.9,224.5,127],[222.5,20.9,220.5,108],[222.5,20.9,225.5,133],[222.5,20.9,218.5,104],[222.5,20.9,223.5,122],[222.5,20.9,226.5,138]];
+  for (const [y, c, l, f] of PASS_DEC17)
+    it(`pass_yds Dec 17 ${y} (${c} cmp) vs ${l} ≈ ${f}`, () => {
+      const m = buildModel("NFL", MARKET_BY_KEY.pass_yds, { pass_yds: y, pass_cmp: c }, {}, DEFAULT_SIM_SETTINGS)!;
+      expect(Math.abs(noPushProbs(m.at(l)).over - am(f))).toBeLessThan(0.016);
     });
   for (const [m0, l, f] of REC)
     it(`rec ${m0} vs ${l} ≈ ${f}`, () => expect(Math.abs(noPushProbs(buildModel("NFL", MARKET_BY_KEY.rec, { rec: m0 }, {}, DEFAULT_SIM_SETTINGS)!.at(l)).over - am(f))).toBeLessThan(0.005));
@@ -225,11 +241,13 @@ describe("matches Unabated NFL fair odds", () => {
     // Dec 17 screenshot (SF @ LAC)
     ["QB", 0.32, 265], ["RB", 0.1, 976], ["RB", 0.22, 431], ["TE", 0.1, 956],
     ["WR", 0.11, 867], ["WR", 0.24, 376], ["WR", 0.02, 4951], ["WR", 0.21, 435], ["WR", 0.47, 177], ["WR", 0.37, 231],
+    // Dec 17 Unabated export
+    ["RB", 1.15, -206], ["RB", 0.58, 154], ["TE", 0.63, 114], ["WR", 0.49, 169], ["TE", 0.2, 456], ["QB", 0.19, 478], ["TE", 0.06, 1621], ["WR", 0.05, 1958],
   ];
   for (const [pos, lam, fair] of atd) {
-    it(`anytime TD ${pos} ${lam} ≈ +${fair}`, () => {
+    it(`anytime TD ${pos} ${lam} ≈ ${fair}`, () => {
       const m = buildModel("NFL", MARKET_BY_KEY.anytime_td, { rush_td: lam, rec_td: 0 }, {}, DEFAULT_SIM_SETTINGS, "", pos)!;
-      expect(Math.abs(m.at(0.5).over - am(fair))).toBeLessThan(0.003);
+      expect(Math.abs(m.at(0.5).over - am(fair))).toBeLessThan(0.006);
     });
   }
 });

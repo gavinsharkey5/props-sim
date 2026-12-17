@@ -289,4 +289,4 @@ export function yardsCdf(pos: NflPosition, stat: NflStat, projCount: number, pro
 }
 
 /** Passing yards as priced on the props pages: the simulator method with settings fitted to Unabated's grid prices. */
-export const PASS_YDS_PRICING: Partial<NflStatConfig> = { countDispersion: 0.1, ypeCV: 0.85 };
+export const PASS_YDS_PRICING: Partial<NflStatConfig> = { countDispersion: 0, ypeCV: 0.85 }; // refit to Unabated, Dec 12-17 (22 lines)
