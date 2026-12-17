@@ -26,3 +26,4 @@ export const IDownload = (p: P) => base(<path d="M12 4v12m0 0-4-4m4 4 4-4M4 20h1
 export const IArrowUp = (p: P) => base(<path d="M12 19V5m-6 6 6-6 6 6" />, p);
 export const IArrowDown = (p: P) => base(<path d="M12 5v14m-6-6 6 6 6-6" />, p);
 export const IBolt = (p: P) => base(<path d="M13 2 4 14h7l-1 8 9-12h-7z" />, p);
+export const ICheck = (p: P) => base(<><path d="M9 11l3 3 8-8" /><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9" /></>, p);
