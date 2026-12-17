@@ -76,6 +76,24 @@ export async function rollOverDay() {
   }
 }
 
+/** While the site is open, nudge the paper-trading check (logs 25%+ DD/TD plays, grades finished games) every 15 minutes. */
+export function usePaperPing(ready: boolean) {
+  useEffect(() => {
+    if (!ready) return;
+    const ping = () => {
+      try {
+        const last = Number(localStorage.getItem("propsim-paper-ping") ?? 0);
+        if (Date.now() - last < 15 * 60 * 1000) return;
+        localStorage.setItem("propsim-paper-ping", String(Date.now()));
+      } catch { /* storage blocked: ping anyway */ }
+      void fetch("/api/paper/run", { cache: "no-store" }).catch(() => null);
+    };
+    ping();
+    const t = setInterval(ping, 5 * 60 * 1000);
+    return () => clearInterval(t);
+  }, [ready]);
+}
+
 /** Run the day rollover on load, when the tab comes back into view, and every 10 minutes. */
 export function useDailyRollover(ready: boolean) {
   useEffect(() => {

@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+import { clv, gradeBet, summarizePaper, type PaperBet } from "@/lib/paper/types";
+
+const bet = (o: Partial<PaperBet>): PaperBet => ({
+  id: "x", date: "2026-12-17", loggedAt: "", market: "dd", side: "over", playerId: "NBA-1", player: "A", team: "IND", opp: "POR",
+  start: "2026-12-18T00:00:00Z", book: "fanduel", odds: 200, prob: 0.45, edge: 0.35, stake: 20, proj: {}, status: "open", ...o,
+});
+
+describe("paper trading", () => {
+  it("grades double-doubles and triple-doubles", () => {
+    expect(gradeBet(bet({}), { pts: 12, reb: 10, ast: 3, min: 30 })).toEqual({ status: "won", profit: 40 });
+    expect(gradeBet(bet({}), { pts: 25, reb: 9, ast: 9, min: 30 })).toEqual({ status: "lost", profit: -20 });
+    expect(gradeBet(bet({ market: "td", odds: 900 }), { pts: 10, reb: 10, ast: 10, min: 36 })).toEqual({ status: "won", profit: 180 });
+    expect(gradeBet(bet({ market: "td" }), { pts: 30, reb: 12, ast: 9, min: 36 }).status).toBe("lost");
+    expect(gradeBet(bet({ side: "under", odds: -150 }), { pts: 30, reb: 4, ast: 5, min: 30 })).toEqual({ status: "won", profit: 13.33 });
+  });
+  it("voids players who don't play", () => {
+    expect(gradeBet(bet({}), null)).toEqual({ status: "void", profit: 0 });
+    expect(gradeBet(bet({}), { pts: 0, reb: 0, ast: 0, min: 0 }).status).toBe("void");
+  });
+  it("computes CLV and ROI", () => {
+    expect(clv(bet({ odds: 200, close: { book: "fanduel", odds: 150, at: "" } }))).toBeCloseTo(0.2, 6);
+    const s = summarizePaper([bet({ status: "won", profit: 40 }), bet({ status: "lost", profit: -20 }), bet({ status: "void", profit: 0 }), bet({})]);
+    expect(s).toMatchObject({ bets: 4, won: 1, lost: 1, voided: 1, open: 1, staked: 40, profit: 20, roi: 0.5 });
+  });
+});

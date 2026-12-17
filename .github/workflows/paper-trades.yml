@@ -1,0 +1,12 @@
+name: Paper trades
+# Every 15 minutes: log 25%+ NBA double-double / triple-double plays and grade finished games.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: curl -fsS --max-time 90 https://props-sim.vercel.app/api/paper/run

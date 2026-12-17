@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp, type Shell, type Theme } from "@/store/app";
 import { SPORTS, type Sport } from "@/lib/types";
 import { cx } from "../ui";
-import { IBolt, IChart, ICheck, IFlask, IGrid, IMarkets, IProps, ISettings, IStar } from "../icons";
+import { IBolt, IBookmark, IChart, ICheck, IFlask, IGrid, IMarkets, IProps, ISettings, IStar } from "../icons";
 
 export interface NavItem {
   key: string;
@@ -36,6 +36,7 @@ export function useNav(onNavigate?: () => void): NavItem[] {
     { key: "simulator", label: "Simulator", short: "Sim", icon: <IChart />, group: "research", active: path.startsWith("/simulator"), go: nav("/simulator") },
     { key: "markets", label: "Markets", short: "Markets", icon: <IMarkets />, group: "research", active: path === "/markets", go: nav("/markets") },
     { key: "projections", label: "Projections", short: "Proj", icon: <IFlask />, group: "model", active: path.startsWith("/projections"), go: nav("/projections") },
+    { key: "paper", label: "Paper trades", short: "Paper", icon: <IBookmark />, group: "model", active: path === "/paper", go: nav("/paper") },
     { key: "audit", label: "Audit", short: "Audit", icon: <ICheck />, group: "model", active: path === "/audit", go: nav("/audit") },
     { key: "settings", label: "Settings", short: "Settings", icon: <ISettings />, group: "model", active: path === "/settings", go: nav("/settings") },
   ];

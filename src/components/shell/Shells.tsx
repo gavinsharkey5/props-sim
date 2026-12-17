@@ -128,7 +128,7 @@ function RailItem({ i }: { i: NavItem }) {
   );
 }
 
-const RAIL_ORDER = ["edges", "props", "grid", "simulator", "markets", "projections", "watchlist", "audit"];
+const RAIL_ORDER = ["edges", "props", "grid", "simulator", "markets", "projections", "watchlist", "paper", "audit"];
 
 export function RailShell({ children, ready }: { children: React.ReactNode; ready: boolean }) {
   const items = useNav();
