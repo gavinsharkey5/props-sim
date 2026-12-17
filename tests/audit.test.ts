@@ -51,6 +51,7 @@ describe("audit", () => {
   });
   it("prompts contain the exact header", () => {
     expect(auditPrompt("NFL")).toContain(AUDIT_HEADER);
-    expect(auditPrompt("NBA")).toContain("Double Double");
+    expect(auditPrompt("NBA")).toContain("Points Rebounds Assists");
+    expect(auditPrompt("NBA")).not.toContain("Double Double");
   });
 });

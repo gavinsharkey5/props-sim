@@ -2,12 +2,12 @@ import { AUDIT_HEADER } from "./audit";
 
 const MARKETS = {
   NFL: ["Passing Yards", "Passing Completions", "Rushing Yards", "Rushing Attempts", "Receiving Yards", "Receptions", "Anytime Touchdown Scorer (include the 2+ TD line if shown)"],
-  NBA: ["Points", "Rebounds", "Assists", "Three Pointers Made", "Blocks", "Steals", "Turnovers", "Points Assists", "Points Rebounds", "Points Rebounds Assists", "Rebounds Assists", "Double Double", "Triple Double"],
+  NBA: ["Points", "Rebounds", "Assists", "Three Pointers Made", "Blocks", "Steals", "Points Assists", "Points Rebounds", "Points Rebounds Assists", "Rebounds Assists"],
 };
 
 const PROJ_HINT = {
   NFL: `- proj_1 / proj_2 / proj_3: every number in the PROJECTIONS cell with its label as shown, e.g. "Yds" 64.9 and "Rec" 3.9, or "Yds" 277.6 and "Comp" 22.1, or "Anytime TDS" 0.49.`,
-  NBA: `- proj_1 / proj_2 / proj_3: every number in the PROJECTIONS cell with its label as shown, e.g. "Points" 24.1. For combo markets, record each component shown (Points, Rebounds, Assists). For Double Double and Triple Double, record the player's Points, Rebounds and Assists projections (look them up in the Points / Rebounds / Assists markets if the cell doesn't show them).
+  NBA: `- proj_1 / proj_2 / proj_3: every number in the PROJECTIONS cell with its label as shown, e.g. "Points" 24.1. For combo markets, record each component shown (Points, Rebounds, Assists).
 - minutes: the player's projected minutes if shown, otherwise leave blank.`,
 };
 
