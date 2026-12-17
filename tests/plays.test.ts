@@ -37,4 +37,13 @@ describe("plays list", () => {
     const plays = collectPlays([atd, ev("d", "rec_yds", 40.5, [["fd", -110, 0.3]])], { ...opts, atdFloor: 0.01, maxOdds: 200 });
     expect(plays.map((p) => `${p.e.market.key}|${p.side}`).sort()).toEqual(["anytime_td|over", "rec_yds|over"]);
   });
+  it("groups rush yds/attempts, rec yds/receptions and pass yds/completions; ATD stands alone", () => {
+    const plays = collectPlays([
+      ev("e", "rush_yds", 60.5, [["dk", -110, 0.3]]), ev("e", "rush_att", 14.5, [["dk", -110, 0.4]]),
+      ev("e", "rec_yds", 20.5, [["dk", -110, 0.35]]), ev("e", "rec", 2.5, [["dk", -110, 0.26]]),
+      ev("q", "pass_yds", 230.5, [["dk", -110, 0.26]]), ev("q", "pass_cmp", 21.5, [["dk", -110, 0.27]]),
+      ev("e", "anytime_td", 0.5, [["dk", 150, 0.05]]),
+    ], { ...opts, atdFloor: 0.01 });
+    expect(plays.map((p) => p.e.market.key).sort()).toEqual(["anytime_td", "pass_cmp", "rec_yds", "rush_att"]);
+  });
 });

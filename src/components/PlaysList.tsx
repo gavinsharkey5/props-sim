@@ -15,7 +15,8 @@ export interface Play { e: EvalProp; side: Side; line: number; edge: number; p: 
 
 /**
  * Every play at or above the edge floor, one per bet a player can make: when a player's markets share a stat
- * (Points vs Pts+Reb+Ast) only the highest edge survives; unrelated markets (Points and Steals) both stay.
+ * (Points vs Pts+Reb+Ast) or a bet group (Rush Yards vs Rush Attempts, Rec Yards vs Receptions, Pass Yards vs
+ * Completions) only the highest edge survives; unrelated markets (Points and Steals, Rec Yards and ATD) both stay.
  * Anytime TD "Yes" uses its own floor (`atdFloor`; left out when null). Double/triple-doubles (not yet verified) are left out.
  */
 export function collectPlays(
@@ -59,14 +60,18 @@ export function collectPlays(
     list.sort((a, b) => b.edge - a.edge);
     const kept: Play[] = [];
     for (const pl of list) {
-      const st = marketStats(pl.e.market);
-      if (kept.some((k) => k.e.market.key === pl.e.market.key || marketStats(k.e.market).some((s) => st.includes(s)))) continue;
+      const st = betStats(pl.e);
+      if (kept.some((k) => k.e.market.key === pl.e.market.key || betStats(k.e).some((s) => st.includes(s)))) continue;
       kept.push(pl);
     }
     out.push(...kept);
   }
   return out.sort((a, b) => b.edge - a.edge);
 }
+
+/** NFL/CFB bet groups: volume and yardage on the same touches are one bet. ATD stands alone. */
+const SAME_BET: Record<string, string> = { rush_att: "rush_yds", rec: "rec_yds", pass_cmp: "pass_yds" };
+const betStats = (e: EvalProp) => marketStats(e.market).map((s) => SAME_BET[s] ?? s);
 
 const edgeCls = (x: number) => (x >= 0.5 ? "text-up" : "text-pos");
 
