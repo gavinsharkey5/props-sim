@@ -92,6 +92,8 @@ function marketMeans(m: MarketDef, proj: ResolvedProj | undefined, override: num
   if (stats.includes("rec_yds") && !stats.includes("rec") && proj.values.rec != null) means.rec = proj.values.rec;
   // passing yards are priced from completions x yards per completion
   if (stats.includes("pass_yds") && !stats.includes("pass_cmp") && proj.values.pass_cmp != null) means.pass_cmp = proj.values.pass_cmp;
+  // rushing yards are priced with the rush attempts projection (chance of no carry)
+  if (stats.includes("rush_yds") && !stats.includes("rush_att") && proj.values.rush_att != null) means.rush_att = proj.values.rush_att;
   if (override != null && m.model.type !== "none") {
     const cur = stats.reduce((a, k) => a + (means[k] ?? 0), 0);
     if (m.model.type === "single" || m.model.type === "sum" || m.model.type === "atLeast") {

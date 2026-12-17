@@ -9,6 +9,9 @@ export const REC_HURDLE = {
   rb: { sdK: 1.7, sdPow: 0.75, nbR: 4 }, // more no-catch games
 }; // RB / TE: more no-catch games (fitted to Unabated, Dec 13)
 
+/** Rushing yards: gamma on carries > 0, sd = sdK x mean^sdPow (fitted to Unabated, Dec 12-17 screenshots). */
+export const RUSH_HURDLE = { sdK: 3.06, sdPow: 0.55 };
+
 import { COMBOS, STATS, type MarketDef, type StatDef } from "./markets";
 import type { Sport } from "./types";
 import { PASS_YDS_PRICING, yardsCdf } from "./nflSim/engine";
@@ -55,7 +58,7 @@ function passYdsDist(mean: number, completions: number): Dist {
   return { kind: "gamma", mean: y.mean, sd: y.sd, discrete: false, cdf: y.cdf, inv };
 }
 
-function statDist(sport: Sport, stat: string, mean: number, sd: number | undefined, settings: SimSettings, receptions?: number, completions?: number, pos = ""): Dist {
+function statDist(sport: Sport, stat: string, mean: number, sd: number | undefined, settings: SimSettings, receptions?: number, completions?: number, pos = "", rushAtt?: number): Dist {
   if (stat === "pass_yds" && sport !== "NBA" && sd == null && completions != null && completions > 0 && mean > 0) return passYdsDist(mean, completions);
   const st: StatSetting = settings.stats[`${sport}:${stat}`] ?? { dist: "normal", cv: 0.3, minSd: 1 };
   // receiving yards: no-catch chance from the receptions projection (matches Unabated)
@@ -65,6 +68,9 @@ function statDist(sport: Sport, stat: string, mean: number, sd: number | undefin
       : { sdK: REC_HURDLE.sdK * Math.pow(mean / receptions / 12, REC_HURDLE.ypcPow), sdPow: REC_HURDLE.sdPow };
     return makeHurdleGamma(mean, receptions, h.sdK, h.sdPow, h.nbR);
   }
+  // rushing yards: zero-carry chance from the rush attempts projection (fitted to Unabated, Dec 17: fixes low-volume backs)
+  if (stat === "rush_yds" && sport !== "NBA" && sd == null && st.dist === "gamma" && st.sdK != null && rushAtt != null && rushAtt > 0 && mean > 0)
+    return makeHurdleGamma(mean, rushAtt, RUSH_HURDLE.sdK, RUSH_HURDLE.sdPow);
   if (sd == null && st.shift) mean += st.shift;
   let kind = st.dist;
   const g = st.dispByPos ? posGroup(pos) : null;
@@ -248,14 +254,14 @@ export function buildModel(
     if (lambdas.every((x) => x == null)) return null;
   } else if (stats.some((k) => means[k] == null)) return null;
 
-  const key = JSON.stringify([sport, market.key, stats.map((k) => [means[k], sds[k]]), m.type === "single" || m.type === "atLeast" ? 0 : [settings.correlation, settings.mcRuns], stats.map((k) => settings.stats[`${sport}:${k}`]), seedKey, m.type === "atLeast" || stats.includes("rec_yds") || (stats.some((k) => settings.stats[`${sport}:${k}`]?.dispByPos) || settings.stats[`${sport}:${market.key}`]?.dispByPos) ? pos : "", stats.includes("rec_yds") ? means.rec : null, stats.includes("pass_yds") ? means.pass_cmp : null]);
+  const key = JSON.stringify([sport, market.key, stats.map((k) => [means[k], sds[k]]), m.type === "single" || m.type === "atLeast" ? 0 : [settings.correlation, settings.mcRuns], stats.map((k) => settings.stats[`${sport}:${k}`]), seedKey, m.type === "atLeast" || stats.includes("rec_yds") || (stats.some((k) => settings.stats[`${sport}:${k}`]?.dispByPos) || settings.stats[`${sport}:${market.key}`]?.dispByPos) ? pos : "", stats.includes("rec_yds") ? means.rec : null, stats.includes("pass_yds") ? means.pass_cmp : null, stats.includes("rush_yds") ? means.rush_att : null]);
   const hit = cache.get(key);
   if (hit) return hit;
 
   let model: PropModel;
   const comboSetting = m.type === "sum" ? settings.stats[`${sport}:${market.key}`] : undefined;
   if (m.type === "single") {
-    model = analyticModel(statDist(sport, m.stat, means[m.stat]!, sds[m.stat], settings, means.rec, means.pass_cmp, pos));
+    model = analyticModel(statDist(sport, m.stat, means[m.stat]!, sds[m.stat], settings, means.rec, means.pass_cmp, pos, means.rush_att));
     if (settings.stats[`${sport}:${m.stat}`]?.shift && sds[m.stat] == null) model = { ...model, mean: means[m.stat]! }; // show the projection, not the shifted mean
   } else if (comboSetting?.disp != null && stats.every((k) => sds[k] == null)) {
     // combo as one stat on the summed projection (matches Unabated)
@@ -278,7 +284,7 @@ export function buildModel(
       hist: () => analyticModel(d).hist(),
     };
   } else {
-    const dists = stats.map((k) => statDist(sport, k, means[k]!, sds[k], settings, means.rec, means.pass_cmp, pos));
+    const dists = stats.map((k) => statDist(sport, k, means[k]!, sds[k], settings, means.rec, means.pass_cmp, pos, means.rush_att));
     const samples = correlatedSamples(dists, settings.correlation, settings.mcRuns);
     if (m.type === "sum") {
       const tot = new Int32Array(settings.mcRuns);
