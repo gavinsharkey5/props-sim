@@ -1,0 +1,70 @@
+import { marketStats } from "./markets";
+import type { EvalProp, Side } from "./evaluate";
+
+export interface BookPx { book: string; odds: number; edge: number }
+export interface Play { e: EvalProp; side: Side; line: number; edge: number; p: number; books: BookPx[]; main?: number /* the main line, when this is an alt */ }
+
+/**
+ * Every play at or above the edge floor, one per bet a player can make: when a player's markets share a stat
+ * (Points vs Pts+Reb+Ast) or a bet group (Rush Yards vs Rush Attempts, Rec Yards vs Receptions, Pass Yards vs
+ * Completions) only the highest edge survives; unrelated markets (Points and Steals, Rec Yards and ATD) both stay.
+ * Anytime TD "Yes" uses its own floor (`atdFloor`; left out when null). Double/triple-doubles (not yet verified) are left out.
+ */
+export function collectPlays(
+  evals: EvalProp[],
+  o: { myBooks: string[]; floor: number; alts: boolean; altsOnly?: boolean; minOdds?: number | null; maxOdds?: number | null; maxEdge?: number | null; atdFloor?: number | null },
+): Play[] {
+  const best = new Map<string, Play>(); // player|market|side -> best line
+  const mainLine = new Map<string, number>(); // player|market -> main line
+  for (const e of evals) if (!e.prop.alt) mainLine.set(`${e.player.id}|${e.market.key}`, e.line);
+  for (const e of evals) {
+    const atd = e.market.key === "anytime_td";
+    if ((atd && o.atdFloor == null) || e.market.model.type === "multiDouble") continue; // DD/TD not yet verified against Unabated
+    if (!o.alts && !o.altsOnly && e.prop.alt) continue;
+    const ml = mainLine.get(`${e.player.id}|${e.market.key}`) ?? (e.prop.alt ? null : e.line);
+    for (const side of (atd ? ["over"] : ["over", "under"]) as Side[]) {
+      const floor = atd ? o.atdFloor! : o.floor;
+      const byLine = new Map<number, BookPx[]>();
+      let p: Record<number, number> = {};
+      for (const b of e.books) {
+        if (!o.myBooks.includes(b.book)) continue;
+        const isAlt = b.line !== ml;
+        if (o.altsOnly ? !isAlt : !o.alts && b.line !== e.line) continue;
+        if (b.liquidity != null && b.liquidity < 10) continue;
+        const odds = side === "over" ? b.over : b.under, edge = side === "over" ? b.edgeOver : b.edgeUnder;
+        const pp = side === "over" ? b.pOver : b.pUnder;
+        if (odds == null || edge == null || pp == null) continue;
+        if (edge < floor || (o.maxEdge != null && edge > o.maxEdge)) continue;
+        if ((o.minOdds != null && odds < o.minOdds) || (!atd && o.maxOdds != null && odds > o.maxOdds)) continue; // long-shot ATD prices are the point
+        byLine.set(b.line, [...(byLine.get(b.line) ?? []), { book: b.book, odds, edge }]);
+        p = { ...p, [b.line]: pp };
+      }
+      for (const [line, books] of byLine) {
+        books.sort((a, b) => b.edge - a.edge || b.odds - a.odds);
+        const k = `${e.player.id}|${e.market.key}|${side}`;
+        const cur = best.get(k);
+        const main = mainLine.get(`${e.player.id}|${e.market.key}`);
+        if (!cur || books[0].edge > cur.edge) best.set(k, { e, side, line, edge: books[0].edge, p: p[line], books, main: main != null && main !== line ? main : undefined });
+      }
+    }
+  }
+  // one play per overlapping group, highest edge wins
+  const byPlayer = new Map<string, Play[]>();
+  for (const pl of best.values()) byPlayer.set(pl.e.player.id, [...(byPlayer.get(pl.e.player.id) ?? []), pl]);
+  const out: Play[] = [];
+  for (const list of byPlayer.values()) {
+    list.sort((a, b) => b.edge - a.edge);
+    const kept: Play[] = [];
+    for (const pl of list) {
+      const st = betStats(pl.e);
+      if (kept.some((k) => k.e.market.key === pl.e.market.key || betStats(k.e).some((s) => st.includes(s)))) continue;
+      kept.push(pl);
+    }
+    out.push(...kept);
+  }
+  return out.sort((a, b) => b.edge - a.edge);
+}
+
+/** NFL/CFB bet groups: volume and yardage on the same touches are one bet. ATD stands alone. */
+export const SAME_BET: Record<string, string> = { rush_att: "rush_yds", rec: "rec_yds", pass_cmp: "pass_yds" };
+export const betStats = (e: EvalProp) => marketStats(e.market).map((s) => SAME_BET[s] ?? s);

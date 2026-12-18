@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clv, gradeBet, summarizePaper, type PaperBet } from "@/lib/paper/types";
+import { clv, gradeAlt, gradeBet, summarizePaper, type PaperBet } from "@/lib/paper/types";
 
 const bet = (o: Partial<PaperBet>): PaperBet => ({
   id: "x", date: "2026-12-17", loggedAt: "", market: "dd", side: "over", playerId: "NBA-1", player: "A", team: "IND", opp: "POR",
@@ -17,6 +17,15 @@ describe("paper trading", () => {
   it("voids players who don't play", () => {
     expect(gradeBet(bet({}), null)).toEqual({ status: "void", profit: 0 });
     expect(gradeBet(bet({}), { pts: 0, reb: 0, ast: 0, min: 0 }).status).toBe("void");
+  });
+  it("grades alt lines from the market's stats", () => {
+    const alt = { side: "over" as const, stake: 20, odds: 200, line: 14.5 };
+    expect(gradeAlt(alt, ["pts", "ast"], { min: 30, pts: 12, ast: 3 })).toEqual({ status: "won", profit: 40, actual: 15 });
+    expect(gradeAlt(alt, ["pts", "ast"], { min: 30, pts: 10, ast: 4 })).toEqual({ status: "lost", profit: -20, actual: 14 });
+    expect(gradeAlt({ ...alt, side: "under", line: 59.5 }, ["rec_yds"], { min: 1, rec_yds: 41 })).toMatchObject({ status: "won", actual: 41 });
+    expect(gradeAlt({ ...alt, line: 15 }, ["pts", "ast"], { min: 30, pts: 12, ast: 3 })).toMatchObject({ status: "push", profit: 0 });
+    expect(gradeAlt(alt, ["pts"], null).status).toBe("void");
+    expect(gradeAlt(alt, ["pts"], { min: 0 }).status).toBe("void");
   });
   it("computes CLV and ROI", () => {
     expect(clv(bet({ odds: 200, close: { book: "fanduel", odds: 150, at: "" } }))).toBeCloseTo(0.2, 6);

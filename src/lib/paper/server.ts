@@ -1,26 +1,34 @@
 import { getProvider } from "../data/provider";
 import { fixAbbr } from "../data/espn";
 import { listArchive, getArchived, readJson, writeJson } from "../archive/server";
-import { evaluateAll } from "../evaluate";
+import { evaluateAll, type EvalProp } from "../evaluate";
+import { MARKET_BY_KEY, marketStats } from "../markets";
+import { collectPlays } from "../plays";
 import { DEFAULT_SIM_SETTINGS } from "../sim";
 import type { ResolvedProj } from "../projections";
-import { PAPER_FLOOR, PAPER_STAKE, gradeBet, type PaperBet } from "./types";
+import type { Sport } from "../types";
+import { ALT_MAX_ODDS, PAPER_FLOOR, STAKE, gradeAlt, gradeBet, kindOf, type PaperBet } from "./types";
 
 /**
- * Paper trading for NBA double-doubles / triple-doubles. Server only.
- * log(): price today's DD/TD props with our simulation (not the file's DD/TD numbers) and record any 25%+ edge.
- * grade(): settle finished games from ESPN box scores.
+ * Paper trading. Server only.
+ * - NBA double-doubles / triple-doubles priced by our simulation (not the file's DD/TD numbers), 25%+ edge.
+ * - Alt lines (NBA + NFL) at 25%+ edge up to +400, picked exactly like the Plays tab's Alt lines section.
+ * Each bet's best price is tracked until the start (closing line), then graded from the ESPN box score.
  */
-const FILE = "paper/nba-doubles.json";
+const FILE = "paper/nba-doubles.json"; // holds every kind (name kept so existing bets stay)
 // same as the site's default book list (store/app.ts DEFAULT_SETTINGS.myBooks)
-const BOOKS = new Set(["kalshi", "polymarket", "fanduel", "draftkings", "betmgm", "caesars", "thescore", "hardrock", "betrivers", "fanatics", "bet365"]);
+const BOOKS = ["kalshi", "polymarket", "fanduel", "draftkings", "betmgm", "caesars", "thescore", "hardrock", "betrivers", "fanatics", "bet365"];
+const BOOK_SET = new Set(BOOKS);
+const SPORTS: Sport[] = ["NBA", "NFL"];
 const etDay = (d: Date | string) => new Date(d).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 
 export const loadBets = async () => (await readJson<PaperBet[]>(FILE)) ?? [];
 
-async function todaysProjections(): Promise<{ proj: Record<string, ResolvedProj>; file: string } | null> {
-  const today = etDay(new Date());
-  const entry = (await listArchive()).find((e) => e.sport === "NBA" && etDay(e.uploadedAt) === today);
+/** NBA: today's upload. NFL: the latest upload from the last 6 days (projections come out early in the week). */
+async function projections(sport: Sport, now: Date): Promise<{ proj: Record<string, ResolvedProj>; file: string } | null> {
+  const today = etDay(now);
+  const weekAgo = etDay(new Date(now.getTime() - 6 * 86400e3));
+  const entry = (await listArchive()).find((e) => e.sport === sport && (sport === "NBA" ? etDay(e.uploadedAt) === today : etDay(e.uploadedAt) >= weekAgo));
   if (!entry) return null;
   const set = await getArchived(entry.id);
   if (!set) return null;
@@ -34,94 +42,183 @@ async function todaysProjections(): Promise<{ proj: Record<string, ResolvedProj>
   return { proj, file: entry.fileName ?? entry.name };
 }
 
-export async function logBets(bets: PaperBet[], now = new Date()): Promise<{ added: number; updated: number; note?: string }> {
-  const p = await todaysProjections();
-  if (!p) return { added: 0, updated: 0, note: "no NBA projections uploaded today" };
-  const provider = getProvider();
-  const [slate, odds] = await Promise.all([provider.getSlate("NBA"), provider.getOdds("NBA")]);
-  const props = odds.props.filter((x) => x.market === "dd" || x.market === "td");
-  const evals = evaluateAll(slate, props, {
-    projections: p.proj, overrides: {}, sim: DEFAULT_SIM_SETTINGS, fairSource: "proj", projWeight: 1,
-    sharpBooks: [], kellyFraction: 0.25,
-  });
-  const byId = new Map(bets.map((b) => [b.id, b]));
+/** Not started yet, and on the slate the projections are for: NBA today (ET); NFL within the next 6 days. */
+const pregame = (e: EvalProp, now: Date) => {
+  const t = new Date(e.game.start);
+  if (t <= now || e.game.status !== "pregame") return false;
+  return e.game.sport === "NBA" ? etDay(t) === etDay(now) : t.getTime() - now.getTime() < 6 * 86400e3;
+};
+
+/** Best price for one side at one line among the site's books (prediction markets need $10+ liquidity). */
+function bestPrice(e: EvalProp, side: "over" | "under", line?: number, maxOdds = Infinity) {
+  let best: { book: string; odds: number; edge: number } | null = null;
+  for (const b of e.books) {
+    if (line != null && b.line !== line) continue;
+    const o = side === "over" ? b.over : b.under;
+    const edge = side === "over" ? b.edgeOver : b.edgeUnder;
+    if (o == null || edge == null || o > maxOdds || !BOOK_SET.has(b.book) || (b.liquidity != null && b.liquidity < 10)) continue;
+    if (!best || o > best.odds) best = { book: b.book, odds: o, edge };
+  }
+  return best;
+}
+
+function logDoubles(bets: PaperBet[], byId: Map<string, PaperBet>, evals: EvalProp[], p: { proj: Record<string, ResolvedProj>; file: string }, now: Date) {
   let added = 0, updated = 0;
   for (const e of evals) {
-    if (new Date(e.game.start) <= now || e.game.status !== "pregame") continue;
+    if (e.market.model.type !== "multiDouble" || !pregame(e, now)) continue;
     for (const side of ["over", "under"] as const) {
       const prob = side === "over" ? e.fair?.pOver : e.fair?.pUnder;
-      if (prob == null) continue;
-      let best: { book: string; odds: number; edge: number } | null = null; // best price now (any edge)
-      for (const b of e.books) {
-        const o = side === "over" ? b.over : b.under;
-        const edge = side === "over" ? b.edgeOver : b.edgeUnder;
-        if (o == null || edge == null || !BOOKS.has(b.book) || (b.liquidity != null && b.liquidity < 10)) continue;
-        if (!best || o > best.odds) best = { book: b.book, odds: o, edge };
-      }
-      if (!best) continue;
+      const best = prob == null ? null : bestPrice(e, side, e.line);
+      if (prob == null || !best) continue;
       const id = `${etDay(e.game.start)}|${e.player.id}|${e.market.key}|${side}`;
       const have = byId.get(id);
-      if (have) {
-        have.close = { book: best.book, odds: best.odds, at: now.toISOString() };
-        updated++;
-      } else if (best.edge >= PAPER_FLOOR) {
-        const v = p.proj[e.player.id]?.values ?? {};
-        const bet: PaperBet = {
-          id, date: etDay(e.game.start), loggedAt: now.toISOString(), market: e.market.key as "dd" | "td", side,
-          playerId: e.player.id, player: e.player.name, team: e.team.abbr, opp: e.opp.abbr, start: e.game.start,
-          book: best.book, odds: best.odds, prob, edge: best.edge, stake: PAPER_STAKE,
-          proj: { pts: v.pts, reb: v.reb, ast: v.ast }, projFile: p.file,
-          close: { book: best.book, odds: best.odds, at: now.toISOString() }, status: "open",
-        };
-        bets.push(bet); byId.set(id, bet); added++;
-      }
+      if (have) { have.close = { book: best.book, odds: best.odds, at: now.toISOString() }; updated++; continue; }
+      if (best.edge < PAPER_FLOOR) continue;
+      const v = p.proj[e.player.id]?.values ?? {};
+      const bet: PaperBet = {
+        id, kind: "doubles", sport: "NBA", date: etDay(e.game.start), loggedAt: now.toISOString(), market: e.market.key, label: e.market.label, side,
+        playerId: e.player.id, player: e.player.name, team: e.team.abbr, opp: e.opp.abbr, start: e.game.start,
+        book: best.book, odds: best.odds, prob, edge: best.edge, stake: STAKE.NBA,
+        proj: { pts: v.pts, reb: v.reb, ast: v.ast }, projFile: p.file,
+        close: { book: best.book, odds: best.odds, at: now.toISOString() }, status: "open",
+      };
+      bets.push(bet); byId.set(id, bet); added++;
     }
   }
   return { added, updated };
 }
 
-type Box = { pts: number; reb: number; ast: number; min: number };
-async function boxScore(date: string, team: string, opp: string): Promise<{ final: boolean; players: Map<string, Box> } | null> {
-  const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=${date.replace(/-/g, "")}`, { cache: "no-store" });
+function logAlts(sport: Sport, bets: PaperBet[], byId: Map<string, PaperBet>, evals: EvalProp[], file: string, now: Date) {
+  let added = 0, updated = 0;
+  const live = evals.filter((e) => pregame(e, now));
+  // closing prices for alt bets already logged
+  for (const b of bets) {
+    if (kindOf(b) !== "alt" || b.sport !== sport || b.status !== "open" || new Date(b.start) <= now) continue;
+    let best: ReturnType<typeof bestPrice> = null; // an alt rung can sit on several props (one per line), so take the best across them
+    for (const e of live) {
+      if (e.player.id !== b.playerId || e.market.key !== b.market) continue;
+      const p = bestPrice(e, b.side, b.line, ALT_MAX_ODDS); // same price cap as when it was logged
+      if (p && (!best || p.odds > best.odds)) best = p;
+    }
+    if (best) { b.close = { book: best.book, odds: best.odds, at: now.toISOString() }; updated++; }
+  }
+  const plays = collectPlays(live, { myBooks: BOOKS, floor: PAPER_FLOOR, alts: false, altsOnly: true, maxOdds: ALT_MAX_ODDS });
+  for (const pl of plays) {
+    const e = pl.e;
+    const id = `${etDay(e.game.start)}|alt|${e.player.id}|${e.market.key}|${pl.side}`; // one alt per player, market and side per day
+    if (byId.has(id)) continue;
+    const top = pl.books[0];
+    const bet: PaperBet = {
+      id, kind: "alt", sport, date: etDay(e.game.start), loggedAt: now.toISOString(), market: e.market.key, label: e.market.label, side: pl.side,
+      line: pl.line, main: pl.main, playerId: e.player.id, player: e.player.name, team: e.team.abbr, opp: e.opp.abbr, start: e.game.start,
+      book: top.book, odds: top.odds, prob: pl.p, edge: top.edge, stake: STAKE[sport],
+      proj: { mean: e.projection }, projFile: file,
+      close: { book: top.book, odds: top.odds, at: now.toISOString() }, status: "open",
+    };
+    bets.push(bet); byId.set(id, bet); added++;
+  }
+  return { added, updated };
+}
+
+export async function logBets(bets: PaperBet[], now = new Date()) {
+  const byId = new Map(bets.map((b) => [b.id, b]));
+  const out: Record<string, { added: number; updated: number; note?: string }> = {};
+  for (const sport of SPORTS) {
+    try {
+      const p = await projections(sport, now);
+      if (!p) { out[sport] = { added: 0, updated: 0, note: "no recent projections uploaded" }; continue; }
+      const provider = getProvider();
+      const [slate, odds] = await Promise.all([provider.getSlate(sport), provider.getOdds(sport)]);
+      if (!slate.games.some((g) => new Date(g.start) > now)) { out[sport] = { added: 0, updated: 0, note: "no upcoming games" }; continue; }
+      const evals = evaluateAll(slate, odds.props, { projections: p.proj, overrides: {}, sim: DEFAULT_SIM_SETTINGS, fairSource: "proj", projWeight: 1, sharpBooks: [], kellyFraction: 0.25 });
+      const d = sport === "NBA" ? logDoubles(bets, byId, evals, p, now) : { added: 0, updated: 0 };
+      const a = logAlts(sport, bets, byId, evals, p.file, now);
+      out[sport] = { added: d.added + a.added, updated: d.updated + a.updated };
+    } catch (e) {
+      out[sport] = { added: 0, updated: 0, note: `log failed: ${String(e)}` };
+    }
+  }
+  return out;
+}
+
+type Box = Record<string, number>;
+const PATH: Record<string, string> = { NBA: "basketball/nba", NFL: "football/nfl" };
+const NFL_KEYS: Record<string, string | [string, string]> = {
+  "completions/passingAttempts": ["pass_cmp", "pass_att"], passingYards: "pass_yds", passingTouchdowns: "pass_td",
+  rushingAttempts: "rush_att", rushingYards: "rush_yds", rushingTouchdowns: "rush_td", longRushing: "rush_long",
+  receptions: "rec", receivingYards: "rec_yds", receivingTouchdowns: "rec_td", longReception: "rec_long",
+};
+const n = (s: string | undefined) => Number(String(s ?? "").replace(/[^0-9.\-]/g, "")) || 0;
+
+/** Box score for one game: player id -> stats. Players who didn't play are missing (NFL) or have min 0 (NBA). */
+async function boxScore(sport: Sport, date: string, team: string, opp: string): Promise<{ final: boolean; players: Map<string, Box> } | null> {
+  const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${PATH[sport]}/scoreboard?dates=${date.replace(/-/g, "")}`, { cache: "no-store" });
   if (!r.ok) return null;
   type Ev = { id: string; status: { type: { state: string } }; competitions: { competitors: { team: { abbreviation: string } }[] }[] };
   const ev = ((await r.json()) as { events?: Ev[] }).events?.find((x) => {
-    const abbrs = x.competitions[0].competitors.map((c) => fixAbbr("NBA", c.team.abbreviation));
+    const abbrs = x.competitions[0].competitors.map((c) => fixAbbr(sport, c.team.abbreviation));
     return abbrs.includes(team) && abbrs.includes(opp);
   });
   if (!ev) return null;
   if (ev.status.type.state !== "post") return { final: false, players: new Map() };
-  const s = await fetch(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=${ev.id}`, { cache: "no-store" });
+  const s = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${PATH[sport]}/summary?event=${ev.id}`, { cache: "no-store" });
   if (!s.ok) return null;
-  type T = { statistics: { names?: string[]; labels?: string[]; athletes: { athlete: { id: string }; stats: string[]; didNotPlay?: boolean }[] }[] };
-  const d = (await s.json()) as { boxscore?: { players?: T[] } };
+  type St = { name?: string; keys?: string[]; names?: string[]; labels?: string[]; athletes: { athlete: { id: string }; stats: string[]; didNotPlay?: boolean }[] };
+  const d = (await s.json()) as { boxscore?: { players?: { statistics: St[] }[] } };
   const players = new Map<string, Box>();
   for (const t of d.boxscore?.players ?? []) {
-    const st = t.statistics[0];
-    if (!st) continue;
-    const names = st.names ?? st.labels ?? [];
-    const i = (k: string) => names.indexOf(k);
-    for (const a of st.athletes) {
-      const g = (k: string) => Number(a.stats?.[i(k)] ?? 0) || 0;
-      players.set(`NBA-${a.athlete.id}`, a.didNotPlay || !a.stats?.length ? { pts: 0, reb: 0, ast: 0, min: 0 } : { pts: g("PTS"), reb: g("REB"), ast: g("AST"), min: g("MIN") });
+    if (sport === "NBA") {
+      const st = t.statistics[0];
+      if (!st) continue;
+      const names = st.names ?? st.labels ?? [];
+      for (const a of st.athletes) {
+        const raw = (k: string) => a.stats?.[names.indexOf(k)];
+        const pair = (k: string) => String(raw(k) ?? "0-0").split("-").map(n);
+        if (a.didNotPlay || !a.stats?.length) { players.set(`NBA-${a.athlete.id}`, { min: 0 }); continue; }
+        const [fg3m, fg3a] = pair("3PT"), [fgm, fga] = pair("FG"), [ftm] = pair("FT");
+        players.set(`NBA-${a.athlete.id}`, {
+          min: n(raw("MIN")), pts: n(raw("PTS")), reb: n(raw("REB")), ast: n(raw("AST")), stl: n(raw("STL")), blk: n(raw("BLK")), tov: n(raw("TO")),
+          fg3m, fg3a, fgm_nba: fgm, fga, ftm,
+        });
+      }
+    } else {
+      for (const st of t.statistics) {
+        if (!["passing", "rushing", "receiving"].includes(st.name ?? "")) continue;
+        for (const a of st.athletes) {
+          const id = `${sport}-${a.athlete.id}`;
+          const box = players.get(id) ?? { min: 1 };
+          (st.keys ?? []).forEach((k, i) => {
+            const m = NFL_KEYS[k];
+            if (!m) return;
+            if (Array.isArray(m)) { const [x, y] = String(a.stats[i] ?? "0/0").split("/").map(n); box[m[0]] = x; box[m[1]] = y; }
+            else box[m] = n(a.stats[i]);
+          });
+          players.set(id, box);
+        }
+      }
     }
   }
   return { final: true, players };
 }
 
 export async function gradeBets(bets: PaperBet[], now = new Date()): Promise<number> {
-  const open = bets.filter((b) => b.status === "open" && now.getTime() - new Date(b.start).getTime() > 2.5 * 3600e3);
+  const open = bets.filter((b) => b.status === "open" && now.getTime() - new Date(b.start).getTime() > (b.sport === "NFL" ? 3.5 : 2.5) * 3600e3);
   const games = new Map<string, PaperBet[]>();
-  for (const b of open) { const k = `${b.date}|${[b.team, b.opp].sort().join("-")}`; games.set(k, [...(games.get(k) ?? []), b]); }
+  for (const b of open) { const k = `${b.sport ?? "NBA"}|${b.date}|${[b.team, b.opp].sort().join("-")}`; games.set(k, [...(games.get(k) ?? []), b]); }
   let graded = 0;
   for (const list of games.values()) {
     const b0 = list[0];
-    const box = await boxScore(b0.date, b0.team, b0.opp).catch(() => null);
+    const box = await boxScore(b0.sport ?? "NBA", b0.date, b0.team, b0.opp).catch(() => null);
     if (!box?.final) continue;
     for (const b of list) {
       const r = box.players.get(b.playerId) ?? null;
-      const g = gradeBet(b, r);
-      Object.assign(b, g, { result: r ?? undefined });
+      if (kindOf(b) === "doubles") {
+        const g = gradeBet(b, r ? { pts: r.pts ?? 0, reb: r.reb ?? 0, ast: r.ast ?? 0, min: r.min ?? 0 } : null);
+        Object.assign(b, g, { result: r ?? undefined });
+      } else {
+        const m = MARKET_BY_KEY[b.market];
+        Object.assign(b, gradeAlt(b, m ? marketStats(m) : [], r), { result: r ?? undefined });
+      }
       graded++;
     }
   }
@@ -134,9 +231,10 @@ export async function runPaper() {
   if (running) return { skipped: true };
   const job = (async () => {
     const bets = await loadBets();
-    const log = await logBets(bets).catch((e) => ({ added: 0, updated: 0, note: `log failed: ${String(e)}` }));
+    const before = JSON.stringify(bets);
+    const log = await logBets(bets);
     const graded = await gradeBets(bets).catch(() => 0);
-    if (log.added || log.updated || graded) await writeJson(FILE, bets);
+    if (JSON.stringify(bets) !== before) await writeJson(FILE, bets);
     return { ...log, graded, total: bets.length };
   })();
   running = job;

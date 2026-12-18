@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { clv, summarizePaper, PAPER_FLOOR, PAPER_STAKE, type PaperBet, type PaperSummary } from "@/lib/paper/types";
+import { clv, kindOf, summarizePaper, ALT_MAX_ODDS, PAPER_FLOOR, type PaperBet, type PaperSummary } from "@/lib/paper/types";
 import { BookBadge, cx } from "@/components/ui";
 
 const am = (v: number) => (v > 0 ? `+${v}` : `${v}`);
@@ -49,22 +49,40 @@ export default function PaperPage() {
   const [bets, setBets] = useState<PaperBet[] | null>(null);
   const [enabled, setEnabled] = useState(true);
   const [filter, setFilter] = useState<"all" | "open" | "settled">("all");
+  const [kind, setKind] = useState<"doubles" | "alt">("doubles");
+  useEffect(() => { try { if (localStorage.getItem("propsim-paper-kind") === "alt") setKind("alt"); } catch { /* storage blocked */ } }, []);
+  const pickKind = (k: "doubles" | "alt") => { setKind(k); try { localStorage.setItem("propsim-paper-kind", k); } catch { /* ignore */ } };
   const load = () => fetch("/api/paper", { cache: "no-store" }).then((r) => r.json()).then((d) => { setEnabled(d.enabled !== false); setBets(d.bets ?? []); }).catch(() => setBets([]));
   useEffect(() => { void fetch("/api/paper/run", { cache: "no-store" }).catch(() => null).finally(load); }, []);
 
-  const all = useMemo(() => [...(bets ?? [])].sort((a, b) => b.start.localeCompare(a.start) || b.edge - a.edge), [bets]);
+  const all = useMemo(() => (bets ?? []).filter((b) => kindOf(b) === kind).sort((a, b) => b.start.localeCompare(a.start) || b.edge - a.edge), [bets, kind]);
   const total = useMemo(() => summarizePaper(all), [all]);
-  const byMarket = useMemo(() => ([["Double-double", "dd"], ["Triple-double", "td"]] as const).map(([l, k]) => [l, summarizePaper(all.filter((b) => b.market === k))] as [string, PaperSummary]), [all]);
+  const byMarket = useMemo(() => {
+    if (kind === "doubles") return ([["Double-double", "dd"], ["Triple-double", "td"]] as const).map(([l, k]) => [l, summarizePaper(all.filter((b) => b.market === k))] as [string, PaperSummary]);
+    const labels = Array.from(new Set(all.map((b) => `${b.sport ?? "NBA"} · ${b.label ?? b.market}`))).sort();
+    return labels.map((l) => [l, summarizePaper(all.filter((b) => `${b.sport ?? "NBA"} · ${b.label ?? b.market}` === l))] as [string, PaperSummary]);
+  }, [all, kind]);
   const byEdge = useMemo(() => BUCKETS.map(([l, lo, hi]) => [l, summarizePaper(all.filter((b) => b.edge >= lo && b.edge < hi))] as [string, PaperSummary]), [all]);
   const shown = all.filter((b) => filter === "all" || (filter === "open" ? b.status === "open" : b.status !== "open"));
 
   return (
     <div className="mx-auto max-w-[1200px] space-y-6">
       <div>
-        <h1 className="page-title text-xl font-bold">Paper trades</h1>
-        <p className="mt-1 text-sm text-muted">
-          NBA double-doubles and triple-doubles priced by our simulation (not the projection file&apos;s DD/TD numbers). Every play at {Math.round(PAPER_FLOOR * 100)}%+ edge is logged at the best book
-          for ${PAPER_STAKE}, its price is tracked until tip for closing line value, and it&apos;s graded from the ESPN box score. Checked every 15 minutes.
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="page-title text-xl font-bold">Paper trades</h1>
+          <div className="flex rounded-lg border border-line bg-panel p-0.5 text-sm">
+            {([["doubles", "Double-doubles"], ["alt", "Alt lines"]] as const).map(([k, l]) => (
+              <button key={k} onClick={() => pickKind(k)} className={cx("rounded-md px-4 py-1.5", kind === k ? "bg-panel-2 font-semibold text-fg" : "text-muted hover:text-fg")}>
+                {l} <span className="text-xs text-dim">{(bets ?? []).filter((b) => kindOf(b) === k).length}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="mt-2 text-sm text-muted">
+          {kind === "doubles"
+            ? <>NBA double-doubles and triple-doubles priced by our simulation (not the projection file&apos;s DD/TD numbers). Every play at {Math.round(PAPER_FLOOR * 100)}%+ edge is logged at the best book for $20.</>
+            : <>NBA and NFL alt-ladder lines at {Math.round(PAPER_FLOOR * 100)}%+ edge up to +{ALT_MAX_ODDS}, picked like the Plays tab&apos;s Alt lines (best rung per player and bet), logged at the best book for $20 NBA / $30 NFL.</>}
+          {" "}The price is tracked until the start for closing line value, and each bet is graded from the ESPN box score. Checked every 15 minutes.
         </p>
       </div>
       {!enabled && <div className="rounded-lg border border-neg/40 bg-neg/10 px-4 py-3 text-sm text-neg">Storage isn&apos;t configured, so nothing can be logged.</div>}
@@ -94,31 +112,39 @@ export default function PaperPage() {
               </div>
             </div>
             {shown.length === 0 ? (
-              <div className="rounded-xl border border-line bg-panel px-4 py-6 text-center text-sm text-muted">No bets logged yet. Plays appear once today&apos;s NBA projections are uploaded and a DD or TD edge reaches {Math.round(PAPER_FLOOR * 100)}%.</div>
+              <div className="rounded-xl border border-line bg-panel px-4 py-6 text-center text-sm text-muted">No bets logged yet. Plays appear once projections are uploaded and {kind === "doubles" ? "a DD or TD" : "an alt line"} edge reaches {Math.round(PAPER_FLOOR * 100)}%.</div>
             ) : (
               <div className="overflow-x-auto rounded-xl border border-line bg-panel">
                 <table className="w-full min-w-[980px] text-sm">
                   <thead className="bg-panel-2 text-xs text-muted">
-                    <tr>{["Date", "Player", "Bet", "Book", "Odds", "Our %", "Edge", "Close", "CLV", "Projection", "Result", "P/L"].map((h, i) => <th key={h} className={cx("px-3 py-2 font-medium", i < 2 ? "text-left" : "text-center", i === 0 && "pl-4")}>{h}</th>)}</tr>
+                    <tr>{["Date", "Player", "Bet", "Book", "Odds", "Our %", "Edge", "Close", "CLV", kind === "doubles" ? "Projection" : "Proj", kind === "doubles" ? "Result" : "Actual", "P/L"].map((h, i) => <th key={h} className={cx("px-3 py-2 font-medium", i < 2 ? "text-left" : "text-center", i === 0 && "pl-4")}>{h}</th>)}</tr>
                   </thead>
                   <tbody>
                     {shown.map((b) => {
                       const c = clv(b);
                       return (
                         <tr key={b.id} className="border-t border-line">
-                          <td className="px-3 py-2 pl-4 text-xs text-muted tabular-nums">{b.date.slice(5)}</td>
+                          <td className="whitespace-nowrap px-3 py-2 pl-4 text-xs text-muted tabular-nums">{b.date.slice(5)}</td>
                           <td className="px-3 py-2"><span className="font-medium">{b.player}</span> <span className="text-xs text-dim">{b.team} vs {b.opp}</span></td>
-                          <td className="px-3 py-2 text-center">{b.market.toUpperCase()} {b.side === "over" ? "Yes" : "No"}</td>
+                          <td className="whitespace-nowrap px-3 py-2 text-center">
+                            {kindOf(b) === "doubles" ? `${b.market.toUpperCase()} ${b.side === "over" ? "Yes" : "No"}` : (
+                              <><span className="text-muted">{b.label}</span> <span className="font-semibold">{b.side === "over" ? "o" : "u"}{b.line}</span>{b.main != null && <span className="ml-1 text-[10px] text-warn">main {b.main}</span>}</>
+                            )}
+                          </td>
                           <td className="px-3 py-2"><div className="flex justify-center"><BookBadge book={b.book} size="xs" /></div></td>
                           <td className="px-3 py-2 text-center font-semibold tabular-nums">{am(b.odds)}</td>
                           <td className="px-3 py-2 text-center tabular-nums">{(b.prob * 100).toFixed(1)}%</td>
                           <td className="px-3 py-2 text-center font-semibold tabular-nums text-pos">{pct(b.edge)}</td>
                           <td className="px-3 py-2 text-center tabular-nums text-muted">{b.close ? am(b.close.odds) : "—"}</td>
                           <td className={cx("px-3 py-2 text-center tabular-nums", tone(c))}>{pct(c)}</td>
-                          <td className="px-3 py-2 text-center text-xs text-muted tabular-nums">{[b.proj.pts, b.proj.reb, b.proj.ast].map((x) => (x == null ? "–" : x.toFixed(1))).join(" / ")}</td>
-                          <td className="px-3 py-2 text-center text-xs tabular-nums">{b.result ? (b.result.min > 0 ? `${b.result.pts} / ${b.result.reb} / ${b.result.ast}` : "DNP") : <span className="text-dim">{new Date(b.start) > new Date() ? "pregame" : "live"}</span>}</td>
+                          <td className="px-3 py-2 text-center text-xs text-muted tabular-nums">{kindOf(b) === "doubles" ? [b.proj.pts, b.proj.reb, b.proj.ast].map((x) => (x == null ? "–" : x.toFixed(1))).join(" / ") : b.proj.mean != null ? b.proj.mean.toFixed(1) : "–"}</td>
+                          <td className="px-3 py-2 text-center text-xs tabular-nums">
+                            {b.status === "open" ? <span className="text-dim">{new Date(b.start) > new Date() ? "pregame" : "live"}</span>
+                              : b.status === "void" ? "DNP"
+                              : kindOf(b) === "doubles" ? `${b.result?.pts ?? 0} / ${b.result?.reb ?? 0} / ${b.result?.ast ?? 0}` : b.actual}
+                          </td>
                           <td className={cx("px-3 py-2 text-center font-semibold tabular-nums", b.status === "won" ? "text-pos" : b.status === "lost" ? "text-neg" : "text-dim")}>
-                            {b.status === "open" ? "open" : b.status === "void" ? "void" : money(b.profit ?? 0)}
+                            {b.status === "open" || b.status === "void" || b.status === "push" ? b.status : money(b.profit ?? 0)}
                           </td>
                         </tr>
                       );
@@ -127,7 +153,7 @@ export default function PaperPage() {
                 </table>
               </div>
             )}
-            <p className="text-xs text-dim">Projection and result are points / rebounds / assists.</p>
+            {kind === "doubles" && <p className="text-xs text-dim">Projection and result are points / rebounds / assists.</p>}
           </section>
         </>
       )}
