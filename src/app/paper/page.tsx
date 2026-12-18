@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { clv, kindOf, summarizePaper, ALT_MAX_ODDS, PAPER_FLOOR, type PaperBet, type PaperSummary } from "@/lib/paper/types";
 import { BookBadge, cx } from "@/components/ui";
+import { useApp } from "@/store/app";
 
 const am = (v: number) => (v > 0 ? `+${v}` : `${v}`);
 const pct = (x: number | null, d = 1) => (x == null ? "—" : `${x > 0 ? "+" : ""}${(x * 100).toFixed(d)}%`);
@@ -50,17 +51,25 @@ export default function PaperPage() {
   const [enabled, setEnabled] = useState(true);
   const [filter, setFilter] = useState<"all" | "open" | "settled">("all");
   const [kind, setKind] = useState<"doubles" | "alt">("doubles");
+  // Follows the sidebar's sport switch; CFB has no paper trades, so it shows NBA.
+  const appSport = useApp((st) => st.sport);
+  const setAppSport = useApp((st) => st.setSport);
+  const sport: "NBA" | "NFL" = appSport === "NFL" ? "NFL" : "NBA";
   useEffect(() => { try { if (localStorage.getItem("propsim-paper-kind") === "alt") setKind("alt"); } catch { /* storage blocked */ } }, []);
+  useEffect(() => { if (sport === "NFL") setKind("alt"); }, [sport]); // NFL has no double-double market
   const pickKind = (k: "doubles" | "alt") => { setKind(k); try { localStorage.setItem("propsim-paper-kind", k); } catch { /* ignore */ } };
+  const pickSport = (sp: "NBA" | "NFL") => setAppSport(sp);
+  const sportOf = (b: PaperBet) => b.sport ?? "NBA";
+  const kinds = sport === "NBA" ? ([["doubles", "Double-doubles"], ["alt", "Alt lines"]] as const) : ([["alt", "Alt lines"]] as const);
   const load = () => fetch("/api/paper", { cache: "no-store" }).then((r) => r.json()).then((d) => { setEnabled(d.enabled !== false); setBets(d.bets ?? []); }).catch(() => setBets([]));
   useEffect(() => { void fetch("/api/paper/run", { cache: "no-store" }).catch(() => null).finally(load); }, []);
 
-  const all = useMemo(() => (bets ?? []).filter((b) => kindOf(b) === kind).sort((a, b) => b.start.localeCompare(a.start) || b.edge - a.edge), [bets, kind]);
+  const all = useMemo(() => (bets ?? []).filter((b) => kindOf(b) === kind && sportOf(b) === sport).sort((a, b) => b.start.localeCompare(a.start) || b.edge - a.edge), [bets, kind, sport]);
   const total = useMemo(() => summarizePaper(all), [all]);
   const byMarket = useMemo(() => {
     if (kind === "doubles") return ([["Double-double", "dd"], ["Triple-double", "td"]] as const).map(([l, k]) => [l, summarizePaper(all.filter((b) => b.market === k))] as [string, PaperSummary]);
-    const labels = Array.from(new Set(all.map((b) => `${b.sport ?? "NBA"} · ${b.label ?? b.market}`))).sort();
-    return labels.map((l) => [l, summarizePaper(all.filter((b) => `${b.sport ?? "NBA"} · ${b.label ?? b.market}` === l))] as [string, PaperSummary]);
+    const labels = Array.from(new Set(all.map((b) => b.label ?? b.market))).sort();
+    return labels.map((l) => [l, summarizePaper(all.filter((b) => (b.label ?? b.market) === l))] as [string, PaperSummary]);
   }, [all, kind]);
   const byEdge = useMemo(() => BUCKETS.map(([l, lo, hi]) => [l, summarizePaper(all.filter((b) => b.edge >= lo && b.edge < hi))] as [string, PaperSummary]), [all]);
   const shown = all.filter((b) => filter === "all" || (filter === "open" ? b.status === "open" : b.status !== "open"));
@@ -69,11 +78,20 @@ export default function PaperPage() {
     <div className="mx-auto max-w-[1200px] space-y-6">
       <div>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="page-title text-xl font-bold">Paper trades</h1>
+          <div className="flex flex-wrap items-center gap-4">
+            <h1 className="page-title text-xl font-bold">Paper trades</h1>
+            <div className="flex rounded-lg border border-line bg-panel p-0.5 text-sm">
+              {(["NBA", "NFL"] as const).map((sp) => (
+                <button key={sp} onClick={() => pickSport(sp)} className={cx("rounded-md px-4 py-1.5", sport === sp ? "bg-panel-2 font-semibold text-fg" : "text-muted hover:text-fg")}>
+                  {sp} <span className="text-xs text-dim">{(bets ?? []).filter((b) => sportOf(b) === sp).length}</span>
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="flex rounded-lg border border-line bg-panel p-0.5 text-sm">
-            {([["doubles", "Double-doubles"], ["alt", "Alt lines"]] as const).map(([k, l]) => (
+            {kinds.map(([k, l]) => (
               <button key={k} onClick={() => pickKind(k)} className={cx("rounded-md px-4 py-1.5", kind === k ? "bg-panel-2 font-semibold text-fg" : "text-muted hover:text-fg")}>
-                {l} <span className="text-xs text-dim">{(bets ?? []).filter((b) => kindOf(b) === k).length}</span>
+                {l} <span className="text-xs text-dim">{(bets ?? []).filter((b) => kindOf(b) === k && sportOf(b) === sport).length}</span>
               </button>
             ))}
           </div>
@@ -81,7 +99,7 @@ export default function PaperPage() {
         <p className="mt-2 text-sm text-muted">
           {kind === "doubles"
             ? <>NBA double-doubles and triple-doubles priced by our simulation (not the projection file&apos;s DD/TD numbers). Every play at {Math.round(PAPER_FLOOR * 100)}%+ edge is logged at the best book for $20.</>
-            : <>NBA and NFL alt-ladder lines at {Math.round(PAPER_FLOOR * 100)}%+ edge up to +{ALT_MAX_ODDS}, picked like the Plays tab&apos;s Alt lines (best rung per player and bet), logged at the best book for $20 NBA / $30 NFL.</>}
+            : <>{sport} alt-ladder lines at {Math.round(PAPER_FLOOR * 100)}%+ edge up to +{ALT_MAX_ODDS}, picked like the Plays tab&apos;s Alt lines (best rung per player and bet), logged at the best book for {sport === "NBA" ? "$20" : "$30"}.</>}
           {" "}The price is tracked until the start for closing line value, and each bet is graded from the ESPN box score. Checked every 15 minutes.
         </p>
       </div>
