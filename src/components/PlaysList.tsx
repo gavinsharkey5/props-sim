@@ -5,6 +5,7 @@ import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat }
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import type { EvalProp } from "@/lib/evaluate";
 import { PickButton } from "./edges/common";
+import { atdStake, isAtdYes } from "@/lib/atd";
 import { BookBadge, Headshot, TeamLogo, cx, fmtLine, fmtTime } from "./ui";
 
 const NONE: string[] = [];
@@ -29,6 +30,11 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
   const atdPct = useApp((s) => s.edgePrefs.atdThreshold ?? 1);
   const showFair = useApp((s) => !!s.grid.playsFair);
   const football = sport !== "NBA";
+  const flatStakes = useApp((s) => s.settings.flatStakes);
+  const setSettings = useApp((s) => s.setSettings);
+  const unit = flatStakes?.[sport] ?? 20;
+  /** Suggested stake: 1u on main and alt lines; Anytime TD Yes follows the ATD stake table. */
+  const stakeOf = (pl: Play) => (isAtdYes(pl.e.market.key, pl.side) ? { amt: atdStake(pl.books[0].odds, pl.edge), atd: true } : { amt: unit, atd: false });
   const myBooks = useMemo(() => allMyBooks.filter((b) => !hidden.includes(b)), [allMyBooks, hidden]);
 
   const altMax = useApp((s) => s.grid.playsAltMax ?? 400);
@@ -48,7 +54,7 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
   });
 
   return (
-    <div className="max-w-[1200px]">
+    <div className="max-w-[1280px]">
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <div className="text-[15px] font-semibold text-strong">
           {plays.length} play{plays.length === 1 ? "" : "s"} <span className="font-normal text-muted">· {players} player{players === 1 ? "" : "s"}</span>
@@ -63,6 +69,10 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
             <input type="number" step={0.5} min={0} value={atdPct} onChange={(e) => setEdgePrefs({ atdThreshold: Math.max(0, +e.target.value || 0) })} className="w-8 bg-transparent text-right font-semibold text-fg outline-none" /><span>%</span>
           </label>
         )}
+        <label className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-panel px-3 text-[13px] text-muted" title={`Your 1 unit for ${sport}. Main and alt plays suggest 1u. The bet slip uses it too.`}>
+          1u $
+          <input type="number" step={5} min={1} value={unit} onChange={(e) => setSettings({ flatStakes: { ...flatStakes, [sport]: Math.max(1, +e.target.value || 1) } })} className="w-10 bg-transparent text-right font-semibold text-fg outline-none" />
+        </label>
         <div className="flex h-9 items-center rounded-lg border border-line bg-panel p-0.5 text-[13px]" title="Show the edge or the fair odds">
           {([[false, "Edge %"], [true, "Fair odds"]] as const).map(([v, l]) => (
             <button key={l} onClick={() => setGrid({ playsFair: v })} className={cx("h-full rounded-md px-3 font-semibold", showFair === v ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>{l}</button>
@@ -80,7 +90,7 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
           No plays at {floorPct}%+ edge{football ? ` (ATD ${atdPct}%+)` : ""} right now{evals.some((e) => e.fair) ? "" : " (load a projection set to price props)"}.
         </div>
       ) : (
-        <PlaysTable plays={plays} fmt={fmt} showFair={showFair} toggleFair={() => setGrid({ playsFair: !showFair })} toOpp={toOpp} />
+        <PlaysTable plays={plays} stakeOf={stakeOf} fmt={fmt} showFair={showFair} toggleFair={() => setGrid({ playsFair: !showFair })} toOpp={toOpp} />
       )}
 
       {alts && (
@@ -98,7 +108,7 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
           {altPlays.length === 0 ? (
             <div className="rounded-xl border border-line bg-panel px-6 py-6 text-center text-sm text-muted">No alt lines at {floorPct}%+ edge up to +{altMax}.</div>
           ) : (
-            <PlaysTable plays={altPlays} fmt={fmt} showFair={showFair} toggleFair={() => setGrid({ playsFair: !showFair })} toOpp={toOpp} />
+            <PlaysTable plays={altPlays} stakeOf={stakeOf} fmt={fmt} showFair={showFair} toggleFair={() => setGrid({ playsFair: !showFair })} toOpp={toOpp} />
           )}
         </div>
       )}
@@ -106,11 +116,14 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
   );
 }
 
-function PlaysTable({ plays, fmt, showFair, toggleFair, toOpp }: { plays: Play[]; fmt: OddsFormat; showFair: boolean; toggleFair: () => void; toOpp: (pl: Play) => EdgeOpp }) {
-  const th = "px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-dim";
+const money = (x: number) => `$${x % 1 ? x.toFixed(2) : x}`;
+
+function PlaysTable({ plays, stakeOf, fmt, showFair, toggleFair, toOpp }: { plays: Play[]; stakeOf: (pl: Play) => { amt: number; atd: boolean }; fmt: OddsFormat; showFair: boolean; toggleFair: () => void; toOpp: (pl: Play) => EdgeOpp }) {
+  const th = "whitespace-nowrap px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-dim";
+  const total = plays.reduce((t, pl) => t + stakeOf(pl).amt, 0);
   return (
     <div className="overflow-x-auto rounded-xl border border-line bg-panel">
-      <table className="w-full min-w-[860px] border-separate border-spacing-0 text-[14px]">
+      <table className="w-full min-w-[960px] border-separate border-spacing-0 text-[14px]">
         <thead>
           <tr className="text-left">
             <th className={cx(th, "w-10 text-center")}>#</th>
@@ -122,6 +135,7 @@ function PlaysTable({ plays, fmt, showFair, toggleFair, toOpp }: { plays: Play[]
               <button onClick={toggleFair} className="uppercase tracking-wider hover:text-fg" title="Click to switch between edge and fair odds">{showFair ? "Fair" : "Edge"} ⇄</button>
             </th>
             <th className={th}>Books</th>
+            <th className={cx(th, "text-center")} title={`Suggested stake. Total for this list: ${money(total)}`}><div>Stake</div><div className="mt-0.5 normal-case tracking-normal text-muted">{money(total)} total</div></th>
             <th className={th} />
           </tr>
         </thead>
@@ -154,16 +168,27 @@ function PlaysTable({ plays, fmt, showFair, toggleFair, toOpp }: { plays: Play[]
                 </td>
                 <td className={td}>
                   <div className="flex flex-nowrap gap-1.5">
-                    {pl.books.slice(0, 4).map((b, j) => (
+                    {pl.books.slice(0, 3).map((b, j) => (
                       <span key={b.book} title={`${formatPct(b.edge)} edge`} className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1", j === 0 ? "border-pos/50 bg-pos/10" : "border-line bg-panel-2")}>
                         <BookBadge book={b.book} size="xs" iconOnly />
                         <span className="font-semibold tabular-nums text-fg">{formatOdds(b.odds, fmt)}</span>
                       </span>
                     ))}
-                    {pl.books.length > 4 && (
-                      <span title={pl.books.slice(4).map((b) => `${b.book} ${formatOdds(b.odds, fmt)}`).join(" · ")} className="inline-flex items-center whitespace-nowrap rounded-md border border-line px-2 py-1 text-[12px] text-muted">+{pl.books.length - 4}</span>
+                    {pl.books.length > 3 && (
+                      <span title={pl.books.slice(3).map((b) => `${b.book} ${formatOdds(b.odds, fmt)}`).join(" · ")} className="inline-flex items-center whitespace-nowrap rounded-md border border-line px-2 py-1 text-[12px] text-muted">+{pl.books.length - 3}</span>
                     )}
                   </div>
+                </td>
+                <td className={cx(td, "whitespace-nowrap text-center")}>
+                  {(() => {
+                    const st = stakeOf(pl);
+                    return (
+                      <div className="inline-flex flex-col items-center leading-tight" title={st.atd ? "From your Anytime TD stake table" : "1 unit"}>
+                        <span className="text-[15px] font-bold tabular-nums text-strong">{money(st.amt)}</span>
+                        <span className="text-[11px] text-dim">{st.atd ? "ATD table" : "1u"}</span>
+                      </div>
+                    );
+                  })()}
                 </td>
                 <td className={cx(td, "w-[80px] text-right")}><PickButton o={toOpp(pl)} compact /></td>
               </tr>
