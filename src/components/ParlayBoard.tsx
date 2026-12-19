@@ -6,6 +6,7 @@ import { americanToDecimal, decimalToAmerican, formatOdds, formatPct, probToAmer
 import { atdStake } from "@/lib/atd";
 import { BookBadge, Headshot, TeamLogo, cx } from "./ui";
 import { PlacedToggle } from "./edges/common";
+import ParlayBuilder from "./ParlayBuilder";
 
 /** Exchanges don't take parlays. */
 const NO_PARLAY = new Set(["kalshi", "polymarket", "novig", "prophetx"]);
@@ -15,7 +16,7 @@ export interface Leg { e: EvalProp; label: string; book: string; odds: number; p
 export interface Parlay { key: string; book: string; legs: Leg[]; p: number; dec: number; odds: number; ev: number; sameGame: boolean }
 export type ParlaySort = "balanced" | "ev" | "likely";
 export type LegCount = 2 | 3 | 4;
-export interface ParlayPrefs { legs: LegCount; sort: ParlaySort; minHit: number; minEv: number; minLegHit: number; sameGame: boolean; maxPerPlayer: number; starsOnly?: boolean; stakeU?: number }
+export interface ParlayPrefs { legs: LegCount; sort: ParlaySort; minHit: number; minEv: number; minLegHit: number; sameGame: boolean; maxPerPlayer: number; starsOnly?: boolean; stakeU?: number; build?: boolean; picks?: string[] }
 export const DEFAULT_PARLAY: ParlayPrefs = { legs: 2, sort: "balanced", minHit: 8, minEv: 15, minLegHit: 15, sameGame: false, maxPerPlayer: 3 };
 export const DEFAULT_LADDER_PARLAY: ParlayPrefs = { legs: 2, sort: "balanced", minHit: 15, minEv: 15, minLegHit: 25, sameGame: false, maxPerPlayer: 3 };
 /** default "Parlay hit" floor for each leg count */
@@ -56,11 +57,14 @@ export function atdLegs(evals: EvalProp[]): Leg[] {
  * Every 2-, 3- or 4-leg parlay at one book (a parlay has to be placed at a single book), one leg per player.
  * Legs are treated as independent: chance all hit = product of each leg's chance; payout = product of decimal odds.
  */
+/** A leg can go in a parlay: one of your books, not an exchange, positive edge, and passes Leg hit and Stars only. */
+const legOk = (l: Leg, books: string[], pr: ParlayPrefs, stars?: Set<string>) =>
+  books.includes(l.book) && !NO_PARLAY.has(l.book) && l.edge > 0 && l.p * 100 >= pr.minLegHit && !(pr.starsOnly && stars && !stars.has(l.e.player.id));
+
 export function combineParlays(pool: Leg[], books: string[], pr: ParlayPrefs, stars?: Set<string>): Parlay[] {
   const byBook = new Map<string, Leg[]>();
   for (const l of pool) {
-    if (!books.includes(l.book) || NO_PARLAY.has(l.book) || l.edge <= 0 || l.p * 100 < pr.minLegHit) continue;
-    if (pr.starsOnly && stars && !stars.has(l.e.player.id)) continue;
+    if (!legOk(l, books, pr, stars)) continue;
     const list = byBook.get(l.book) ?? [];
     const dup = list.find((x) => x.e.player.id === l.e.player.id && x.label === l.label);
     if (dup) { if (l.odds > dup.odds) Object.assign(dup, l); continue; }
@@ -115,8 +119,11 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: P
   const stakeU = pr.stakeU ?? 0.5; // parlays default to half a unit
   /** Suggested stake: ATD parlays follow the ATD stake table; main and ladder parlays are a set number of units. */
   const stakeOf = (x: Parlay) => (kind === "atd" ? atdStake(x.odds, x.ev) : Math.round(unit * stakeU * 100) / 100);
-  const list = useMemo(() => combineParlays(pool, books, pr, stars), // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pool, books, stars, pr.legs, pr.sort, pr.minHit, pr.minEv, pr.minLegHit, pr.sameGame, pr.starsOnly]);
+  const build = !!pr.build;
+  const list = useMemo(() => (build ? [] : combineParlays(pool, books, pr, stars)), // eslint-disable-next-line react-hooks/exhaustive-deps
+    [build, pool, books, stars, pr.legs, pr.sort, pr.minHit, pr.minEv, pr.minLegHit, pr.sameGame, pr.starsOnly]);
+  const buildPool = useMemo(() => (build ? pool.filter((l) => legOk(l, books, pr, stars)) : []), // eslint-disable-next-line react-hooks/exhaustive-deps
+    [build, pool, books, stars, pr.minLegHit, pr.starsOnly]);
   const counts: LegCount[] = kind === "atd" ? [2, 3] : [2, 3, 4];
   // spread the list out: each player shows up in at most N parlays (0 = no limit)
   const PAGE = 60;
@@ -140,9 +147,45 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: P
   const usd = (x: number) => `$${x % 1 ? x.toFixed(2) : x}`;
   const num = "w-10 bg-transparent font-semibold text-fg outline-none";
 
+  const modeSeg = (
+    <div className="flex rounded-md border border-line p-0.5" title="Suggested combinations, or pick your own legs">
+      {([[false, "Suggested"], [true, "Build your own"]] as const).map(([v, l]) => (
+        <button key={l} onClick={() => set({ build: v })} className={cx("rounded px-2.5 py-0.5 font-semibold", build === v ? "bg-pos/15 text-pos" : "hover:text-fg")}>{l}</button>
+      ))}
+    </div>
+  );
+  const stakeU2 = stakeU;
+  const stakeFor = (odds: number, ev: number) => (kind === "atd" ? atdStake(odds, ev) : Math.round(unit * stakeU2 * 100) / 100);
+  const stakeBox = kind !== "atd" && (
+    <label className="flex items-center gap-1.5 rounded-md border border-pos/50 px-2 py-1" title={`Stake per parlay in units. Your 1u for ${sport} is ${usd(unit)} (change it on Plays or in Settings).`}>
+      Stake <input type="number" step={0.25} min={0} value={stakeU} onChange={(e) => set({ stakeU: Math.max(0, +e.target.value || 0) })} className="w-10 bg-transparent font-semibold text-fg outline-none" />u
+      <span className="text-dim">= {usd(Math.round(unit * stakeU * 100) / 100)}</span>
+    </label>
+  );
+
+  if (build) return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
+        {modeSeg}
+        <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title={kind === "atd" ? "Each player's chance to score" : "Each leg's chance to hit"}>
+          Leg hit ≥ <input type="number" step={5} min={0} value={pr.minLegHit} onChange={(e) => set({ minLegHit: Math.max(0, +e.target.value || 0) })} className={num} />%
+        </label>
+        {stars && (
+          <label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-warn/50 px-2 py-1 text-warn" title="Only use players on your star list (★ Stars)">
+            <input type="checkbox" checked={!!pr.starsOnly} onChange={(e) => set({ starsOnly: e.target.checked })} /> ★ Stars only
+          </label>
+        )}
+        {stakeBox}
+      </div>
+      <ParlayBuilder pool={buildPool} picks={pr.picks ?? []} setPicks={(ids) => set({ picks: ids })} fmt={fmt} stakeOf={stakeFor} stars={stars}
+        legHitLabel={kind === "atd" ? "Score" : "Leg hit"} />
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
+        {modeSeg}
         <div className="flex rounded-md border border-line p-0.5">
           {counts.map((n) => (
             <button key={n} onClick={() => set({ legs: n, minHit: HIT_FLOOR[kind][n] })} className={cx("rounded px-2.5 py-0.5 font-semibold", pr.legs === n ? "bg-pos/15 text-pos" : "hover:text-fg")}>{n} legs</button>
@@ -173,12 +216,7 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: P
         <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Each player appears in at most this many parlays in the list (0 = no limit)">
           Max per player <input type="number" step={1} min={0} value={pr.maxPerPlayer} onChange={(e) => set({ maxPerPlayer: Math.max(0, Math.round(+e.target.value || 0)) })} className="w-8 bg-transparent font-semibold text-fg outline-none" />
         </label>
-        {kind !== "atd" && (
-          <label className="flex items-center gap-1.5 rounded-md border border-pos/50 px-2 py-1" title={`Stake per parlay in units. Your 1u for ${sport} is ${usd(unit)} (change it on Plays or in Settings).`}>
-            Stake <input type="number" step={0.25} min={0} value={stakeU} onChange={(e) => set({ stakeU: Math.max(0, +e.target.value || 0) })} className="w-10 bg-transparent font-semibold text-fg outline-none" />u
-            <span className="text-dim">= {usd(Math.round(unit * stakeU * 100) / 100)}</span>
-          </label>
-        )}
+        {stakeBox}
         <span className="ml-auto text-dim">
           {list.length} parlays · showing {shown.length}
           {capped > 0 && (
