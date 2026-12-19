@@ -678,7 +678,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
   const asideOff = useApp((st) => !!st.grid.pvAsideOff);
   /** Parlays page: legs from main lines, your plays at the edge floor, ladder rungs or Anytime TDs. */
   const parlaySrc = useApp((st) => st.grid.parlaySource ?? "main");
-  const src = parlaySrc === "atd" && sport === "NBA" ? "main" : parlaySrc;
+  const src = (parlaySrc === "atd" && sport === "NBA") || parlaySrc === "plays" ? "main" : parlaySrc; // Plays is now a switch on Main lines
   const playsPool = useMemo(() => collectPlays(evals, { myBooks, floor, alts: false, minOdds, maxOdds, maxEdge: maxEdgePct == null ? null : maxEdgePct / 100, atdFloor: sport === "NBA" ? null : atdFloor })
     .flatMap((pl): Leg[] => pl.books.map((b) => ({
       e: pl.e, book: b.book, odds: b.odds, p: pl.p, edge: b.edge,
@@ -686,8 +686,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
     }))), [evals, myBooks, floor, minOdds, maxOdds, maxEdgePct, sport, atdFloor]);
   const SOURCES: [typeof src, string, string][] = [
     ["main", "Main lines", "Every main line with a positive edge, either side, at each book's own line."],
-    ["plays", "Plays", `Only your plays at ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ edge${sport === "NBA" ? "" : ` (ATD ${(atdFloor * 100).toFixed(1).replace(/\.0$/, "")}%+)`}.`],
-    ["ladder", "Ladder rungs", "Overs above the main line from the Ladders list."],
+    ["ladder", "Alt Lines", "Overs above the main line from the Ladders list."],
     ...(sport === "NBA" ? [] : [["atd", "Anytime TD", "Anytime TD Yes at each book."] as [typeof src, string, string]]),
   ];
   const ParlaysTab = () => (
@@ -702,7 +701,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
       </div>
       {src === "atd" ? <ParlayBoard key="atd" kind="atd" pool={atdPool} books={myBooks} fmt={fmt} />
         : src === "ladder" ? <ParlayBoard key="ladder" kind="ladder" pool={ladderPool} books={myBooks} fmt={fmt} stars={starIds} />
-        : <ParlayBoard key={src} kind="main" pool={src === "plays" ? playsPool : mainPool} books={myBooks} fmt={fmt} stars={sport === "NFL" ? starIds : undefined} />}
+        : <ParlayBoard key="main" kind="main" pool={mainPool} playsPool={playsPool} playsHelp={`Only legs at your ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ Plays edge${sport === "NBA" ? "" : ` (ATD ${(atdFloor * 100).toFixed(1).replace(/\.0$/, "")}%+)`}`} books={myBooks} fmt={fmt} stars={sport === "NFL" ? starIds : undefined} />}
     </div>
   );
 

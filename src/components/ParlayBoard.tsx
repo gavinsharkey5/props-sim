@@ -12,12 +12,12 @@ import { IHammer, IScale, ISparkles, ITarget, ITrendUp } from "./icons";
 /** Exchanges don't take parlays. */
 const NO_PARLAY = new Set(["kalshi", "polymarket", "novig", "prophetx"]);
 
-/** One bet that can go in a parlay: a player's Anytime TD, or one ladder rung (e.g. o79.5 Rush+Rec Yards). */
+/** One bet that can go in a parlay: a player's Anytime TD, a main line, or one alt line (e.g. o79.5 Rush+Rec Yards). */
 export interface Leg { e: EvalProp; label: string; book: string; odds: number; p: number; edge: number }
 export interface Parlay { key: string; book: string; legs: Leg[]; p: number; dec: number; odds: number; ev: number; sameGame: boolean }
 export type ParlaySort = "balanced" | "ev" | "likely";
 export type LegCount = 2 | 3 | 4;
-export interface ParlayPrefs { legs: LegCount; sort: ParlaySort; minHit: number; minEv: number; minLegHit: number; sameGame: boolean; maxPerPlayer: number; starsOnly?: boolean; stakeU?: number; build?: boolean; picks?: string[] }
+export interface ParlayPrefs { legs: LegCount; sort: ParlaySort; minHit: number; minEv: number; minLegHit: number; sameGame: boolean; maxPerPlayer: number; starsOnly?: boolean; stakeU?: number; build?: boolean; picks?: string[]; playsOnly?: boolean }
 export const DEFAULT_PARLAY: ParlayPrefs = { legs: 2, sort: "balanced", minHit: 8, minEv: 15, minLegHit: 15, sameGame: false, maxPerPlayer: 3 };
 export const DEFAULT_LADDER_PARLAY: ParlayPrefs = { legs: 2, sort: "balanced", minHit: 15, minEv: 15, minLegHit: 25, sameGame: false, maxPerPlayer: 3 };
 /** default "Parlay hit" floor for each leg count */
@@ -109,7 +109,7 @@ export function combineParlays(pool: Leg[], books: string[], pr: ParlayPrefs, st
 /** Anytime TD parlays (kept for tests). */
 export const buildParlays = (evals: EvalProp[], books: string[], pr: ParlayPrefs) => combineParlays(atdLegs(evals), books, pr);
 
-export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: ParlayKind; pool: Leg[]; books: string[]; fmt: OddsFormat; stars?: Set<string> }) {
+export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, playsPool, playsHelp }: { kind: ParlayKind; pool: Leg[]; books: string[]; fmt: OddsFormat; stars?: Set<string>; playsPool?: Leg[]; playsHelp?: string }) {
   const setGrid = useApp((st) => st.setGrid);
   const key = kind === "atd" ? "pvParlay" : kind === "main" ? "pvMainParlay" : "pvLadParlay";
   const saved = useApp((st) => st.grid[key]);
@@ -121,6 +121,8 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: P
   /** Suggested stake: ATD parlays follow the ATD stake table; main and ladder parlays are a set number of units. */
   const stakeOf = (x: Parlay) => (kind === "atd" ? atdStake(x.odds, x.ev) : Math.round(unit * stakeU * 100) / 100);
   const build = !!pr.build;
+  const playsOnly = !!(pr.playsOnly && playsPool); // main lines: only legs that clear your Plays edge floor
+  const pool = playsOnly ? playsPool! : allPool;
   const list = useMemo(() => (build ? [] : combineParlays(pool, books, pr, stars)), // eslint-disable-next-line react-hooks/exhaustive-deps
     [build, pool, books, stars, pr.legs, pr.sort, pr.minHit, pr.minEv, pr.minLegHit, pr.sameGame, pr.starsOnly]);
   const buildPool = useMemo(() => (build ? pool.filter((l) => legOk(l, books, pr, stars)) : []), // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -205,6 +207,7 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: P
       </Group>
       <Group label="Players">
         <div className="flex flex-col gap-3">
+          {playsPool && <Switch label="Plays only" help={playsHelp ?? "Only legs on your Plays list"} on={playsOnly} set={(v) => set({ playsOnly: v })} />}
           {stars && <Switch label="★ Stars only" help="Only players on your star list" on={!!pr.starsOnly} tone="warn" set={(v) => set({ starsOnly: v })} />}
           {!build && <Switch label="Same-game legs" help="Books reprice these, so the payout may be lower" on={pr.sameGame} set={(v) => set({ sameGame: v })} />}
           {!build && <Slider label="Max per player" help="0 = no limit" value={pr.maxPerPlayer} max={10} step={1} suffix="" on={(v) => set({ maxPerPlayer: v })} />}
@@ -250,7 +253,7 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: P
               <Th align="right" className="w-10" tip="Rank under the current sort (Balanced, Best EV or Most likely).">#</Th>
               <Th align="left" tip={kind === "atd"
                 ? "Each player in the parlay, their Anytime TD price at this book, and their chance to score from your projection."
-                : "Each rung in the parlay (player, line and market), its price at this book, and its chance to hit from your projection."}>
+                : "Each leg in the parlay (player, line and market), its price at this book, and its chance to hit from your projection."}>
                 <span className={cx("grid w-full items-center gap-3", kind === "atd" ? "grid-cols-[minmax(0,1fr)_64px_48px]" : "grid-cols-[minmax(0,1fr)_150px_58px_48px]")}>
                   <span>Legs</span>{kind !== "atd" && <span>Bet</span>}<span className="text-right">Price</span><span className="text-right">{kind === "atd" ? "Score" : "Leg hit"}</span>
                 </span>
@@ -321,7 +324,7 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: P
         <div className="border-t border-line px-4 py-2 text-[11px] text-dim">
           Each parlay is priced at one book: payout = the legs&apos; odds multiplied; chance to hit = each leg&apos;s chance multiplied (treated as independent). One leg per player.
           Kalshi and Polymarket are left out since they don&apos;t take parlays. Only legs with a positive edge are used.
-          {kind === "atd" ? " Stake comes from your ATD table at the parlay's odds and EV." : ` Stake is ${stakeU}u of your ${usd(unit)} unit.`}{kind === "atd" ? "" : kind === "main" ? " Legs are main lines (either side), at each book's own line and price." : " Legs are rungs from the Ladders list (overs above the main line), at each book's own price."}
+          {kind === "atd" ? " Stake comes from your ATD table at the parlay's odds and EV." : ` Stake is ${stakeU}u of your ${usd(unit)} unit.`}{kind === "atd" ? "" : kind === "main" ? (playsOnly ? " Legs are your plays (main lines at your edge floor), at each book's own line and price." : " Legs are main lines (either side), at each book's own line and price.") : " Legs are alt lines from the Ladders list (overs above the main line), at each book's own price."}
         </div>
       </div>
       </div>
