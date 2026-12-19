@@ -708,19 +708,22 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
     ["ladder", "Alt Lines", "Overs above the main line from the Ladders list."],
     ...(sport === "NBA" ? [] : [["atd", "Anytime TD", "Anytime TD Yes at each book."] as [typeof src, string, string]]),
   ];
-  const ParlaysTab = () => (
-    <div className="flex flex-col gap-4 pb-6">
-      <div className="flex flex-col items-start gap-1.5 text-[13px]">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-dim">Legs from</span>
-        <div className="flex h-9 items-center rounded-lg border border-line bg-panel p-0.5" role="tablist" aria-label="Parlay legs from">
-          {SOURCES.map(([k, l]) => (
-            <button key={k} role="tab" aria-selected={src === k} onClick={() => setGrid({ parlaySource: k })} className={cx("h-full rounded-md px-3.5 font-semibold", src === k ? "bg-pos/15 text-pos" : "text-muted hover:text-fg")}>{l}</button>
-          ))}
-        </div>
+  /** "Legs from" tabs: sit above the filter panel and span its full width. */
+  const legsFrom = (
+    <div className="flex flex-col gap-1.5 text-[13px]">
+      <span className="text-[10px] font-semibold uppercase tracking-wider text-dim">Legs from</span>
+      <div className={cx("grid h-9 items-center rounded-lg border border-line bg-panel p-0.5", SOURCES.length === 3 ? "grid-cols-3" : "grid-cols-2")} role="tablist" aria-label="Parlay legs from">
+        {SOURCES.map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={src === k} onClick={() => setGrid({ parlaySource: k })} className={cx("h-full whitespace-nowrap rounded-md px-1 font-semibold", src === k ? "bg-pos/15 text-pos" : "text-muted hover:text-fg")}>{l}</button>
+        ))}
       </div>
-      {src === "atd" ? <ParlayBoard key="atd" kind="atd" pool={atdPool} books={myBooks} fmt={fmt} />
-        : src === "ladder" ? <ParlayBoard key="ladder" kind="ladder" pool={ladderPool} books={myBooks} fmt={fmt} stars={starIds} />
-        : <ParlayBoard key="main" kind="main" pool={mainPool} playsPool={playsPool} playsHelp={`Only legs at your ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ Plays edge${sport === "NBA" ? "" : ` (ATD ${(atdFloor * 100).toFixed(1).replace(/\.0$/, "")}%+)`}`} books={myBooks} fmt={fmt} stars={sport === "NFL" ? starIds : undefined} />}
+    </div>
+  );
+  const ParlaysTab = () => (
+    <div className="pb-6">
+      {src === "atd" ? <ParlayBoard key="atd" kind="atd" top={legsFrom} pool={atdPool} books={myBooks} fmt={fmt} />
+        : src === "ladder" ? <ParlayBoard key="ladder" kind="ladder" top={legsFrom} pool={ladderPool} books={myBooks} fmt={fmt} stars={starIds} />
+        : <ParlayBoard key="main" kind="main" top={legsFrom} pool={mainPool} playsPool={playsPool} playsHelp={`Only legs at your ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ Plays edge${sport === "NBA" ? "" : ` (ATD ${(atdFloor * 100).toFixed(1).replace(/\.0$/, "")}%+)`}`} books={myBooks} fmt={fmt} stars={sport === "NFL" ? starIds : undefined} />}
     </div>
   );
 

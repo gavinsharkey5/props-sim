@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useApp } from "@/store/app";
 import type { EvalProp } from "@/lib/evaluate";
 import { americanToDecimal, decimalToAmerican, formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { atdStake } from "@/lib/atd";
+import { parlayProb } from "@/lib/sgpCorr";
 import { BookBadge, Headshot, TeamLogo, cx } from "./ui";
 import { PlacedToggle } from "./edges/common";
 import ParlayBuilder from "./ParlayBuilder";
@@ -14,7 +15,8 @@ const NO_PARLAY = new Set(["kalshi", "polymarket", "novig", "prophetx"]);
 
 /** One bet that can go in a parlay: a player's Anytime TD, a main line, or one alt line (e.g. o79.5 Rush+Rec Yards). */
 export interface Leg { e: EvalProp; label: string; book: string; odds: number; p: number; edge: number }
-export interface Parlay { key: string; book: string; legs: Leg[]; p: number; dec: number; odds: number; ev: number; sameGame: boolean }
+/** p = chance every leg hits (same-game legs allow for how they move together); pInd = the same legs treated as independent. */
+export interface Parlay { key: string; book: string; legs: Leg[]; p: number; pInd: number; dec: number; odds: number; ev: number; sameGame: boolean }
 export type ParlaySort = "balanced" | "ev" | "likely";
 export type LegCount = 2 | 3 | 4;
 export interface ParlayPrefs { legs: LegCount; sort: ParlaySort; minHit: number; minEv: number; minLegHit: number; sameGame: boolean; maxPerPlayer: number; starsOnly?: boolean; stakeU?: number; build?: boolean; picks?: string[]; playsOnly?: boolean }
@@ -56,7 +58,8 @@ export function atdLegs(evals: EvalProp[]): Leg[] {
 
 /**
  * Every 2-, 3- or 4-leg parlay at one book (a parlay has to be placed at a single book), one leg per player.
- * Legs are treated as independent: chance all hit = product of each leg's chance; payout = product of decimal odds.
+ * Chance all hit = product of each leg's chance, except legs in the same game, which use how those stats move together
+ * (see lib/sgpCorr). Payout = product of decimal odds.
  */
 /** A leg can go in a parlay: one of your books, not an exchange, positive edge, and passes Leg hit and Stars only. */
 const legOk = (l: Leg, books: string[], pr: ParlayPrefs, stars?: Set<string>) =>
@@ -74,20 +77,23 @@ export function combineParlays(pool: Leg[], books: string[], pr: ParlayPrefs, st
   }
   const out: Parlay[] = [];
   const minHit = pr.minHit / 100, minEv = pr.minEv / 100;
+  const slack = pr.sameGame ? 0.5 : 1; // same-game legs can hit together more often than the product, so prune more loosely
   for (const [book, all] of byBook) {
     const legs = [...all].sort((a, b) => b.p * b.edge - a.p * a.edge).slice(0, POOL[pr.legs]);
     const pick: Leg[] = [];
     const walk = (from: number, p: number) => {
       if (pick.length === pr.legs) {
         const sameGame = new Set(pick.map((l) => l.e.game.id)).size < pick.length;
+        const pj = sameGame ? parlayProb(pick) : p;
+        if (pj < minHit) return;
         const dec = pick.reduce((a, l) => a * americanToDecimal(l.odds), 1);
-        const ev = p * dec - 1;
-        if (ev >= minEv) out.push({ key: `${book}|${pick.map((l) => `${l.e.player.id}:${l.label}`).sort().join("+")}`, book, legs: [...pick], p, dec, odds: decimalToAmerican(dec), ev, sameGame });
+        const ev = pj * dec - 1;
+        if (ev >= minEv) out.push({ key: `${book}|${pick.map((l) => `${l.e.player.id}:${l.label}`).sort().join("+")}`, book, legs: [...pick], p: pj, pInd: p, dec, odds: decimalToAmerican(dec), ev, sameGame });
         return;
       }
       for (let i = from; i < legs.length; i++) {
         const l = legs[i];
-        if (p * l.p < minHit) continue; // chance only falls as legs are added
+        if (p * l.p < minHit * slack) continue; // chance only falls as legs are added
         if (pick.some((x) => x.e.player.id === l.e.player.id)) continue;
         if (!pr.sameGame && pick.some((x) => x.e.game.id === l.e.game.id)) continue;
         pick.push(l); walk(i + 1, p * l.p); pick.pop();
@@ -109,7 +115,7 @@ export function combineParlays(pool: Leg[], books: string[], pr: ParlayPrefs, st
 /** Anytime TD parlays (kept for tests). */
 export const buildParlays = (evals: EvalProp[], books: string[], pr: ParlayPrefs) => combineParlays(atdLegs(evals), books, pr);
 
-export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, playsPool, playsHelp }: { kind: ParlayKind; pool: Leg[]; books: string[]; fmt: OddsFormat; stars?: Set<string>; playsPool?: Leg[]; playsHelp?: string }) {
+export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, playsPool, playsHelp, top }: { kind: ParlayKind; pool: Leg[]; books: string[]; fmt: OddsFormat; stars?: Set<string>; playsPool?: Leg[]; playsHelp?: string; top?: ReactNode }) {
   const setGrid = useApp((st) => st.setGrid);
   const key = kind === "atd" ? "pvParlay" : kind === "main" ? "pvMainParlay" : "pvLadParlay";
   const saved = useApp((st) => st.grid[key]);
@@ -132,6 +138,7 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, pl
     return `${home ? g.opp.abbr : g.team.abbr} @ ${home ? g.team.abbr : g.opp.abbr}`;
   }, [pool]);
   const sameGame = pr.sameGame || !!oneGame;
+  const correlated = sport !== "NBA";
   const list = useMemo(() => (build ? [] : combineParlays(pool, books, { ...pr, sameGame }, stars)), // eslint-disable-next-line react-hooks/exhaustive-deps
     [build, pool, books, stars, pr.legs, pr.sort, pr.minHit, pr.minEv, pr.minLegHit, sameGame, pr.starsOnly]);
   const buildPool = useMemo(() => (build ? pool.filter((l) => legOk(l, books, pr, stars)) : []), // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -181,7 +188,7 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, pl
 
   // left filter sidebar: every control stacked and labelled; the table gets the rest of the width
   const sidebar = (
-    <aside ref={railRef} className="flex flex-col gap-5 self-start rounded-xl border border-line bg-panel p-4 [scrollbar-width:thin] min-[1100px]:sticky min-[1100px]:top-4 min-[1100px]:overflow-y-auto min-[1100px]:overscroll-contain" aria-label="Parlay filters">
+    <aside ref={railRef} className="flex flex-col gap-5 rounded-xl border border-line bg-panel p-4 [scrollbar-width:thin] min-[1100px]:sticky min-[1100px]:top-4 min-[1100px]:overflow-y-auto min-[1100px]:overscroll-contain" aria-label="Parlay filters">
       <Group label="Mode">
         <div className={seg}>
           <button onClick={() => set({ build: false })} className={segBtn(!build)} title="Ready-made combinations, ranked"><ISparkles className="h-4 w-4" />Suggested</button>
@@ -246,12 +253,12 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, pl
 
   return (
     <div className="grid gap-4 min-[1100px]:grid-cols-[260px_minmax(0,1fr)]">
-      {sidebar}
+      <div className="flex min-w-0 flex-col gap-4">{top}{sidebar}</div>
       <div className="flex min-w-0 flex-col gap-3">
       {oneGame && (
         <div className="rounded-xl border border-warn/40 bg-warn/5 px-4 py-3 text-[13px] text-muted">
           <b className="text-warn">Same-game parlays · {oneGame}</b>
-          <span className="ml-2">Books price these in their SGP builder and adjust for legs that move together, so the book&apos;s payout is usually lower than shown here. Our hit chance treats the legs as independent. Check the real price before you bet.</span>
+          <span className="ml-2">Books price these in their SGP builder and adjust for legs that move together, so the book&apos;s payout is usually lower than shown here. {correlated ? "Our hit chance allows for how these legs move together (from 2025–26 NFL box scores), so it can be well above or below the legs multiplied." : "Our hit chance treats the legs as independent."} Check the real price before you bet.</span>
         </div>
       )}
       <div className="flex flex-wrap items-center gap-3 text-[13px] text-muted">
@@ -275,7 +282,7 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, pl
               </Th>
               <Th tip="The one book offering every leg. A parlay must be placed at a single book; if several books have all the legs, the best-paying one is shown.">Book</Th>
               <Th tip="What the parlay pays at this book: every leg's odds multiplied together.">Parlay</Th>
-              <Th tip="Chance every leg hits: each leg's chance multiplied together (treated as independent).">Hit</Th>
+              <Th tip="Chance every leg hits. Legs in different games: each leg's chance multiplied. Legs in the same game: allows for how those stats move together (the smaller number is the legs multiplied).">Hit</Th>
               <Th tip="Fair odds for the parlay from its Hit chance, the price it would pay with no edge either way. Parlay odds longer than this mean you have an edge.">Fair</Th>
               <Th tip="Expected value per $1: Hit chance × payout − 1, the same edge formula used across the site. +50% means you expect $0.50 profit per $1 over time.">EV</Th>
               <Th tip={kind === "atd" ? "Suggested stake from your ATD stake table, using the parlay's odds and EV, and what it wins if every leg hits." : "Suggested stake (the units set above × your 1u) and what it wins if every leg hits."}>Stake</Th>
@@ -309,7 +316,8 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, pl
                 </td>
                 <td className="px-2 py-2 text-center"><span className="inline-flex" title={x.book}><BookBadge book={x.book} size="sm" iconOnly /></span></td>
                 <td className="px-2 py-2 text-center text-[14px] font-bold tabular-nums text-strong">{formatOdds(Math.round(x.odds), fmt)}</td>
-                <td className="px-2 py-2 text-center font-semibold tabular-nums text-fg">{(x.p * 100).toFixed(1)}%</td>
+                <td className="px-2 py-2 text-center font-semibold tabular-nums text-fg">{(x.p * 100).toFixed(1)}%
+                  {Math.abs(x.p - x.pInd) >= 0.005 && <div className={cx("text-[11px] font-normal", x.p > x.pInd ? "text-pos" : "text-neg")} title="Legs multiplied, as if independent">{(x.pInd * 100).toFixed(1)}% indep.</div>}</td>
                 <td className="px-2 py-2 text-center tabular-nums text-muted">{formatOdds(Math.round(probToAmerican(x.p)), fmt)}</td>
                 <td className={cx("px-2 py-2 text-center font-bold tabular-nums", x.ev >= 0.5 ? "text-up" : "text-pos")}>{formatPct(x.ev)}</td>
                 <td className="whitespace-nowrap px-2 py-2 text-center">
@@ -337,7 +345,7 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, pl
           </div>
         )}
         <div className="border-t border-line px-4 py-2 text-[11px] text-dim">
-          Each parlay is priced at one book: payout = the legs&apos; odds multiplied; chance to hit = each leg&apos;s chance multiplied (treated as independent). One leg per player.
+          Each parlay is priced at one book: payout = the legs&apos; odds multiplied; chance to hit = each leg&apos;s chance multiplied, except same-game legs, which allow for how those stats move together (NFL and CFB). One leg per player.
           Kalshi and Polymarket are left out since they don&apos;t take parlays. Only legs with a positive edge are used.
           {kind === "atd" ? " Stake comes from your ATD table at the parlay's odds and EV." : ` Stake is ${stakeU}u of your ${usd(unit)} unit.`}{kind === "atd" ? "" : kind === "main" ? (playsOnly ? " Legs are your plays (main lines at your edge floor), at each book's own line and price." : " Legs are main lines (either side), at each book's own line and price.") : " Legs are alt lines from the Ladders list (overs above the main line), at each book's own price."}
         </div>

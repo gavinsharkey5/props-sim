@@ -1,4 +1,5 @@
 "use client";
+import { parlayProb } from "@/lib/sgpCorr";
 import { useMemo, useState } from "react";
 import { americanToDecimal, decimalToAmerican, formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { BookBadge, Headshot, TeamLogo, cx } from "./ui";
@@ -40,7 +41,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
   const missing = picks.length - chosen.length; // picked legs no longer on the board (line moved or edge gone)
   const players = new Set(chosen.map((g) => g.first.e.player.id));
   const sameGame = new Set(chosen.map((g) => g.first.e.game.id)).size < chosen.length;
-  const pAll = chosen.reduce((a, g) => a * g.p, 1); // legs treated as independent
+  const pAll = parlayProb(chosen.map((g) => g.first)); // same-game legs allow for how they move together
 
   const filtered = useMemo(() => {
     const t = q.trim().toLowerCase();
