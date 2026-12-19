@@ -16,6 +16,7 @@ export const NFL_STARS: Record<string, string[]> = {
   GB: ["Jordan Love", "Josh Jacobs", "Matthew Golden", "Christian Watson", "Tucker Kraft"],
   HOU: ["C.J. Stroud", "Nico Collins"],
   IND: ["Jonathan Taylor", "Tyler Warren"],
+  JAX: ["Parker Washington"],
   KC: ["Patrick Mahomes", "Kenneth Walker", "Travis Kelce"],
   LAC: ["Justin Herbert", "Ladd McConkey"],
   LAR: ["Matthew Stafford", "Blake Corum", "Kyren Williams"],

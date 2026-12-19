@@ -6,7 +6,7 @@ import Link from "next/link";
 import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import { BetLink, FloatingSlip, PickButton, PlacedToggle, Slip, placedKey, toPick, usePlaced } from "./edges/common";
-import ParlayBoard, { atdLegs, type Leg } from "./ParlayBoard";
+import ParlayBoard, { atdLegs, mainLegs, type Leg } from "./ParlayBoard";
 import { isNflStar } from "@/lib/stars";
 import type { EvalProp, Side } from "@/lib/evaluate";
 import { ATD_EDGE_BANDS, ATD_TABLE, atdCell, atdStake, isAtdYes } from "@/lib/atd";
@@ -266,6 +266,9 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
   const starMin = useApp((st) => st.grid.pvStarMin ?? 2);
   const myStars = useApp((st) => st.grid.pvStars) ?? NO_STARS;
   const asideTab = useApp((st) => st.grid.pvAsideTab ?? "top");
+  /** Main-line parlay legs at your books, inside the odds range. */
+  const mainPool = useMemo(() => mainLegs(evals).filter((l) => myBooks.includes(l.book) && inRange(l.odds)), // eslint-disable-next-line react-hooks/exhaustive-deps
+    [evals, myBooks, minOdds, maxOdds]);
   const starIds = useMemo(() => {
     if (sport === "NFL") { // the user's own star list
       const ids = new Set<string>(myStars);
@@ -652,6 +655,9 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
           <div className="mt-1 border-t border-line px-1 pt-1 text-[11px] text-dim">Books you can bet are set in Settings.</div>
         </div>
       </details>
+      <button onClick={() => setGrid({ pvMode: "parlays" })} className={cx(pc, "border-pos/50 bg-pos/10 font-semibold text-pos hover:bg-pos/20")} title="2-, 3- and 4-leg parlays built from main lines with an edge">
+        Parlays →
+      </button>
       {sport !== "NBA" && (
         <button onClick={() => setGrid({ pvMode: "atd" })} className={cx(pc, "border-warn/60 bg-warn/10 font-semibold text-warn hover:bg-warn/20")} title="Every Anytime TD play above your ATD floor, with the stake from your table">
           ATD Allocation <span className="text-fg">{atdRows.length}</span> →
@@ -700,7 +706,16 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
   return (
     <div className="flex h-[calc(100vh-190px)] min-h-[400px] gap-4">
     <div className="min-w-0 flex-1 overflow-auto pr-1">
-    {mode === "ladders" ? LaddersTab() : pvMode === "atd" && sport !== "NBA" ? AtdTable() : (<>
+    {mode === "ladders" ? LaddersTab() : pvMode === "atd" && sport !== "NBA" ? AtdTable() : pvMode === "parlays" ? (
+      <div className="flex flex-col gap-4 pb-6">
+        <div className="flex flex-wrap items-center gap-3 text-[13px]">
+          <button onClick={() => setGrid({ pvMode: "cards" })} className="rounded-md border border-line px-3 py-1.5 text-muted hover:text-fg">← Player cards</button>
+          <h2 className="text-lg font-bold text-strong">Main-line parlays</h2>
+          <span className="text-[12px] text-dim">Main lines with a positive edge, combined at one book.{sport === "NFL" && starIds.size ? " Starts with your stars only; untick ★ Stars only to use everyone." : ""}</span>
+        </div>
+        <ParlayBoard kind="main" pool={mainPool} books={myBooks} fmt={fmt} stars={sport === "NFL" ? starIds : undefined} />
+      </div>
+    ) : (<>
     {toolbarPortals}
     <div className="mb-2 flex items-center justify-between text-[12px] text-muted">
       <span>{players.length} player{players.length === 1 ? "" : "s"}</span>

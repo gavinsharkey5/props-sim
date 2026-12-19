@@ -19,9 +19,27 @@ export interface ParlayPrefs { legs: LegCount; sort: ParlaySort; minHit: number;
 export const DEFAULT_PARLAY: ParlayPrefs = { legs: 2, sort: "balanced", minHit: 8, minEv: 15, minLegHit: 15, sameGame: false, maxPerPlayer: 3 };
 export const DEFAULT_LADDER_PARLAY: ParlayPrefs = { legs: 2, sort: "balanced", minHit: 15, minEv: 15, minLegHit: 25, sameGame: false, maxPerPlayer: 3 };
 /** default "Parlay hit" floor for each leg count */
-const HIT_FLOOR: Record<"atd" | "ladder", Record<LegCount, number>> = { atd: { 2: 8, 3: 3, 4: 1 }, ladder: { 2: 15, 3: 6, 4: 2.5 } };
+const HIT_FLOOR: Record<ParlayKind, Record<LegCount, number>> = { atd: { 2: 8, 3: 3, 4: 1 }, ladder: { 2: 15, 3: 6, 4: 2.5 }, main: { 2: 15, 3: 6, 4: 2.5 } };
+export type ParlayKind = "atd" | "ladder" | "main";
 
 const POOL: Record<LegCount, number> = { 2: 80, 3: 40, 4: 24 }; // legs per book considered (best chance x edge first)
+
+/** Main-line legs: each prop's main line (and books posting a different main line) at every book with a positive edge. */
+export function mainLegs(evals: EvalProp[]): Leg[] {
+  const out: Leg[] = [];
+  for (const e of evals) {
+    if (e.prop.alt || e.market.model.type === "multiDouble") continue;
+    for (const b of e.books) {
+      for (const over of [true, false]) {
+        const odds = over ? b.over : b.under, p = over ? b.pOver : b.pUnder, edge = over ? b.edgeOver : b.edgeUnder;
+        if (odds == null || p == null || edge == null || edge <= 0) continue;
+        const label = e.market.binary ? `${e.market.label} ${over ? "Yes" : "No"}` : `${over ? "o" : "u"}${b.line} ${e.market.short}`;
+        out.push({ e, label, book: b.book, odds, p, edge });
+      }
+    }
+  }
+  return out;
+}
 
 /** Anytime TD legs: every book's Yes price. */
 export function atdLegs(evals: EvalProp[]): Leg[] {
@@ -86,9 +104,9 @@ export function combineParlays(pool: Leg[], books: string[], pr: ParlayPrefs, st
 /** Anytime TD parlays (kept for tests). */
 export const buildParlays = (evals: EvalProp[], books: string[], pr: ParlayPrefs) => combineParlays(atdLegs(evals), books, pr);
 
-export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: "atd" | "ladder"; pool: Leg[]; books: string[]; fmt: OddsFormat; stars?: Set<string> }) {
+export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: ParlayKind; pool: Leg[]; books: string[]; fmt: OddsFormat; stars?: Set<string> }) {
   const setGrid = useApp((st) => st.setGrid);
-  const key = kind === "atd" ? "pvParlay" : "pvLadParlay";
+  const key = kind === "atd" ? "pvParlay" : kind === "main" ? "pvMainParlay" : "pvLadParlay";
   const saved = useApp((st) => st.grid[key]);
   const pr: ParlayPrefs = { ...(kind === "atd" ? DEFAULT_PARLAY : DEFAULT_LADDER_PARLAY), starsOnly: !!stars?.size, ...(saved ?? {}) }; // your stars by default
   const set = (patch: Partial<ParlayPrefs>) => setGrid({ [key]: { ...pr, ...patch } });
@@ -155,7 +173,7 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: "
                 ? "Each player in the parlay, their Anytime TD price at this book, and their chance to score from your projection."
                 : "Each rung in the parlay (player, line and market), its price at this book, and its chance to hit from your projection."}>
                 <span className={cx("grid w-full items-center gap-3", kind === "atd" ? "grid-cols-[minmax(0,1fr)_64px_48px]" : "grid-cols-[minmax(0,1fr)_170px_64px_48px]")}>
-                  <span>Legs</span>{kind === "ladder" && <span>Bet</span>}<span className="text-right">Price</span><span className="text-right">{kind === "atd" ? "Score" : "Leg hit"}</span>
+                  <span>Legs</span>{kind !== "atd" && <span>Bet</span>}<span className="text-right">Price</span><span className="text-right">{kind === "atd" ? "Score" : "Leg hit"}</span>
                 </span>
               </Th>
               <Th tip="The one book offering every leg. A parlay must be placed at a single book; if several books have all the legs, the best-paying one is shown.">Book</Th>
@@ -185,7 +203,7 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: "
                           {stars?.has(l.e.player.id) && <span className="text-[12px] text-warn" title="On your star list">★</span>}
                           <span className="shrink-0 text-[11px] text-dim">{l.e.player.pos} · {l.e.team.abbr} {l.e.game.homeId === l.e.team.id ? "vs" : "@"} {l.e.opp.abbr}</span>
                         </span>
-                        {kind === "ladder" && <span className="truncate font-semibold text-up">{l.label}</span>}
+                        {kind !== "atd" && <span className="truncate font-semibold text-up">{l.label}</span>}
                         <span className="text-right font-bold tabular-nums text-strong">{formatOdds(l.odds, fmt)}</span>
                         <span className="text-right tabular-nums text-muted">{(l.p * 100).toFixed(0)}%</span>
                       </div>
@@ -207,7 +225,7 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: "
         <div className="border-t border-line px-4 py-2 text-[11px] text-dim">
           Each parlay is priced at one book: payout = the legs&apos; odds multiplied; chance to hit = each leg&apos;s chance multiplied (treated as independent). One leg per player.
           Kalshi and Polymarket are left out since they don&apos;t take parlays. Only legs with a positive edge are used.
-          {kind === "atd" ? " Stake comes from your ATD table at the parlay's odds and EV." : " Legs are rungs from the Ladders list (overs above the main line), at each book's own price."}
+          {kind === "atd" ? " Stake comes from your ATD table at the parlay's odds and EV." : kind === "main" ? " Legs are main lines (either side), at each book's own line and price." : " Legs are rungs from the Ladders list (overs above the main line), at each book's own price."}
         </div>
       </div>
     </div>
