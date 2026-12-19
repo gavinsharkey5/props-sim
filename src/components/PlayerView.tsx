@@ -21,7 +21,7 @@ interface MarketRow {
   lean: string;
   edge: number | null;
   fair: number | null;
-  best?: { book: string; odds: number };
+  best?: { book: string; odds: number; line: number };
   bookCount: number;
   alts: AltStep[]; // alt lines (both sides) clearing the alt floor
 }
@@ -113,18 +113,20 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
     for (const e of evals) {
       if (e.prop.alt) continue;
       const over = e.side === "over";
+      // every main-market book, including books whose main line differs from the consensus (Fanatics o160.5 vs 165.5);
+      // each is priced at its own line, so the best is picked by edge, not raw odds
       const bks = e.books
-        .filter((b) => b.line === e.line && myBooks.includes(b.book) && (over ? b.over : b.under) != null)
-        .map((b) => ({ book: b.book, odds: (over ? b.over : b.under)!, edge: (over ? b.edgeOver : b.edgeUnder) ?? null }))
+        .filter((b) => myBooks.includes(b.book) && (over ? b.over : b.under) != null)
+        .map((b) => ({ book: b.book, line: b.line, odds: (over ? b.over : b.under)!, edge: (over ? b.edgeOver : b.edgeUnder) ?? null, p: (over ? b.pOver : b.pUnder) ?? null }))
         .filter((b) => inRange(b.odds))
-        .sort((a, b) => b.odds - a.odds);
+        .sort((a, b) => (b.edge ?? -9) - (a.edge ?? -9) || b.odds - a.odds);
       if (!bks.length && (minOdds != null || maxOdds != null) && !altsBy.get(`${e.player.id}|${e.market.key}`)?.length) continue; // nothing inside the odds range
       const row: MarketRow = {
         e, over,
-        lean: e.market.binary ? (over ? "Yes" : "No") : `${over ? "o" : "u"}${fmtLine(e.line)}`,
+        lean: e.market.binary ? (over ? "Yes" : "No") : `${over ? "o" : "u"}${fmtLine(bks[0]?.line ?? e.line)}`,
         edge: bks[0]?.edge ?? null,
-        fair: e.fair ? (over ? e.fair.over : e.fair.under) : null,
-        best: bks[0] ? { book: bks[0].book, odds: bks[0].odds } : undefined,
+        fair: bks[0] && bks[0].line !== e.line && bks[0].p != null ? probToAmerican(bks[0].p) : e.fair ? (over ? e.fair.over : e.fair.under) : null,
+        best: bks[0] ? { book: bks[0].book, odds: bks[0].odds, line: bks[0].line } : undefined,
         bookCount: bks.length,
         alts: altsBy.get(`${e.player.id}|${e.market.key}`) ?? [],
       };
@@ -142,10 +144,12 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
   const toOpp = (r: MarketRow): EdgeOpp | null => {
     if (!r.best || r.edge == null || !r.e.fair) return null;
     const side = r.over ? "over" : "under";
-    const p = r.over ? r.e.fair.pOver : r.e.fair.pUnder;
+    const line = r.best.line;
+    const bp = line === r.e.line ? null : r.e.books.find((b) => b.book === r.best!.book && b.line === line);
+    const p = (bp ? (r.over ? bp.pOver : bp.pUnder) : null) ?? (r.over ? r.e.fair.pOver : r.e.fair.pUnder);
     return {
-      key: `${r.e.prop.id}|${side}`, e: r.e, side, line: r.e.line, book: r.best.book, odds: r.best.odds, edge: r.edge, p,
-      kelly: kellyFraction(r.best.odds, p) * kellyMult, altCount: 0, label: oppLabel(r.e, side, r.e.line), bookCount: r.bookCount,
+      key: `${r.e.prop.id}|${side}`, e: r.e, side, line, book: r.best.book, odds: r.best.odds, edge: r.edge, p,
+      kelly: kellyFraction(r.best.odds, p) * kellyMult, altCount: 0, label: oppLabel(r.e, side, line), bookCount: r.bookCount,
     };
   };
   const altOpp = (a: AltStep): EdgeOpp => ({
@@ -203,7 +207,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
   const MainPick = ({ r }: { r: MarketRow }) => {
     const o = toOpp(r);
     if (!o) return null;
-    const k = placedKey(r.e.prop.id, o.side, r.e.line);
+    const k = placedKey(r.e.prop.id, o.side, o.line);
     return <span className="flex items-center justify-center gap-1">{(r.edge ?? 0) > 0 || isPlaced(k) ? <PickButton o={o} compact /> : null}<PlacedToggle k={k} /></span>;
   };
 
@@ -791,7 +795,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
                       {r.best && <div className="flex items-center justify-end gap-1 text-[12px] tabular-nums text-fg">{formatOdds(r.best.odds, fmt)} <BookBadge book={r.best.book} size="xs" /></div>}
                     </div>
                     {o && <PickButton o={o} compact />}
-                    {o && <PlacedToggle k={placedKey(r.e.prop.id, o.side, r.e.line)} />}
+                    {o && <PlacedToggle k={placedKey(r.e.prop.id, o.side, o.line)} />}
                   </li>
                 );
               })}
