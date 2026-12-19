@@ -8,7 +8,7 @@
 import { revalidateTag } from "next/cache";
 import { archiveEnabled, readJson, writeJson } from "../archive/server";
 import { normName, matchPlayer } from "../projections";
-import { MARKET_BY_KEY } from "../markets";
+import { MARKET_BY_KEY, belowMinLine } from "../markets";
 import { americanToProb } from "../odds";
 import type { BookPrice, Game, GameLog, Player, Prop, Sport, Team } from "../types";
 import type { DataProvider, OddsMeta, SlateBase } from "./provider";
@@ -227,7 +227,7 @@ async function build(sport: Sport, only?: Set<string>): Promise<Built> {
           const pid = resolve(o.description);
           if (!pid) continue;
           const line = binary ? 0.5 : o.point;
-          if (line == null) continue;
+          if (line == null || belowMinLine(market, line)) continue;
           const k = `${pid}|${market}|${line}`;
           let q = quotes.get(k);
           if (!q) quotes.set(k, (q = { main: new Map(), alt: new Map() }));

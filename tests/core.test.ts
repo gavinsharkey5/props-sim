@@ -305,3 +305,13 @@ describe("NBA positions (Unabated, Dec 17 POR @ IND)", () => {
     expect(posDisp({ G: 1, F: 2, C: 3, centerHybrids: true }, "G-F")).toBe(1.5);
   });
 });
+
+describe("min line", () => {
+  it("drops passing-yard lines under 99.5", async () => {
+    const { belowMinLine } = await import("@/lib/markets");
+    expect(belowMinLine("pass_yds", 49.5)).toBe(true);
+    expect(belowMinLine("pass_yds", 99.5)).toBe(false);
+    expect(belowMinLine("pass_yds", 160.5)).toBe(false);
+    expect(belowMinLine("rush_yds", 9.5)).toBe(false);
+  });
+});

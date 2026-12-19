@@ -197,3 +197,7 @@ export const MARKET_GROUPS: Record<"NBA" | "FB", { label: string; keys: string[]
     { label: "1st Quarter", keys: ["q1pts", "q1reb", "q1ast"] },
   ],
 };
+
+/** Lowest line we keep per market; books' far-down rungs (e.g. passing yards 49.5) are dropped. */
+export const MIN_LINE: Record<string, number> = { pass_yds: 99.5 };
+export const belowMinLine = (market: string, line: number) => line < (MIN_LINE[market] ?? -Infinity);
