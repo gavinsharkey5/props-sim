@@ -70,7 +70,7 @@ export function useSections(onNavigate?: () => void): Section[] {
     { key: "plays", label: "Plays", icon: <IList />, active: onGrid && layout === "plays", go: toGrid("plays") },
     { key: "player", label: "Player cards", icon: <ICard />, active: onGrid && layout === "player", go: toGrid("player") },
     { key: "ladders", label: "Ladders", icon: <ILadder />, active: onGrid && layout === "ladders", go: toGrid("ladders") },
-    ...(sport === "NBA" ? [] : [{ key: "td", label: "TD allocation", icon: <ICoins />, active: onGrid && layout === "td", go: toGrid("td") }]),
+    ...(sport === "NBA" ? [] : [{ key: "td", label: "TD Allocation", icon: <ICoins />, active: onGrid && layout === "td", go: toGrid("td") }]),
     { key: "parlays", label: "Parlays", icon: <ILink />, active: onGrid && layout === "parlays", go: toGrid("parlays") },
   ];
   const boardTabs: SectionTab[] = [
