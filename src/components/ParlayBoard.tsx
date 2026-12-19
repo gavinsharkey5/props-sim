@@ -7,6 +7,7 @@ import { atdStake } from "@/lib/atd";
 import { BookBadge, Headshot, TeamLogo, cx } from "./ui";
 import { PlacedToggle } from "./edges/common";
 import ParlayBuilder from "./ParlayBuilder";
+import { IHammer, IScale, ISliders, ISparkles, IStar, ITarget, ITrendUp } from "./icons";
 
 /** Exchanges don't take parlays. */
 const NO_PARLAY = new Set(["kalshi", "polymarket", "novig", "prophetx"]);
@@ -145,38 +146,124 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: P
   const shown = allowed.slice(0, limit);
   const capped = list.length - allowed.length; // held back by Max per player
   const usd = (x: number) => `$${x % 1 ? x.toFixed(2) : x}`;
-  const num = "w-10 bg-transparent font-semibold text-fg outline-none";
 
-  const modeSeg = (
-    <div className="flex rounded-md border border-line p-0.5" title="Suggested combinations, or pick your own legs">
-      {([[false, "Suggested"], [true, "Build your own"]] as const).map(([v, l]) => (
-        <button key={l} onClick={() => set({ build: v })} className={cx("rounded px-2.5 py-0.5 font-semibold", build === v ? "bg-pos/15 text-pos" : "hover:text-fg")}>{l}</button>
-      ))}
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const stakeFor = (odds: number, ev: number) => (kind === "atd" ? atdStake(odds, ev) : Math.round(unit * stakeU * 100) / 100);
+  const fmtPct = (x: number) => `${+x.toFixed(1)}%`;
+
+  // filters live in a panel that opens under the toolbar; a summary of them always shows
+  const filterRows: { label: string; help: string; value: number; step: number; suffix: string; on: (v: number) => void; show: boolean }[] = [
+    { label: kind === "atd" ? "Score chance ≥" : "Leg hit ≥", help: kind === "atd" ? "Each player's chance to score" : "Each leg's chance to hit", value: pr.minLegHit, step: 5, suffix: "%", on: (v) => set({ minLegHit: Math.max(0, v) }), show: true },
+    { label: "Parlay hit ≥", help: "Chance every leg hits", value: pr.minHit, step: 1, suffix: "%", on: (v) => set({ minHit: Math.max(0, v) }), show: !build },
+    { label: "EV ≥", help: "Expected profit per $1 staked", value: pr.minEv, step: 5, suffix: "%", on: (v) => set({ minEv: v }), show: !build },
+    { label: "Max per player", help: "Times one player can appear in the list (0 = no limit)", value: pr.maxPerPlayer, step: 1, suffix: "", on: (v) => set({ maxPerPlayer: Math.max(0, Math.round(v)) }), show: !build },
+  ];
+  const summary = [
+    `${kind === "atd" ? "Score" : "Leg hit"} ≥ ${fmtPct(pr.minLegHit)}`,
+    ...(build ? [] : [`Parlay hit ≥ ${fmtPct(pr.minHit)}`, `EV ≥ ${fmtPct(pr.minEv)}`, pr.maxPerPlayer ? `Max ${pr.maxPerPlayer} per player` : "No player limit", pr.sameGame ? "Same-game allowed" : "No same-game"]),
+  ];
+
+  const segBtn = (on: boolean) => cx("flex h-full items-center gap-1.5 rounded-md px-3 text-[13px] font-semibold transition-colors", on ? "bg-pos/15 text-pos" : "text-muted hover:text-fg");
+  const seg = "flex h-9 items-center rounded-lg border border-line bg-bg/40 p-0.5";
+
+  const toolbar = (
+    <div className="rounded-xl border border-line bg-panel">
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3 px-4 py-3">
+        <Group label="Mode">
+          <div className={seg}>
+            <button onClick={() => set({ build: false })} className={segBtn(!build)} title="Ready-made combinations, ranked"><ISparkles className="h-4 w-4" />Suggested</button>
+            <button onClick={() => set({ build: true })} className={segBtn(build)} title="Pick your own legs and price them at every book"><IHammer className="h-4 w-4" />Build your own</button>
+          </div>
+        </Group>
+        {!build && (
+          <Group label="Legs">
+            <div className={seg}>
+              {counts.map((n) => (
+                <button key={n} onClick={() => set({ legs: n, minHit: HIT_FLOOR[kind][n] })} className={cx(segBtn(pr.legs === n), "w-10 justify-center px-0")}>{n}</button>
+              ))}
+            </div>
+          </Group>
+        )}
+        {!build && (
+          <Group label="Sort by">
+            <div className={seg}>
+              {([["balanced", "Balanced", IScale, "EV × chance to hit"], ["ev", "Best EV", ITrendUp, "Highest expected value first"], ["likely", "Most likely", ITarget, "Highest chance to hit first"]] as const).map(([k, l, Icon, tip]) => (
+                <button key={k} onClick={() => set({ sort: k })} className={segBtn(pr.sort === k)} title={tip}><Icon className="h-4 w-4" />{l}</button>
+              ))}
+            </div>
+          </Group>
+        )}
+        {stars && (
+          <Group label="Players">
+            <button onClick={() => set({ starsOnly: !pr.starsOnly })} title="Only use players on your star list"
+              className={cx("flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-semibold", pr.starsOnly ? "border-warn/60 bg-warn/10 text-warn" : "border-line text-muted hover:text-fg")}>
+              <IStar className="h-4 w-4" filled={pr.starsOnly} />{pr.starsOnly ? "Stars only" : "All players"}
+            </button>
+          </Group>
+        )}
+        <Group label="Stake">
+          {kind === "atd" ? (
+            <span className="flex h-9 items-center rounded-lg border border-line px-3 text-[13px] text-muted" title="Anytime TD parlays use your ATD stake table">ATD table</span>
+          ) : (
+            <label className="flex h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] text-muted" title={`Stake per parlay in units. Your 1u for ${sport} is ${usd(unit)} (change it on Plays or in Settings).`}>
+              <input type="number" step={0.25} min={0} value={stakeU} onChange={(e) => set({ stakeU: Math.max(0, +e.target.value || 0) })} className="w-9 bg-transparent text-right font-semibold text-fg outline-none" />u
+              <span className="text-dim">· {usd(Math.round(unit * stakeU * 100) / 100)}</span>
+            </label>
+          )}
+        </Group>
+        <div className="ml-auto">
+          <Group label="Filters">
+            <button onClick={() => setFiltersOpen((o) => !o)} aria-expanded={filtersOpen}
+              className={cx("flex h-9 items-center gap-2 rounded-lg border px-3 text-[13px] font-semibold", filtersOpen ? "border-pos/60 bg-pos/10 text-pos" : "border-line text-muted hover:text-fg")}>
+              <ISliders className="h-4 w-4" />{filtersOpen ? "Hide filters" : "Edit filters"}
+            </button>
+          </Group>
+        </div>
+      </div>
+
+      {filtersOpen && (
+        <div className="grid gap-3 border-t border-line px-4 py-4 sm:grid-cols-2 xl:grid-cols-5">
+          {filterRows.filter((f) => f.show).map((f) => (
+            <label key={f.label} className="flex flex-col gap-1 rounded-lg border border-line bg-bg/40 px-3 py-2">
+              <span className="text-[12px] font-semibold text-fg">{f.label}</span>
+              <span className="flex items-center gap-1">
+                <input type="number" step={f.step} value={f.value} onChange={(e) => f.on(+e.target.value || 0)} className="w-full bg-transparent text-[16px] font-bold tabular-nums text-strong outline-none" />
+                <span className="text-muted">{f.suffix}</span>
+              </span>
+              <span className="text-[11px] leading-snug text-dim">{f.help}</span>
+            </label>
+          ))}
+          {!build && (
+            <label className="flex cursor-pointer flex-col gap-1 rounded-lg border border-line bg-bg/40 px-3 py-2">
+              <span className="text-[12px] font-semibold text-fg">Same-game legs</span>
+              <span className="flex items-center gap-2 text-[14px] font-semibold text-strong">
+                <input type="checkbox" checked={pr.sameGame} onChange={(e) => set({ sameGame: e.target.checked })} className="accent-[var(--color-pos)]" />{pr.sameGame ? "Allowed" : "Off"}
+              </span>
+              <span className="text-[11px] leading-snug text-dim">Books reprice same-game parlays, so the payout may be lower</span>
+            </label>
+          )}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-2.5 text-[12px]">
+        {summary.map((t) => (
+          <button key={t} onClick={() => setFiltersOpen(true)} className="rounded-full border border-line bg-bg/40 px-2.5 py-0.5 text-muted hover:text-fg" title="Edit filters">{t}</button>
+        ))}
+        {!build && (
+          <span className="ml-auto text-muted">
+            <b className="text-fg">{list.length}</b> parlays · showing <b className="text-fg">{shown.length}</b>
+            {capped > 0 && (
+              <> · <button onClick={() => set({ maxPerPlayer: 0 })} className="text-warn underline-offset-2 hover:underline" title="Set Max per player to 0 (no limit)">{capped} hidden by Max per player</button></>
+            )}
+          </span>
+        )}
+      </div>
     </div>
-  );
-  const stakeU2 = stakeU;
-  const stakeFor = (odds: number, ev: number) => (kind === "atd" ? atdStake(odds, ev) : Math.round(unit * stakeU2 * 100) / 100);
-  const stakeBox = kind !== "atd" && (
-    <label className="flex items-center gap-1.5 rounded-md border border-pos/50 px-2 py-1" title={`Stake per parlay in units. Your 1u for ${sport} is ${usd(unit)} (change it on Plays or in Settings).`}>
-      Stake <input type="number" step={0.25} min={0} value={stakeU} onChange={(e) => set({ stakeU: Math.max(0, +e.target.value || 0) })} className="w-10 bg-transparent font-semibold text-fg outline-none" />u
-      <span className="text-dim">= {usd(Math.round(unit * stakeU * 100) / 100)}</span>
-    </label>
   );
 
   if (build) return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
-        {modeSeg}
-        <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title={kind === "atd" ? "Each player's chance to score" : "Each leg's chance to hit"}>
-          Leg hit ≥ <input type="number" step={5} min={0} value={pr.minLegHit} onChange={(e) => set({ minLegHit: Math.max(0, +e.target.value || 0) })} className={num} />%
-        </label>
-        {stars && (
-          <label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-warn/50 px-2 py-1 text-warn" title="Only use players on your star list (★ Stars)">
-            <input type="checkbox" checked={!!pr.starsOnly} onChange={(e) => set({ starsOnly: e.target.checked })} /> ★ Stars only
-          </label>
-        )}
-        {stakeBox}
-      </div>
+      {toolbar}
       <ParlayBuilder pool={buildPool} picks={pr.picks ?? []} setPicks={(ids) => set({ picks: ids })} fmt={fmt} stakeOf={stakeFor} stars={stars}
         legHitLabel={kind === "atd" ? "Score" : "Leg hit"} />
     </div>
@@ -184,46 +271,7 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: P
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
-        {modeSeg}
-        <div className="flex rounded-md border border-line p-0.5">
-          {counts.map((n) => (
-            <button key={n} onClick={() => set({ legs: n, minHit: HIT_FLOOR[kind][n] })} className={cx("rounded px-2.5 py-0.5 font-semibold", pr.legs === n ? "bg-pos/15 text-pos" : "hover:text-fg")}>{n} legs</button>
-          ))}
-        </div>
-        <div className="flex rounded-md border border-line p-0.5" title="Balanced = EV x chance to hit">
-          {([["balanced", "Balanced"], ["ev", "Best EV"], ["likely", "Most likely"]] as [ParlaySort, string][]).map(([k, l]) => (
-            <button key={k} onClick={() => set({ sort: k })} className={cx("rounded px-2.5 py-0.5 font-semibold", pr.sort === k ? "bg-pos/15 text-pos" : "hover:text-fg")}>{l}</button>
-          ))}
-        </div>
-        <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title={kind === "atd" ? "Each player's chance to score" : "Each rung's chance to hit"}>
-          Leg hit ≥ <input type="number" step={5} min={0} value={pr.minLegHit} onChange={(e) => set({ minLegHit: Math.max(0, +e.target.value || 0) })} className={num} />%
-        </label>
-        <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Chance every leg hits">
-          Parlay hit ≥ <input type="number" step={1} min={0} value={pr.minHit} onChange={(e) => set({ minHit: Math.max(0, +e.target.value || 0) })} className={num} />%
-        </label>
-        <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1">
-          EV ≥ <input type="number" step={5} value={pr.minEv} onChange={(e) => set({ minEv: +e.target.value || 0 })} className={num} />%
-        </label>
-        {stars && (
-          <label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-warn/50 px-2 py-1 text-warn" title="Only use players on your star list (★ Stars)">
-            <input type="checkbox" checked={!!pr.starsOnly} onChange={(e) => set({ starsOnly: e.target.checked })} /> ★ Stars only
-          </label>
-        )}
-        <label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Same-game parlays are repriced by the book, so the payout shown may not be what you get">
-          <input type="checkbox" checked={pr.sameGame} onChange={(e) => set({ sameGame: e.target.checked })} /> Same-game legs
-        </label>
-        <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Each player appears in at most this many parlays in the list (0 = no limit)">
-          Max per player <input type="number" step={1} min={0} value={pr.maxPerPlayer} onChange={(e) => set({ maxPerPlayer: Math.max(0, Math.round(+e.target.value || 0)) })} className="w-8 bg-transparent font-semibold text-fg outline-none" />
-        </label>
-        {stakeBox}
-        <span className="ml-auto text-dim">
-          {list.length} parlays · showing {shown.length}
-          {capped > 0 && (
-            <> · <button onClick={() => set({ maxPerPlayer: 0 })} className="text-warn underline-offset-2 hover:underline" title="Set Max per player to 0 (no limit)">{capped} hidden by Max per player</button></>
-          )}
-        </span>
-      </div>
+      {toolbar}
 
       <div className="overflow-hidden rounded-xl border border-line bg-panel">
         <table className="w-full text-[13px]">
@@ -306,6 +354,16 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: P
           {kind === "atd" ? " Stake comes from your ATD table at the parlay's odds and EV." : ` Stake is ${stakeU}u of your ${usd(unit)} unit.`}{kind === "atd" ? "" : kind === "main" ? " Legs are main lines (either side), at each book's own line and price." : " Legs are rungs from the Ladders list (overs above the main line), at each book's own price."}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** A labelled control group in the toolbar. */
+function Group({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-[10px] font-semibold uppercase tracking-wider text-dim">{label}</span>
+      {children}
     </div>
   );
 }

@@ -73,7 +73,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
           <span className="ml-auto text-[12px] text-dim">Sorted by chance × edge. Click a leg to add it.</span>
         </div>
         <table className="w-full text-[13px]">
-          <thead className="text-[11px] uppercase tracking-wider text-dim">
+          <thead className="whitespace-nowrap text-[11px] uppercase tracking-wider text-dim">
             <tr className="border-b border-line">
               <th className="px-4 py-2 text-left font-semibold">Player</th>
               <th className="px-3 py-2 text-left font-semibold">Bet</th>
@@ -159,7 +159,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
               <div className="px-4 py-4 text-[13px] text-muted">No single book offers all of these legs. A parlay has to be placed at one book.</div>
             ) : (
               <table className="mt-2 w-full text-[13px]">
-                <thead className="text-[11px] uppercase tracking-wider text-dim">
+                <thead className="whitespace-nowrap text-[11px] uppercase tracking-wider text-dim">
                   <tr className="border-y border-line">
                     <th className="px-4 py-2 text-left font-semibold">Book</th>
                     <th className="px-2 py-2 text-center font-semibold">Parlay</th>
