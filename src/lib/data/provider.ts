@@ -14,11 +14,15 @@ export type SlateBase = Omit<Slate, "props">;
 export interface DataProvider {
   name: string;
   getSlate(sport: Sport): Promise<SlateBase>;
-  getOdds(sport: Sport): Promise<{ updatedAt: string; props: Prop[]; meta?: OddsMeta }>;
+  getOdds(sport: Sport): Promise<{ updatedAt: string; props: Prop[]; gameAt?: Record<string, number>; meta?: OddsMeta }>;
   /** Force-refresh cached odds (live providers only). */
   refresh?(sport: Sport): Promise<OddsMeta>;
   /** When live odds were last pulled (ms), shared across server instances. */
   builtAt?(sport: Sport): Promise<number | null>;
+  /** Re-pull a single game's odds now (live providers only). */
+  refreshGame?(sport: Sport, gameId: string): Promise<{ at: number; meta: OddsMeta }>;
+  /** When a game's odds were last pulled (ms). */
+  gameAt?(sport: Sport, gameId: string): Promise<number | null>;
   getLineHistory(sport: Sport, propId: string, book: string): Promise<{ t: string; over: number | null; under?: number | null }[]>;
   /** Optional: a sample projections CSV for demos. */
   sampleProjectionsCsv?(sport: Sport): Promise<string>;

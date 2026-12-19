@@ -117,9 +117,10 @@ interface Built {
   /** true only when the build really found an empty slate (no events in the window), not a failed lookup */
   trulyEmpty?: boolean;
 }
-/** Games starting within this window get their props re-pulled every PRE_TIP_MIN minutes. */
-const PRE_TIP_WINDOW_MIN = 60;
-const PRE_TIP_SPORTS: Sport[] = ["NBA", "CFB"];
+/** Games starting within this window get their props re-pulled every PRE_TIP_MIN minutes.
+ *  NFL opens 3 hours out: late markets (inactives, new rush/rec props) post in that stretch. */
+const PRE_TIP_WINDOW_MIN: Record<Sport, number> = { NBA: 60, CFB: 60, NFL: Math.max(60, Number(process.env.ODDS_PRE_TIP_WINDOW_NFL ?? 180)) };
+const PRE_TIP_SPORTS: Sport[] = ["NBA", "CFB", "NFL"];
 const PRE_TIP_MIN = () => Math.max(5, Number(process.env.ODDS_PRE_TIP_MIN ?? 15));
 const memo = new Map<Sport, Promise<Built>>();
 
@@ -350,11 +351,12 @@ async function build(sport: Sport, only?: Set<string>): Promise<Built> {
 
 /** Games tipping off within the pre-tip window whose props are older than the pre-tip interval. */
 function preTipDue(b: Built, now = Date.now()): string[] {
-  if (!PRE_TIP_SPORTS.includes(b.slate.sport)) return []; // NFL stays hourly (each game costs ~185 credits a pull)
+  if (!PRE_TIP_SPORTS.includes(b.slate.sport)) return [];
+  const win = PRE_TIP_WINDOW_MIN[b.slate.sport];
   return b.slate.games
     .filter((g) => {
       const t = new Date(g.start).getTime();
-      if (t <= now || t > now + PRE_TIP_WINDOW_MIN * 60000) return false;
+      if (t <= now || t > now + win * 60000) return false;
       return now - (b.gameAt?.[g.id] ?? b.builtAt) >= PRE_TIP_MIN() * 60000;
     })
     .map((g) => g.id);
@@ -460,7 +462,8 @@ export const oddsApiProvider: DataProvider = {
   },
   async getOdds(sport) {
     const b = await getBuilt(sport);
-    return { updatedAt: new Date(b.lastPull ?? b.builtAt).toISOString(), props: b.props, meta: { ...(b.meta ?? lastMeta), provider: "oddsapi" } };
+    const gameAt = Object.fromEntries(b.slate.games.map((g) => [g.id, b.gameAt?.[g.id] ?? b.builtAt]));
+    return { updatedAt: new Date(b.lastPull ?? b.builtAt).toISOString(), props: b.props, gameAt, meta: { ...(b.meta ?? lastMeta), provider: "oddsapi" } };
   },
   /** Demo projections for live mode: each player's average over his last 10 games. */
   async sampleProjectionsCsv(sport) {
@@ -488,4 +491,15 @@ export const oddsApiProvider: DataProvider = {
     return { ...lastMeta, provider: "oddsapi" };
   },
   builtAt: oddsBuiltAt,
+  /** Re-pull one game's props now and splice them into the shared build. */
+  async refreshGame(sport, gameId) {
+    const cur = await getBuilt(sport);
+    if (!cur.slate.games.some((g) => g.id === gameId)) throw new Error("game not on the slate");
+    const b = await refreshGames(sport, cur, [gameId]);
+    if (b.props === cur.props) throw new Error("No odds came back for this game. Try again in a minute.");
+    if (archiveEnabled()) await writeJson(cachePath(sport), b).catch((e) => console.warn("odds cache write failed", e));
+    memo.set(sport, Promise.resolve(b)); memoBuilt.set(sport, b.builtAt); memoPull.set(sport, b);
+    return { at: b.gameAt?.[gameId] ?? Date.now(), meta: { ...(b.meta ?? lastMeta), provider: "oddsapi" } };
+  },
+  gameAt: async (sport, gameId) => (await getBuilt(sport)).gameAt?.[gameId] ?? null,
 };

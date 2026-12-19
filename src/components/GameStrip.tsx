@@ -1,11 +1,32 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useApp } from "@/store/app";
+import { refreshGame, useData } from "@/store/data";
 import type { SlateBase } from "@/lib/data/provider";
 import { TeamLogo, cx, fmtDay, fmtTime } from "./ui";
 
 export default function GameStrip({ slate, bare }: { slate: SlateBase; bare?: boolean }) {
   const { selectedGames, toggleGame, set } = useApp();
+  const gameAt = useData((s) => s.odds[slate.sport]?.gameAt);
+  const live = useData((s) => s.odds[slate.sport]?.meta?.provider === "oddsapi");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<Record<string, string>>({});
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 30000); return () => clearInterval(t); }, []);
+  const onRefresh = async (id: string) => {
+    if (busy) return;
+    setBusy(id);
+    const err = await refreshGame(slate.sport, id);
+    setBusy(null);
+    setMsg((m) => ({ ...m, [id]: err ?? "" }));
+    if (err) setTimeout(() => setMsg((m) => ({ ...m, [id]: "" })), 6000);
+  };
+  const age = (id: string) => {
+    const at = gameAt?.[id];
+    if (!at) return null;
+    const m = Math.floor((Date.now() - at) / 60000);
+    return m < 1 ? "just now" : m < 60 ? `${m}m ago` : `${Math.floor(m / 60)}h ${m % 60}m ago`;
+  };
   // drop picks for games that are no longer on the slate (e.g. yesterday's), or they would hide every prop
   useEffect(() => {
     const ids = new Set(slate.games.map((g) => g.id));
@@ -50,7 +71,22 @@ export default function GameStrip({ slate, bare }: { slate: SlateBase; bare?: bo
                   <span className="text-dim">@</span>
                   <TeamLogo team={h} size={18} /><span className="font-semibold">{h.abbr}</span>
                 </div>
-                <span className="text-[10px] text-muted">{fmtTime(g.start)}</span>
+                <span className="flex items-center justify-between gap-2 text-[10px] text-muted">
+                  <span>{fmtTime(g.start)}</span>
+                  {live && (
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={(ev) => { ev.stopPropagation(); void onRefresh(g.id); }}
+                      onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ev.stopPropagation(); void onRefresh(g.id); } }}
+                      title={msg[g.id] || `Odds pulled ${age(g.id) ?? "—"}. Click to re-pull this game now (uses credits; once per 2 min).`}
+                      className={cx("flex items-center gap-1 rounded px-1 tabular-nums hover:bg-panel-2 hover:text-fg", msg[g.id] && "text-neg")}
+                    >
+                      <span className={cx("inline-block", busy === g.id && "animate-spin")}>↻</span>
+                      {busy === g.id ? "…" : msg[g.id] ? "wait" : age(g.id) ?? ""}
+                    </span>
+                  )}
+                </span>
               </button>
             );
           })}

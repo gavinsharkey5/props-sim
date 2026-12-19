@@ -6,7 +6,7 @@ import type { Prop, Sport } from "@/lib/types";
 
 interface DataState {
   slates: Partial<Record<Sport, SlateBase>>;
-  odds: Partial<Record<Sport, { updatedAt: string; props: Prop[]; meta?: OddsMeta }>>;
+  odds: Partial<Record<Sport, { updatedAt: string; props: Prop[]; gameAt?: Record<string, number>; meta?: OddsMeta }>>;
   /** `${propId}|${book}` -> ms timestamp of last change */
   changed: Record<string, number>;
   loading: Partial<Record<Sport, boolean>>;
@@ -41,13 +41,14 @@ async function loadSlate(sport: Sport) {
   }
 }
 
-async function loadOdds(sport: Sport) {
+async function loadOdds(sport: Sport, bust = false) {
   if (inflight.has(`o:${sport}`)) return;
   inflight.add(`o:${sport}`);
   try {
-    const r = await fetch(`/api/odds/${sport}`, { cache: "no-store" });
+    // bust skips the 30s CDN cache right after a refresh
+    const r = await fetch(`/api/odds/${sport}${bust ? `?t=${Date.now()}` : ""}`, { cache: "no-store" });
     if (!r.ok) throw new Error(`odds ${r.status}`);
-    const next: { updatedAt: string; props: Prop[]; meta?: OddsMeta } = await r.json();
+    const next: { updatedAt: string; props: Prop[]; gameAt?: Record<string, number>; meta?: OddsMeta } = await r.json();
     const prev = useData.getState().odds[sport];
     const changed: Record<string, number> = {};
     if (prev) {
@@ -94,6 +95,15 @@ export async function refreshNow(sport: Sport): Promise<string | null> {
     delete slates[sport];
     return { slates };
   });
-  await Promise.all([loadSlate(sport), loadOdds(sport)]);
+  await Promise.all([loadSlate(sport), loadOdds(sport, true)]);
+  return null;
+}
+
+/** Re-pull one game's odds now (about one event's worth of credits), then reload odds. */
+export async function refreshGame(sport: Sport, gameId: string): Promise<string | null> {
+  const r = await fetch(`/api/refresh/${sport}?game=${encodeURIComponent(gameId)}`, { method: "POST" });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) return j.error ?? `Refresh failed (${r.status})`;
+  await loadOdds(sport, true);
   return null;
 }
