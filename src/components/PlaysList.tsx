@@ -5,8 +5,6 @@ import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat }
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import type { EvalProp } from "@/lib/evaluate";
 import { PickButton } from "./edges/common";
-import ParlayBoard, { type Leg } from "./ParlayBoard";
-import { isNflStar } from "@/lib/stars";
 import { BookBadge, Headshot, TeamLogo, cx, fmtLine, fmtTime } from "./ui";
 
 const NONE: string[] = [];
@@ -43,19 +41,6 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
     [evals, myBooks, floorPct, alts, minOdds, maxOdds, altMax, maxEdgePct],
   );
   const players = new Set(plays.map((p) => p.e.player.id)).size;
-  const view = useApp((s) => s.grid.playsView ?? "singles");
-  /** Parlay legs: every play at each of its books (main lines only). */
-  const pool = useMemo(() => plays.flatMap((pl): Leg[] => pl.books.map((b) => ({
-    e: pl.e, book: b.book, odds: b.odds, p: pl.p, edge: b.edge,
-    label: pl.e.market.binary ? `${pl.e.market.label} ${pl.side === "over" ? "Yes" : "No"}` : `${pl.side === "over" ? "o" : "u"}${fmtLine(pl.line)} ${pl.e.market.short}`,
-  }))), [plays]);
-  const myStars = useApp((s) => s.grid.pvStars) ?? NONE;
-  const stars = useMemo(() => {
-    if (sport !== "NFL") return undefined;
-    const ids = new Set<string>(myStars);
-    for (const pl of plays) if (isNflStar(pl.e.player.name)) ids.add(pl.e.player.id);
-    return ids;
-  }, [sport, plays, myStars]);
 
   const toOpp = (pl: Play): EdgeOpp => ({
     key: `${pl.e.prop.id}|${pl.side}|${pl.line}`, e: pl.e, side: pl.side, line: pl.line, book: pl.books[0].book, odds: pl.books[0].odds,
@@ -65,11 +50,6 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
   return (
     <div className="max-w-[1200px]">
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <div className="flex h-9 items-center rounded-lg border border-line bg-panel p-0.5 text-[13px]">
-          {([["singles", "Singles"], ["parlays", "Parlays"]] as const).map(([k, l]) => (
-            <button key={k} onClick={() => setGrid({ playsView: k })} className={cx("h-full rounded-md px-3 font-semibold", view === k ? "bg-pos/15 text-pos" : "text-muted hover:text-fg")}>{l}</button>
-          ))}
-        </div>
         <div className="text-[15px] font-semibold text-strong">
           {plays.length} play{plays.length === 1 ? "" : "s"} <span className="font-normal text-muted">· {players} player{players === 1 ? "" : "s"}</span>
         </div>
@@ -95,12 +75,7 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
         <span className="text-[12px] text-dim">One play per bet: overlapping markets (Points vs PRA) show only the best edge. Double/triple-doubles are left out.{football ? " Anytime TD uses its own floor." : ""}</span>
       </div>
 
-      {view === "parlays" ? (
-        <>
-          <p className="mb-3 text-[12px] text-dim">Parlays built from the plays above (main lines at {floorPct}%+ edge{football ? `, ATD ${atdPct}%+` : ""}), each priced at one book.</p>
-          <ParlayBoard kind="main" pool={pool} books={myBooks} fmt={fmt} stars={stars} />
-        </>
-      ) : plays.length === 0 ? (
+      {plays.length === 0 ? (
         <div className="rounded-xl border border-line bg-panel px-6 py-10 text-center text-sm text-muted">
           No plays at {floorPct}%+ edge{football ? ` (ATD ${atdPct}%+)` : ""} right now{evals.some((e) => e.fair) ? "" : " (load a projection set to price props)"}.
         </div>
@@ -108,7 +83,7 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
         <PlaysTable plays={plays} fmt={fmt} showFair={showFair} toggleFair={() => setGrid({ playsFair: !showFair })} toOpp={toOpp} />
       )}
 
-      {alts && view === "singles" && (
+      {alts && (
         <div className="mt-8">
           <div className="mb-3 flex flex-wrap items-center gap-3">
             <div className="text-[15px] font-semibold text-strong">

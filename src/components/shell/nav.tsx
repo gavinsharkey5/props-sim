@@ -48,6 +48,55 @@ export const NAV_GROUPS: { key: NavItem["group"]; label: string }[] = [
   { key: "model", label: "Model" },
 ];
 
+export type SectionKey = "bet" | "board" | "model" | "settings";
+export interface SectionTab { key: string; label: string; active: boolean; go: () => void }
+export interface Section { key: SectionKey; label: string; icon: React.ReactNode; active: boolean; tabs: SectionTab[]; go: () => void }
+
+const BET_LAYOUTS = ["plays", "player", "ladders", "td", "parlays"] as const;
+
+/** Section tabs layout: a rail of sections, each with its own row of page tabs. */
+export function useSections(onNavigate?: () => void): Section[] {
+  const path = usePathname();
+  const router = useRouter();
+  const view = useApp((s) => s.view);
+  const sport = useApp((s) => s.sport);
+  const layout = useApp((s) => s.grid.layout);
+  const set = useApp((s) => s.set);
+  const setGrid = useApp((s) => s.setGrid);
+  const toGrid = (l: (typeof BET_LAYOUTS)[number] | "compact") => () => { set({ view: "grid" }); setGrid({ layout: l }); if (path !== "/") router.push("/"); onNavigate?.(); };
+  const toPath = (href: string, v?: "card") => () => { if (v) set({ view: v }); router.push(href); onNavigate?.(); };
+  const onGrid = path === "/" && view === "grid";
+  const betTabs: SectionTab[] = [
+    { key: "plays", label: "Plays", active: onGrid && layout === "plays", go: toGrid("plays") },
+    { key: "player", label: "Player cards", active: onGrid && layout === "player", go: toGrid("player") },
+    { key: "ladders", label: "Ladders", active: onGrid && layout === "ladders", go: toGrid("ladders") },
+    ...(sport === "NBA" ? [] : [{ key: "td", label: "TD allocation", active: onGrid && layout === "td", go: toGrid("td") }]),
+    { key: "parlays", label: "Parlays", active: onGrid && layout === "parlays", go: toGrid("parlays") },
+  ];
+  const boardTabs: SectionTab[] = [
+    { key: "grid", label: "Odds grid", active: onGrid && !(BET_LAYOUTS as readonly string[]).includes(layout), go: toGrid("compact") },
+    { key: "props", label: "Props", active: path === "/" && view === "card", go: toPath("/", "card") },
+    { key: "edges", label: "Edges", active: path === "/edges", go: toPath("/edges") },
+    { key: "markets", label: "Markets", active: path === "/markets", go: toPath("/markets") },
+    { key: "watchlist", label: "Watchlist", active: path === "/watchlist", go: toPath("/watchlist") },
+  ];
+  const modelTabs: SectionTab[] = [
+    { key: "simulator", label: "Simulator", active: path.startsWith("/simulator"), go: toPath("/simulator") },
+    { key: "projections", label: "Projections", active: path.startsWith("/projections"), go: toPath("/projections") },
+    { key: "paper", label: "Paper trades", active: path === "/paper", go: toPath("/paper") },
+    { key: "audit", label: "Audit", active: path === "/audit", go: toPath("/audit") },
+  ];
+  const betActive = betTabs.some((t) => t.active) || path.startsWith("/player");
+  const boardActive = boardTabs.some((t) => t.active);
+  const modelActive = modelTabs.some((t) => t.active);
+  return [
+    { key: "bet", label: "Bet", icon: <IBolt />, active: betActive, tabs: betTabs, go: (betTabs.find((t) => t.active) ?? betTabs[0]).go },
+    { key: "board", label: "Board", icon: <IGrid />, active: boardActive, tabs: boardTabs, go: (boardTabs.find((t) => t.active) ?? boardTabs[0]).go },
+    { key: "model", label: "Model", icon: <IFlask />, active: modelActive, tabs: modelTabs, go: (modelTabs.find((t) => t.active) ?? modelTabs[0]).go },
+    { key: "settings", label: "Settings", icon: <ISettings />, active: path === "/settings", tabs: [], go: toPath("/settings") },
+  ];
+}
+
 /** Title for the current page (shown in the Rail and Workflow layouts' header). */
 export function usePageTitle(): { title: string; sub?: string } {
   const path = usePathname();
@@ -101,7 +150,7 @@ const LOOKS: { key: Theme; label: string; sw: [string, string] }[] = [
   { key: "daylight", label: "Daylight", sw: ["#ffffff", "#16a34a"] },
 ];
 export const SHELLS: { key: Shell; label: string; desc: string }[] = [
-  { key: "rail", label: "Command Rail", desc: "Slim icon rail, page titles, maximum table space (default)" },
+  { key: "rail", label: "Section tabs", desc: "Icon rail for Bet, Board and Model, with page tabs across the top (default)" },
   { key: "classic", label: "Classic", desc: "Sidebar with leagues and today's games" },
   { key: "topnav", label: "Top Nav", desc: "No sidebar; everything in one header, full-width pages" },
   { key: "workflow", label: "Workflow", desc: "Sidebar grouped by task: bets, research, model" },

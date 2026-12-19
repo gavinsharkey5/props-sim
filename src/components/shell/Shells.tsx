@@ -7,7 +7,7 @@ import { GamesList } from "../Sidebar";
 import { SearchBox } from "../TopBar";
 import { cx } from "../ui";
 import { IChevronDown, IMenu, IStar } from "../icons";
-import { AppearanceMenu, Logo, NAV_GROUPS, SportSwitch, useNav, usePageTitle, type NavItem } from "./nav";
+import { AppearanceMenu, Logo, NAV_GROUPS, SportSwitch, useNav, usePageTitle, useSections, type Section } from "./nav";
 
 /* ---------------- shared bits ---------------- */
 
@@ -115,38 +115,71 @@ export function TopNavShell({ children, ready }: { children: React.ReactNode; re
   );
 }
 
-/* ---------------- Command Rail ---------------- */
+/* ---------------- Section tabs (the "rail" layout) ---------------- */
 
-function RailItem({ i }: { i: NavItem }) {
+function SectionButton({ s }: { s: Section }) {
   return (
-    <button onClick={i.go} title={i.label} className={cx("relative flex w-full flex-col items-center gap-1 rounded-lg py-2 text-[10px] font-medium", i.active ? "bg-panel-2 text-fg" : "text-muted hover:bg-panel-2/60 hover:text-fg")}>
-      {i.active && <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-pos" />}
-      <span className="[&>svg]:h-5 [&>svg]:w-5">{i.icon}</span>
-      {i.short}
-      {i.count ? <span className="absolute right-1.5 top-1 rounded bg-line px-1 text-[9px] text-fg">{i.count}</span> : null}
+    <button onClick={s.go} title={s.label} aria-current={s.active ? "page" : undefined}
+      className={cx("relative flex w-full flex-col items-center gap-1 rounded-lg py-2.5 text-[11px] font-semibold", s.active ? "bg-pos/10 text-pos" : "text-muted hover:bg-panel-2/60 hover:text-fg")}>
+      {s.active && <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-pos" />}
+      <span className="[&>svg]:h-5 [&>svg]:w-5">{s.icon}</span>
+      {s.label}
     </button>
   );
 }
 
-const RAIL_ORDER = ["edges", "props", "grid", "simulator", "markets", "projections", "watchlist", "paper", "audit"];
+/** Player cards only: show or hide the Top plays / Stars panel. */
+function AsideToggle() {
+  const off = useApp((s) => !!s.grid.pvAsideOff);
+  const setGrid = useApp((s) => s.setGrid);
+  return (
+    <button onClick={() => setGrid({ pvAsideOff: !off })} className={cx("hidden h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium min-[1440px]:flex", off ? "border-line text-muted hover:text-fg" : "border-pos/40 bg-pos/10 text-pos")} title="Show or hide the Top plays / Stars panel">
+      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={1.5} aria-hidden><rect x="1.5" y="2.5" width="13" height="11" rx="1.5" /><path d="M10 2.5v11" /></svg>
+      Side panel
+    </button>
+  );
+}
 
 export function RailShell({ children, ready }: { children: React.ReactNode; ready: boolean }) {
-  const items = useNav();
+  const sections = useSections();
   const [drawer, setDrawer] = useState(false);
+  const cur = sections.find((s) => s.active);
+  const onCards = !!cur?.tabs.find((t) => t.key === "player" && t.active);
   return (
     <div className="flex min-h-screen">
-      <aside className="sticky top-0 hidden h-screen w-[76px] shrink-0 flex-col items-center gap-3 border-r border-line bg-panel px-2 py-3 lg:flex">
-        <Link href="/edges"><Logo compact /></Link>
-        <SportSwitch vertical />
-        <div className="h-px w-8 bg-line" />
+      <aside className="sticky top-0 hidden h-screen w-[84px] shrink-0 flex-col items-center gap-2 border-r border-line bg-panel px-2 py-3 lg:flex">
+        <Link href="/" className="mb-2"><Logo compact /></Link>
         <nav className="flex w-full flex-1 flex-col gap-1">
-          {RAIL_ORDER.map((k) => items.find((i) => i.key === k)!).map((i) => <RailItem key={i.key} i={i} />)}
+          {sections.filter((s) => s.key !== "settings").map((s) => <SectionButton key={s.key} s={s} />)}
         </nav>
-        {items.filter((i) => i.key === "settings").map((i) => <RailItem key={i.key} i={i} />)}
+        {sections.filter((s) => s.key === "settings").map((s) => <SectionButton key={s.key} s={s} />)}
       </aside>
       <MobileDrawer open={drawer} onClose={() => setDrawer(false)}><WorkflowNav onNavigate={() => setDrawer(false)} /></MobileDrawer>
       <div className="flex min-w-0 flex-1 flex-col">
-        <PageHeader onMenu={() => setDrawer(true)} ready={ready} />
+        <header className="sticky top-0 z-40 border-b border-line bg-bg/95 backdrop-blur">
+          <div className="flex h-14 items-center gap-3 px-3 sm:px-5">
+            <button className="rounded-lg p-2 text-muted hover:bg-panel-2 lg:hidden" onClick={() => setDrawer(true)} aria-label="Menu"><IMenu className="h-5 w-5" /></button>
+            <SportSwitch />
+            <SearchBox ready={ready} className="ml-auto max-w-md" />
+            <div className="flex items-center gap-1.5">
+              {onCards && <AsideToggle />}
+              <SlipCount />
+              <WatchCount />
+              <AppearanceMenu />
+            </div>
+          </div>
+          {cur && cur.tabs.length > 0 && (
+            <nav className="no-scrollbar flex gap-1 overflow-x-auto px-3 sm:px-5" aria-label={`${cur.label} pages`}>
+              {cur.tabs.map((t) => (
+                <button key={t.key} onClick={t.go} aria-current={t.active ? "page" : undefined}
+                  className={cx("relative shrink-0 whitespace-nowrap px-3.5 pb-2.5 pt-1.5 text-[14px] font-semibold", t.active ? "text-fg" : "text-muted hover:text-fg")}>
+                  {t.label}
+                  {t.active && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-pos" />}
+                </button>
+              ))}
+            </nav>
+          )}
+        </header>
         <main className="min-w-0 flex-1 px-3 pb-10 pt-4 sm:px-5">{ready ? <><NewsTicker />{children}</> : <div className="p-8 text-muted">Loading…</div>}</main>
       </div>
     </div>

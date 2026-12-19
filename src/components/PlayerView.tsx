@@ -7,6 +7,7 @@ import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat }
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import { BetLink, FloatingSlip, PickButton, PlacedToggle, Slip, placedKey, toPick, usePlaced } from "./edges/common";
 import ParlayBoard, { atdLegs, mainLegs, type Leg } from "./ParlayBoard";
+import { collectPlays } from "@/lib/plays";
 import { isNflStar } from "@/lib/stars";
 import type { EvalProp, Side } from "@/lib/evaluate";
 import { ATD_EDGE_BANDS, ATD_TABLE, atdCell, atdStake, isAtdYes } from "@/lib/atd";
@@ -46,7 +47,7 @@ interface LadderRow { line: number; over?: AltStep; under?: AltStep; all: BookRu
 export interface ToolbarSlots { main: HTMLElement | null; more: HTMLElement | null; showMore?: boolean }
 const pc = "flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-panel px-3 text-[13px] text-muted";
 
-export default function PlayerView({ evals, fmt, mode = "player", slots }: { evals: EvalProp[]; fmt: OddsFormat; mode?: "player" | "ladders"; slots?: ToolbarSlots }) {
+export default function PlayerView({ evals, fmt, mode = "player", slots }: { evals: EvalProp[]; fmt: OddsFormat; mode?: "player" | "ladders" | "td" | "parlays"; slots?: ToolbarSlots }) {
   // Filters render into the Grid toolbar when it gives us slots; on their own row otherwise
   const Portal = (el: HTMLElement | null | undefined, node: React.ReactNode) => (el ? createPortal(node, el) : slots ? null : <div className="mb-2 flex flex-wrap items-center gap-2">{node}</div>);
   const floor = useApp((st) => st.edgePrefs.threshold) / 100; // edge floor, e.g. 22.5%
@@ -63,7 +64,6 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
   const minOdds = useApp((st) => st.grid.pvMinOdds ?? null);
   const maxOdds = useApp((st) => st.grid.pvMaxOdds ?? null);
   const setGrid = useApp((st) => st.setGrid);
-  const pvMode = useApp((st) => st.grid.pvMode ?? "cards");
   const setEdgePrefs = useApp((st) => st.setEdgePrefs);
   const inRange = (o: number) => (minOdds == null || o >= minOdds) && (maxOdds == null || o <= maxOdds);
   const ap = useApp((st) => st.altPrefs);
@@ -419,7 +419,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
     );
   };
 
-  const ladView = useApp((st) => st.grid.pvLadView ?? "list");
+  const ladView = "list" as "list" | "parlays"; // ladder parlays live on the Parlays page
   const ladStarsOnly = useApp((st) => st.grid.pvLadStarsOnly ?? true);
   /** Ladders list: your stars first (or only), then most rungs. */
   const ladderList = useMemo(() => {
@@ -446,11 +446,6 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3 text-[12px] text-muted">
           <h2 className="text-[15px] font-bold uppercase tracking-wide text-warn">Ladders to Target <span className="text-fg">{ladderList.length}</span></h2>
-          <div className="flex rounded-md border border-line p-0.5 text-[12px]">
-            {([["list", "Ladders"], ["parlays", "Parlays"]] as const).map(([k, l]) => (
-              <button key={k} onClick={() => setGrid({ pvLadView: k })} className={cx("rounded px-3 py-0.5 font-semibold", ladView === k ? "bg-warn/15 text-warn" : "text-muted hover:text-fg")}>{l}</button>
-            ))}
-          </div>
           <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Rungs above the main line with at least this edge (and an 8%+ chance to hit)">
             Rungs ≥
             <input type="number" step={2.5} min={0} value={ladderMin} onChange={(e) => setGrid({ pvLadderMin: Math.max(0, +e.target.value || 0) })} className="w-12 bg-transparent font-semibold text-fg outline-none" />%
@@ -507,7 +502,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
   // ---------- Anytime TD allocation: every ATD Yes above the ATD floor, staked from the user's table ----------
   const slip = useApp((st) => st.slip);
   const pick = useApp((st) => st.pick);
-  const atdView = useApp((st) => st.grid.pvAtdView ?? "singles");
+  const atdView = "singles" as "singles" | "parlays"; // TD parlays live on the Parlays page
   const atdPool = useMemo(() => atdLegs(evals.filter((e) => e.market.key === "anytime_td" && !e.prop.alt)), [evals]);
   const AtdTable = () => {
     const rows = atdRows;
@@ -525,13 +520,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
     return (
       <div className="flex flex-col gap-4 pb-6">
         <div className="flex flex-wrap items-center gap-3 text-[13px]">
-          <button onClick={() => setGrid({ pvMode: "cards" })} className="rounded-md border border-line px-3 py-1.5 text-muted hover:text-fg">← Player cards</button>
           <h2 className="text-lg font-bold text-strong">Anytime TD Allocation</h2>
-          <div className="flex rounded-md border border-line p-0.5 text-[12px]">
-            {([["singles", "Singles"], ["parlays", "Parlays"]] as const).map(([k, l]) => (
-              <button key={k} onClick={() => setGrid({ pvAtdView: k })} className={cx("rounded px-3 py-0.5 font-semibold", atdView === k ? "bg-warn/15 text-warn" : "text-muted hover:text-fg")}>{l}</button>
-            ))}
-          </div>
           <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1 text-[12px] text-muted" title="Only ATD Yes plays at or above this edge">
             <span>ATD floor</span>
             <input type="number" step={0.5} min={0} value={atdFloor * 100} onChange={(e) => setEdgePrefs({ atdThreshold: Math.max(0, +e.target.value || 0) })} className="w-10 bg-transparent font-semibold text-fg outline-none" />%
@@ -655,14 +644,6 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
           <div className="mt-1 border-t border-line px-1 pt-1 text-[11px] text-dim">Books you can bet are set in Settings.</div>
         </div>
       </details>
-      <button onClick={() => setGrid({ pvMode: "parlays" })} className={cx(pc, "border-pos/50 bg-pos/10 font-semibold text-pos hover:bg-pos/20")} title="2-, 3- and 4-leg parlays built from main lines with an edge">
-        Parlays →
-      </button>
-      {sport !== "NBA" && (
-        <button onClick={() => setGrid({ pvMode: "atd" })} className={cx(pc, "border-warn/60 bg-warn/10 font-semibold text-warn hover:bg-warn/20")} title="Every Anytime TD play above your ATD floor, with the stake from your table">
-          ATD Allocation <span className="text-fg">{atdRows.length}</span> →
-        </button>
-      )}
     </>)}
     {Portal(slots?.more, <>
       <label className={pc} title="Only show prices inside this odds range (blank = no limit)">
@@ -694,6 +675,37 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
     </>)}
   </>);
 
+  const asideOff = useApp((st) => !!st.grid.pvAsideOff);
+  /** Parlays page: legs from main lines, your plays at the edge floor, ladder rungs or Anytime TDs. */
+  const parlaySrc = useApp((st) => st.grid.parlaySource ?? "main");
+  const src = parlaySrc === "atd" && sport === "NBA" ? "main" : parlaySrc;
+  const playsPool = useMemo(() => collectPlays(evals, { myBooks, floor, alts: false, minOdds, maxOdds, maxEdge: maxEdgePct == null ? null : maxEdgePct / 100, atdFloor: sport === "NBA" ? null : atdFloor })
+    .flatMap((pl): Leg[] => pl.books.map((b) => ({
+      e: pl.e, book: b.book, odds: b.odds, p: pl.p, edge: b.edge,
+      label: pl.e.market.binary ? `${pl.e.market.label} ${pl.side === "over" ? "Yes" : "No"}` : `${pl.side === "over" ? "o" : "u"}${fmtLine(pl.line)} ${pl.e.market.short}`,
+    }))), [evals, myBooks, floor, minOdds, maxOdds, maxEdgePct, sport, atdFloor]);
+  const SOURCES: [typeof src, string, string][] = [
+    ["main", "Main lines", "Every main line with a positive edge, either side, at each book's own line."],
+    ["plays", "Plays", `Only your plays at ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ edge${sport === "NBA" ? "" : ` (ATD ${(atdFloor * 100).toFixed(1).replace(/\.0$/, "")}%+)`}.`],
+    ["ladder", "Ladder rungs", "Overs above the main line from the Ladders list."],
+    ...(sport === "NBA" ? [] : [["atd", "Anytime TD", "Anytime TD Yes at each book."] as [typeof src, string, string]]),
+  ];
+  const ParlaysTab = () => (
+    <div className="flex flex-col gap-4 pb-6">
+      <div className="flex flex-wrap items-center gap-3 text-[13px]">
+        <div className="flex h-9 items-center rounded-lg border border-line bg-panel p-0.5" role="tablist" aria-label="Parlay legs from">
+          {SOURCES.map(([k, l]) => (
+            <button key={k} role="tab" aria-selected={src === k} onClick={() => setGrid({ parlaySource: k })} className={cx("h-full rounded-md px-3.5 font-semibold", src === k ? "bg-pos/15 text-pos" : "text-muted hover:text-fg")}>{l}</button>
+          ))}
+        </div>
+        <span className="text-[12px] text-dim">{SOURCES.find(([k]) => k === src)?.[2]}</span>
+      </div>
+      {src === "atd" ? <ParlayBoard key="atd" kind="atd" pool={atdPool} books={myBooks} fmt={fmt} />
+        : src === "ladder" ? <ParlayBoard key="ladder" kind="ladder" pool={ladderPool} books={myBooks} fmt={fmt} stars={starIds} />
+        : <ParlayBoard key={src} kind="main" pool={src === "plays" ? playsPool : mainPool} books={myBooks} fmt={fmt} stars={sport === "NFL" ? starIds : undefined} />}
+    </div>
+  );
+
   if (!players.length)
     return (
       <div className="rounded-xl border border-line bg-panel p-10 text-center text-muted">
@@ -704,18 +716,11 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
     );
 
   return (
-    <div className="flex h-[calc(100vh-190px)] min-h-[400px] gap-4">
+    <div className="flex h-[calc(100vh-230px)] min-h-[400px] gap-4">
     <div className="min-w-0 flex-1 overflow-auto pr-1">
-    {mode === "ladders" ? LaddersTab() : pvMode === "atd" && sport !== "NBA" ? AtdTable() : pvMode === "parlays" ? (
-      <div className="flex flex-col gap-4 pb-6">
-        <div className="flex flex-wrap items-center gap-3 text-[13px]">
-          <button onClick={() => setGrid({ pvMode: "cards" })} className="rounded-md border border-line px-3 py-1.5 text-muted hover:text-fg">← Player cards</button>
-          <h2 className="text-lg font-bold text-strong">Main-line parlays</h2>
-          <span className="text-[12px] text-dim">Main lines with a positive edge, combined at one book.{sport === "NFL" && starIds.size ? " Starts with your stars only; untick ★ Stars only to use everyone." : ""}</span>
-        </div>
-        <ParlayBoard kind="main" pool={mainPool} books={myBooks} fmt={fmt} stars={sport === "NFL" ? starIds : undefined} />
-      </div>
-    ) : (<>
+    {mode === "ladders" ? LaddersTab() : mode === "td" ? (sport === "NBA" ? (
+      <div className="rounded-xl border border-line bg-panel p-10 text-center text-muted">TD allocation is for NFL and CFB. Switch sport to see Anytime TD plays.</div>
+    ) : AtdTable()) : mode === "parlays" ? ParlaysTab() : (<>
     {toolbarPortals}
     <div className="mb-2 flex items-center justify-between text-[12px] text-muted">
       <span>{players.length} player{players.length === 1 ? "" : "s"}</span>
@@ -771,7 +776,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
     </div>
     </>)}
     </div>
-    <aside className={cx("hidden w-[400px] shrink-0 flex-col gap-4", mode === "ladders" ? "" : "xl:flex")}>
+    <aside className={cx("hidden w-[400px] shrink-0 flex-col gap-4", mode === "player" && !asideOff ? "min-[1440px]:flex" : "")}>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-panel">
         <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2.5">
           <div className="flex rounded-lg border border-line bg-panel-2/60 p-0.5 text-[12px]">
@@ -823,7 +828,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
         : <div className="shrink-0 rounded-xl border border-line bg-panel px-4 py-3 text-[13px] text-muted min-[2100px]:hidden"><b className="text-fg">Bet slip</b> · empty. Pick a play to add it.</div>}
     </aside>
     <aside className="hidden w-[340px] shrink-0 overflow-auto min-[2100px]:block"><Slip /></aside>
-    <div className="xl:hidden"><FloatingSlip /></div>
+    <div className={mode === "player" && !asideOff ? "min-[1440px]:hidden" : ""}><FloatingSlip /></div>
     </div>
   );
 }

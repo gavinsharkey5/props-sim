@@ -153,7 +153,9 @@ export interface GridPrefs {
   hiddenBooks: string[];
   bookOrder: string[];
   collapsed: string[]; // market keys
-  layout: "player" | "plays" | "ladders" | "tiles" | "compact" | "best" | "full";
+  layout: "player" | "plays" | "ladders" | "td" | "parlays" | "tiles" | "compact" | "best" | "full";
+  pvAsideOff?: boolean; // Player cards: hide the Top plays / Stars side panel
+  parlaySource?: "main" | "plays" | "ladder" | "atd"; // Parlays page: where the legs come from
   playsAlts?: boolean; // Plays list: include alt lines
   playsAltMax?: number; // Plays list: highest alt price shown (American, e.g. 400)
   playsFair?: boolean; // Plays list: show fair odds instead of edge
