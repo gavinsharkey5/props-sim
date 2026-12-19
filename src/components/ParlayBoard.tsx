@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/store/app";
 import type { EvalProp } from "@/lib/evaluate";
 import { americanToDecimal, decimalToAmerican, formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
@@ -147,6 +147,20 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: P
   const capped = list.length - allowed.length; // held back by Max per player
   const usd = (x: number) => `$${x % 1 ? x.toFixed(2) : x}`;
 
+  // the sidebar fits the visible height from where it sits, and scrolls on its own
+  const railRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = railRef.current;
+    if (!el) return;
+    const fit = () => {
+      if (window.innerWidth < 1100) { el.style.maxHeight = ""; return; }
+      el.style.maxHeight = `${Math.max(240, window.innerHeight - Math.max(0, el.getBoundingClientRect().top) - 16)}px`;
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    document.addEventListener("scroll", fit, true); // the page scrolls inside the content area, not the window
+    return () => { window.removeEventListener("resize", fit); document.removeEventListener("scroll", fit, true); };
+  }, []);
   const stakeFor = (odds: number, ev: number) => (kind === "atd" ? atdStake(odds, ev) : Math.round(unit * stakeU * 100) / 100);
   const defaults = kind === "atd" ? DEFAULT_PARLAY : DEFAULT_LADDER_PARLAY;
   const reset = () => set({ minLegHit: defaults.minLegHit, minHit: HIT_FLOOR[kind][pr.legs], minEv: defaults.minEv, maxPerPlayer: defaults.maxPerPlayer, sameGame: false });
@@ -156,7 +170,7 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: P
 
   // left filter sidebar: every control stacked and labelled; the table gets the rest of the width
   const sidebar = (
-    <aside className="flex flex-col gap-5 self-start rounded-xl border border-line bg-panel p-4 min-[1100px]:sticky min-[1100px]:top-4">
+    <aside ref={railRef} className="flex flex-col gap-5 self-start rounded-xl border border-line bg-panel p-4 [scrollbar-width:thin] min-[1100px]:sticky min-[1100px]:top-4 min-[1100px]:overflow-y-auto min-[1100px]:overscroll-contain" aria-label="Parlay filters">
       <Group label="Mode">
         <div className={seg}>
           <button onClick={() => set({ build: false })} className={segBtn(!build)} title="Ready-made combinations, ranked"><ISparkles className="h-4 w-4" />Suggested</button>

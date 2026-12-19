@@ -692,14 +692,13 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
   ];
   const ParlaysTab = () => (
     <div className="flex flex-col gap-4 pb-6">
-      <div className="flex flex-wrap items-center gap-3 text-[13px]">
+      <div className="flex flex-col items-start gap-1.5 text-[13px]">
         <span className="text-[10px] font-semibold uppercase tracking-wider text-dim">Legs from</span>
         <div className="flex h-9 items-center rounded-lg border border-line bg-panel p-0.5" role="tablist" aria-label="Parlay legs from">
           {SOURCES.map(([k, l]) => (
             <button key={k} role="tab" aria-selected={src === k} onClick={() => setGrid({ parlaySource: k })} className={cx("h-full rounded-md px-3.5 font-semibold", src === k ? "bg-pos/15 text-pos" : "text-muted hover:text-fg")}>{l}</button>
           ))}
         </div>
-        <span className="text-[12px] text-dim">{SOURCES.find(([k]) => k === src)?.[2]}</span>
       </div>
       {src === "atd" ? <ParlayBoard key="atd" kind="atd" pool={atdPool} books={myBooks} fmt={fmt} />
         : src === "ladder" ? <ParlayBoard key="ladder" kind="ladder" pool={ladderPool} books={myBooks} fmt={fmt} stars={starIds} />
