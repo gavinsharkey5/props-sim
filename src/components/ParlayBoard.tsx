@@ -123,8 +123,17 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, pl
   const build = !!pr.build;
   const playsOnly = !!(pr.playsOnly && playsPool); // main lines: only legs that clear your Plays edge floor
   const pool = playsOnly ? playsPool! : allPool;
-  const list = useMemo(() => (build ? [] : combineParlays(pool, books, pr, stars)), // eslint-disable-next-line react-hooks/exhaustive-deps
-    [build, pool, books, stars, pr.legs, pr.sort, pr.minHit, pr.minEv, pr.minLegHit, pr.sameGame, pr.starsOnly]);
+  /** One game selected: every parlay is a same-game parlay, so same-game legs are always allowed. */
+  const oneGame = useMemo(() => {
+    const ids = new Set(pool.map((l) => l.e.game.id));
+    if (ids.size !== 1) return null;
+    const g = pool[0].e;
+    const home = g.game.homeId === g.team.id;
+    return `${home ? g.opp.abbr : g.team.abbr} @ ${home ? g.team.abbr : g.opp.abbr}`;
+  }, [pool]);
+  const sameGame = pr.sameGame || !!oneGame;
+  const list = useMemo(() => (build ? [] : combineParlays(pool, books, { ...pr, sameGame }, stars)), // eslint-disable-next-line react-hooks/exhaustive-deps
+    [build, pool, books, stars, pr.legs, pr.sort, pr.minHit, pr.minEv, pr.minLegHit, sameGame, pr.starsOnly]);
   const buildPool = useMemo(() => (build ? pool.filter((l) => legOk(l, books, pr, stars)) : []), // eslint-disable-next-line react-hooks/exhaustive-deps
     [build, pool, books, stars, pr.minLegHit, pr.starsOnly]);
   const counts: LegCount[] = kind === "atd" ? [2, 3] : [2, 3, 4];
@@ -209,7 +218,7 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, pl
         <div className="flex flex-col gap-3">
           {playsPool && <Switch label="Plays only" help={playsHelp ?? "Only legs on your Plays list"} on={playsOnly} set={(v) => set({ playsOnly: v })} />}
           {stars && <Switch label="★ Stars only" help="Only players on your star list" on={!!pr.starsOnly} tone="warn" set={(v) => set({ starsOnly: v })} />}
-          {!build && <Switch label="Same-game legs" help="Books reprice these, so the payout may be lower" on={pr.sameGame} set={(v) => set({ sameGame: v })} />}
+          {!build && !oneGame && <Switch label="Same-game legs" help="Books reprice these, so the payout may be lower" on={pr.sameGame} set={(v) => set({ sameGame: v })} />}
           {!build && <Slider label="Max per player" help="0 = no limit" value={pr.maxPerPlayer} max={10} step={1} suffix="" on={(v) => set({ maxPerPlayer: v })} />}
         </div>
       </Group>
@@ -239,8 +248,14 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, pl
     <div className="grid gap-4 min-[1100px]:grid-cols-[260px_minmax(0,1fr)]">
       {sidebar}
       <div className="flex min-w-0 flex-col gap-3">
+      {oneGame && (
+        <div className="rounded-xl border border-warn/40 bg-warn/5 px-4 py-3 text-[13px] text-muted">
+          <b className="text-warn">Same-game parlays · {oneGame}</b>
+          <span className="ml-2">Books price these in their SGP builder and adjust for legs that move together, so the book&apos;s payout is usually lower than shown here. Our hit chance treats the legs as independent. Check the real price before you bet.</span>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-3 text-[13px] text-muted">
-        <span><b className="text-fg">{list.length}</b> parlays · showing <b className="text-fg">{shown.length}</b></span>
+        <span><b className="text-fg">{list.length}</b> {oneGame ? "same-game parlays" : "parlays"} · showing <b className="text-fg">{shown.length}</b></span>
         {capped > 0 && (
           <button onClick={() => set({ maxPerPlayer: 0 })} className="rounded-full border border-warn/50 bg-warn/10 px-2.5 py-0.5 text-[12px] text-warn hover:bg-warn/20" title="Set Max per player to 0 (no limit)">{capped} hidden by Max per player · show</button>
         )}
@@ -289,7 +304,7 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, pl
                         <span className="text-right tabular-nums text-muted">{(l.p * 100).toFixed(0)}%</span>
                       </div>
                     ))}
-                    {x.sameGame && <span className="text-[11px] text-warn">Same game: the book will reprice this</span>}
+                    {x.sameGame && !oneGame && <span className="text-[11px] text-warn">Same game: the book will reprice this</span>}
                   </div>
                 </td>
                 <td className="px-2 py-2 text-center"><span className="inline-flex" title={x.book}><BookBadge book={x.book} size="sm" iconOnly /></span></td>

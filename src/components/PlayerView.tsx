@@ -740,15 +740,15 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
       <div className="rounded-xl border border-line bg-panel p-10 text-center text-muted">TD Allocation is for NFL and CFB. Switch sport to see Anytime TD plays.</div>
     ) : AtdTable()) : mode === "parlays" ? ParlaysTab() : (<>
     {toolbarPortals}
-    <div className="mb-2 flex items-center justify-between text-[12px] text-muted">
-      <span>{players.length} player{players.length === 1 ? "" : "s"}</span>
-      <span className="flex gap-3">
-        <button onClick={() => setExpandedCards(new Set(players.map((r) => r[0].e.player.id)))} className="hover:text-fg">Expand all</button>
-        <button onClick={() => setExpandedCards(new Set())} className="hover:text-fg">Collapse all</button>
-      </span>
-    </div>
     <div className="flex items-start gap-4">
     <div className={cx("flex min-w-0 flex-1 flex-col gap-2", "max-w-[1040px]")}>
+      <div className="mb-1 flex items-center justify-between text-[12px] text-muted">
+        <span>{players.length} player{players.length === 1 ? "" : "s"}</span>
+        <span className="flex gap-3">
+          <button onClick={() => setExpandedCards(new Set(players.map((r) => r[0].e.player.id)))} className="hover:text-fg">Expand all</button>
+          <button onClick={() => setExpandedCards(new Set())} className="hover:text-fg">Collapse all</button>
+        </span>
+      </div>
       {players.map((rows) => {
         const p = rows[0].e;
         const cardOpen = expandedCards.has(p.player.id);
