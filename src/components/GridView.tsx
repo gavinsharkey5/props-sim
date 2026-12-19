@@ -203,7 +203,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
       </div>
 
       {/* one toolbar row: density (odds grid), the filters you use most, search, then projections / menu */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 min-[1440px]:flex-nowrap">
         {!isPV && (
           <div className={seg} title="Grid density">
             {([["compact", "Compact"], ["full", "Full"]] as const).map(([k, l]) => (
@@ -248,14 +248,14 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
           )}
           </div>
         )}
-        <div className="relative w-64 shrink">
+        <div className="relative w-64 min-w-40 shrink">
           <ISearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-dim" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search players, teams…" className="h-9 w-full rounded-lg border border-line bg-panel pl-8 pr-3 text-[13px] text-fg outline-none placeholder:text-dim focus:border-pos/60" />
         </div>
         <button onClick={() => setMore(!more)} className={cx("flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold transition-colors hover:bg-panel hover:text-fg", more ? "text-fg" : "text-muted")}>
           {more ? "− Fewer filters" : "+ More filters"}{!more && moreCount > 0 && <span className="rounded-full bg-pos px-1.5 text-[11px] text-black">{moreCount}</span>}
         </button>
-        <div className="ml-auto flex min-w-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           {layout === "player" && <AsideToggle />}
           <ProjectionPicker toolbar />
           <div className="relative">
