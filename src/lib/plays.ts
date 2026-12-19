@@ -65,6 +65,22 @@ export function collectPlays(
   return out.sort((a, b) => b.edge - a.edge);
 }
 
+/**
+ * Keep one bet per player per overlapping group (Rush Yards vs Rush Attempts, Points vs PRA, ...), the highest edge.
+ * Works on any list of rows that carry the prop and its edge; the order of the list is kept.
+ */
+export function oneBetPerGroup<T extends { e: EvalProp; edge: number | null }>(rows: T[]): T[] {
+  const kept = new Map<string, T[]>();
+  for (const r of [...rows].sort((a, b) => (b.edge ?? 0) - (a.edge ?? 0))) {
+    const mine = kept.get(r.e.player.id) ?? [];
+    const st = betStats(r.e);
+    if (mine.some((k) => k.e.market.key === r.e.market.key || betStats(k.e).some((s) => st.includes(s)))) continue;
+    kept.set(r.e.player.id, [...mine, r]);
+  }
+  const keep = new Set([...kept.values()].flat());
+  return rows.filter((r) => keep.has(r));
+}
+
 /** NFL/CFB bet groups: volume and yardage on the same touches are one bet. ATD stands alone. */
 export const SAME_BET: Record<string, string> = { rush_att: "rush_yds", rec: "rec_yds", pass_cmp: "pass_yds" };
 export const betStats = (e: EvalProp) => marketStats(e.market).map((s) => SAME_BET[s] ?? s);

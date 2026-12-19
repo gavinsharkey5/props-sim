@@ -74,7 +74,7 @@ export default function SimulatorPage({ sportSwitch }: { sportSwitch?: React.Rea
   return (
     <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-[320px_1fr]">
       <div className="flex items-center gap-3 lg:col-span-2">
-        <h1 className="page-title text-xl font-bold">NBA simulator</h1>
+        <h1 className="page-title text-xl font-bold">NBA Simulator</h1>
         {sportSwitch}
       </div>
 

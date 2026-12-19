@@ -129,22 +129,12 @@ function SectionButton({ s }: { s: Section }) {
 }
 
 /** Player cards only: show or hide the Top plays / Stars panel. */
-function AsideToggle() {
-  const off = useApp((s) => !!s.grid.pvAsideOff);
-  const setGrid = useApp((s) => s.setGrid);
-  return (
-    <button onClick={() => setGrid({ pvAsideOff: !off })} className={cx("hidden h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium min-[1440px]:flex", off ? "border-line text-muted hover:text-fg" : "border-pos/40 bg-pos/10 text-pos")} title="Show or hide the Top plays / Stars panel">
-      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={1.5} aria-hidden><rect x="1.5" y="2.5" width="13" height="11" rx="1.5" /><path d="M10 2.5v11" /></svg>
-      Side panel
-    </button>
-  );
-}
-
 export function RailShell({ children, ready }: { children: React.ReactNode; ready: boolean }) {
   const sections = useSections();
   const [drawer, setDrawer] = useState(false);
   const cur = sections.find((s) => s.active);
-  const onCards = !!cur?.tabs.find((t) => t.key === "player" && t.active);
+  // pages with the grid toolbar have their own search (it filters the list in place), so the header one is hidden there
+  const onGridPage = cur?.key === "bet" || !!cur?.tabs.find((t) => t.key === "grid" && t.active);
   return (
     <div className="flex min-h-screen">
       <aside className="sticky top-0 hidden h-screen w-[84px] shrink-0 flex-col items-center gap-2 border-r border-line bg-panel px-2 py-3 lg:flex">
@@ -160,9 +150,8 @@ export function RailShell({ children, ready }: { children: React.ReactNode; read
           <div className="flex h-14 items-center gap-3 px-3 sm:px-5">
             <button className="rounded-lg p-2 text-muted hover:bg-panel-2 lg:hidden" onClick={() => setDrawer(true)} aria-label="Menu"><IMenu className="h-5 w-5" /></button>
             <SportSwitch />
-            <SearchBox ready={ready} className="ml-auto max-w-md" />
+            {onGridPage ? <span className="ml-auto" /> : <SearchBox ready={ready} className="ml-auto max-w-md" />}
             <div className="flex items-center gap-1.5">
-              {onCards && <AsideToggle />}
               <SlipCount />
               <WatchCount />
               <AppearanceMenu />

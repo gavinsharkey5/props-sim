@@ -57,3 +57,16 @@ describe("plays list", () => {
     expect(plays.map((p) => p.e.market.key).sort()).toEqual(["anytime_td", "pass_cmp", "rec_yds", "rush_att"]);
   });
 });
+
+describe("one bet per group (Top Plays side panel)", () => {
+  it("keeps Josh Allen's best of Rush Attempts and Rush Yards, and his other bets", async () => {
+    const { oneBetPerGroup } = await import("@/lib/plays");
+    const rows = [
+      { e: ev("allen", "rush_att", 7.5, []), edge: 0.383 },
+      { e: ev("allen", "rush_yds", 41.5, []), edge: 0.27 },
+      { e: ev("allen", "anytime_td", 0.5, []), edge: 0.3 },
+      { e: ev("davis", "rush_yds", 1.5, []), edge: 0.258 },
+    ];
+    expect(oneBetPerGroup(rows).map((r) => `${r.e.player.id}:${r.e.market.key}`)).toEqual(["allen:rush_att", "allen:anytime_td", "davis:rush_yds"]);
+  });
+});

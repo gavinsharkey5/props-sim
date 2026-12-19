@@ -60,7 +60,7 @@ export default function PaperPage() {
   const pickKind = (k: "doubles" | "alt") => { setKind(k); try { localStorage.setItem("propsim-paper-kind", k); } catch { /* ignore */ } };
   const pickSport = (sp: "NBA" | "NFL") => setAppSport(sp);
   const sportOf = (b: PaperBet) => b.sport ?? "NBA";
-  const kinds = sport === "NBA" ? ([["doubles", "Double-doubles"], ["alt", "Alt lines"]] as const) : ([["alt", "Alt lines"]] as const);
+  const kinds = sport === "NBA" ? ([["doubles", "Double-Doubles"], ["alt", "Alt Lines"]] as const) : ([["alt", "Alt Lines"]] as const);
   const load = () => fetch("/api/paper", { cache: "no-store" }).then((r) => r.json()).then((d) => { setEnabled(d.enabled !== false); setBets(d.bets ?? []); }).catch(() => setBets([]));
   useEffect(() => { void fetch("/api/paper/run", { cache: "no-store" }).catch(() => null).finally(load); }, []);
 
@@ -79,7 +79,7 @@ export default function PaperPage() {
       <div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-4">
-            <h1 className="page-title text-xl font-bold">Paper trades</h1>
+            <h1 className="page-title text-xl font-bold">Paper Trades</h1>
             <div className="flex rounded-lg border border-line bg-panel p-0.5 text-sm">
               {(["NBA", "NFL"] as const).map((sp) => (
                 <button key={sp} onClick={() => pickSport(sp)} className={cx("rounded-md px-4 py-1.5", sport === sp ? "bg-panel-2 font-semibold text-fg" : "text-muted hover:text-fg")}>

@@ -105,7 +105,7 @@ export default function ProjectionsPage() {
       {step === "map" && parsed && (
         <section className="rounded-xl border border-line bg-panel p-4">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <h2 className="font-semibold">Map columns · <span className="text-muted">{fileName} ({parsed.rows.length} rows)</span></h2>
+            <h2 className="font-semibold">Map Columns · <span className="text-muted">{fileName} ({parsed.rows.length} rows)</span></h2>
             <div className="ml-auto flex items-center gap-2 text-xs">
               {templates.length > 0 && (
                 <select className="h-8 rounded-md border border-line bg-panel-2 px-2" defaultValue="" onChange={(e) => { const t = templates.find((x) => x.name === e.target.value); if (t) setMapping(Object.fromEntries(Object.entries(t.mapping).filter(([, c]) => parsed.columns.includes(c)))); }}>
@@ -145,7 +145,7 @@ export default function ProjectionsPage() {
       {step === "review" && (
         <section className="rounded-xl border border-line bg-panel p-4">
           <div className="mb-3 flex flex-wrap items-center gap-3">
-            <h2 className="font-semibold">Review matches</h2>
+            <h2 className="font-semibold">Review Matches</h2>
             <span className="text-sm text-pos">{matched} matched</span>
             {unmatched.length > 0 && <span className="text-sm text-warn">{unmatched.length} unmatched</span>}
             <input value={setName} onChange={(e) => setSetName(e.target.value)} placeholder="Set name, e.g. My NFL Wk 9" className="ml-auto h-9 w-56 rounded-lg border border-line bg-panel-2 px-3 text-sm" />
@@ -207,7 +207,7 @@ export default function ProjectionsPage() {
       {Object.keys(app.overrides).length > 0 && (
         <section className="rounded-xl border border-line bg-panel p-4">
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-semibold">Manual overrides</h2>
+            <h2 className="font-semibold">Manual Overrides</h2>
             <button onClick={() => app.set({ overrides: {} })} className="text-xs text-neg">Clear all</button>
           </div>
           <div className="flex flex-wrap gap-2 text-xs">
@@ -228,7 +228,7 @@ function BlendBuilder({ sets, sport }: { sets: ProjectionSet[]; sport: Sport }) 
   const [name, setName] = useState("Blend");
   return (
     <div className="mt-4 rounded-lg border border-line bg-panel-2/40 p-3">
-      <h3 className="mb-2 text-sm font-semibold">Create a blend</h3>
+      <h3 className="mb-2 text-sm font-semibold">Create a Blend</h3>
       <div className="space-y-1.5">
         {sets.map((s) => (
           <label key={s.id} className="flex items-center gap-3 text-sm">

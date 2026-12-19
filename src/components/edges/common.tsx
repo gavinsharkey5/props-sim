@@ -113,7 +113,7 @@ export function Slip() {
   return (
     <aside className="rounded-xl border border-line bg-panel">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <h2 className="font-semibold">Bet slip <span className="text-xs font-normal text-muted">{picks.length} · 1 per player</span></h2>
+        <h2 className="font-semibold">Bet Slip <span className="text-xs font-normal text-muted">{picks.length} · 1 per player</span></h2>
         <span className="text-xs text-muted">{settings.stakeMode === "flat" ? `Flat $${settings.flatStakes?.[sport] ?? 20} ${sport}${sport !== "NBA" ? " · ATD by table" : ""}` : `$${settings.bankroll.toLocaleString()} · ${settings.kellyFraction}× Kelly`}</span>
       </div>
       {!picks.length ? (
@@ -188,7 +188,7 @@ export function FloatingSlip() {
         onClick={() => setOpen((o) => !o)}
         className={cx("fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full px-4 py-3 text-sm font-semibold shadow-2xl", n ? "bg-pos text-on-accent" : "border border-line bg-panel text-fg")}
       >
-        Bet slip · {n}{n ? ` · $${total}` : ""}
+        Bet Slip · {n}{n ? ` · $${total}` : ""}
       </button>
     </div>
   );

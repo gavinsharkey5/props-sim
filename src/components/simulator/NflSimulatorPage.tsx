@@ -75,7 +75,7 @@ export default function NflSimulatorPage({ sportSwitch }: { sportSwitch: React.R
   return (
     <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-[320px_1fr]">
       <div className="flex items-center gap-3 lg:col-span-2">
-        <h1 className="page-title text-xl font-bold">NFL props simulator</h1>
+        <h1 className="page-title text-xl font-bold">NFL Props Simulator</h1>
         {sportSwitch}
       </div>
 

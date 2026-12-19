@@ -39,7 +39,7 @@ export default function SettingsPage() {
       </section>
 
       <section className={card}>
-        <h2 className="mb-3 font-semibold">Fair odds source</h2>
+        <h2 className="mb-3 font-semibold">Fair Odds Source</h2>
         <div className="flex flex-wrap gap-2">
           {([["proj", "My Projections"], ["sharp", "Sharp No-Vig"], ["blend", "Blend"]] as [FairSource, string][]).map(([k, l]) => (
             <button key={k} onClick={() => setSettings({ fairSource: k })} className={cx("rounded-lg border px-3 py-2 text-sm", settings.fairSource === k ? "border-pos/50 bg-pos/10 text-pos" : "border-line text-muted")}>{l}</button>
@@ -64,7 +64,7 @@ export default function SettingsPage() {
       </section>
 
       <section id="books" className={card}>
-        <h2 className="mb-1 font-semibold">Books I can bet</h2>
+        <h2 className="mb-1 font-semibold">Books I Can Bet</h2>
         <p className="mb-3 text-xs text-dim">The Edges page only counts prices at these books.</p>
         <label className="mb-3 flex items-center gap-2 text-sm">
           <span>Your state</span>
@@ -80,7 +80,7 @@ export default function SettingsPage() {
       </section>
 
       <section className={card}>
-        <h2 className="mb-3 font-semibold">Edge calculator</h2>
+        <h2 className="mb-3 font-semibold">Edge Calculator</h2>
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <label className="flex items-center gap-2">Book odds <input className={cx(input, "w-24")} value={book} onChange={(ev) => setBook(ev.target.value)} /></label>
           <label className="flex items-center gap-2">Fair odds <input className={cx(input, "w-24")} value={fair} onChange={(ev) => setFair(ev.target.value)} /></label>
@@ -90,7 +90,7 @@ export default function SettingsPage() {
       </section>
 
       <section className={card}>
-        <h2 className="mb-3 font-semibold">Bet sizing</h2>
+        <h2 className="mb-3 font-semibold">Bet Sizing</h2>
         <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
           <div className="flex rounded-lg border border-line bg-panel-2 p-0.5 text-xs">
             {(["flat", "kelly"] as const).map((m) => (

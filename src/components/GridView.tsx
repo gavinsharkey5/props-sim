@@ -256,6 +256,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
           {more ? "− Fewer filters" : "+ More filters"}{!more && moreCount > 0 && <span className="rounded-full bg-pos px-1.5 text-[11px] text-black">{moreCount}</span>}
         </button>
         <div className="ml-auto flex min-w-0 items-center gap-2">
+          {layout === "player" && <AsideToggle />}
           <ProjectionPicker toolbar />
           <div className="relative">
             <button className={cx(ctl, "px-3 font-bold text-fg")} onClick={() => setMenu(menu === "more" ? null : "more")} title="Export, odds format, updates">⋯{nChanged > 0 && <span className="h-1.5 w-1.5 rounded-full bg-warn" />}</button>
@@ -550,3 +551,14 @@ function LeanCells({ e, fmt, layout, bookCols, changed, now }: { e: EvalProp; fm
   return <>{cells}</>;
 }
 
+/** Show or hide the Player Cards side panel (Top Plays / Stars). */
+function AsideToggle() {
+  const off = useApp((s) => !!s.grid.pvAsideOff);
+  const setGrid = useApp((s) => s.setGrid);
+  return (
+    <button onClick={() => setGrid({ pvAsideOff: !off })} className={cx("hidden h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-semibold min-[1440px]:flex", off ? "border-line text-muted hover:text-fg" : "border-pos/40 bg-pos/10 text-pos")} title="Show or hide the Top plays / Stars panel">
+      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={1.5} aria-hidden><rect x="1.5" y="2.5" width="13" height="11" rx="1.5" /><path d="M10 2.5v11" /></svg>
+      Side Panel
+    </button>
+  );
+}

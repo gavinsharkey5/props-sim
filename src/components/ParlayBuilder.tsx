@@ -67,7 +67,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
       {/* the legs to pick from */}
       <div className="overflow-hidden rounded-xl border border-line bg-panel">
         <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
-          <div className="text-[14px] font-semibold text-strong">Best legs <span className="font-normal text-muted">· {filtered.length}</span></div>
+          <div className="text-[14px] font-semibold text-strong">Best Legs <span className="font-normal text-muted">· {filtered.length}</span></div>
           <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} placeholder="Search player, team or market…"
             className="h-8 w-60 rounded-md border border-line bg-bg px-3 text-[13px] text-fg outline-none placeholder:text-dim focus:border-pos/60" />
           <span className="ml-auto text-[12px] text-dim">Sorted by chance × edge. Click a leg to add it.</span>
@@ -126,7 +126,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
       {/* your parlay */}
       <div className="self-start rounded-xl border border-line bg-panel @[960px]:sticky @[960px]:top-4">
         <div className="flex items-center gap-3 border-b border-line px-4 py-3">
-          <div className="text-[14px] font-semibold text-strong">Your parlay <span className="font-normal text-muted">· {chosen.length} leg{chosen.length === 1 ? "" : "s"}</span></div>
+          <div className="text-[14px] font-semibold text-strong">Your Parlay <span className="font-normal text-muted">· {chosen.length} leg{chosen.length === 1 ? "" : "s"}</span></div>
           {picks.length > 0 && <button onClick={() => setPicks([])} className="ml-auto text-[12px] text-muted hover:text-fg">Clear</button>}
         </div>
         {chosen.length === 0 ? (

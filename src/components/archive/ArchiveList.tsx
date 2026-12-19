@@ -44,7 +44,7 @@ export default function ArchiveList() {
   return (
     <div className="mx-auto max-w-5xl space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="page-title text-xl font-bold">Projection archive</h1>
+        <h1 className="page-title text-xl font-bold">Projection Archive</h1>
         <div className="flex rounded-lg border border-line bg-panel p-0.5 text-[13px]">
           {(["All", "NBA", "NFL", "CFB"] as const).map((s) => (
             <button key={s} onClick={() => setSport(s)} className={cx("rounded-md px-3 py-1.5", sport === s ? "bg-panel-2 text-fg" : "text-muted hover:text-fg")}>{s}</button>

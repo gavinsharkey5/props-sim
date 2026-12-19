@@ -36,7 +36,7 @@ export function useNav(onNavigate?: () => void): NavItem[] {
     { key: "simulator", label: "Simulator", short: "Sim", icon: <IChart />, group: "research", active: path.startsWith("/simulator"), go: nav("/simulator") },
     { key: "markets", label: "Markets", short: "Markets", icon: <IMarkets />, group: "research", active: path === "/markets", go: nav("/markets") },
     { key: "projections", label: "Projections", short: "Proj", icon: <IFlask />, group: "model", active: path.startsWith("/projections"), go: nav("/projections") },
-    { key: "paper", label: "Paper trades", short: "Paper", icon: <IBookmark />, group: "model", active: path === "/paper", go: nav("/paper") },
+    { key: "paper", label: "Paper Trades", short: "Paper", icon: <IBookmark />, group: "model", active: path === "/paper", go: nav("/paper") },
     { key: "audit", label: "Audit", short: "Audit", icon: <ICheck />, group: "model", active: path === "/audit", go: nav("/audit") },
     { key: "settings", label: "Settings", short: "Settings", icon: <ISettings />, group: "model", active: path === "/settings", go: nav("/settings") },
   ];
@@ -68,13 +68,13 @@ export function useSections(onNavigate?: () => void): Section[] {
   const onGrid = path === "/" && view === "grid";
   const betTabs: SectionTab[] = [
     { key: "plays", label: "Plays", icon: <IList />, active: onGrid && layout === "plays", go: toGrid("plays") },
-    { key: "player", label: "Player cards", icon: <ICard />, active: onGrid && layout === "player", go: toGrid("player") },
+    { key: "player", label: "Player Cards", icon: <ICard />, active: onGrid && layout === "player", go: toGrid("player") },
     { key: "ladders", label: "Ladders", icon: <ILadder />, active: onGrid && layout === "ladders", go: toGrid("ladders") },
     ...(sport === "NBA" ? [] : [{ key: "td", label: "TD Allocation", icon: <ICoins />, active: onGrid && layout === "td", go: toGrid("td") }]),
     { key: "parlays", label: "Parlays", icon: <ILink />, active: onGrid && layout === "parlays", go: toGrid("parlays") },
   ];
   const boardTabs: SectionTab[] = [
-    { key: "grid", label: "Odds grid", icon: <IGrid />, active: onGrid && !(BET_LAYOUTS as readonly string[]).includes(layout), go: toGrid("compact") },
+    { key: "grid", label: "Odds Grid", icon: <IGrid />, active: onGrid && !(BET_LAYOUTS as readonly string[]).includes(layout), go: toGrid("compact") },
     { key: "props", label: "Props", icon: <IProps />, active: path === "/" && view === "card", go: toPath("/", "card") },
     { key: "edges", label: "Edges", icon: <ITrendUp />, active: path === "/edges", go: toPath("/edges") },
     { key: "markets", label: "Markets", icon: <IMarkets />, active: path === "/markets", go: toPath("/markets") },
@@ -83,7 +83,7 @@ export function useSections(onNavigate?: () => void): Section[] {
   const modelTabs: SectionTab[] = [
     { key: "simulator", label: "Simulator", icon: <IFlask />, active: path.startsWith("/simulator"), go: toPath("/simulator") },
     { key: "projections", label: "Projections", icon: <IChart />, active: path.startsWith("/projections"), go: toPath("/projections") },
-    { key: "paper", label: "Paper trades", icon: <IReceipt />, active: path === "/paper", go: toPath("/paper") },
+    { key: "paper", label: "Paper Trades", icon: <IReceipt />, active: path === "/paper", go: toPath("/paper") },
     { key: "audit", label: "Audit", icon: <ICheck />, active: path === "/audit", go: toPath("/audit") },
   ];
   const betActive = betTabs.some((t) => t.active) || path.startsWith("/player");
@@ -165,7 +165,7 @@ const LOOKS: { key: Theme; label: string; sw: [string, string] }[] = [
   { key: "daylight", label: "Daylight", sw: ["#ffffff", "#16a34a"] },
 ];
 export const SHELLS: { key: Shell; label: string; desc: string }[] = [
-  { key: "rail", label: "Section tabs", desc: "Icon rail for Bet, Board and Model, with page tabs across the top (default)" },
+  { key: "rail", label: "Section Tabs", desc: "Icon rail for Bet, Board and Model, with page tabs across the top (default)" },
   { key: "classic", label: "Classic", desc: "Sidebar with leagues and today's games" },
   { key: "topnav", label: "Top Nav", desc: "No sidebar; everything in one header, full-width pages" },
   { key: "workflow", label: "Workflow", desc: "Sidebar grouped by task: bets, research, model" },

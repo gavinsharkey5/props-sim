@@ -7,7 +7,7 @@ import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat }
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import { BetLink, FloatingSlip, PickButton, PlacedToggle, Slip, placedKey, toPick, usePlaced } from "./edges/common";
 import ParlayBoard, { atdLegs, mainLegs, type Leg } from "./ParlayBoard";
-import { collectPlays } from "@/lib/plays";
+import { collectPlays, oneBetPerGroup } from "@/lib/plays";
 import { isNflStar } from "@/lib/stars";
 import type { EvalProp, Side } from "@/lib/evaluate";
 import { ATD_EDGE_BANDS, ATD_TABLE, atdCell, atdStake, isAtdYes } from "@/lib/atd";
@@ -159,7 +159,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
   const altEdgeCls = (x: number) => (x >= 0.5 ? "text-up" : x >= 0.25 ? "text-pos" : "text-fg");
   const altTotal = players.reduce((n, rows) => n + rows.reduce((m, r) => m + r.alts.length, 0), 0);
   const topPlays = useMemo(
-    () => players.flatMap((rows) => rows.filter(inEdge)).sort((a, b) => (b.edge ?? 0) - (a.edge ?? 0)),
+    () => oneBetPerGroup(players.flatMap((rows) => rows.filter(inEdge))).sort((a, b) => (b.edge ?? 0) - (a.edge ?? 0)), // one bet per player per group (Rush Yds vs Rush Att)
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [players, floor, atdFloor, maxEdgePct],
   );
@@ -294,7 +294,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
     return ids;
   }, [players, projections, sport, myStars]);
   const starPlays = useMemo(
-    () => players.flat().filter((r) => starIds.has(r.e.player.id) && !r.e.market.binary && r.edge != null && r.edge * 100 >= starMin && r.edge < floorOf(r)).sort((a, b) => (b.edge ?? 0) - (a.edge ?? 0)),
+    () => oneBetPerGroup(players.flat().filter((r) => starIds.has(r.e.player.id) && !r.e.market.binary && r.edge != null && r.edge * 100 >= starMin && r.edge < floorOf(r))).sort((a, b) => (b.edge ?? 0) - (a.edge ?? 0)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [players, starIds, starMin, floor],
   );
@@ -305,6 +305,12 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
   useEffect(() => setOpenRungs(new Set()), [sel]);
   const toggleRung = (line: number) => setOpenRungs((cur) => { const n = new Set(cur); if (n.has(line)) n.delete(line); else n.add(line); return n; });
 
+  const unitUsd = useApp((st) => st.settings.flatStakes?.[sport] ?? 20);
+  /** Suggested stake for a card row: 1u on a play (at your edge floor), the ATD table for Anytime TD Yes, nothing below the floor. */
+  const stakeOf = (r: MarketRow) => {
+    if (!r.best || r.edge == null || r.edge < floorOf(r)) return null;
+    return isAtdYes(r.e.market.key, r.over ? "over" : "under") ? { amt: atdStake(r.best.odds, r.edge), atd: true } : { amt: unitUsd, atd: false };
+  };
   const head = (cols: string[], right: number[] = []) => (
     <thead>
       <tr className="text-center text-[11px] font-semibold uppercase tracking-wider text-dim">
@@ -316,8 +322,8 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
   /** Side Panel: click a market; its full ladder (every line, over and under) opens in the open space. */
   const PaneRows = ({ rows, shown }: { rows: MarketRow[]; shown: MarketRow[] }) => (
     <table className="w-full table-fixed text-[14px]">
-      <colgroup><col /><col className={sel ? "w-12" : "w-16"} /><col className={sel ? "w-24" : "w-28"} /><col className={sel ? "w-[84px]" : "w-24"} /><col className={sel ? "w-[92px]" : "w-[176px]"} /><col className={sel ? "w-14" : "w-[156px]"} /><col className="w-[112px]" /></colgroup>
-      {head(["Market", "Proj", "Bet", "Edge", "Price", sel ? "Alts" : `Alts ${ap.threshold}%+`, ""])}
+      <colgroup><col /><col className={sel ? "w-12" : "w-14"} /><col className={sel ? "w-24" : "w-24"} /><col className={sel ? "w-[84px]" : "w-24"} /><col className={sel ? "w-[92px]" : "w-[150px]"} /><col className={sel ? "w-14" : "w-[72px]"} /><col className={sel ? "w-14" : "w-[136px]"} /><col className="w-[104px]" /></colgroup>
+      {head(["Market", "Proj", "Bet", "Edge", "Price", "Stake", sel ? "Alts" : `Alts ${ap.threshold}%+`, ""])}
       <tbody>
         {shown.map((r) => {
           const k = `${r.e.player.id}|${r.e.market.key}`;
@@ -328,6 +334,19 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
               <td className={cx(sel ? "px-1.5" : "px-3", "text-center")}><span className={cx("whitespace-nowrap font-semibold", sideCls(r.over))}>{r.lean}</span></td>
               <td className={cx(sel ? "px-1.5" : "px-3", "text-center")}><span className={cx("font-bold tabular-nums", edgeCls(r.edge))}>{formatPct(r.edge)}</span></td>
               <td className={cx(sel ? "px-1.5" : "px-3", "text-center")}>{r.best ? <span title={r.best.book}><Price odds={r.best.odds} book={r.best.book} big center iconOnly={!!sel} /></span> : <span className="text-dim">—</span>}</td>
+              <td className={cx(sel ? "px-1.5" : "px-3", "text-center")}>
+                {(() => {
+                  const st = stakeOf(r);
+                  if (!st) return <span className="text-dim" title="Below your edge floor, so no stake is suggested">—</span>;
+                  const m = `$${st.amt % 1 ? st.amt.toFixed(2) : st.amt}`;
+                  return (
+                    <span className="inline-flex flex-col items-center leading-tight" title={st.atd ? "From your Anytime TD stake table" : `1 unit (${m})`}>
+                      <span className="font-bold tabular-nums text-strong">{m}</span>
+                      {!sel && <span className="text-[10px] text-dim">{st.atd ? "ATD table" : "1u"}</span>}
+                    </span>
+                  );
+                })()}
+              </td>
               <td className={cx(sel ? "px-1.5" : "px-3", "text-center text-[12px]")}>
                 {r.alts.length ? (
                   <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-warn/50 bg-warn/15 px-2 py-0.5 font-semibold text-warn" title={`${r.alts.length} alt line${r.alts.length > 1 ? "s" : ""} at ${ap.threshold}%+ edge: click to see them`}>
@@ -658,7 +677,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
         <input type="number" step={0.5} min={0} value={atdFloor * 100} onChange={(e) => setEdgePrefs({ atdThreshold: Math.max(0, +e.target.value || 0) })} className="w-9 bg-transparent font-semibold text-fg outline-none" /><span className="text-dim">%</span>
       </label>
       <span className="mx-1 h-6 w-px bg-line" />
-      <span className="text-[11px] font-bold uppercase tracking-wider text-dim">Alt lines</span>
+      <span className="text-[11px] font-bold uppercase tracking-wider text-dim">Alt Lines</span>
       <label className={pc} title="Only show alt lines with at least this edge">
         <span className="text-dim">Min edge</span>
         <input type="number" step={2.5} value={ap.threshold} onChange={(e) => setAltPrefs({ threshold: +e.target.value || 0 })} className="w-9 bg-transparent font-semibold text-fg outline-none" /><span className="text-dim">%</span>
@@ -685,7 +704,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
       label: pl.e.market.binary ? `${pl.e.market.label} ${pl.side === "over" ? "Yes" : "No"}` : `${pl.side === "over" ? "o" : "u"}${fmtLine(pl.line)} ${pl.e.market.short}`,
     }))), [evals, myBooks, floor, minOdds, maxOdds, maxEdgePct, sport, atdFloor]);
   const SOURCES: [typeof src, string, string][] = [
-    ["main", "Main lines", "Every main line with a positive edge, either side, at each book's own line."],
+    ["main", "Main Lines", "Every main line with a positive edge, either side, at each book's own line."],
     ["ladder", "Alt Lines", "Overs above the main line from the Ladders list."],
     ...(sport === "NBA" ? [] : [["atd", "Anytime TD", "Anytime TD Yes at each book."] as [typeof src, string, string]]),
   ];
