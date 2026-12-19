@@ -15,7 +15,7 @@ export interface Leg { e: EvalProp; label: string; book: string; odds: number; p
 export interface Parlay { key: string; book: string; legs: Leg[]; p: number; dec: number; odds: number; ev: number; sameGame: boolean }
 export type ParlaySort = "balanced" | "ev" | "likely";
 export type LegCount = 2 | 3 | 4;
-export interface ParlayPrefs { legs: LegCount; sort: ParlaySort; minHit: number; minEv: number; minLegHit: number; sameGame: boolean; maxPerPlayer: number; starsOnly?: boolean }
+export interface ParlayPrefs { legs: LegCount; sort: ParlaySort; minHit: number; minEv: number; minLegHit: number; sameGame: boolean; maxPerPlayer: number; starsOnly?: boolean; stakeU?: number }
 export const DEFAULT_PARLAY: ParlayPrefs = { legs: 2, sort: "balanced", minHit: 8, minEv: 15, minLegHit: 15, sameGame: false, maxPerPlayer: 3 };
 export const DEFAULT_LADDER_PARLAY: ParlayPrefs = { legs: 2, sort: "balanced", minHit: 15, minEv: 15, minLegHit: 25, sameGame: false, maxPerPlayer: 3 };
 /** default "Parlay hit" floor for each leg count */
@@ -110,6 +110,11 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: P
   const saved = useApp((st) => st.grid[key]);
   const pr: ParlayPrefs = { ...(kind === "atd" ? DEFAULT_PARLAY : DEFAULT_LADDER_PARLAY), starsOnly: !!stars?.size, ...(saved ?? {}) }; // your stars by default
   const set = (patch: Partial<ParlayPrefs>) => setGrid({ [key]: { ...pr, ...patch } });
+  const sport = useApp((st) => st.sport);
+  const unit = useApp((st) => st.settings.flatStakes?.[sport] ?? 20);
+  const stakeU = pr.stakeU ?? 0.5; // parlays default to half a unit
+  /** Suggested stake: ATD parlays follow the ATD stake table; main and ladder parlays are a set number of units. */
+  const stakeOf = (x: Parlay) => (kind === "atd" ? atdStake(x.odds, x.ev) : Math.round(unit * stakeU * 100) / 100);
   const list = useMemo(() => combineParlays(pool, books, pr, stars), // eslint-disable-next-line react-hooks/exhaustive-deps
     [pool, books, stars, pr.legs, pr.sort, pr.minHit, pr.minEv, pr.minLegHit, pr.sameGame, pr.starsOnly]);
   const counts: LegCount[] = kind === "atd" ? [2, 3] : [2, 3, 4];
@@ -161,6 +166,12 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: P
         <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Each player appears in at most this many parlays in the list (0 = no limit)">
           Max per player <input type="number" step={1} min={0} value={pr.maxPerPlayer} onChange={(e) => set({ maxPerPlayer: Math.max(0, Math.round(+e.target.value || 0)) })} className="w-8 bg-transparent font-semibold text-fg outline-none" />
         </label>
+        {kind !== "atd" && (
+          <label className="flex items-center gap-1.5 rounded-md border border-pos/50 px-2 py-1" title={`Stake per parlay in units. Your 1u for ${sport} is ${usd(unit)} (change it on Plays or in Settings).`}>
+            Stake <input type="number" step={0.25} min={0} value={stakeU} onChange={(e) => set({ stakeU: Math.max(0, +e.target.value || 0) })} className="w-10 bg-transparent font-semibold text-fg outline-none" />u
+            <span className="text-dim">= {usd(Math.round(unit * stakeU * 100) / 100)}</span>
+          </label>
+        )}
         <span className="ml-auto text-dim">{list.length} parlays · showing {shown.length}</span>
       </div>
 
@@ -181,13 +192,13 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: P
               <Th tip="Chance every leg hits: each leg's chance multiplied together (treated as independent).">Hit</Th>
               <Th tip="Fair odds for the parlay from its Hit chance, the price it would pay with no edge either way. Parlay odds longer than this mean you have an edge.">Fair</Th>
               <Th tip="Expected value per $1: Hit chance × payout − 1, the same edge formula used across the site. +50% means you expect $0.50 profit per $1 over time.">EV</Th>
-              {kind === "atd" && <Th tip="Suggested stake from your ATD stake table, using the parlay's odds and EV.">Stake</Th>}
+              <Th tip={kind === "atd" ? "Suggested stake from your ATD stake table, using the parlay's odds and EV, and what it wins if every leg hits." : "Suggested stake (the units set above × your 1u) and what it wins if every leg hits."}>Stake</Th>
               <Th pop="right" tip="Mark the parlay as placed so you can keep track. Marks clear after about a day.">Placed</Th>
             </tr>
           </thead>
           <tbody>
             {shown.length === 0 && (
-              <tr><td colSpan={kind === "atd" ? 9 : 8} className="px-4 py-8 text-center text-muted">No parlays clear these filters. Lower Parlay hit or EV, or switch to 2 legs.</td></tr>
+              <tr><td colSpan={9} className="px-4 py-8 text-center text-muted">No parlays clear these filters. Lower Parlay hit or EV, or switch to 2 legs.</td></tr>
             )}
             {shown.map((x, i) => (
               <tr key={x.key} className="border-t border-line/50 align-middle">
@@ -216,7 +227,10 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: P
                 <td className="px-3 py-2 text-center font-semibold tabular-nums text-fg">{(x.p * 100).toFixed(1)}%</td>
                 <td className="px-3 py-2 text-center tabular-nums text-muted">{formatOdds(Math.round(probToAmerican(x.p)), fmt)}</td>
                 <td className={cx("px-3 py-2 text-center font-bold tabular-nums", x.ev >= 0.5 ? "text-up" : "text-pos")}>{formatPct(x.ev)}</td>
-                {kind === "atd" && <td className="px-3 py-2 text-center font-semibold tabular-nums text-fg">{usd(atdStake(x.odds, x.ev))}</td>}
+                <td className="whitespace-nowrap px-3 py-2 text-center">
+                  <div className="font-bold tabular-nums text-strong">{usd(stakeOf(x))}</div>
+                  <div className="text-[11px] tabular-nums text-dim">to win {usd(Math.round(stakeOf(x) * (x.dec - 1)))}</div>
+                </td>
                 <td className="px-3 py-2 text-center"><span className="inline-flex"><PlacedToggle k={`parlay|${x.key}`} /></span></td>
               </tr>
             ))}
@@ -225,7 +239,7 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: P
         <div className="border-t border-line px-4 py-2 text-[11px] text-dim">
           Each parlay is priced at one book: payout = the legs&apos; odds multiplied; chance to hit = each leg&apos;s chance multiplied (treated as independent). One leg per player.
           Kalshi and Polymarket are left out since they don&apos;t take parlays. Only legs with a positive edge are used.
-          {kind === "atd" ? " Stake comes from your ATD table at the parlay's odds and EV." : kind === "main" ? " Legs are main lines (either side), at each book's own line and price." : " Legs are rungs from the Ladders list (overs above the main line), at each book's own price."}
+          {kind === "atd" ? " Stake comes from your ATD table at the parlay's odds and EV." : ` Stake is ${stakeU}u of your ${usd(unit)} unit.`}{kind === "atd" ? "" : kind === "main" ? " Legs are main lines (either side), at each book's own line and price." : " Legs are rungs from the Ladders list (overs above the main line), at each book's own price."}
         </div>
       </div>
     </div>
