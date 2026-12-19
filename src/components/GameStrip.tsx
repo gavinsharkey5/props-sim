@@ -43,19 +43,20 @@ export default function GameStrip({ slate, bare }: { slate: SlateBase; bare?: bo
   if (!slate.games.length)
     return <div className={cx("flex items-center text-[13px] text-muted", !bare && "px-1")}>No games found for this slate. Press Refresh to pull again.</div>;
   return (
-    <div className={cx("no-scrollbar flex items-stretch gap-2 overflow-x-auto", !bare && "-mx-3 px-3 sm:-mx-5 sm:px-5")}>
-      {byDay.map((grp) => (
-        <div key={grp.day} className="flex items-stretch gap-2">
+    <div className={cx("no-scrollbar flex items-stretch gap-4 overflow-x-auto", !bare && "-mx-3 px-3 sm:-mx-5 sm:px-5")}>
+      {byDay.map((grp, gi) => (
+        // each day is its own group: a divider and space before the next day's label
+        <div key={grp.day} className={cx("flex shrink-0 items-stretch gap-2", gi > 0 && "border-l border-line pl-4")}>
           <button
             onClick={() => {
               const ids = grp.games.map((g) => g.id);
               const all = ids.every((id) => selectedGames.includes(id));
               set({ selectedGames: all ? selectedGames.filter((x) => !ids.includes(x)) : Array.from(new Set([...selectedGames, ...ids])) });
             }}
-            className="flex shrink-0 flex-col justify-center rounded-xl border border-line bg-panel-2 px-3 text-left"
+            className="flex min-w-[88px] shrink-0 flex-col justify-center rounded-xl border border-line bg-panel-2 px-3 text-left"
           >
             <span className="text-xs font-semibold">{grp.day}</span>
-            <span className="text-[10px] text-muted">{grp.games.length} Games</span>
+            <span className="text-[10px] text-muted">{grp.games.length} {grp.games.length === 1 ? "Game" : "Games"}</span>
           </button>
           {grp.games.map((g) => {
             const a = slate.teams[g.awayId], h = slate.teams[g.homeId];
