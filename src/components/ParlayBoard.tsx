@@ -119,17 +119,24 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: P
     [pool, books, stars, pr.legs, pr.sort, pr.minHit, pr.minEv, pr.minLegHit, pr.sameGame, pr.starsOnly]);
   const counts: LegCount[] = kind === "atd" ? [2, 3] : [2, 3, 4];
   // spread the list out: each player shows up in at most N parlays (0 = no limit)
-  const shown = useMemo(() => {
-    if (!pr.maxPerPlayer) return list.slice(0, 60);
+  const PAGE = 60;
+  const [limit, setLimit] = useState(PAGE);
+  const listKey = `${kind}|${list.length}|${pr.maxPerPlayer}`;
+  const [seenKey, setSeenKey] = useState(listKey);
+  if (seenKey !== listKey) { setSeenKey(listKey); setLimit(PAGE); } // back to the first page when the list changes
+  // every parlay that passes Max per player, then the first `limit` of them are shown
+  const allowed = useMemo(() => {
+    if (!pr.maxPerPlayer) return list;
     const uses = new Map<string, number>(), out: Parlay[] = [];
     for (const x of list) {
       if (x.legs.some((l) => (uses.get(l.e.player.id) ?? 0) >= pr.maxPerPlayer)) continue;
       for (const l of x.legs) uses.set(l.e.player.id, (uses.get(l.e.player.id) ?? 0) + 1);
       out.push(x);
-      if (out.length === 60) break;
     }
     return out;
   }, [list, pr.maxPerPlayer]);
+  const shown = allowed.slice(0, limit);
+  const capped = list.length - allowed.length; // held back by Max per player
   const usd = (x: number) => `$${x % 1 ? x.toFixed(2) : x}`;
   const num = "w-10 bg-transparent font-semibold text-fg outline-none";
 
@@ -172,7 +179,12 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: P
             <span className="text-dim">= {usd(Math.round(unit * stakeU * 100) / 100)}</span>
           </label>
         )}
-        <span className="ml-auto text-dim">{list.length} parlays · showing {shown.length}</span>
+        <span className="ml-auto text-dim">
+          {list.length} parlays · showing {shown.length}
+          {capped > 0 && (
+            <> · <button onClick={() => set({ maxPerPlayer: 0 })} className="text-warn underline-offset-2 hover:underline" title="Set Max per player to 0 (no limit)">{capped} hidden by Max per player</button></>
+          )}
+        </span>
       </div>
 
       <div className="overflow-hidden rounded-xl border border-line bg-panel">
@@ -236,6 +248,20 @@ export default function ParlayBoard({ kind, pool, books, fmt, stars }: { kind: P
             ))}
           </tbody>
         </table>
+        {(allowed.length > shown.length || capped > 0) && (
+          <div className="flex flex-wrap items-center justify-center gap-3 border-t border-line px-4 py-3 text-[13px]">
+            {allowed.length > shown.length && (
+              <button onClick={() => setLimit((n) => n + PAGE)} className="rounded-lg border border-pos/50 bg-pos/10 px-4 py-1.5 font-semibold text-pos hover:bg-pos/20">
+                Show {Math.min(PAGE, allowed.length - shown.length)} more <span className="font-normal text-muted">· {allowed.length - shown.length} left</span>
+              </button>
+            )}
+            {capped > 0 && (
+              <button onClick={() => set({ maxPerPlayer: 0 })} className="rounded-lg border border-line px-4 py-1.5 text-muted hover:text-fg" title="Max per player is holding these back">
+                Show all {list.length} (remove Max per player)
+              </button>
+            )}
+          </div>
+        )}
         <div className="border-t border-line px-4 py-2 text-[11px] text-dim">
           Each parlay is priced at one book: payout = the legs&apos; odds multiplied; chance to hit = each leg&apos;s chance multiplied (treated as independent). One leg per player.
           Kalshi and Polymarket are left out since they don&apos;t take parlays. Only legs with a positive edge are used.
