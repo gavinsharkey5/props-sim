@@ -33,3 +33,8 @@ export const IScale = (p: P) => base(<path d="M12 4v16M7 20h10M5 8h14M5 8l-3 6a3
 export const ITrendUp = (p: P) => base(<path d="M3 17l6-6 4 4 8-8M15 7h6v6" />, p);
 export const ITarget = (p: P) => base(<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>, p);
 export const ISliders = (p: P) => base(<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4" />, p);
+export const ILadder = (p: P) => base(<path d="M7 3v18M17 3v18M7 7h10M7 12h10M7 17h10" />, p);
+export const ILink = (p: P) => base(<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />, p);
+export const ICoins = (p: P) => base(<><ellipse cx="9" cy="7" rx="6" ry="3" /><path d="M3 7v5c0 1.7 2.7 3 6 3s6-1.3 6-3V7" /><path d="M9 15v2c0 1.7 2.7 3 6 3s6-1.3 6-3v-5c0-1.7-2.7-3-6-3" /></>, p);
+export const ICard = (p: P) => base(<><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="M6 16c.6-1.6 1.8-2.4 3-2.4s2.4.8 3 2.4M14 9h4M14 13h4" /></>, p);
+export const IReceipt = (p: P) => base(<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3" />, p);

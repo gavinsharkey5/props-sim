@@ -169,12 +169,13 @@ export function RailShell({ children, ready }: { children: React.ReactNode; read
             </div>
           </div>
           {cur && cur.tabs.length > 0 && (
-            <nav className="no-scrollbar flex gap-1 overflow-x-auto px-3 sm:px-5" aria-label={`${cur.label} pages`}>
+            <nav className="no-scrollbar flex gap-2 overflow-x-auto px-3 pb-3 pt-0.5 sm:px-5" aria-label={`${cur.label} pages`}>
               {cur.tabs.map((t) => (
                 <button key={t.key} onClick={t.go} aria-current={t.active ? "page" : undefined}
-                  className={cx("relative shrink-0 whitespace-nowrap px-3.5 pb-2.5 pt-1.5 text-[14px] font-semibold", t.active ? "text-fg" : "text-muted hover:text-fg")}>
+                  className={cx("flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-3.5 text-[13px] font-semibold transition-colors",
+                    t.active ? "border-pos/50 bg-pos/15 text-pos" : "border-line bg-panel text-muted hover:border-line-2 hover:text-fg")}>
+                  {t.icon && <span className="flex [&>svg]:h-4 [&>svg]:w-4">{t.icon}</span>}
                   {t.label}
-                  {t.active && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-pos" />}
                 </button>
               ))}
             </nav>

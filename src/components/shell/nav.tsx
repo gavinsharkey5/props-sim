@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp, type Shell, type Theme } from "@/store/app";
 import { SPORTS, type Sport } from "@/lib/types";
 import { cx } from "../ui";
-import { IBolt, IBookmark, IChart, ICheck, IFlask, IGrid, IMarkets, IProps, ISettings, IStar } from "../icons";
+import { IBolt, IBookmark, IChart, ICheck, IFlask, IGrid, IMarkets, IProps, ISettings, IStar, IList, ICard, ILadder, ICoins, ILink, ITrendUp, IReceipt } from "../icons";
 
 export interface NavItem {
   key: string;
@@ -49,7 +49,7 @@ export const NAV_GROUPS: { key: NavItem["group"]; label: string }[] = [
 ];
 
 export type SectionKey = "bet" | "board" | "model" | "settings";
-export interface SectionTab { key: string; label: string; active: boolean; go: () => void }
+export interface SectionTab { key: string; label: string; icon?: React.ReactNode; active: boolean; go: () => void }
 export interface Section { key: SectionKey; label: string; icon: React.ReactNode; active: boolean; tabs: SectionTab[]; go: () => void }
 
 const BET_LAYOUTS = ["plays", "player", "ladders", "td", "parlays"] as const;
@@ -67,24 +67,24 @@ export function useSections(onNavigate?: () => void): Section[] {
   const toPath = (href: string, v?: "card") => () => { if (v) set({ view: v }); router.push(href); onNavigate?.(); };
   const onGrid = path === "/" && view === "grid";
   const betTabs: SectionTab[] = [
-    { key: "plays", label: "Plays", active: onGrid && layout === "plays", go: toGrid("plays") },
-    { key: "player", label: "Player cards", active: onGrid && layout === "player", go: toGrid("player") },
-    { key: "ladders", label: "Ladders", active: onGrid && layout === "ladders", go: toGrid("ladders") },
-    ...(sport === "NBA" ? [] : [{ key: "td", label: "TD allocation", active: onGrid && layout === "td", go: toGrid("td") }]),
-    { key: "parlays", label: "Parlays", active: onGrid && layout === "parlays", go: toGrid("parlays") },
+    { key: "plays", label: "Plays", icon: <IList />, active: onGrid && layout === "plays", go: toGrid("plays") },
+    { key: "player", label: "Player cards", icon: <ICard />, active: onGrid && layout === "player", go: toGrid("player") },
+    { key: "ladders", label: "Ladders", icon: <ILadder />, active: onGrid && layout === "ladders", go: toGrid("ladders") },
+    ...(sport === "NBA" ? [] : [{ key: "td", label: "TD allocation", icon: <ICoins />, active: onGrid && layout === "td", go: toGrid("td") }]),
+    { key: "parlays", label: "Parlays", icon: <ILink />, active: onGrid && layout === "parlays", go: toGrid("parlays") },
   ];
   const boardTabs: SectionTab[] = [
-    { key: "grid", label: "Odds grid", active: onGrid && !(BET_LAYOUTS as readonly string[]).includes(layout), go: toGrid("compact") },
-    { key: "props", label: "Props", active: path === "/" && view === "card", go: toPath("/", "card") },
-    { key: "edges", label: "Edges", active: path === "/edges", go: toPath("/edges") },
-    { key: "markets", label: "Markets", active: path === "/markets", go: toPath("/markets") },
-    { key: "watchlist", label: "Watchlist", active: path === "/watchlist", go: toPath("/watchlist") },
+    { key: "grid", label: "Odds grid", icon: <IGrid />, active: onGrid && !(BET_LAYOUTS as readonly string[]).includes(layout), go: toGrid("compact") },
+    { key: "props", label: "Props", icon: <IProps />, active: path === "/" && view === "card", go: toPath("/", "card") },
+    { key: "edges", label: "Edges", icon: <ITrendUp />, active: path === "/edges", go: toPath("/edges") },
+    { key: "markets", label: "Markets", icon: <IMarkets />, active: path === "/markets", go: toPath("/markets") },
+    { key: "watchlist", label: "Watchlist", icon: <IBookmark />, active: path === "/watchlist", go: toPath("/watchlist") },
   ];
   const modelTabs: SectionTab[] = [
-    { key: "simulator", label: "Simulator", active: path.startsWith("/simulator"), go: toPath("/simulator") },
-    { key: "projections", label: "Projections", active: path.startsWith("/projections"), go: toPath("/projections") },
-    { key: "paper", label: "Paper trades", active: path === "/paper", go: toPath("/paper") },
-    { key: "audit", label: "Audit", active: path === "/audit", go: toPath("/audit") },
+    { key: "simulator", label: "Simulator", icon: <IFlask />, active: path.startsWith("/simulator"), go: toPath("/simulator") },
+    { key: "projections", label: "Projections", icon: <IChart />, active: path.startsWith("/projections"), go: toPath("/projections") },
+    { key: "paper", label: "Paper trades", icon: <IReceipt />, active: path === "/paper", go: toPath("/paper") },
+    { key: "audit", label: "Audit", icon: <ICheck />, active: path === "/audit", go: toPath("/audit") },
   ];
   const betActive = betTabs.some((t) => t.active) || path.startsWith("/player");
   const boardActive = boardTabs.some((t) => t.active);
@@ -116,6 +116,20 @@ export function usePageTitle(): { title: string; sub?: string } {
 }
 
 /** NBA / NFL / CFB segmented switch. */
+/** League logos (ESPN, the same source as the team logos). */
+const SPORT_LOGO: Record<Sport, string> = {
+  NFL: "https://a.espncdn.com/i/teamlogos/leagues/500/nfl.png",
+  NBA: "https://a.espncdn.com/i/teamlogos/leagues/500/nba.png",
+  CFB: "https://a.espncdn.com/redesign/assets/img/icons/NCAASports_Football.png",
+};
+
+function SportLogo({ sport }: { sport: Sport }) {
+  const [bad, setBad] = useState(false);
+  if (bad) return null;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={SPORT_LOGO[sport]} alt="" width={18} height={18} className="h-[18px] w-[18px] shrink-0 object-contain" onError={() => setBad(true)} />;
+}
+
 export function SportSwitch({ vertical, onNavigate }: { vertical?: boolean; onNavigate?: () => void }) {
   const path = usePathname();
   const router = useRouter();
@@ -126,9 +140,10 @@ export function SportSwitch({ vertical, onNavigate }: { vertical?: boolean; onNa
         <button
           key={s}
           onClick={() => { setSport(s); if (path.startsWith("/player")) router.push("/"); onNavigate?.(); }}
-          className={cx("rounded-md px-2.5 py-1 text-xs font-bold", sport === s ? "bg-pos/15 text-pos" : "text-muted hover:text-fg")}
+          aria-checked={sport === s} role="radio"
+          className={cx("flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-bold transition-colors", sport === s ? "bg-pos/15 text-pos ring-1 ring-pos/40" : "text-muted hover:bg-panel hover:text-fg")}
         >
-          {s}
+          <SportLogo sport={s} />{s}
         </button>
       ))}
     </div>
