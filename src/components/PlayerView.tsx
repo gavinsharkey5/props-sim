@@ -745,7 +745,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
         if (atd && (side === "under" || sport === "NBA")) continue;
         const label = atd ? "Anytime TD" : m.binary ? `${m.label} ${side === "over" ? "Yes" : "No"}` : `${side === "over" ? "o" : "u"}${fmtLine(row.line)} ${m.short}`;
         const type = atd ? "atd" : m.binary || !x.e.prop.alt || row.line === mainLine.get(pm) ? "main" : "alt"; // a book's own main line counts as main
-        out.push({ e: x.e, label, book: br.book, odds: x.odds, p: x.p, edge: x.edge, type });
+        out.push({ e: x.e, label, book: br.book, odds: x.odds, p: x.p, edge: x.edge, type, side, line: row.line });
       }
     }
     return out;

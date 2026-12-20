@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { americanToDecimal, decimalToAmerican, formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { BookBadge, Headshot, TeamLogo, cx } from "./ui";
 import { PlacedToggle, usePlaced } from "./edges/common";
-import { SortTh, oddsKey, useSort } from "./sortable";
+import { SortTh, useSort } from "./sortable";
 import type { Leg, LegType } from "./ParlayBoard";
 
 /** One bet (player + label) with every book's price for it. */
@@ -14,6 +14,13 @@ const legId = (l: Leg) => `${l.e.player.id}|${l.label}`;
 const TYPES: [LegType | "all", string][] = [["all", "All"], ["main", "Main"], ["alt", "Alt"], ["atd", "ATD"]];
 const TAG: Record<LegType, [string, string] | null> = { main: null, alt: ["ALT", "bg-warn/15 text-warn"], atd: ["ATD", "bg-sky-500/15 text-sky-300"] };
 const PAGE = 40;
+type LegSide = "over" | "under";
+/** Over or under (Yes / No for binary markets). */
+const sideOf = (l: Leg): LegSide => l.side ?? (/^u\d|\sNo$/.test(l.label) ? "under" : "over");
+const lineOf = (l: Leg) => l.line ?? (parseFloat(l.label.slice(1)) || 0);
+const edgeCls = (e: number) => (e <= 0 ? "font-semibold text-neg" : e >= 0.5 ? "font-bold text-up" : "font-semibold text-pos");
+/** One player + market with every rung (line and side) you can add. */
+interface Family { id: string; first: Leg; rows: LegGroup[]; best: LegGroup }
 
 /**
  * Build your own parlay: pick legs from the best ones (sorted by chance x edge), and see what the parlay pays
@@ -69,14 +76,35 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
 
   const isPlaced = usePlaced();
   const offerKey = (book: string) => `parlay|${book}|${[...picks].sort().join("+")}`;
-  const legSort = useSort(filtered, {
-    player: (g) => g.first.e.player.name, bet: (g) => g.first.label, hit: (g) => g.p, price: (g) => oddsKey(g.best.odds), edge: (g) => g.best.edge,
-    added: (g) => (picks.includes(g.id) ? 1 : 0),
-  }, ["player", "bet"]);
+  // group the legs by player + market; the first group seen is the family's best (groups come sorted by chance x edge)
+  const families = useMemo(() => {
+    const m = new Map<string, Family>();
+    for (const g of filtered) {
+      const id = `${g.first.e.player.id}|${g.first.e.market.key}`;
+      const f = m.get(id);
+      if (f) f.rows.push(g); else m.set(id, { id, first: g.first, rows: [g], best: g });
+    }
+    return [...m.values()];
+  }, [filtered]);
+  const famOf = (gid: string) => { const g = byId.get(gid); return g ? `${g.first.e.player.id}|${g.first.e.market.key}` : ""; };
+  const pickedIn = (f: Family) => f.rows.find((g) => picks.includes(g.id));
+  const famSort = useSort(families, {
+    player: (f) => f.first.e.player.name, market: (f) => f.first.e.market.label, best: (f) => f.best.best.edge, hit: (f) => f.best.p,
+    lines: (f) => f.rows.length, added: (f) => (pickedIn(f) ? 1 : 0),
+  }, ["player", "market"]);
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const [sideBy, setSideBy] = useState<Record<string, LegSide>>({});
+  const flip = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const autoOpen = families.length <= 3 && q.trim() !== ""; // a narrow search opens its ladders
   const offerSort = useSort(offers, {
     book: (o) => o.book, parlay: (o) => o.dec, ev: (o) => o.ev, stake: (o) => stakeOf(o.odds, o.ev, o.legs), placed: (o) => (isPlaced(offerKey(o.book)) ? 1 : 0),
   }, ["book"]);
-  const toggle = (id: string) => setPicks(picks.includes(id) ? picks.filter((x) => x !== id) : [...picks, id]);
+  /** Add or remove a rung; adding one replaces any other rung of the same player + market. */
+  const toggle = (id: string) => {
+    if (picks.includes(id)) return setPicks(picks.filter((x) => x !== id));
+    const fam = famOf(id);
+    setPicks([...picks.filter((x) => famOf(x) !== fam), id]);
+  };
   const usd = (x: number) => `$${x % 1 ? x.toFixed(2) : x}`;
 
   return (
@@ -96,7 +124,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
                 ))}
               </div>
             )}
-            <div className="whitespace-nowrap text-[14px] font-semibold text-strong" title={legSort.sort.key ? "Click a header again to flip, a third time for the default order. Click a leg to add it." : "Sorted by chance × edge. Click a header to sort, a leg to add it."}>Best Legs <span className="font-normal text-muted">· {filtered.length}</span></div>
+            <div className="whitespace-nowrap text-[14px] font-semibold text-strong" title="One row per player and market, best first. Open a row to see every rung and add the one you want.">Best Legs <span className="font-normal text-muted">· {families.length} markets · {filtered.length} lines</span></div>
           </div>
           <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} placeholder="Search player, team or market…"
             className="h-8 w-full rounded-md border border-line bg-bg px-3 text-[13px] text-fg outline-none placeholder:text-dim focus:border-pos/60" />
@@ -104,49 +132,103 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
         <div className="overflow-x-auto"><table className="w-full text-[13px]">
           <thead className="whitespace-nowrap text-[11px] uppercase tracking-wider text-dim">
             <tr className="border-b border-line">
-              <SortTh label="Player" {...legSort.props("player")} align="left" className="px-4 py-2 text-left font-semibold" />
-              <SortTh label="Bet" {...legSort.props("bet")} align="left" className="px-2 py-2 text-left font-semibold" />
-              <SortTh label={legHitLabel} {...legSort.props("hit")} className="px-2 py-2 text-center font-semibold" />
-              <SortTh label="Best price" {...legSort.props("price")} className="px-2 py-2 text-center font-semibold" />
-              <SortTh label="Edge" {...legSort.props("edge")} className="px-2 py-2 text-center font-semibold" />
-              <SortTh label="Add" {...legSort.props("added")} align="right" className="w-14 px-2 py-2 text-right font-semibold" title="Sort your picked legs to the top" />
+              <SortTh label="Player" {...famSort.props("player")} align="left" className="px-4 py-2 text-left font-semibold" />
+              <SortTh label="Market" {...famSort.props("market")} align="left" className="px-2 py-2 text-left font-semibold" />
+              <SortTh label="Best rung" {...famSort.props("best")} align="right" className="px-2 py-2 text-right font-semibold" title="The rung with the best chance × edge (or the one you picked)" />
+              <SortTh label={legHitLabel} {...famSort.props("hit")} className="px-2 py-2 text-center font-semibold" />
+              <SortTh label="Lines" {...famSort.props("lines")} className="px-2 py-2 text-center font-semibold" />
+              <SortTh label="Added" {...famSort.props("added")} align="right" className="w-16 px-3 py-2 text-right font-semibold" />
             </tr>
           </thead>
-          <tbody>
-            {legSort.sorted.slice(0, limit).map((g) => {
-              const l = g.first, on = picks.includes(g.id);
-              const clash = !on && players.has(l.e.player.id);
-              return (
-                <tr key={g.id} onClick={() => toggle(g.id)} className={cx("cursor-pointer border-t border-line/50", on ? "bg-pos/10" : "hover:bg-panel-2/60")}>
-                  <td className="px-4 py-2">
+          {famSort.sorted.slice(0, limit).map((f) => {
+            const l = f.first, picked = pickedIn(f), show = picked ?? f.best, isOpen = open.has(f.id) || autoOpen;
+            const binary = l.e.market.binary, atd = l.e.market.key === "anytime_td";
+            const side = sideBy[f.id] ?? sideOf(show.first);
+            const sides = new Set(f.rows.map((g) => sideOf(g.first)));
+            const rungs = f.rows.filter((g) => atd || sideOf(g.first) === side).sort((a, b) => lineOf(a.first) - lineOf(b.first));
+            const clash = !picked && players.has(l.e.player.id);
+            return (
+              <tbody key={f.id} className="border-t border-line/60">
+                <tr onClick={() => flip(f.id)} aria-expanded={isOpen} className={cx("cursor-pointer", isOpen ? "bg-panel-2/70" : "hover:bg-panel-2/50", picked && "bg-pos/5")}>
+                  <td className="px-4 py-2.5">
                     <span className="flex min-w-0 items-center gap-2" title={`${l.e.player.name} · ${l.e.player.pos} · ${l.e.team.abbr} ${l.e.game.homeId === l.e.team.id ? "vs" : "@"} ${l.e.opp.abbr}`}>
+                      <span className={cx("w-3 shrink-0 text-[11px] text-dim transition-transform", isOpen && "rotate-90")}>›</span>
                       <Headshot name={l.e.player.name} color={l.e.team.color} size={24} src={l.e.player.headshot} />
                       <TeamLogo team={l.e.team} size={14} />
                       <span className="truncate font-semibold text-fg">{l.e.player.name}</span>
                       {stars?.has(l.e.player.id) && <span className="text-[12px] text-warn" title="On your star list">★</span>}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-2 py-2 font-semibold text-up">{l.label}{mixed && l.type && TAG[l.type] && <span className={cx("ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-bold", TAG[l.type]![1])}>{TAG[l.type]![0]}</span>}</td>
-                  <td className="px-2 py-2 text-center tabular-nums text-muted">{(g.p * 100).toFixed(0)}%</td>
-                  <td className="whitespace-nowrap px-2 py-2 text-center">
-                    <span className="inline-flex items-center gap-1.5" title={`Best of ${g.byBook.size} book${g.byBook.size === 1 ? "" : "s"}`}><BookBadge book={g.best.book} size="xs" iconOnly /><span className="font-bold tabular-nums text-strong">{formatOdds(g.best.odds, fmt)}</span></span>
+                  <td className="whitespace-nowrap px-2 py-2.5 text-muted">{l.e.market.label}{atd && mixed && <span className={cx("ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-bold", TAG.atd![1])}>ATD</span>}</td>
+                  <td className="whitespace-nowrap px-2 py-2.5 text-right">
+                    <span className="text-[11px] text-dim">{picked ? "Picked " : ""}</span>
+                    <span className="font-semibold text-up">{show.first.label.replace(` ${l.e.market.short}`, "")}</span>
+                    <span className="ml-2 inline-flex items-center gap-1 align-middle"><BookBadge book={show.best.book} size="xs" iconOnly /><b className="tabular-nums text-strong">{formatOdds(show.best.odds, fmt)}</b></span>
+                    <span className={cx("ml-2 tabular-nums", edgeCls(show.best.edge))}>{formatPct(show.best.edge)}</span>
                   </td>
-                  <td className={cx("px-2 py-2 text-center font-semibold tabular-nums", g.best.edge <= 0 ? "text-neg" : g.best.edge >= 0.5 ? "text-up" : "text-pos")}>{formatPct(g.best.edge)}</td>
-                  <td className="px-2 py-2 text-right">
-                    <span className={cx("inline-flex h-7 w-8 items-center justify-center rounded-md border text-[12px] font-semibold",
-                      on ? "border-pos bg-pos text-on-accent" : clash ? "border-line text-dim" : "border-pos/50 text-pos")}
-                      title={on ? "Remove from your parlay" : clash ? "This player already has a leg in your parlay" : "Add to your parlay"}>{on ? "✓" : "+"}</span>
+                  <td className="px-2 py-2.5 text-center tabular-nums text-muted">{(show.p * 100).toFixed(0)}%</td>
+                  <td className="px-2 py-2.5 text-center"><span className="rounded-full border border-line px-2 py-0.5 text-[11px] tabular-nums text-muted">{f.rows.length}</span></td>
+                  <td className="px-3 py-2.5 text-right">
+                    {picked ? <span className="inline-flex h-7 w-8 items-center justify-center rounded-md bg-pos text-[12px] font-semibold text-on-accent" title="A rung of this market is in your parlay">✓</span>
+                      : <span className={cx("text-[11px]", clash ? "text-dim" : "text-muted")} title={clash ? "This player already has a leg in your parlay" : "Open to pick a rung"}>{clash ? "in parlay" : "Open"}</span>}
                   </td>
                 </tr>
-              );
-            })}
-            {filtered.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-muted">No legs match.</td></tr>}
-          </tbody>
+                {isOpen && (
+                  <tr className="bg-panel-2/40">
+                    <td colSpan={6} className="px-4 pb-3 pt-1">
+                      <div className="ml-5 flex flex-col gap-2">
+                        {!atd && sides.size > 1 && (
+                          <div className="flex gap-1.5" role="tablist" aria-label={`${l.e.player.name} ${l.e.market.label} side`}>
+                            {(["over", "under"] as LegSide[]).map((sd) => (
+                              <button key={sd} role="tab" aria-selected={side === sd} onClick={() => setSideBy((o) => ({ ...o, [f.id]: sd }))}
+                                className={cx("h-7 rounded-md border px-3 text-[12px] font-semibold", side === sd ? "border-pos/50 text-pos" : "border-line text-muted hover:text-fg")}>
+                                {binary ? (sd === "over" ? "Yes" : "No") : sd === "over" ? "Overs" : "Unders"} <span className="font-normal text-dim">{f.rows.filter((g) => sideOf(g.first) === sd).length}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        <table className="w-full text-[13px]">
+                          <thead className="text-[10px] uppercase tracking-wider text-dim">
+                            <tr><th className="py-1 text-left font-semibold">Line</th><th className="py-1 text-left font-semibold">{legHitLabel}</th><th className="py-1 text-center font-semibold">Best price</th><th className="py-1 text-center font-semibold">Books</th><th className="py-1 text-center font-semibold">Edge</th><th className="w-12 py-1" /></tr>
+                          </thead>
+                          <tbody>
+                            {rungs.map((g) => {
+                              const on = picks.includes(g.id), main = g.first.type === "main" && !binary;
+                              return (
+                                <tr key={g.id} onClick={() => toggle(g.id)} className={cx("cursor-pointer border-t border-line/40", on ? "bg-pos/10" : main ? "bg-white/[0.03] hover:bg-panel-2/70" : "hover:bg-panel-2/70")}>
+                                  <td className="whitespace-nowrap py-1.5 pr-2 font-semibold text-fg">
+                                    {atd ? "Yes" : binary ? (sideOf(g.first) === "over" ? "Yes" : "No") : g.first.label.split(" ")[0]}
+                                    {main && <span className="ml-1.5 text-[10px] font-normal text-dim">main</span>}
+                                    {g.first.type === "alt" && mixed && <span className={cx("ml-1.5 rounded px-1 py-px text-[9px] font-bold", TAG.alt![1])}>ALT</span>}
+                                  </td>
+                                  <td className="py-1.5 pr-2 tabular-nums text-muted">
+                                    <span className="inline-flex items-center gap-2">{(g.p * 100).toFixed(0)}%<span className="h-1 w-16 overflow-hidden rounded bg-line"><span className="block h-full bg-pos" style={{ width: `${Math.min(100, g.p * 100)}%` }} /></span></span>
+                                  </td>
+                                  <td className="whitespace-nowrap py-1.5 text-center"><span className="inline-flex items-center gap-1.5"><BookBadge book={g.best.book} size="xs" iconOnly /><b className="tabular-nums text-strong">{formatOdds(g.best.odds, fmt)}</b></span></td>
+                                  <td className="py-1.5 text-center tabular-nums text-dim">{g.byBook.size}</td>
+                                  <td className={cx("py-1.5 text-center tabular-nums", edgeCls(g.best.edge))}>{formatPct(g.best.edge)}</td>
+                                  <td className="py-1.5 text-right">
+                                    <span className={cx("inline-flex h-7 w-8 items-center justify-center rounded-md border text-[12px] font-semibold", on ? "border-pos bg-pos text-on-accent" : "border-pos/50 text-pos")}
+                                      title={on ? "Remove from your parlay" : picked ? "Swap to this rung" : "Add to your parlay"}>{on ? "✓" : "+"}</span>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            );
+          })}
+          {families.length === 0 && <tbody><tr><td colSpan={6} className="px-4 py-8 text-center text-muted">No legs match.</td></tr></tbody>}
         </table></div>
-        {filtered.length > limit && (
+        {families.length > limit && (
           <div className="border-t border-line px-4 py-3 text-center">
             <button onClick={() => setLimit((n) => n + PAGE)} className="rounded-lg border border-line px-4 py-1.5 text-[13px] font-semibold text-muted hover:text-fg">
-              Show {Math.min(PAGE, filtered.length - limit)} more <span className="font-normal">· {filtered.length - limit} left</span>
+              Show {Math.min(PAGE, families.length - limit)} more <span className="font-normal">· {families.length - limit} left</span>
             </button>
           </div>
         )}

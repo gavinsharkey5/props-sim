@@ -16,7 +16,7 @@ const NO_PARLAY = new Set(["kalshi", "polymarket", "novig", "prophetx"]);
 
 /** One bet that can go in a parlay: a player's Anytime TD, a main line, or one alt line (e.g. o79.5 Rush+Rec Yards). */
 /** type: which list the leg came from (used by the builder, which mixes main lines, alt lines and Anytime TDs). */
-export interface Leg { e: EvalProp; label: string; book: string; odds: number; p: number; edge: number; type?: LegType }
+export interface Leg { e: EvalProp; label: string; book: string; odds: number; p: number; edge: number; type?: LegType; side?: "over" | "under"; line?: number }
 export type LegType = "main" | "alt" | "atd";
 /** p = chance every leg hits (same-game legs allow for how they move together); pInd = the same legs treated as independent. */
 export interface Parlay { key: string; book: string; legs: Leg[]; p: number; pInd: number; dec: number; odds: number; ev: number; sameGame: boolean }
