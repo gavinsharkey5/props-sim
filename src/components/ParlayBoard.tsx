@@ -118,11 +118,13 @@ export function combineParlays(pool: Leg[], books: string[], pr: ParlayPrefs, st
 /** Anytime TD parlays (kept for tests). */
 export const buildParlays = (evals: EvalProp[], books: string[], pr: ParlayPrefs) => combineParlays(atdLegs(evals), books, pr);
 
-export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, playsPool, playsHelp, top, buildFrom }: { kind: ParlayKind; pool: Leg[]; books: string[]; fmt: OddsFormat; stars?: Set<string>; playsPool?: Leg[]; playsHelp?: string; top?: ReactNode; buildFrom?: Leg[] /* Build mode: main, alt and ATD legs together */ }) {
+export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars: listStars, playsPool, playsHelp, top, buildFrom, buildStars }: { kind: ParlayKind; pool: Leg[]; books: string[]; fmt: OddsFormat; stars?: Set<string>; buildStars?: Set<string> /* star list for Build mode, on every tab */; playsPool?: Leg[]; playsHelp?: string; top?: ReactNode; buildFrom?: Leg[] /* Build mode: main, alt and ATD legs together */ }) {
   const setGrid = useApp((st) => st.setGrid);
   const key = kind === "atd" ? "pvParlay" : kind === "main" ? "pvMainParlay" : "pvLadParlay";
   const saved = useApp((st) => st.grid[key]);
-  const pr: ParlayPrefs = { ...(kind === "atd" ? DEFAULT_PARLAY : DEFAULT_LADDER_PARLAY), starsOnly: !!stars?.size, ...(saved ?? {}) }; // your stars by default
+  const pr: ParlayPrefs = { ...(kind === "atd" ? DEFAULT_PARLAY : DEFAULT_LADDER_PARLAY), starsOnly: !!listStars?.size, ...(saved ?? {}) }; // your stars by default
+  // Build mode mixes every leg type, so the ★ Stars only filter is offered on every tab there (ATD suggestions stay star-free)
+  const stars = pr.build && buildFrom ? buildStars ?? listStars : listStars;
   const set = (patch: Partial<ParlayPrefs>) => setGrid({ [key]: { ...pr, ...patch } });
   const sport = useApp((st) => st.sport);
   const unit = useApp((st) => st.settings.flatStakes?.[sport] ?? 20);

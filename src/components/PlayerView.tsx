@@ -743,9 +743,9 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
   }, [mainPool, ladderPool, atdPool, sport, minOdds, maxOdds]);
   const ParlaysTab = () => (
     <div className="pb-6">
-      {src === "atd" ? <ParlayBoard key="atd" kind="atd" top={legsFrom} pool={atdPool} buildFrom={buildLegs} books={myBooks} fmt={fmt} />
-        : src === "ladder" ? <ParlayBoard key="ladder" kind="ladder" top={legsFrom} pool={ladderPool} buildFrom={buildLegs} books={myBooks} fmt={fmt} stars={starIds} />
-        : <ParlayBoard key="main" kind="main" top={legsFrom} pool={mainPool} buildFrom={buildLegs} playsPool={playsPool} playsHelp={`Only legs at your ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ Plays edge${sport === "NBA" ? "" : ` (ATD ${(atdFloor * 100).toFixed(1).replace(/\.0$/, "")}%+)`}`} books={myBooks} fmt={fmt} stars={sport === "NFL" ? starIds : undefined} />}
+      {src === "atd" ? <ParlayBoard key="atd" kind="atd" top={legsFrom} pool={atdPool} buildFrom={buildLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} />
+        : src === "ladder" ? <ParlayBoard key="ladder" kind="ladder" top={legsFrom} pool={ladderPool} buildFrom={buildLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} stars={starIds} />
+        : <ParlayBoard key="main" kind="main" top={legsFrom} pool={mainPool} buildFrom={buildLegs} buildStars={sport === "NFL" ? starIds : undefined} playsPool={playsPool} playsHelp={`Only legs at your ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ Plays edge${sport === "NBA" ? "" : ` (ATD ${(atdFloor * 100).toFixed(1).replace(/\.0$/, "")}%+)`}`} books={myBooks} fmt={fmt} stars={sport === "NFL" ? starIds : undefined} />}
     </div>
   );
 
