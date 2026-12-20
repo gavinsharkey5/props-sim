@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/store/app";
 import { useData } from "@/store/data";
 import { cx } from "./ui";
@@ -15,6 +15,7 @@ const STATUS: Record<string, [string, string]> = {
   Doubtful: ["DOUBT", "bg-orange-500/20 text-orange-300"], Questionable: ["Q", "bg-warn/20 text-warn"],
   Probable: ["PROB", "bg-pos/15 text-up"], "Day-To-Day": ["DAY", "bg-sky-500/15 text-sky-300"], Active: ["", ""],
 };
+const SPEED = 40; // px per second
 const ago = (iso: string) => {
   const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
   return m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
@@ -29,7 +30,7 @@ function Logo({ src }: { src?: string }) {
 
 /**
  * The one injury bar: name, team, status and the injury, scrolling left. Hover to pause and read the full note.
- * No game selected: prop positions league-wide. Games selected: every injured player on those teams, skill players in bold.
+ * QB / RB / WR / TE only: league-wide, or just the selected games' teams. Hover to pause and scroll it yourself.
  */
 export default function NewsTicker() {
   const sport = useApp((s) => s.sport);
@@ -40,9 +41,44 @@ export default function NewsTicker() {
   const games = (slate?.games ?? []).filter((g) => selected.includes(g.id));
   const teams = new Set(games.flatMap((g) => [slate!.teams[g.homeId]?.abbr, slate!.teams[g.awayId]?.abbr]));
   const label = games.length === 1 ? `${slate!.teams[games[0].awayId]?.abbr} @ ${slate!.teams[games[0].homeId]?.abbr}` : games.length ? `${games.length} games` : "";
-  const items = games.length
-    ? all.filter((n) => teams.has(n.team)).sort((a, b) => Number(!!b.skill) - Number(!!a.skill) || b.date.localeCompare(a.date))
-    : all.filter((n) => n.prop !== false);
+  const items = all.filter((n) => n.skill !== false && (!games.length || teams.has(n.team))); // QB / RB / WR / TE only
+
+  // Scrolls itself left; hover pauses it so you can scroll at your own pace (trackpad swipe or mouse wheel).
+  const box = useRef<HTMLDivElement>(null);
+  const hover = useRef(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let raf = 0, last = performance.now(), pos = el.scrollLeft;
+    const tick = (t: number) => {
+      const half = el.scrollWidth / 2, dt = Math.min(0.1, (t - last) / 1000);
+      last = t;
+      if (!hover.current && !reduce) {
+        pos += SPEED * dt;
+        if (pos >= half) pos -= half;
+        el.scrollLeft = pos;
+      } else pos = el.scrollLeft;
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    // the list is shown twice back to back, so scrolling either way wraps around seamlessly
+    const onScroll = () => {
+      const half = el.scrollWidth / 2;
+      if (half <= el.clientWidth) return;
+      if (el.scrollLeft >= half) el.scrollLeft -= half;
+      else if (el.scrollLeft <= 0 && hover.current) el.scrollLeft += half;
+    };
+    // a mouse wheel (up / down) scrolls the bar sideways while you're over it
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => { cancelAnimationFrame(raf); el.removeEventListener("scroll", onScroll); el.removeEventListener("wheel", onWheel); };
+  }, [items.length]);
   useEffect(() => {
     if (hidden) return;
     let live = true;
@@ -73,8 +109,9 @@ export default function NewsTicker() {
     <div className="-mx-3 -mt-3 mb-3 flex h-9 items-center gap-6 border-b border-line bg-panel/60 px-3 sm:-mx-5 sm:px-5">
       <span className="shrink-0 text-[12px] font-bold uppercase tracking-wider text-warn">Injuries{label && <span className="ml-2 normal-case tracking-normal text-fg">· {label}</span>}</span>
       {!items.length ? <span className="text-[12px] text-muted">No injury updates for {label} in the last 4 days.</span> :
-      <div className="news-ticker relative min-w-0 flex-1 overflow-hidden">
-        <div className="news-track flex w-max" style={{ animationDuration: `${Math.max(60, items.length * 6)}s` }}>
+      <div ref={box} onMouseEnter={() => { hover.current = true; }} onMouseLeave={() => { hover.current = false; }}
+        className="news-ticker relative min-w-0 flex-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="news-track flex w-max">
           {row(false)}{row(true)}
         </div>
       </div>}

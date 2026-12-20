@@ -86,13 +86,6 @@ body { font-feature-settings: "tnum" 1; }
 input, select { color-scheme: dark; }
 
 /* injury news ticker: scrolls left, pauses on hover */
-@keyframes news-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-.news-track { animation: news-scroll linear infinite; }
-.news-ticker:hover .news-track { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) {
-  .news-track { animation: none; }
-  .news-ticker { overflow-x: auto; }
-}
 
 /* number inputs: no spinner arrows (they ate the room for values like 22.5) */
 input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
