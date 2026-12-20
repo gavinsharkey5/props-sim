@@ -69,7 +69,9 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
   const ap = useApp((st) => st.altPrefs);
   const setAltPrefs = useApp((st) => st.setAltPrefs);
   const allMyBooks = useApp((st) => st.settings.myBooks);
-  const hiddenBooks = useApp((st) => st.grid.pvHiddenBooks) ?? NO_STARS;
+  const hiddenBooks = useApp((st) => st.grid.pvHiddenBooksBy?.[st.sport] ?? st.grid.pvHiddenBooks) ?? NO_STARS; // per sport
+  const hiddenByAll = useApp((st) => st.grid.pvHiddenBooksBy);
+  const setHidden = (list: string[]) => setGrid({ pvHiddenBooksBy: { ...hiddenByAll, [sport]: list } });
   const myBooks = useMemo(() => allMyBooks.filter((b) => !hiddenBooks.includes(b)), [allMyBooks, hiddenBooks]); // books shown on this page
   const [expandedCards, setExpandedCards] = useState<Set<string>>(new Set()); // collapsed by default
   const [open, setOpen] = useState<Set<string>>(new Set()); // "show markets under 5%" within an expanded card
@@ -651,12 +653,12 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
         </summary>
         <div className="absolute left-0 z-50 mt-1 w-56 rounded-lg border border-line bg-panel p-2 shadow-xl">
           <div className="mb-1 flex justify-between px-1 text-[11px] text-dim">
-            <button onClick={() => setGrid({ pvHiddenBooks: [] })} className="hover:text-fg">Show all</button>
-            <span>Prices on this page</span>
+            <button onClick={() => setHidden([])} className="hover:text-fg">Show all</button>
+            <span>{sport} prices</span>
           </div>
           {allMyBooks.map((k) => (
             <label key={k} className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 hover:bg-panel-2/60">
-              <input type="checkbox" checked={!hiddenBooks.includes(k)} onChange={(e) => setGrid({ pvHiddenBooks: e.target.checked ? hiddenBooks.filter((x) => x !== k) : [...hiddenBooks, k] })} />
+              <input type="checkbox" checked={!hiddenBooks.includes(k)} onChange={(e) => setHidden(e.target.checked ? hiddenBooks.filter((x) => x !== k) : [...hiddenBooks, k])} />
               <BookBadge book={k} size="sm" className="text-fg" />
             </label>
           ))}

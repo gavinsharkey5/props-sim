@@ -50,11 +50,14 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
     return allMarkets.length ? [allMarkets[0].key] : [];
   }, [grid.betTypes, market, allMarkets]);
 
+  const gridSport = useApp((st) => st.sport);
+  const hiddenCols = grid.hiddenBooksBy?.[gridSport] ?? grid.hiddenBooks; // per sport
+  const setHiddenCols = (list: string[]) => setGrid({ hiddenBooksBy: { ...grid.hiddenBooksBy, [gridSport]: list } });
   const bookCols = useMemo(() => {
     const order = grid.bookOrder.length ? [...grid.bookOrder, ...BOOKS.map((b) => b.key).filter((k) => !grid.bookOrder.includes(k))] : BOOKS.map((b) => b.key);
     const present = new Set(evals.flatMap((e) => e.books.map((b) => b.book)));
-    return order.filter((k) => BOOK_BY_KEY[k] && !grid.hiddenBooks.includes(k) && (present.size === 0 || present.has(k)));
-  }, [grid.bookOrder, grid.hiddenBooks, evals]);
+    return order.filter((k) => BOOK_BY_KEY[k] && !hiddenCols.includes(k) && (present.size === 0 || present.has(k)));
+  }, [grid.bookOrder, hiddenCols, evals]);
 
   // Player view: every market for each player (ignores the Market dropdown)
   // main lines go through every filter; alt rungs only through game/team/position/search, so each
@@ -238,7 +241,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
             <Menu onClose={() => setMenu(null)}>
               {(grid.bookOrder.length ? [...grid.bookOrder, ...BOOKS.map((b) => b.key).filter((k) => !grid.bookOrder.includes(k))] : BOOKS.map((b) => b.key)).map((k, i, arr) => (
                 <div key={k} className="flex items-center gap-2 rounded px-2 py-1 text-xs hover:bg-panel-2">
-                  <input type="checkbox" className="accent-green-500" checked={!grid.hiddenBooks.includes(k)} onChange={() => setGrid({ hiddenBooks: grid.hiddenBooks.includes(k) ? grid.hiddenBooks.filter((x) => x !== k) : [...grid.hiddenBooks, k] })} />
+                  <input type="checkbox" className="accent-green-500" checked={!hiddenCols.includes(k)} onChange={() => setHiddenCols(hiddenCols.includes(k) ? hiddenCols.filter((x) => x !== k) : [...hiddenCols, k])} />
                   <BookBadge book={k} className="flex-1" />
                   <button disabled={i === 0} className="px-1 text-muted disabled:opacity-30" onClick={() => { const a = [...arr]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; setGrid({ bookOrder: a }); }}>↑</button>
                   <button disabled={i === arr.length - 1} className="px-1 text-muted disabled:opacity-30" onClick={() => { const a = [...arr]; [a[i + 1], a[i]] = [a[i], a[i + 1]]; setGrid({ bookOrder: a }); }}>↓</button>

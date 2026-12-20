@@ -21,7 +21,7 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
   const alts = useApp((s) => s.grid.playsAlts ?? true); // alt ladders on unless switched off
   const setGrid = useApp((s) => s.setGrid);
   const allMyBooks = useApp((s) => s.settings.myBooks);
-  const hidden = useApp((s) => s.grid.pvHiddenBooks) ?? NONE;
+  const hidden = useApp((s) => s.grid.pvHiddenBooksBy?.[s.sport] ?? s.grid.pvHiddenBooks) ?? NONE; // per sport, shared with Player Cards
   const minOdds = useApp((s) => s.grid.pvMinOdds ?? null);
   const maxOdds = useApp((s) => s.grid.pvMaxOdds ?? null);
   const maxEdgePct = useApp((s) => s.grid.pvMaxEdge ?? null);

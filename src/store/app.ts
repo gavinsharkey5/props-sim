@@ -145,6 +145,10 @@ export interface GridPrefs {
   playsView?: "singles" | "parlays";
   pvLadView?: "list" | "parlays";
   pvLadStarsOnly?: boolean; // Ladders list: only your stars (default on) // Player view: cards or the Anytime TD allocation table
+  /** books hidden on the Bet pages, per sport (pvHiddenBooks is the old shared list, used until a sport has its own) */
+  pvHiddenBooksBy?: Partial<Record<Sport, string[]>>;
+  /** Odds Grid book columns hidden, per sport (hiddenBooks is the old shared list) */
+  hiddenBooksBy?: Partial<Record<Sport, string[]>>;
   pvHiddenBooks?: string[]; // books hidden on the Player view // ladder side panel: show fair odds // Player view: hide edges above this % (blank = no cap)
   pvAlts?: string; // retired: alt-line layout switch (Side Panel is the only layout)
   betTypes: string[]; // market keys; empty = all
