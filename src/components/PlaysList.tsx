@@ -4,7 +4,7 @@ import { useApp } from "@/store/app";
 import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import type { EvalProp } from "@/lib/evaluate";
-import { PickButton } from "./edges/common";
+import { PickButton, PlacedToggle, placedKey } from "./edges/common";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { BookBadge, Headshot, TeamLogo, cx, fmtLine, fmtTime } from "./ui";
 
@@ -119,7 +119,7 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
 const money = (x: number) => `$${x % 1 ? x.toFixed(2) : x}`;
 
 function PlaysTable({ plays, stakeOf, fmt, showFair, toggleFair, toOpp }: { plays: Play[]; stakeOf: (pl: Play) => { amt: number; atd: boolean }; fmt: OddsFormat; showFair: boolean; toggleFair: () => void; toOpp: (pl: Play) => EdgeOpp }) {
-  const th = "whitespace-nowrap px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-dim";
+  const th = "whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-dim";
   const total = plays.reduce((t, pl) => t + stakeOf(pl).amt, 0);
   return (
     <div className="overflow-x-auto rounded-xl border border-line bg-panel">
@@ -142,7 +142,7 @@ function PlaysTable({ plays, stakeOf, fmt, showFair, toggleFair, toOpp }: { play
         <tbody>
           {plays.map((pl, i) => {
             const bet = pl.e.market.binary ? (pl.side === "over" ? "Yes" : "No") : `${pl.side === "over" ? "o" : "u"}${fmtLine(pl.line)}`;
-            const td = "border-t border-line px-4 py-3 align-middle";
+            const td = "border-t border-line px-3 py-3 align-middle";
             return (
               <tr key={`${pl.e.prop.id}|${pl.side}|${pl.line}`} className="hover:bg-panel-2/60">
                 <td className={cx(td, "text-center text-[12px] tabular-nums text-dim")}>{i + 1}</td>
@@ -190,7 +190,7 @@ function PlaysTable({ plays, stakeOf, fmt, showFair, toggleFair, toOpp }: { play
                     );
                   })()}
                 </td>
-                <td className={cx(td, "w-[80px] text-right")}><PickButton o={toOpp(pl)} compact /></td>
+                <td className={cx(td, "w-[112px] text-right")}><span className="inline-flex items-center justify-end gap-1"><PickButton o={toOpp(pl)} compact /><PlacedToggle k={placedKey(pl.e.prop.id, pl.side, pl.line)} /></span></td>
               </tr>
             );
           })}
