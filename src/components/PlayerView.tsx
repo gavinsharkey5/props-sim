@@ -733,14 +733,24 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
     </div>
   );
   /** Build mode: main lines, alt lines and Anytime TDs in one list, so a parlay can mix them. */
+  /** Every posted line (every rung, over and under) at every book you use; the builder filters by edge and hit. */
   const buildLegs = useMemo((): Leg[] => {
-    const main = mainPool.filter((l) => l.e.market.key !== "anytime_td").map((l): Leg => ({ ...l, label: l.label.replace(/^([ou])(\d[\d.]*) /, (_m, s, n) => `${s}${fmtLine(+n)} `), type: "main" }));
-    // alt rungs use the same label as a main line at that number, so the same bet at two books is one leg
-    const alt = ladderPool.map((l): Leg => ({ ...l, label: `${l.label.split(" ")[0]} ${l.e.market.short}` }));
-    const atd = sport === "NBA" ? [] : atdPool.filter((l) => inRange(l.odds)).map((l): Leg => ({ ...l, label: "Anytime TD", type: "atd" }));
-    return [...main, ...alt, ...atd];
+    const mainLine = new Map(players.flat().map((r) => [`${r.e.player.id}|${r.e.market.key}`, r.e.line]));
+    const out: Leg[] = [];
+    for (const [pm, rows] of ladderMap) {
+      for (const row of rows) for (const br of row.all) for (const side of ["over", "under"] as Side[]) {
+        const x = br[side];
+        if (!x || !inRange(x.odds) || x.e.market.model.type === "multiDouble") continue;
+        const m = x.e.market, atd = m.key === "anytime_td";
+        if (atd && (side === "under" || sport === "NBA")) continue;
+        const label = atd ? "Anytime TD" : m.binary ? `${m.label} ${side === "over" ? "Yes" : "No"}` : `${side === "over" ? "o" : "u"}${fmtLine(row.line)} ${m.short}`;
+        const type = atd ? "atd" : m.binary || !x.e.prop.alt || row.line === mainLine.get(pm) ? "main" : "alt"; // a book's own main line counts as main
+        out.push({ e: x.e, label, book: br.book, odds: x.odds, p: x.p, edge: x.edge, type });
+      }
+    }
+    return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mainPool, ladderPool, atdPool, sport, minOdds, maxOdds]);
+  }, [ladderMap, players, sport, minOdds, maxOdds]);
   const ParlaysTab = () => (
     <div className="pb-6">
       {src === "atd" ? <ParlayBoard key="atd" kind="atd" top={legsFrom} pool={atdPool} buildFrom={buildLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} />

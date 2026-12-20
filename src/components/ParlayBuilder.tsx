@@ -131,7 +131,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
                   <td className="whitespace-nowrap px-2 py-2 text-center">
                     <span className="inline-flex items-center gap-1.5" title={`Best of ${g.byBook.size} book${g.byBook.size === 1 ? "" : "s"}`}><BookBadge book={g.best.book} size="xs" iconOnly /><span className="font-bold tabular-nums text-strong">{formatOdds(g.best.odds, fmt)}</span></span>
                   </td>
-                  <td className={cx("px-2 py-2 text-center font-semibold tabular-nums", g.best.edge >= 0.5 ? "text-up" : "text-pos")}>{formatPct(g.best.edge)}</td>
+                  <td className={cx("px-2 py-2 text-center font-semibold tabular-nums", g.best.edge <= 0 ? "text-neg" : g.best.edge >= 0.5 ? "text-up" : "text-pos")}>{formatPct(g.best.edge)}</td>
                   <td className="px-2 py-2 text-right">
                     <span className={cx("inline-flex h-7 w-8 items-center justify-center rounded-md border text-[12px] font-semibold",
                       on ? "border-pos bg-pos text-on-accent" : clash ? "border-line text-dim" : "border-pos/50 text-pos")}

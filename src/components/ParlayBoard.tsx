@@ -22,7 +22,7 @@ export type LegType = "main" | "alt" | "atd";
 export interface Parlay { key: string; book: string; legs: Leg[]; p: number; pInd: number; dec: number; odds: number; ev: number; sameGame: boolean }
 export type ParlaySort = "balanced" | "ev" | "likely";
 export type LegCount = 2 | 3 | 4;
-export interface ParlayPrefs { legs: LegCount; sort: ParlaySort; minHit: number; minEv: number; minLegHit: number; sameGame: boolean; maxPerPlayer: number; starsOnly?: boolean; stakeU?: number; build?: boolean; picks?: string[]; playsOnly?: boolean }
+export interface ParlayPrefs { legs: LegCount; sort: ParlaySort; minHit: number; minEv: number; minLegHit: number; sameGame: boolean; maxPerPlayer: number; starsOnly?: boolean; stakeU?: number; build?: boolean; picks?: string[]; playsOnly?: boolean; anyEdge?: boolean /* Build: include legs without an edge */ }
 export const DEFAULT_PARLAY: ParlayPrefs = { legs: 2, sort: "balanced", minHit: 8, minEv: 15, minLegHit: 15, sameGame: false, maxPerPlayer: 3 };
 export const DEFAULT_LADDER_PARLAY: ParlayPrefs = { legs: 2, sort: "balanced", minHit: 15, minEv: 15, minLegHit: 25, sameGame: false, maxPerPlayer: 3 };
 /** default "Parlay hit" floor for each leg count */
@@ -65,8 +65,8 @@ export function atdLegs(evals: EvalProp[]): Leg[] {
  * (see lib/sgpCorr). Payout = product of decimal odds.
  */
 /** A leg can go in a parlay: one of your books, not an exchange, positive edge, and passes Leg hit and Stars only. */
-const legOk = (l: Leg, books: string[], pr: ParlayPrefs, stars?: Set<string>) =>
-  books.includes(l.book) && !NO_PARLAY.has(l.book) && l.edge > 0 && l.p * 100 >= pr.minLegHit && !(pr.starsOnly && stars && !stars.has(l.e.player.id));
+const legOk = (l: Leg, books: string[], pr: ParlayPrefs, stars?: Set<string>, anyEdge = false) =>
+  books.includes(l.book) && !NO_PARLAY.has(l.book) && (anyEdge || l.edge > 0) && l.p * 100 >= pr.minLegHit && !(pr.starsOnly && stars && !stars.has(l.e.player.id));
 
 export function combineParlays(pool: Leg[], books: string[], pr: ParlayPrefs, stars?: Set<string>): Parlay[] {
   const byBook = new Map<string, Leg[]>();
@@ -148,8 +148,8 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars: li
   const correlated = sport !== "NBA";
   const list = useMemo(() => (build ? [] : combineParlays(pool, books, { ...pr, sameGame }, stars)), // eslint-disable-next-line react-hooks/exhaustive-deps
     [build, pool, books, stars, pr.legs, pr.sort, pr.minHit, pr.minEv, pr.minLegHit, sameGame, pr.starsOnly]);
-  const buildPool = useMemo(() => (build ? (buildFrom ?? pool).filter((l) => legOk(l, books, pr, stars)) : []), // eslint-disable-next-line react-hooks/exhaustive-deps
-    [build, buildFrom, pool, books, stars, pr.minLegHit, pr.starsOnly]);
+  const buildPool = useMemo(() => (build ? (buildFrom ?? pool).filter((l) => legOk(l, books, pr, stars, !!(buildFrom && pr.anyEdge))) : []), // eslint-disable-next-line react-hooks/exhaustive-deps
+    [build, buildFrom, pool, books, stars, pr.minLegHit, pr.starsOnly, pr.anyEdge]);
   // your built parlay is shared by every Legs from tab
   const buildPicks = useApp((st) => st.grid.pvBuildPicks) ?? [];
   const counts: LegCount[] = kind === "atd" ? [2, 3] : [2, 3, 4];
@@ -239,6 +239,7 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars: li
       </Group>
       <Group label="Players">
         <div className="flex flex-col gap-3">
+          {build && buildFrom && <Switch label="Legs without an edge" help="Also list lines priced at or below fair, so you can add any rung" on={!!pr.anyEdge} set={(v) => set({ anyEdge: v })} />}
           {playsPool && !(build && buildFrom) && <Switch label="Plays only" help={playsHelp ?? "Only legs on your Plays list"} on={playsOnly} set={(v) => set({ playsOnly: v })} />}
           {stars && <Switch label="★ Stars only" help="Only players on your star list" on={!!pr.starsOnly} tone="warn" set={(v) => set({ starsOnly: v })} />}
           {!build && !oneGame && <Switch label="Same-game legs" help="Books reprice these, so the payout may be lower" on={pr.sameGame} set={(v) => set({ sameGame: v })} />}
