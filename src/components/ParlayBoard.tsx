@@ -15,7 +15,9 @@ import { IHammer, IScale, ISparkles, ITarget, ITrendUp } from "./icons";
 const NO_PARLAY = new Set(["kalshi", "polymarket", "novig", "prophetx"]);
 
 /** One bet that can go in a parlay: a player's Anytime TD, a main line, or one alt line (e.g. o79.5 Rush+Rec Yards). */
-export interface Leg { e: EvalProp; label: string; book: string; odds: number; p: number; edge: number }
+/** type: which list the leg came from (used by the builder, which mixes main lines, alt lines and Anytime TDs). */
+export interface Leg { e: EvalProp; label: string; book: string; odds: number; p: number; edge: number; type?: LegType }
+export type LegType = "main" | "alt" | "atd";
 /** p = chance every leg hits (same-game legs allow for how they move together); pInd = the same legs treated as independent. */
 export interface Parlay { key: string; book: string; legs: Leg[]; p: number; pInd: number; dec: number; odds: number; ev: number; sameGame: boolean }
 export type ParlaySort = "balanced" | "ev" | "likely";
@@ -116,7 +118,7 @@ export function combineParlays(pool: Leg[], books: string[], pr: ParlayPrefs, st
 /** Anytime TD parlays (kept for tests). */
 export const buildParlays = (evals: EvalProp[], books: string[], pr: ParlayPrefs) => combineParlays(atdLegs(evals), books, pr);
 
-export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, playsPool, playsHelp, top }: { kind: ParlayKind; pool: Leg[]; books: string[]; fmt: OddsFormat; stars?: Set<string>; playsPool?: Leg[]; playsHelp?: string; top?: ReactNode }) {
+export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, playsPool, playsHelp, top, buildFrom }: { kind: ParlayKind; pool: Leg[]; books: string[]; fmt: OddsFormat; stars?: Set<string>; playsPool?: Leg[]; playsHelp?: string; top?: ReactNode; buildFrom?: Leg[] /* Build mode: main, alt and ATD legs together */ }) {
   const setGrid = useApp((st) => st.setGrid);
   const key = kind === "atd" ? "pvParlay" : kind === "main" ? "pvMainParlay" : "pvLadParlay";
   const saved = useApp((st) => st.grid[key]);
@@ -142,8 +144,10 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, pl
   const correlated = sport !== "NBA";
   const list = useMemo(() => (build ? [] : combineParlays(pool, books, { ...pr, sameGame }, stars)), // eslint-disable-next-line react-hooks/exhaustive-deps
     [build, pool, books, stars, pr.legs, pr.sort, pr.minHit, pr.minEv, pr.minLegHit, sameGame, pr.starsOnly]);
-  const buildPool = useMemo(() => (build ? pool.filter((l) => legOk(l, books, pr, stars)) : []), // eslint-disable-next-line react-hooks/exhaustive-deps
-    [build, pool, books, stars, pr.minLegHit, pr.starsOnly]);
+  const buildPool = useMemo(() => (build ? (buildFrom ?? pool).filter((l) => legOk(l, books, pr, stars)) : []), // eslint-disable-next-line react-hooks/exhaustive-deps
+    [build, buildFrom, pool, books, stars, pr.minLegHit, pr.starsOnly]);
+  // your built parlay is shared by every Legs from tab
+  const buildPicks = useApp((st) => st.grid.pvBuildPicks) ?? [];
   const counts: LegCount[] = kind === "atd" ? [2, 3] : [2, 3, 4];
   // spread the list out: each player shows up in at most N parlays (0 = no limit)
   const PAGE = 60;
@@ -186,7 +190,8 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, pl
     document.addEventListener("scroll", fit, true); // the page scrolls inside the content area, not the window
     return () => { window.removeEventListener("resize", fit); document.removeEventListener("scroll", fit, true); };
   }, []);
-  const stakeFor = (odds: number, ev: number) => (kind === "atd" ? atdStake(odds, ev) : Math.round(unit * stakeU * 100) / 100);
+  /** A built parlay of only Anytime TDs follows the ATD stake table; anything else is the set number of units. */
+  const stakeFor = (odds: number, ev: number, legs?: Leg[]) => ((legs ? legs.every((l) => l.e.market.key === "anytime_td") : kind === "atd") ? atdStake(odds, ev) : Math.round(unit * stakeU * 100) / 100);
   const defaults = kind === "atd" ? DEFAULT_PARLAY : DEFAULT_LADDER_PARLAY;
   const reset = () => set({ minLegHit: defaults.minLegHit, minHit: HIT_FLOOR[kind][pr.legs], minEv: defaults.minEv, maxPerPlayer: defaults.maxPerPlayer, sameGame: false });
 
@@ -230,7 +235,7 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, pl
       </Group>
       <Group label="Players">
         <div className="flex flex-col gap-3">
-          {playsPool && <Switch label="Plays only" help={playsHelp ?? "Only legs on your Plays list"} on={playsOnly} set={(v) => set({ playsOnly: v })} />}
+          {playsPool && !(build && buildFrom) && <Switch label="Plays only" help={playsHelp ?? "Only legs on your Plays list"} on={playsOnly} set={(v) => set({ playsOnly: v })} />}
           {stars && <Switch label="★ Stars only" help="Only players on your star list" on={!!pr.starsOnly} tone="warn" set={(v) => set({ starsOnly: v })} />}
           {!build && !oneGame && <Switch label="Same-game legs" help="Books reprice these, so the payout may be lower" on={pr.sameGame} set={(v) => set({ sameGame: v })} />}
           {!build && <Slider label="Max per player" help="0 = no limit" value={pr.maxPerPlayer} max={10} step={1} suffix="" on={(v) => set({ maxPerPlayer: v })} />}
@@ -253,8 +258,8 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, pl
   if (build) return (
     <div className="grid gap-4 min-[1100px]:grid-cols-[260px_minmax(0,1fr)]">
       {sidebar}
-      <ParlayBuilder pool={buildPool} picks={pr.picks ?? []} setPicks={(ids) => set({ picks: ids })} fmt={fmt} stakeOf={stakeFor} stars={stars}
-        legHitLabel={kind === "atd" ? "Score" : "Leg hit"} />
+      <ParlayBuilder pool={buildPool} picks={buildFrom ? buildPicks : pr.picks ?? []} setPicks={(ids) => (buildFrom ? setGrid({ pvBuildPicks: ids }) : set({ picks: ids }))} fmt={fmt} stakeOf={stakeFor} stars={stars}
+        legHitLabel={buildFrom ? "Hit" : kind === "atd" ? "Score" : "Leg hit"} mixed={!!buildFrom} />
     </div>
   );
 

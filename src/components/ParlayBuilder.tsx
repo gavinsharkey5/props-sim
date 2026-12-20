@@ -5,23 +5,27 @@ import { americanToDecimal, decimalToAmerican, formatOdds, formatPct, probToAmer
 import { BookBadge, Headshot, TeamLogo, cx } from "./ui";
 import { PlacedToggle, usePlaced } from "./edges/common";
 import { SortTh, oddsKey, useSort } from "./sortable";
-import type { Leg } from "./ParlayBoard";
+import type { Leg, LegType } from "./ParlayBoard";
 
 /** One bet (player + label) with every book's price for it. */
 interface LegGroup { id: string; first: Leg; p: number; byBook: Map<string, Leg>; best: Leg }
 
 const legId = (l: Leg) => `${l.e.player.id}|${l.label}`;
+const TYPES: [LegType | "all", string][] = [["all", "All"], ["main", "Main"], ["alt", "Alt"], ["atd", "ATD"]];
+const TAG: Record<LegType, [string, string] | null> = { main: null, alt: ["ALT", "bg-warn/15 text-warn"], atd: ["ATD", "bg-sky-500/15 text-sky-300"] };
 const PAGE = 40;
 
 /**
  * Build your own parlay: pick legs from the best ones (sorted by chance x edge), and see what the parlay pays
  * at every book that offers all of them, with the chance to hit, fair odds, EV and a suggested stake.
  */
-export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, stars, legHitLabel }: {
+export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, stars, legHitLabel, mixed }: {
   pool: Leg[]; picks: string[]; setPicks: (ids: string[]) => void; fmt: OddsFormat;
-  stakeOf: (odds: number, ev: number) => number; stars?: Set<string>; legHitLabel: string;
+  stakeOf: (odds: number, ev: number, legs?: Leg[]) => number; stars?: Set<string>; legHitLabel: string;
+  mixed?: boolean; // legs from main lines, alt lines and Anytime TDs together: show a Type filter and tags
 }) {
   const [q, setQ] = useState("");
+  const [type, setType] = useState<LegType | "all">("all");
   const [limit, setLimit] = useState(PAGE);
 
   const groups = useMemo(() => {
@@ -46,8 +50,10 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
 
   const filtered = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return t ? groups.filter((g) => `${g.first.e.player.name} ${g.first.e.team.abbr} ${g.first.label} ${g.first.e.market.label}`.toLowerCase().includes(t)) : groups;
-  }, [groups, q]);
+    return groups.filter((g) => (type === "all" || (g.first.type ?? "main") === type)
+      && (!t || `${g.first.e.player.name} ${g.first.e.team.abbr} ${g.first.label} ${g.first.e.market.label}`.toLowerCase().includes(t)));
+  }, [groups, q, type]);
+  const typeCount = useMemo(() => { const c = { all: groups.length, main: 0, alt: 0, atd: 0 }; for (const g of groups) c[g.first.type ?? "main"]++; return c; }, [groups]);
 
   // every book offering all the picked legs, best EV first
   const offers = (() => {
@@ -68,7 +74,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
     added: (g) => (picks.includes(g.id) ? 1 : 0),
   }, ["player", "bet"]);
   const offerSort = useSort(offers, {
-    book: (o) => o.book, parlay: (o) => o.dec, ev: (o) => o.ev, stake: (o) => stakeOf(o.odds, o.ev), placed: (o) => (isPlaced(offerKey(o.book)) ? 1 : 0),
+    book: (o) => o.book, parlay: (o) => o.dec, ev: (o) => o.ev, stake: (o) => stakeOf(o.odds, o.ev, o.legs), placed: (o) => (isPlaced(offerKey(o.book)) ? 1 : 0),
   }, ["book"]);
   const toggle = (id: string) => setPicks(picks.includes(id) ? picks.filter((x) => x !== id) : [...picks, id]);
   const usd = (x: number) => `$${x % 1 ? x.toFixed(2) : x}`;
@@ -81,6 +87,16 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
           <div className="text-[14px] font-semibold text-strong">Best Legs <span className="font-normal text-muted">· {filtered.length}</span></div>
           <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} placeholder="Search player, team or market…"
             className="h-8 w-60 rounded-md border border-line bg-bg px-3 text-[13px] text-fg outline-none placeholder:text-dim focus:border-pos/60" />
+          {mixed && (
+            <div className="flex h-8 items-center rounded-md border border-line bg-bg/40 p-0.5 text-[12px]" role="tablist" aria-label="Leg type">
+              {TYPES.map(([k, l]) => (
+                <button key={k} role="tab" aria-selected={type === k} onClick={() => { setType(k); setLimit(PAGE); }}
+                  className={cx("h-full rounded px-2.5 font-semibold", type === k ? "bg-pos/15 text-pos" : "text-muted hover:text-fg")}>
+                  {l} <span className="font-normal text-dim">{typeCount[k]}</span>
+                </button>
+              ))}
+            </div>
+          )}
           <span className="ml-auto text-[12px] text-dim">{legSort.sort.key ? "Click a header again to flip, a third time for the default order." : "Sorted by chance × edge. Click a header to sort, a leg to add it."}</span>
         </div>
         <div className="overflow-x-auto"><table className="w-full text-[13px]">
@@ -108,7 +124,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
                       {stars?.has(l.e.player.id) && <span className="text-[12px] text-warn" title="On your star list">★</span>}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-2 py-2 font-semibold text-up">{l.label}</td>
+                  <td className="whitespace-nowrap px-2 py-2 font-semibold text-up">{l.label}{mixed && l.type && TAG[l.type] && <span className={cx("ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-bold", TAG[l.type]![1])}>{TAG[l.type]![0]}</span>}</td>
                   <td className="px-2 py-2 text-center tabular-nums text-muted">{(g.p * 100).toFixed(0)}%</td>
                   <td className="whitespace-nowrap px-2 py-2 text-center">
                     <span className="inline-flex items-center gap-1.5" title={`Best of ${g.byBook.size} book${g.byBook.size === 1 ? "" : "s"}`}><BookBadge book={g.best.book} size="xs" iconOnly /><span className="font-bold tabular-nums text-strong">{formatOdds(g.best.odds, fmt)}</span></span>
@@ -178,7 +194,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
                 </thead>
                 <tbody>
                   {offerSort.sorted.map((o) => {
-                    const st = stakeOf(o.odds, o.ev);
+                    const st = stakeOf(o.odds, o.ev, o.legs);
                     return (
                       <tr key={o.book} className={cx("border-t border-line/50", o === offers[0] && "bg-pos/5")}>
                         <td className="px-2 py-2" title={o.legs.map((l) => `${l.e.player.name} ${l.label} ${formatOdds(l.odds, fmt)}`).join("\n")}><span className="inline-flex items-center gap-1.5"><BookBadge book={o.book} size="sm" iconOnly /></span></td>

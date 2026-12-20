@@ -460,7 +460,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
       for (const x of rungs) {
         const row = rows.find((l) => l.line === x.line);
         for (const b of row?.all ?? [])
-          if (b.over) out.push({ e: b.over.e, label: `o${fmtLine(x.line)} ${r.e.market.label}`, book: b.book, odds: b.over.odds, p: b.over.p, edge: b.over.edge });
+          if (b.over) out.push({ e: b.over.e, label: `o${fmtLine(x.line)} ${r.e.market.label}`, book: b.book, odds: b.over.odds, p: b.over.p, edge: b.over.edge, type: "alt" });
       }
     }
     return out;
@@ -732,11 +732,20 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
       </div>
     </div>
   );
+  /** Build mode: main lines, alt lines and Anytime TDs in one list, so a parlay can mix them. */
+  const buildLegs = useMemo((): Leg[] => {
+    const main = mainPool.filter((l) => l.e.market.key !== "anytime_td").map((l): Leg => ({ ...l, label: l.label.replace(/^([ou])(\d[\d.]*) /, (_m, s, n) => `${s}${fmtLine(+n)} `), type: "main" }));
+    // alt rungs use the same label as a main line at that number, so the same bet at two books is one leg
+    const alt = ladderPool.map((l): Leg => ({ ...l, label: `${l.label.split(" ")[0]} ${l.e.market.short}` }));
+    const atd = sport === "NBA" ? [] : atdPool.filter((l) => inRange(l.odds)).map((l): Leg => ({ ...l, label: "Anytime TD", type: "atd" }));
+    return [...main, ...alt, ...atd];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mainPool, ladderPool, atdPool, sport, minOdds, maxOdds]);
   const ParlaysTab = () => (
     <div className="pb-6">
-      {src === "atd" ? <ParlayBoard key="atd" kind="atd" top={legsFrom} pool={atdPool} books={myBooks} fmt={fmt} />
-        : src === "ladder" ? <ParlayBoard key="ladder" kind="ladder" top={legsFrom} pool={ladderPool} books={myBooks} fmt={fmt} stars={starIds} />
-        : <ParlayBoard key="main" kind="main" top={legsFrom} pool={mainPool} playsPool={playsPool} playsHelp={`Only legs at your ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ Plays edge${sport === "NBA" ? "" : ` (ATD ${(atdFloor * 100).toFixed(1).replace(/\.0$/, "")}%+)`}`} books={myBooks} fmt={fmt} stars={sport === "NFL" ? starIds : undefined} />}
+      {src === "atd" ? <ParlayBoard key="atd" kind="atd" top={legsFrom} pool={atdPool} buildFrom={buildLegs} books={myBooks} fmt={fmt} />
+        : src === "ladder" ? <ParlayBoard key="ladder" kind="ladder" top={legsFrom} pool={ladderPool} buildFrom={buildLegs} books={myBooks} fmt={fmt} stars={starIds} />
+        : <ParlayBoard key="main" kind="main" top={legsFrom} pool={mainPool} buildFrom={buildLegs} playsPool={playsPool} playsHelp={`Only legs at your ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ Plays edge${sport === "NBA" ? "" : ` (ATD ${(atdFloor * 100).toFixed(1).replace(/\.0$/, "")}%+)`}`} books={myBooks} fmt={fmt} stars={sport === "NFL" ? starIds : undefined} />}
     </div>
   );
 

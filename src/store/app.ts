@@ -142,6 +142,7 @@ export interface GridPrefs {
   pvParlay?: Partial<import("@/components/ParlayBoard").ParlayPrefs>; // ATD parlays
   pvLadParlay?: Partial<import("@/components/ParlayBoard").ParlayPrefs>; // ladder parlays
   pvMainParlay?: Partial<import("@/components/ParlayBoard").ParlayPrefs>; // main-line parlays
+  pvBuildPicks?: string[]; // legs picked in the parlay builder (main, alt and ATD mixed)
   playsView?: "singles" | "parlays";
   pvLadView?: "list" | "parlays";
   pvLadStarsOnly?: boolean; // Ladders list: only your stars (default on) // Player view: cards or the Anytime TD allocation table
