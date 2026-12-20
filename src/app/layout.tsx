@@ -10,7 +10,7 @@ const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope" });
 const themeScript = `try{var st=JSON.parse(localStorage.getItem("propsim-v1")||"{}").state?.settings||{};if(st.theme)document.documentElement.dataset.theme=st.theme;document.documentElement.dataset.shell=st.shell||"rail"}catch(e){}`;
 
 export const metadata: Metadata = {
-  title: "PropSim — Player Prop Research & Simulator",
+  title: "BetPropsRight — Player Prop Research & Simulator",
   description: "Research player props and turn your projections into fair odds and edge.",
 };
 

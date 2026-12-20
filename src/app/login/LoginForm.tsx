@@ -24,8 +24,8 @@ export default function LoginForm() {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-bg p-4">
       <form onSubmit={submit} className="w-full max-w-sm rounded-2xl border border-line bg-panel p-6 shadow-xl">
         <div className="mb-6 flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-pos text-lg font-black text-on-accent">P</span>
-          <span className="text-xl font-bold tracking-tight">Prop<span className="text-pos">Sim</span></span>
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-pos text-lg font-black text-on-accent">B</span>
+          <span className="text-xl font-bold tracking-tight">BetProps<span className="text-pos">Right</span></span>
         </div>
         <h1 className="mb-1 text-lg font-semibold text-strong">Sign in</h1>
         <p className="mb-5 text-[13px] text-muted">This site is private.</p>

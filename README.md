@@ -1,4 +1,4 @@
-# PropSim
+# BetPropsRight
 
 Player prop research (Props.Cash-style) + a projection simulator (Unabated-style) for **NFL, NBA and CFB**.
 

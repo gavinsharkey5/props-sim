@@ -112,7 +112,7 @@ export function usePageTitle(): { title: string; sub?: string } {
   if (path.startsWith("/markets")) return { title: "Markets", sub: sport };
   if (path.startsWith("/watchlist")) return { title: "Watchlist", sub: sport };
   if (path.startsWith("/settings")) return { title: "Settings" };
-  return { title: "PropSim" };
+  return { title: "BetPropsRight" };
 }
 
 /** NBA / NFL / CFB segmented switch. */
@@ -153,8 +153,8 @@ export function SportSwitch({ vertical, onNavigate }: { vertical?: boolean; onNa
 export function Logo({ compact }: { compact?: boolean }) {
   return (
     <span className="flex items-center gap-2">
-      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-pos text-sm font-black text-on-accent">P</span>
-      {!compact && <span className="text-lg font-bold tracking-tight">Prop<span className="text-pos">Sim</span></span>}
+      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-pos text-sm font-black text-on-accent">B</span>
+      {!compact && <span className="text-lg font-bold tracking-tight">BetProps<span className="text-pos">Right</span></span>}
     </span>
   );
 }
