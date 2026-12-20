@@ -282,8 +282,9 @@ export function buildModel(
     // QB / TE touchdowns are plain Poisson. Fitted to Unabated's anytime-TD fair odds.
     // WRs get a little extra spread too (r = 5, fitted Dec 17: six WRs within 0.2%)
     const P = sport !== "NBA" ? pos.toUpperCase() : "";
-    // Goal-line backs (λ above ~0.6) move back toward Poisson: r rises from 2 to 20 by λ = 1.15 (McCaffrey, Dec 17)
-    const rbR = lambda <= 0.6 ? 2 : Math.exp(Math.log(2) + (Math.log(10) * (Math.min(lambda, 1.15) - 0.6)) / 0.55);
+    // Goal-line backs (λ above ~0.6) move part way back toward Poisson: r rises from 2 to 8 by λ = 1.15.
+    // Least-squares fit to McCaffrey 1.15 → 67.3% and Jacobs 1.05 → 60.6% (both within ~1.5 pts)
+    const rbR = lambda <= 0.6 ? 2 : Math.exp(Math.log(2) + (Math.log(4) * (Math.min(lambda, 1.15) - 0.6)) / 0.55);
     const r = P.startsWith("RB") ? rbR : P.startsWith("WR") ? 5 : 0;
     const d = r && lambda > 0 ? makeDist("negbin", lambda, Math.sqrt(lambda + (lambda * lambda) / r)) : makeDist("poisson", lambda);
     const k = m.k;

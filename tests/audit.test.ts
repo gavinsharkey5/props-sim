@@ -24,7 +24,7 @@ describe("audit", () => {
     expect(lines).toHaveLength(5);
     const by = (m: string, l: number) => lines.find((x) => x.market === m && x.line === l)!;
     expect(Math.abs(by("Receiving Yards", 49.5).diff!)).toBeLessThan(1.5);
-    expect(Math.abs(by("Anytime Touchdown Scorer", 0.5).diff!)).toBeLessThan(1);
+    expect(Math.abs(by("Anytime Touchdown Scorer", 0.5).diff!)).toBeLessThan(2); // RB curve splits McCaffrey vs Jacobs
     expect(Math.abs(by("Anytime Touchdown Scorer", 1.5).diff!)).toBeLessThan(1.5);
     expect(by("Anytime Touchdown Scorer", 1.5).marketKey).toBe("two_td");
     expect(Math.abs(by("Passing Yards", 249.5).diff!)).toBeLessThan(1.5);

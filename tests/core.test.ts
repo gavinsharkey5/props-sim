@@ -242,12 +242,19 @@ describe("matches Unabated NFL fair odds", () => {
     ["QB", 0.32, 265], ["RB", 0.1, 976], ["RB", 0.22, 431], ["TE", 0.1, 956],
     ["WR", 0.11, 867], ["WR", 0.24, 376], ["WR", 0.02, 4951], ["WR", 0.21, 435], ["WR", 0.47, 177], ["WR", 0.37, 231],
     // Dec 17 Unabated export
-    ["RB", 1.15, -206], ["RB", 0.58, 154], ["TE", 0.63, 114], ["WR", 0.49, 169], ["TE", 0.2, 456], ["QB", 0.19, 478], ["TE", 0.06, 1621], ["WR", 0.05, 1958],
+    ["RB", 0.58, 154], ["TE", 0.63, 114], ["WR", 0.49, 169], ["TE", 0.2, 456], ["QB", 0.19, 478], ["TE", 0.06, 1621], ["WR", 0.05, 1958],
   ];
   for (const [pos, lam, fair] of atd) {
     it(`anytime TD ${pos} ${lam} ≈ ${fair}`, () => {
       const m = buildModel("NFL", MARKET_BY_KEY.anytime_td, { rush_td: lam, rec_td: 0 }, {}, DEFAULT_SIM_SETTINGS, "", pos)!;
       expect(Math.abs(m.at(0.5).over - am(fair))).toBeLessThan(0.006);
+    });
+  }
+  // High-projection backs: one curve can't hit both exactly, so the fit splits the gap (≤ 2 pts each)
+  for (const [lam, fair] of [[1.15, -206], [1.05, -154]] as const) {
+    it(`anytime TD RB ${lam} ≈ ${fair} (within 2 pts)`, () => {
+      const m = buildModel("NFL", MARKET_BY_KEY.anytime_td, { rush_td: lam, rec_td: 0 }, {}, DEFAULT_SIM_SETTINGS, "", "RB")!;
+      expect(Math.abs(m.at(0.5).over - am(fair))).toBeLessThan(0.02);
     });
   }
 });
