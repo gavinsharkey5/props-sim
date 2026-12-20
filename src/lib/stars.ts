@@ -1,17 +1,19 @@
 /**
- * NFL stars, as chosen by the user (Dec 13 2026). Used for the ★ Stars list and the
+ * NFL stars, as chosen by the user (Dec 13 2026; added to Dec 20). Used for the ★ Stars list and the
  * "Stars only" parlay filter. Players can still be added on the cards with ☆.
  * Matched by name (case, punctuation and Jr./Sr./II suffixes ignored).
  */
 export const NFL_STARS: Record<string, string[]> = {
+  ARI: ["Trey McBride"],
   ATL: ["Bijan Robinson", "Drake London"],
   BAL: ["Derrick Henry", "Zay Flowers"],
   BUF: ["Josh Allen", "James Cook", "DJ Moore"],
   CAR: ["Chuba Hubbard", "Tetairoa McMillan"],
   CHI: ["Caleb Williams"],
-  CIN: ["Joe Burrow", "Ja'Marr Chase", "Tee Higgins"],
-  CLE: ["Harold Fannin"],
-  DEN: ["Jonah Coleman"],
+  CIN: ["Joe Burrow", "Ja'Marr Chase", "Tee Higgins", "Chase Brown"],
+  CLE: ["Harold Fannin", "KC Concepcion"],
+  DAL: ["Dak Prescott", "CeeDee Lamb", "George Pickens"],
+  DEN: ["Jonah Coleman", "Pat Bryant"],
   DET: ["Jared Goff", "Jahmyr Gibbs", "Amon-Ra St. Brown", "Jameson Williams", "Sam LaPorta"],
   GB: ["Jordan Love", "Josh Jacobs", "Matthew Golden", "Christian Watson", "Tucker Kraft"],
   HOU: ["C.J. Stroud", "Nico Collins"],
@@ -20,19 +22,19 @@ export const NFL_STARS: Record<string, string[]> = {
   KC: ["Patrick Mahomes", "Kenneth Walker", "Travis Kelce"],
   LAC: ["Justin Herbert", "Ladd McConkey"],
   LAR: ["Matthew Stafford", "Blake Corum", "Kyren Williams"],
-  LV: ["Ashton Jeanty", "Brock Bowers"],
+  LV: ["Ashton Jeanty", "Brock Bowers", "Fernando Mendoza"],
   MIA: ["Caleb Douglas"],
-  MIN: ["Justin Jefferson", "T.J. Hockenson"],
+  MIN: ["Justin Jefferson", "T.J. Hockenson", "Kirk Cousins"],
   NE: [],
   NO: ["Chris Olave", "Jordyn Tyson"],
   NYG: ["Malik Nabers", "Isaiah Likely"],
-  NYJ: ["Breece Hall", "Garrett Wilson"],
+  NYJ: ["Breece Hall", "Garrett Wilson", "Omar Cooper Jr."],
   PHI: ["Saquon Barkley", "DeVonta Smith"],
   SEA: ["Jaxon Smith-Njigba"],
   SF: ["Brock Purdy", "Christian McCaffrey", "Mike Evans", "George Kittle"],
-  TB: ["Bucky Irving"],
+  TB: ["Bucky Irving", "Baker Mayfield"],
   TEN: ["Cam Ward", "Tony Pollard", "Carnell Tate"],
-  WAS: ["Stefon Diggs"],
+  WAS: ["Stefon Diggs", "Jayden Daniels"],
 };
 
 export const starKey = (name: string) =>
