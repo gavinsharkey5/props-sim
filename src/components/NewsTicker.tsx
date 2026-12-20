@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/store/app";
 import { useData } from "@/store/data";
@@ -7,7 +6,7 @@ import { cx } from "./ui";
 
 interface NewsItem {
   id: string; name: string; pos: string; team: string; status: string; text: string; long?: string; date: string;
-  headshot?: string; espnId?: string; injury?: string; back?: string; logo?: string; skill?: boolean; prop?: boolean;
+  headshot?: string; espnId?: string; url?: string; injury?: string; back?: string; logo?: string; skill?: boolean; prop?: boolean;
 }
 
 const STATUS: Record<string, [string, string]> = {
@@ -15,6 +14,7 @@ const STATUS: Record<string, [string, string]> = {
   Doubtful: ["DOUBT", "bg-orange-500/20 text-orange-300"], Questionable: ["Q", "bg-warn/20 text-warn"],
   Probable: ["PROB", "bg-pos/15 text-up"], "Day-To-Day": ["DAY", "bg-sky-500/15 text-sky-300"], Active: ["", ""],
 };
+const ESPN = { NFL: "nfl", NBA: "nba", CFB: "college-football" } as const;
 const SPEED = 40; // px per second
 const ago = (iso: string) => {
   const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
@@ -29,7 +29,7 @@ function Logo({ src }: { src?: string }) {
 }
 
 /**
- * The one injury bar: name, team, status and the injury, scrolling left. Hover to pause and read the full note.
+ * The one injury bar: name, team, status and the injury, scrolling left. Hover to pause and read the full note; click for the player's ESPN injury news.
  * QB / RB / WR / TE only: league-wide, or just the selected games' teams. Hover to pause and scroll it yourself.
  */
 export default function NewsTicker() {
@@ -50,34 +50,30 @@ export default function NewsTicker() {
     const el = box.current;
     if (!el) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let raf = 0, last = performance.now(), pos = el.scrollLeft;
+    // Each player shows once: scroll to the end, rest, jump back to the newest, rest, go again.
+    let raf = 0, last = performance.now(), pos = el.scrollLeft, rest = 0;
     const tick = (t: number) => {
-      const half = el.scrollWidth / 2, dt = Math.min(0.1, (t - last) / 1000);
+      const end = el.scrollWidth - el.clientWidth, dt = Math.min(0.1, (t - last) / 1000);
       last = t;
-      if (!hover.current && !reduce) {
-        pos += SPEED * dt;
-        if (pos >= half) pos -= half;
+      if (hover.current || reduce || end <= 0) pos = el.scrollLeft;
+      else if (rest > 0) rest -= dt;
+      else if (pos >= end) { pos = 0; el.scrollLeft = 0; rest = 1.5; }
+      else {
+        pos = Math.min(end, pos + SPEED * dt);
         el.scrollLeft = pos;
-      } else pos = el.scrollLeft;
+        if (pos >= end) rest = 2.5;
+      }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    // the list is shown twice back to back, so scrolling either way wraps around seamlessly
-    const onScroll = () => {
-      const half = el.scrollWidth / 2;
-      if (half <= el.clientWidth) return;
-      if (el.scrollLeft >= half) el.scrollLeft -= half;
-      else if (el.scrollLeft <= 0 && hover.current) el.scrollLeft += half;
-    };
     // a mouse wheel (up / down) scrolls the bar sideways while you're over it
     const onWheel = (e: WheelEvent) => {
       if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
       e.preventDefault();
       el.scrollLeft += e.deltaY;
     };
-    el.addEventListener("scroll", onScroll, { passive: true });
     el.addEventListener("wheel", onWheel, { passive: false });
-    return () => { cancelAnimationFrame(raf); el.removeEventListener("scroll", onScroll); el.removeEventListener("wheel", onWheel); };
+    return () => { cancelAnimationFrame(raf); el.removeEventListener("wheel", onWheel); };
   }, [items.length]);
   useEffect(() => {
     if (hidden) return;
@@ -89,10 +85,10 @@ export default function NewsTicker() {
   }, [sport, hidden]);
   if (hidden || (!items.length && !games.length)) return null;
 
-  const row = (dup: boolean) => items.map((n) => {
+  const row = items.map((n) => {
     const [badge, cls] = STATUS[n.status] ?? [n.status.slice(0, 4).toUpperCase(), "bg-line text-muted"];
     return (
-      <Link key={(dup ? "b" : "a") + n.id} href={n.espnId ? `/player/${sport}-${n.espnId}` : "#"} aria-hidden={dup || undefined} tabIndex={dup ? -1 : undefined}
+      <a key={n.id} href={n.url ?? (n.espnId ? `https://www.espn.com/${ESPN[sport]}/player/_/id/${n.espnId}` : undefined)} target="_blank" rel="noopener noreferrer"
         title={`${n.name} (${n.pos}, ${n.team}) · ${n.status}\n\n${n.text}${n.long ? `\n\n${n.long}` : ""}`}
         className="flex shrink-0 items-center gap-1.5 whitespace-nowrap pr-8 text-[12px] hover:text-strong">
         <Logo src={n.logo} />
@@ -102,7 +98,7 @@ export default function NewsTicker() {
         {badge && <span className={cx("rounded px-1.5 py-px text-[10px] tracking-wide", n.skill === false ? "font-semibold opacity-70" : "font-extrabold", cls)}>{badge}</span>}
         <span className="text-muted">{n.injury ?? "status update"}{n.back && /Out|Reserve|Doubtful|Suspension/.test(n.status) && <span className="text-dim"> · back ~{n.back}</span>}</span>
         <span className="text-dim">· {ago(n.date)}</span>
-      </Link>
+      </a>
     );
   });
   return (
@@ -110,9 +106,9 @@ export default function NewsTicker() {
       <span className="shrink-0 text-[12px] font-bold uppercase tracking-wider text-warn">Injuries{label && <span className="ml-2 normal-case tracking-normal text-fg">· {label}</span>}</span>
       {!items.length ? <span className="text-[12px] text-muted">No injury updates for {label} in the last 4 days.</span> :
       <div ref={box} onMouseEnter={() => { hover.current = true; }} onMouseLeave={() => { hover.current = false; }}
-        className="news-ticker relative min-w-0 flex-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        className="news-ticker no-scrollbar relative min-w-0 flex-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="news-track flex w-max">
-          {row(false)}{row(true)}
+          {row}
         </div>
       </div>}
     </div>
