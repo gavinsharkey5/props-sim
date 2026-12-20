@@ -83,21 +83,23 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
     <div className="@container min-w-0"><div className="grid gap-4 @[960px]:grid-cols-[minmax(0,1fr)_340px]">
       {/* the legs to pick from */}
       <div className="overflow-hidden rounded-xl border border-line bg-panel">
-        <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
-          <div className="text-[14px] font-semibold text-strong">Best Legs <span className="font-normal text-muted">· {filtered.length}</span></div>
+        {/* type filter + count on the left, search in the middle of the table */}
+        <div className="grid grid-cols-1 items-center gap-3 border-b border-line px-4 py-3 @[1020px]:grid-cols-[minmax(max-content,1fr)_minmax(180px,280px)_1fr]">
+          <div className="flex min-w-0 items-center gap-3">
+            {mixed && (
+              <div className="flex h-8 shrink-0 items-center rounded-md border border-line bg-bg/40 p-0.5 text-[12px]" role="tablist" aria-label="Leg type">
+                {TYPES.map(([k, l]) => (
+                  <button key={k} role="tab" aria-selected={type === k} onClick={() => { setType(k); setLimit(PAGE); }}
+                    className={cx("h-full whitespace-nowrap rounded px-2.5 font-semibold", type === k ? "bg-pos/15 text-pos" : "text-muted hover:text-fg")}>
+                    {l} <span className="font-normal text-dim">{typeCount[k]}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="whitespace-nowrap text-[14px] font-semibold text-strong" title={legSort.sort.key ? "Click a header again to flip, a third time for the default order. Click a leg to add it." : "Sorted by chance × edge. Click a header to sort, a leg to add it."}>Best Legs <span className="font-normal text-muted">· {filtered.length}</span></div>
+          </div>
           <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} placeholder="Search player, team or market…"
-            className="h-8 w-60 rounded-md border border-line bg-bg px-3 text-[13px] text-fg outline-none placeholder:text-dim focus:border-pos/60" />
-          {mixed && (
-            <div className="flex h-8 items-center rounded-md border border-line bg-bg/40 p-0.5 text-[12px]" role="tablist" aria-label="Leg type">
-              {TYPES.map(([k, l]) => (
-                <button key={k} role="tab" aria-selected={type === k} onClick={() => { setType(k); setLimit(PAGE); }}
-                  className={cx("h-full rounded px-2.5 font-semibold", type === k ? "bg-pos/15 text-pos" : "text-muted hover:text-fg")}>
-                  {l} <span className="font-normal text-dim">{typeCount[k]}</span>
-                </button>
-              ))}
-            </div>
-          )}
-          <span className="ml-auto text-[12px] text-dim">{legSort.sort.key ? "Click a header again to flip, a third time for the default order." : "Sorted by chance × edge. Click a header to sort, a leg to add it."}</span>
+            className="h-8 w-full rounded-md border border-line bg-bg px-3 text-[13px] text-fg outline-none placeholder:text-dim focus:border-pos/60" />
         </div>
         <div className="overflow-x-auto"><table className="w-full text-[13px]">
           <thead className="whitespace-nowrap text-[11px] uppercase tracking-wider text-dim">

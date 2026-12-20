@@ -130,6 +130,8 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, pl
   /** Suggested stake: ATD parlays follow the ATD stake table; main and ladder parlays are a set number of units. */
   const stakeOf = (x: Parlay) => (kind === "atd" ? atdStake(x.odds, x.ev) : Math.round(unit * stakeU * 100) / 100);
   const build = !!pr.build;
+  /** The ATD-only labels and stake: not in Build mode, where main, alt and ATD legs are mixed. */
+  const atdUi = kind === "atd" && !(build && buildFrom);
   const playsOnly = !!(pr.playsOnly && playsPool); // main lines: only legs that clear your Plays edge floor
   const pool = playsOnly ? playsPool! : allPool;
   /** One game selected: every parlay is a same-game parlay, so same-game legs are always allowed. */
@@ -228,7 +230,7 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, pl
       )}
       <Group label={build ? "Leg filter" : "Odds filters"}>
         <div className="flex flex-col gap-3">
-          <Slider label={kind === "atd" ? "Score chance ≥" : "Leg hit ≥"} help={kind === "atd" ? "Each player's chance to score" : "Each leg's chance to hit"} value={pr.minLegHit} max={90} step={5} suffix="%" on={(v) => set({ minLegHit: v })} />
+          <Slider label={atdUi ? "Score chance ≥" : "Leg hit ≥"} help={atdUi ? "Each player's chance to score" : "Each leg's chance to hit"} value={pr.minLegHit} max={90} step={5} suffix="%" on={(v) => set({ minLegHit: v })} />
           {!build && <Slider label="Parlay hit ≥" help="Chance every leg hits" value={pr.minHit} max={50} step={1} suffix="%" on={(v) => set({ minHit: v })} />}
           {!build && <Slider label="EV ≥" help="Expected profit per $1 staked" value={pr.minEv} max={200} step={5} suffix="%" on={(v) => set({ minEv: v })} />}
         </div>
@@ -242,7 +244,7 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, pl
         </div>
       </Group>
       <Group label="Stake">
-        {kind === "atd" ? (
+        {atdUi ? (
           <span className="flex h-9 items-center rounded-lg border border-line px-3 text-[13px] text-muted" title="Anytime TD parlays use your ATD stake table">From your ATD table</span>
         ) : (
           <label className="flex h-9 items-center gap-1.5 rounded-lg border border-pos/50 px-3 text-[13px] text-muted" title={`Stake per parlay in units. Your 1u for ${sport} is ${usd(unit)} (change it on Plays or in Settings).`}>
