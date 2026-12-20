@@ -2,11 +2,12 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useApp } from "@/store/app";
+import { useData } from "@/store/data";
 import { cx } from "./ui";
 
 interface NewsItem {
   id: string; name: string; pos: string; team: string; status: string; text: string; long?: string; date: string;
-  headshot?: string; espnId?: string; injury?: string; back?: string; logo?: string;
+  headshot?: string; espnId?: string; injury?: string; back?: string; logo?: string; skill?: boolean; prop?: boolean;
 }
 
 const STATUS: Record<string, [string, string]> = {
@@ -26,11 +27,22 @@ function Logo({ src }: { src?: string }) {
   return <img src={src} alt="" width={16} height={16} className="h-4 w-4 shrink-0 object-contain" onError={() => setBad(true)} />;
 }
 
-/** The one injury bar: name, team, status and the injury, scrolling left. Hover to pause and read the full note. */
+/**
+ * The one injury bar: name, team, status and the injury, scrolling left. Hover to pause and read the full note.
+ * No game selected: prop positions league-wide. Games selected: every injured player on those teams, skill players in bold.
+ */
 export default function NewsTicker() {
   const sport = useApp((s) => s.sport);
   const hidden = useApp((s) => !!s.settings.hideNews);
-  const [items, setItems] = useState<NewsItem[]>([]);
+  const [all, setItems] = useState<NewsItem[]>([]);
+  const selected = useApp((s) => s.selectedGames);
+  const slate = useData((s) => s.slates[sport]);
+  const games = (slate?.games ?? []).filter((g) => selected.includes(g.id));
+  const teams = new Set(games.flatMap((g) => [slate!.teams[g.homeId]?.abbr, slate!.teams[g.awayId]?.abbr]));
+  const label = games.length === 1 ? `${slate!.teams[games[0].awayId]?.abbr} @ ${slate!.teams[games[0].homeId]?.abbr}` : games.length ? `${games.length} games` : "";
+  const items = games.length
+    ? all.filter((n) => teams.has(n.team)).sort((a, b) => Number(!!b.skill) - Number(!!a.skill) || b.date.localeCompare(a.date))
+    : all.filter((n) => n.prop !== false);
   useEffect(() => {
     if (hidden) return;
     let live = true;
@@ -39,7 +51,7 @@ export default function NewsTicker() {
     const t = setInterval(load, 5 * 60_000);
     return () => { live = false; clearInterval(t); };
   }, [sport, hidden]);
-  if (hidden || !items.length) return null;
+  if (hidden || (!items.length && !games.length)) return null;
 
   const row = (dup: boolean) => items.map((n) => {
     const [badge, cls] = STATUS[n.status] ?? [n.status.slice(0, 4).toUpperCase(), "bg-line text-muted"];
@@ -48,9 +60,10 @@ export default function NewsTicker() {
         title={`${n.name} (${n.pos}, ${n.team}) · ${n.status}\n\n${n.text}${n.long ? `\n\n${n.long}` : ""}`}
         className="flex shrink-0 items-center gap-1.5 whitespace-nowrap pr-8 text-[12px] hover:text-strong">
         <Logo src={n.logo} />
-        <span className="font-semibold text-fg">{n.name}</span>
+        <span className={n.skill === false ? "font-normal text-muted" : "font-bold text-strong"}>{n.name}</span>
+        {games.length > 0 && <span className={cx("text-[11px]", n.skill === false ? "text-dim" : "font-bold text-fg")}>{n.pos}</span>}
         <span className="text-[11px] text-dim">{n.team}</span>
-        {badge && <span className={cx("rounded px-1.5 py-px text-[10px] font-bold tracking-wide", cls)}>{badge}</span>}
+        {badge && <span className={cx("rounded px-1.5 py-px text-[10px] tracking-wide", n.skill === false ? "font-semibold opacity-70" : "font-extrabold", cls)}>{badge}</span>}
         <span className="text-muted">{n.injury ?? "status update"}{n.back && /Out|Reserve|Doubtful|Suspension/.test(n.status) && <span className="text-dim"> · back ~{n.back}</span>}</span>
         <span className="text-dim">· {ago(n.date)}</span>
       </Link>
@@ -58,12 +71,13 @@ export default function NewsTicker() {
   });
   return (
     <div className="-mx-3 -mt-3 mb-3 flex h-9 items-center gap-6 border-b border-line bg-panel/60 px-3 sm:-mx-5 sm:px-5">
-      <span className="shrink-0 text-[12px] font-bold uppercase tracking-wider text-warn">Injuries</span>
+      <span className="shrink-0 text-[12px] font-bold uppercase tracking-wider text-warn">Injuries{label && <span className="ml-2 normal-case tracking-normal text-fg">· {label}</span>}</span>
+      {!items.length ? <span className="text-[12px] text-muted">No injury updates for {label} in the last 4 days.</span> :
       <div className="news-ticker relative min-w-0 flex-1 overflow-hidden">
         <div className="news-track flex w-max" style={{ animationDuration: `${Math.max(60, items.length * 6)}s` }}>
           {row(false)}{row(true)}
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

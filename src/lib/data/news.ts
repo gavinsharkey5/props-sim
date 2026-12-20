@@ -1,11 +1,14 @@
 import "server-only";
+import { fixAbbr } from "./espn";
 import type { Sport } from "../types";
 
 /** Latest injury / status news per sport from ESPN's public injuries feed, trimmed for the ticker. */
-export interface NewsItem { id: string; name: string; pos: string; team: string; status: string; text: string; long?: string; date: string; headshot?: string; espnId?: string; injury?: string; back?: string; logo?: string }
+/** skill: QB / RB / WR / TE (every NBA player); prop: positions with props (skill players and kickers). */
+export interface NewsItem { id: string; name: string; pos: string; team: string; status: string; text: string; long?: string; date: string; headshot?: string; espnId?: string; injury?: string; back?: string; logo?: string; skill: boolean; prop: boolean }
 
 const PATH: Record<Sport, string> = { NFL: "football/nfl", NBA: "basketball/nba", CFB: "football/college-football" };
-const SKILL: Record<Sport, RegExp | null> = { NFL: /^(QB|RB|WR|TE|FB|K)$/, CFB: /^(QB|RB|WR|TE|FB|K)$/, NBA: null };
+const SKILL: Record<Sport, RegExp | null> = { NFL: /^(QB|RB|WR|TE|FB)$/, CFB: /^(QB|RB|WR|TE|FB)$/, NBA: null };
+const PROP: Record<Sport, RegExp | null> = { NFL: /^(QB|RB|WR|TE|FB|K)$/, CFB: /^(QB|RB|WR|TE|FB|K)$/, NBA: null };
 const TTL = 10 * 60_000;
 const cache = new Map<Sport, { at: number; items: NewsItem[] }>();
 
@@ -72,16 +75,17 @@ export async function getNews(sport: Sport): Promise<NewsItem[]> {
     const a = i.athlete ?? {};
     const pos = a.position?.abbreviation ?? "";
     if (!i.shortComment || !i.date || Date.parse(i.date) < cutoff) continue;
-    if (SKILL[sport] && !SKILL[sport]!.test(pos)) continue; // prop-relevant positions only
     const idFromLink = a.links?.find((l) => /\/id\/(\d+)/.test(l.href ?? ""))?.href?.match(/\/id\/(\d+)/)?.[1];
     items.push({
-      id: i.id, name: a.displayName ?? "", pos, team: a.team?.abbreviation ?? "", status: i.status ?? "",
+      id: i.id, name: a.displayName ?? "", pos, team: fixAbbr(sport, a.team?.abbreviation ?? ""), status: i.status ?? "",
+      skill: !SKILL[sport] || SKILL[sport]!.test(pos), prop: !PROP[sport] || PROP[sport]!.test(pos),
       text: cleanNote(i.shortComment), long: i.longComment, date: i.date, headshot: a.headshot?.href, espnId: a.id ?? idFromLink,
       injury: shortInjury(i.details), back: backDate(i.details?.returnDate), logo: a.team?.logos?.[0]?.href,
     });
   }
   items.sort((x, y) => y.date.localeCompare(x.date));
-  const out = items.slice(0, 60);
+  // the bar shows prop positions league-wide; a selected game also shows its other injured players
+  const out = [...items.filter((n) => n.prop).slice(0, 60), ...items.filter((n) => !n.prop)].sort((x, y) => y.date.localeCompare(x.date));
   cache.set(sport, { at: Date.now(), items: out });
   return out;
 }
