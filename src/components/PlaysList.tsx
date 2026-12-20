@@ -4,7 +4,8 @@ import { useApp } from "@/store/app";
 import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import type { EvalProp } from "@/lib/evaluate";
-import { PickButton, PlacedToggle, placedKey } from "./edges/common";
+import { PickButton, PlacedToggle, placedKey, usePlaced } from "./edges/common";
+import { SortArrow, SortTh, oddsKey, useSort } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { BookBadge, Headshot, TeamLogo, cx, fmtLine, fmtTime } from "./ui";
 
@@ -121,31 +122,41 @@ const money = (x: number) => `$${x % 1 ? x.toFixed(2) : x}`;
 function PlaysTable({ plays, stakeOf, fmt, showFair, toggleFair, toOpp }: { plays: Play[]; stakeOf: (pl: Play) => { amt: number; atd: boolean }; fmt: OddsFormat; showFair: boolean; toggleFair: () => void; toOpp: (pl: Play) => EdgeOpp }) {
   const th = "whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-dim";
   const total = plays.reduce((t, pl) => t + stakeOf(pl).amt, 0);
+  const isPlaced = usePlaced();
+  const rank = new Map(plays.map((pl, i) => [pl, i + 1]));
+  const { sorted, props: sp } = useSort(plays, {
+    rank: (pl) => rank.get(pl), player: (pl) => pl.e.player.name, team: (pl) => pl.e.team.abbr, market: (pl) => pl.e.market.label,
+    bet: (pl) => pl.line, edge: (pl) => (showFair ? pl.p : pl.edge), books: (pl) => oddsKey(pl.books[0]?.odds), stake: (pl) => stakeOf(pl).amt,
+    placed: (pl) => (isPlaced(placedKey(pl.e.prop.id, pl.side, pl.line)) ? 1 : 0),
+  }, ["rank", "player", "team", "market"]);
   return (
     <div className="overflow-x-auto rounded-xl border border-line bg-panel">
       <table className="w-full min-w-[960px] border-separate border-spacing-0 text-[14px]">
         <thead>
           <tr className="text-left">
-            <th className={cx(th, "w-10 text-center")}>#</th>
-            <th className={th}>Player</th>
-            <th className={cx(th, "text-center")}>Team</th>
-            <th className={th}>Market</th>
-            <th className={cx(th, "text-center")}>Bet</th>
-            <th className={cx(th, "text-center")}>
-              <button onClick={toggleFair} className="uppercase tracking-wider hover:text-fg" title="Click to switch between edge and fair odds">{showFair ? "Fair" : "Edge"} ⇄</button>
+            <SortTh label="#" {...sp("rank")} className={cx(th, "w-10 text-center")} />
+            <SortTh label="Player" {...sp("player")} className={th} align="left" />
+            <SortTh label="Team" {...sp("team")} className={cx(th, "text-center")} />
+            <SortTh label="Market" {...sp("market")} className={th} align="left" />
+            <SortTh label="Bet" {...sp("bet")} className={cx(th, "text-center")} />
+            <th className={cx(th, "text-center")} aria-sort={sp("edge").active ? (sp("edge").dir === 1 ? "ascending" : "descending") : undefined}>
+              <span className="inline-flex items-center gap-1.5">
+                <button onClick={sp("edge").onSort} className="inline-flex items-center gap-1 uppercase tracking-wider hover:text-fg" title="Sort">{showFair ? "Fair" : "Edge"}<SortArrow active={sp("edge").active} dir={sp("edge").dir} /></button>
+                <button onClick={toggleFair} className="rounded px-1 hover:bg-panel-2 hover:text-fg" title="Switch between edge and fair odds">⇄</button>
+              </span>
             </th>
-            <th className={th}>Books</th>
-            <th className={cx(th, "text-center")} title={`Suggested stake. Total for this list: ${money(total)}`}><div>Stake</div><div className="mt-0.5 normal-case tracking-normal text-muted">{money(total)} total</div></th>
-            <th className={th} />
+            <SortTh label="Books" {...sp("books")} className={th} align="left" title="Sort by the best price" />
+            <SortTh label={<span><span className="block">Stake</span><span className="mt-0.5 block normal-case tracking-normal text-muted">{money(total)} total</span></span>} {...sp("stake")} className={cx(th, "text-center")} title={`Suggested stake. Total for this list: ${money(total)}`} />
+            <SortTh label="Placed" {...sp("placed")} className={cx(th, "text-right")} align="right" />
           </tr>
         </thead>
         <tbody>
-          {plays.map((pl, i) => {
+          {sorted.map((pl) => {
             const bet = pl.e.market.binary ? (pl.side === "over" ? "Yes" : "No") : `${pl.side === "over" ? "o" : "u"}${fmtLine(pl.line)}`;
             const td = "border-t border-line px-3 py-3 align-middle";
             return (
               <tr key={`${pl.e.prop.id}|${pl.side}|${pl.line}`} className="hover:bg-panel-2/60">
-                <td className={cx(td, "text-center text-[12px] tabular-nums text-dim")}>{i + 1}</td>
+                <td className={cx(td, "text-center text-[12px] tabular-nums text-dim")}>{rank.get(pl)}</td>
                 <td className={td}>
                   <div className="flex items-center gap-3">
                     <Headshot name={pl.e.player.name} color={pl.e.team.color} size={40} src={pl.e.player.headshot} />

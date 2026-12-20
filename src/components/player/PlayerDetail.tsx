@@ -15,6 +15,7 @@ import { simulatorHref } from "@/lib/nbaSim/link";
 import { nflSimulatorHref } from "@/lib/nflSim/link";
 import { BookBadge, GradeBadge, Headshot, Pill, TeamLogo, cx, edgeBg, fmtDay, fmtLine, fmtTime, hitColor } from "../ui";
 import { IChart, IShare, IStar } from "../icons";
+import { SortTh, oddsKey, sortControl, sortRows, type SortState } from "../sortable";
 
 type Range = "l5" | "l10" | "l20" | "l30" | "season" | "last" | "h2h";
 
@@ -27,6 +28,7 @@ export default function PlayerDetail() {
   const sport: Sport = SPORTS.includes(idSport) ? idSport : app.sport;
   useEffect(() => { if (sport !== app.sport) app.setSport(sport); }, [sport]); // eslint-disable-line react-hooks/exhaustive-deps
   const { slate, evals, loading, projections } = useEvaluated(sport);
+  const [bookSort, setBookSort] = useState<SortState>({ key: null, dir: -1 });
 
   const [range, setRange] = useState<Range>("l10");
   const [venue, setVenue] = useState<"all" | "home" | "away">("all");
@@ -93,6 +95,7 @@ export default function PlayerDetail() {
   const fair = e.fair ? (isOver ? e.fair.over : e.fair.under) : null;
   const watchOn = app.watchlist.includes(e.watchKey);
   const setQuery = (m: string, l?: number) => router.replace(`/player/${id}?market=${m}${l != null ? `&line=${l}` : ""}`, { scroll: false });
+  const bookSp = sortControl(bookSort, setBookSort, ["book"]);
   const sortedBooks = [...e.books].sort((a, b) => (a.line === e.line ? 0 : 1) - (b.line === e.line ? 0 : 1) || (isOver ? (b.over ?? -9999) - (a.over ?? -9999) : (b.under ?? -9999) - (a.under ?? -9999)));
   const lean = (s: Side) => (e.market.binary ? (s === "over" ? "Yes" : "No") : s === "over" ? "Over" : "Under");
 
@@ -204,15 +207,15 @@ export default function PlayerDetail() {
             <table className="w-full text-[14px]">
               <thead className="text-[11px] uppercase tracking-wide text-muted">
                 <tr className="border-b border-line">
-                  <th className="px-4 py-2 text-left font-semibold">Book</th>
-                  <th className="px-2 text-center font-semibold">Line</th>
-                  <th className={cx("px-2 text-center font-semibold", isOver && "text-up")}>{lean("over")}</th>
-                  <th className={cx("px-2 text-center font-semibold", !isOver && "text-down")}>{lean("under")}</th>
+                  <SortTh label="Book" {...bookSp("book")} align="left" className="px-4 py-2 text-left font-semibold" />
+                  <SortTh label="Line" {...bookSp("line")} className="px-2 text-center font-semibold" />
+                  <SortTh label={lean("over")} {...bookSp("over")} className={cx("px-2 text-center font-semibold", isOver && "text-up")} />
+                  <SortTh label={lean("under")} {...bookSp("under")} className={cx("px-2 text-center font-semibold", !isOver && "text-down")} />
                   <th className="w-10" />
                 </tr>
               </thead>
               <tbody>
-                {sortedBooks.map((b) => {
+                {sortRows(sortedBooks, { book: (b) => b.book, line: (b) => b.line, over: (b) => oddsKey(b.over), under: (b) => oddsKey(b.under) }, bookSort).map((b) => {
                   const offLine = b.line !== e.line;
                   const cell = (odds: number | null | undefined, edge: number | null | undefined, isBest: boolean, active: boolean) => (
                     <td className={cx("px-2 py-1.5 text-center", !active && "opacity-50")}>

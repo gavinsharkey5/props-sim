@@ -6,7 +6,8 @@ import { americanToDecimal, decimalToAmerican, formatOdds, formatPct, probToAmer
 import { atdStake } from "@/lib/atd";
 import { parlayProb } from "@/lib/sgpCorr";
 import { BookBadge, Headshot, TeamLogo, cx } from "./ui";
-import { PlacedToggle } from "./edges/common";
+import { PlacedToggle, usePlaced } from "./edges/common";
+import { SortArrow, useSort } from "./sortable";
 import ParlayBuilder from "./ParlayBuilder";
 import { IHammer, IScale, ISparkles, ITarget, ITrendUp } from "./icons";
 
@@ -161,7 +162,13 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, pl
     }
     return out;
   }, [list, pr.maxPerPlayer]);
-  const shown = allowed.slice(0, limit);
+  const page = allowed.slice(0, limit);
+  const isPlaced = usePlaced();
+  const rankOf = new Map(page.map((x, i) => [x, i + 1]));
+  const { sorted: shown, props: sp } = useSort(page, {
+    rank: (x) => rankOf.get(x), legs: (x) => x.legs[0]?.e.player.name, book: (x) => x.book, parlay: (x) => x.dec, hit: (x) => x.p,
+    fair: (x) => 1 / x.p, ev: (x) => x.ev, stake: (x) => stakeOf(x), placed: (x) => (isPlaced(`parlay|${x.key}`) ? 1 : 0),
+  }, ["rank", "legs", "book"]);
   const capped = list.length - allowed.length; // held back by Max per player
   const usd = (x: number) => `$${x % 1 ? x.toFixed(2) : x}`;
 
@@ -272,30 +279,30 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars, pl
         <table className="w-full min-w-[960px] text-[13px]">
           <thead className="border-b border-line text-[11px] uppercase tracking-wider text-dim">
             <tr>
-              <Th align="right" className="w-10" tip="Rank under the current sort (Balanced, Best EV or Most likely).">#</Th>
-              <Th align="left" tip={kind === "atd"
+              <Th sort={sp("rank")} align="right" className="w-10" tip="Rank under the current sort (Balanced, Best EV or Most likely).">#</Th>
+              <Th sort={sp("legs")} align="left" tip={kind === "atd"
                 ? "Each player in the parlay, their Anytime TD price at this book, and their chance to score from your projection."
                 : "Each leg in the parlay (player, line and market), its price at this book, and its chance to hit from your projection."}>
                 <span className={cx("grid w-full items-center gap-3", kind === "atd" ? "grid-cols-[minmax(0,1fr)_64px_48px]" : "grid-cols-[minmax(0,1fr)_150px_58px_48px]")}>
                   <span>Legs</span>{kind !== "atd" && <span>Bet</span>}<span className="text-right">Price</span><span className="text-right">{kind === "atd" ? "Score" : "Leg hit"}</span>
                 </span>
               </Th>
-              <Th tip="The one book offering every leg. A parlay must be placed at a single book; if several books have all the legs, the best-paying one is shown.">Book</Th>
-              <Th tip="What the parlay pays at this book: every leg's odds multiplied together.">Parlay</Th>
-              <Th tip="Chance every leg hits. Legs in different games: each leg's chance multiplied. Legs in the same game: allows for how those stats move together (the smaller number is the legs multiplied).">Hit</Th>
-              <Th tip="Fair odds for the parlay from its Hit chance, the price it would pay with no edge either way. Parlay odds longer than this mean you have an edge.">Fair</Th>
-              <Th tip="Expected value per $1: Hit chance × payout − 1, the same edge formula used across the site. +50% means you expect $0.50 profit per $1 over time.">EV</Th>
-              <Th tip={kind === "atd" ? "Suggested stake from your ATD stake table, using the parlay's odds and EV, and what it wins if every leg hits." : "Suggested stake (the units set above × your 1u) and what it wins if every leg hits."}>Stake</Th>
-              <Th pop="right" tip="Mark the parlay as placed so you can keep track. Marks clear after about a day.">Placed</Th>
+              <Th sort={sp("book")} tip="The one book offering every leg. A parlay must be placed at a single book; if several books have all the legs, the best-paying one is shown.">Book</Th>
+              <Th sort={sp("parlay")} tip="What the parlay pays at this book: every leg's odds multiplied together.">Parlay</Th>
+              <Th sort={sp("hit")} tip="Chance every leg hits. Legs in different games: each leg's chance multiplied. Legs in the same game: allows for how those stats move together (the smaller number is the legs multiplied).">Hit</Th>
+              <Th sort={sp("fair")} tip="Fair odds for the parlay from its Hit chance, the price it would pay with no edge either way. Parlay odds longer than this mean you have an edge.">Fair</Th>
+              <Th sort={sp("ev")} tip="Expected value per $1: Hit chance × payout − 1, the same edge formula used across the site. +50% means you expect $0.50 profit per $1 over time.">EV</Th>
+              <Th sort={sp("stake")} tip={kind === "atd" ? "Suggested stake from your ATD stake table, using the parlay's odds and EV, and what it wins if every leg hits." : "Suggested stake (the units set above × your 1u) and what it wins if every leg hits."}>Stake</Th>
+              <Th sort={sp("placed")} pop="right" tip="Mark the parlay as placed so you can keep track. Marks clear after about a day.">Placed</Th>
             </tr>
           </thead>
           <tbody>
             {shown.length === 0 && (
               <tr><td colSpan={9} className="px-4 py-8 text-center text-muted">No parlays clear these filters. Lower Parlay hit or EV, or switch to 2 legs.</td></tr>
             )}
-            {shown.map((x, i) => (
+            {shown.map((x) => (
               <tr key={x.key} className="border-t border-line/50 align-middle">
-                <td className="px-2 py-2 text-right tabular-nums text-dim">{i + 1}</td>
+                <td className="px-2 py-2 text-right tabular-nums text-dim">{rankOf.get(x)}</td>
                 <td className="px-2 py-2">
                   <div className="flex flex-col gap-1">
                     {x.legs.map((l) => (
@@ -397,7 +404,7 @@ function Switch({ label, help, on, set, tone = "pos" }: { label: string; help: s
 }
 
 /** Column header with a hover pop-up explaining it. The pop-up is placed on screen (clamped to the window), so it never runs off an edge. */
-function Th({ tip, children, align = "center", className }: { tip: string; children: React.ReactNode; align?: "left" | "center" | "right"; pop?: string; className?: string }) {
+function Th({ tip, children, align = "center", className, sort }: { tip: string; children: React.ReactNode; align?: "left" | "center" | "right"; pop?: string; className?: string; sort?: { active: boolean; dir: 1 | -1; onSort: () => void } }) {
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const W = 272; // pop-up width (px)
   const show = (el: HTMLElement) => {
@@ -407,10 +414,11 @@ function Th({ tip, children, align = "center", className }: { tip: string; child
     setPos({ left, top: r.bottom + 8 });
   };
   return (
-    <th className={cx("px-3 py-2 font-semibold", align === "left" ? "text-left" : align === "right" ? "text-right" : "text-center", className)}>
-      <span onMouseEnter={(e) => show(e.currentTarget)} onMouseLeave={() => setPos(null)}
-        className={cx("relative cursor-help items-center gap-1", align === "left" ? "flex w-full" : "inline-flex border-b border-dotted border-dim/60")}>
-        {children}
+    <th className={cx("px-3 py-2 font-semibold", align === "left" ? "text-left" : align === "right" ? "text-right" : "text-center", className)}
+      aria-sort={sort?.active ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
+      <span onMouseEnter={(e) => show(e.currentTarget)} onMouseLeave={() => setPos(null)} onClick={sort?.onSort}
+        className={cx("relative items-center gap-1", sort ? "cursor-pointer hover:text-fg" : "cursor-help", sort?.active && "text-fg", align === "left" ? "flex w-full" : "inline-flex border-b border-dotted border-dim/60")}>
+        {children}{sort && <SortArrow active={sort.active} dir={sort.dir} />}
       </span>
       {pos && (
         <span role="tooltip" style={{ left: pos.left, top: pos.top, width: W }}

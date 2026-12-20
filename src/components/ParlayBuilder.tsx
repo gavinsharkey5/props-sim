@@ -3,7 +3,8 @@ import { parlayProb } from "@/lib/sgpCorr";
 import { useMemo, useState } from "react";
 import { americanToDecimal, decimalToAmerican, formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { BookBadge, Headshot, TeamLogo, cx } from "./ui";
-import { PlacedToggle } from "./edges/common";
+import { PlacedToggle, usePlaced } from "./edges/common";
+import { SortTh, oddsKey, useSort } from "./sortable";
 import type { Leg } from "./ParlayBoard";
 
 /** One bet (player + label) with every book's price for it. */
@@ -60,6 +61,15 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
     }).sort((a, b) => b.ev - a.ev);
   })();
 
+  const isPlaced = usePlaced();
+  const offerKey = (book: string) => `parlay|${book}|${[...picks].sort().join("+")}`;
+  const legSort = useSort(filtered, {
+    player: (g) => g.first.e.player.name, bet: (g) => g.first.label, hit: (g) => g.p, price: (g) => oddsKey(g.best.odds), edge: (g) => g.best.edge,
+    added: (g) => (picks.includes(g.id) ? 1 : 0),
+  }, ["player", "bet"]);
+  const offerSort = useSort(offers, {
+    book: (o) => o.book, parlay: (o) => o.dec, ev: (o) => o.ev, stake: (o) => stakeOf(o.odds, o.ev), placed: (o) => (isPlaced(offerKey(o.book)) ? 1 : 0),
+  }, ["book"]);
   const toggle = (id: string) => setPicks(picks.includes(id) ? picks.filter((x) => x !== id) : [...picks, id]);
   const usd = (x: number) => `$${x % 1 ? x.toFixed(2) : x}`;
 
@@ -71,21 +81,21 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
           <div className="text-[14px] font-semibold text-strong">Best Legs <span className="font-normal text-muted">· {filtered.length}</span></div>
           <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} placeholder="Search player, team or market…"
             className="h-8 w-60 rounded-md border border-line bg-bg px-3 text-[13px] text-fg outline-none placeholder:text-dim focus:border-pos/60" />
-          <span className="ml-auto text-[12px] text-dim">Sorted by chance × edge. Click a leg to add it.</span>
+          <span className="ml-auto text-[12px] text-dim">{legSort.sort.key ? "Click a header again to flip, a third time for the default order." : "Sorted by chance × edge. Click a header to sort, a leg to add it."}</span>
         </div>
         <div className="overflow-x-auto"><table className="w-full text-[13px]">
           <thead className="whitespace-nowrap text-[11px] uppercase tracking-wider text-dim">
             <tr className="border-b border-line">
-              <th className="px-4 py-2 text-left font-semibold">Player</th>
-              <th className="px-2 py-2 text-left font-semibold">Bet</th>
-              <th className="px-2 py-2 text-center font-semibold">{legHitLabel}</th>
-              <th className="px-2 py-2 text-center font-semibold">Best price</th>
-              <th className="px-2 py-2 text-center font-semibold">Edge</th>
-              <th className="w-10 px-2 py-2" />
+              <SortTh label="Player" {...legSort.props("player")} align="left" className="px-4 py-2 text-left font-semibold" />
+              <SortTh label="Bet" {...legSort.props("bet")} align="left" className="px-2 py-2 text-left font-semibold" />
+              <SortTh label={legHitLabel} {...legSort.props("hit")} className="px-2 py-2 text-center font-semibold" />
+              <SortTh label="Best price" {...legSort.props("price")} className="px-2 py-2 text-center font-semibold" />
+              <SortTh label="Edge" {...legSort.props("edge")} className="px-2 py-2 text-center font-semibold" />
+              <SortTh label="Add" {...legSort.props("added")} align="right" className="w-14 px-2 py-2 text-right font-semibold" title="Sort your picked legs to the top" />
             </tr>
           </thead>
           <tbody>
-            {filtered.slice(0, limit).map((g) => {
+            {legSort.sorted.slice(0, limit).map((g) => {
               const l = g.first, on = picks.includes(g.id);
               const clash = !on && players.has(l.e.player.id);
               return (
@@ -159,18 +169,18 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
               <table className="mt-2 w-full text-[13px]">
                 <thead className="whitespace-nowrap text-[11px] uppercase tracking-wider text-dim">
                   <tr className="border-y border-line">
-                    <th className="px-2 py-2 text-left font-semibold">Book</th>
-                    <th className="px-2 py-2 text-center font-semibold">Parlay</th>
-                    <th className="px-2 py-2 text-center font-semibold">EV</th>
-                    <th className="px-2 py-2 text-center font-semibold">Stake</th>
-                    <th className="px-2 py-2 text-center font-semibold" title="Mark as placed">✓</th>
+                    <SortTh label="Book" {...offerSort.props("book")} align="left" className="px-2 py-2 text-left font-semibold" />
+                    <SortTh label="Parlay" {...offerSort.props("parlay")} className="px-2 py-2 text-center font-semibold" />
+                    <SortTh label="EV" {...offerSort.props("ev")} className="px-2 py-2 text-center font-semibold" />
+                    <SortTh label="Stake" {...offerSort.props("stake")} className="px-2 py-2 text-center font-semibold" />
+                    <SortTh label="✓" {...offerSort.props("placed")} className="px-2 py-2 text-center font-semibold" title="Mark as placed" />
                   </tr>
                 </thead>
                 <tbody>
-                  {offers.map((o, i) => {
+                  {offerSort.sorted.map((o) => {
                     const st = stakeOf(o.odds, o.ev);
                     return (
-                      <tr key={o.book} className={cx("border-t border-line/50", i === 0 && "bg-pos/5")}>
+                      <tr key={o.book} className={cx("border-t border-line/50", o === offers[0] && "bg-pos/5")}>
                         <td className="px-2 py-2" title={o.legs.map((l) => `${l.e.player.name} ${l.label} ${formatOdds(l.odds, fmt)}`).join("\n")}><span className="inline-flex items-center gap-1.5"><BookBadge book={o.book} size="sm" iconOnly /></span></td>
                         <td className="px-2 py-2 text-center font-bold tabular-nums text-strong">{formatOdds(Math.round(o.odds), fmt)}</td>
                         <td className={cx("px-2 py-2 text-center font-bold tabular-nums", o.ev <= 0 ? "text-neg" : o.ev >= 0.5 ? "text-up" : "text-pos")}>{formatPct(o.ev)}</td>
@@ -178,7 +188,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
                           <div className="font-semibold tabular-nums text-fg">{usd(st)}</div>
                           <div className="text-[11px] tabular-nums text-dim">to win {usd(Math.round(st * (o.dec - 1)))}</div>
                         </td>
-                        <td className="px-2 py-2 text-center"><span className="inline-flex"><PlacedToggle k={`parlay|${o.book}|${[...picks].sort().join("+")}`} /></span></td>
+                        <td className="px-2 py-2 text-center"><span className="inline-flex"><PlacedToggle k={offerKey(o.book)} /></span></td>
                       </tr>
                     );
                   })}

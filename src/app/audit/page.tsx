@@ -4,6 +4,7 @@ import { useApp } from "@/store/app";
 import { band, runAudit, summarize, type AuditLine, type MarketSummary } from "@/lib/audit";
 import { auditPrompt } from "@/lib/auditPrompts";
 import { cx } from "@/components/ui";
+import { SortTh, oddsKey, useSort } from "@/components/sortable";
 import { IUpload } from "@/components/icons";
 
 interface SavedAudit { id: string; at: string; file: string; sport: string; lines: AuditLine[] }
@@ -40,12 +41,22 @@ function PromptCard({ sport }: { sport: "NFL" | "NBA" }) {
   );
 }
 
-function Summary({ rows, onPick, picked }: { rows: MarketSummary[]; onPick: (m: string | null) => void; picked: string | null }) {
+function Summary({ rows: raw, onPick, picked }: { rows: MarketSummary[]; onPick: (m: string | null) => void; picked: string | null }) {
+  const BAND = { ok: 0, warn: 1, bad: 2, none: -1 } as const;
+  const { sorted: rows, props } = useSort(raw, {
+    market: (r) => r.market, n: (r) => r.n, avg: (r) => (r.n ? r.avg : null), worst: (r) => (r.n ? r.worst : null), status: (r) => (r.n ? BAND[band(r.worst)] : null),
+  }, ["market"]);
   return (
     <div className="overflow-hidden rounded-xl border border-line bg-panel">
       <table className="w-full text-sm">
         <thead className="bg-panel-2 text-xs text-muted">
-          <tr><th className="px-4 py-2 text-left font-medium">Market</th><th className="px-3 py-2 text-center font-medium">Lines</th><th className="px-3 py-2 text-center font-medium">Avg off</th><th className="px-3 py-2 text-center font-medium">Worst</th><th className="px-3 py-2 text-center font-medium">Status</th></tr>
+          <tr>
+            <SortTh label="Market" {...props("market")} align="left" className="px-4 py-2 text-left font-medium" />
+            <SortTh label="Lines" {...props("n")} className="px-3 py-2 text-center font-medium" />
+            <SortTh label="Avg off" {...props("avg")} className="px-3 py-2 text-center font-medium" />
+            <SortTh label="Worst" {...props("worst")} className="px-3 py-2 text-center font-medium" />
+            <SortTh label="Status" {...props("status")} className="px-3 py-2 text-center font-medium" />
+          </tr>
         </thead>
         <tbody>
           {rows.map((r) => {
@@ -66,14 +77,22 @@ function Summary({ rows, onPick, picked }: { rows: MarketSummary[]; onPick: (m: 
   );
 }
 
-function Lines({ lines }: { lines: AuditLine[] }) {
+function Lines({ lines: raw }: { lines: AuditLine[] }) {
+  const { sorted: lines, props } = useSort(raw, {
+    player: (l) => l.player, market: (l) => l.market, proj: (l) => l.proj, line: (l) => l.line, theirs: (l) => oddsKey(l.theirs), ours: (l) => oddsKey(l.ours), off: (l) => (l.diff == null ? null : Math.abs(l.diff)),
+  }, ["player", "market", "proj"]);
   return (
     <div className="overflow-x-auto rounded-xl border border-line bg-panel">
       <table className="w-full min-w-[760px] text-sm">
         <thead className="bg-panel-2 text-xs text-muted">
           <tr>
-            <th className="px-4 py-2 text-left font-medium">Player</th><th className="px-3 py-2 text-left font-medium">Market</th><th className="px-3 py-2 text-left font-medium">Projection</th>
-            <th className="px-3 py-2 text-center font-medium">Line</th><th className="px-3 py-2 text-center font-medium">Unabated</th><th className="px-3 py-2 text-center font-medium">Ours</th><th className="px-3 py-2 text-center font-medium">Off by</th>
+            <SortTh label="Player" {...props("player")} align="left" className="px-4 py-2 text-left font-medium" />
+            <SortTh label="Market" {...props("market")} align="left" className="px-3 py-2 text-left font-medium" />
+            <SortTh label="Projection" {...props("proj")} align="left" className="px-3 py-2 text-left font-medium" />
+            <SortTh label="Line" {...props("line")} className="px-3 py-2 text-center font-medium" />
+            <SortTh label="Unabated" {...props("theirs")} className="px-3 py-2 text-center font-medium" />
+            <SortTh label="Ours" {...props("ours")} className="px-3 py-2 text-center font-medium" />
+            <SortTh label="Off by" {...props("off")} className="px-3 py-2 text-center font-medium" />
           </tr>
         </thead>
         <tbody>

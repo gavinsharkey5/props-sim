@@ -1,4 +1,5 @@
 "use client";
+import { SortTh, oddsKey, useSort, type SortVal } from "@/components/sortable";
 import { useEffect, useMemo, useState } from "react";
 import { clv, kindOf, summarizePaper, ALT_MAX_ODDS, PAPER_FLOOR, type PaperBet, type PaperSummary } from "@/lib/paper/types";
 import { BookBadge, cx } from "@/components/ui";
@@ -20,12 +21,17 @@ function Stat({ label, value, cls, sub }: { label: string; value: string; cls?: 
   );
 }
 
-function SplitTable({ rows }: { rows: [string, PaperSummary][] }) {
+const SPLIT_COLS: [string, string, (x: [string, PaperSummary]) => SortVal][] = [
+  ["k", "", (x) => x[0]], ["bets", "Bets", (x) => x[1].bets], ["rec", "Record", (x) => x[1].won - x[1].lost], ["staked", "Staked", (x) => x[1].staked],
+  ["profit", "Profit", (x) => x[1].profit], ["roi", "ROI", (x) => x[1].roi], ["edge", "Avg edge", (x) => x[1].avgEdge], ["clv", "Avg CLV", (x) => x[1].avgClv],
+];
+function SplitTable({ rows: raw }: { rows: [string, PaperSummary][] }) {
+  const { sorted: rows, props } = useSort(raw, Object.fromEntries(SPLIT_COLS.map(([k, , g]) => [k, g])), ["k"]);
   return (
     <div className="overflow-x-auto rounded-xl border border-line bg-panel">
       <table className="w-full min-w-[640px] text-sm">
         <thead className="bg-panel-2 text-xs text-muted">
-          <tr>{["", "Bets", "Record", "Staked", "Profit", "ROI", "Avg edge", "Avg CLV"].map((h, i) => <th key={i} className={cx("px-3 py-2 font-medium", i ? "text-center" : "pl-4 text-left")}>{h}</th>)}</tr>
+          <tr>{SPLIT_COLS.map(([k, h], i) => <SortTh key={k} label={h || "Split"} {...props(k)} align={i ? "center" : "left"} className={cx("px-3 py-2 font-medium", i ? "text-center" : "pl-4 text-left")} />)}</tr>
         </thead>
         <tbody>
           {rows.map(([k, s]) => (
@@ -72,7 +78,13 @@ export default function PaperPage() {
     return labels.map((l) => [l, summarizePaper(all.filter((b) => (b.label ?? b.market) === l))] as [string, PaperSummary]);
   }, [all, kind]);
   const byEdge = useMemo(() => BUCKETS.map(([l, lo, hi]) => [l, summarizePaper(all.filter((b) => b.edge >= lo && b.edge < hi))] as [string, PaperSummary]), [all]);
-  const shown = all.filter((b) => filter === "all" || (filter === "open" ? b.status === "open" : b.status !== "open"));
+  const filtered = all.filter((b) => filter === "all" || (filter === "open" ? b.status === "open" : b.status !== "open"));
+  const betSort = useSort(filtered, {
+    date: (b) => b.date, player: (b) => b.player, bet: (b) => b.line, book: (b) => b.book, odds: (b) => oddsKey(b.odds), prob: (b) => b.prob, edge: (b) => b.edge,
+    close: (b) => oddsKey(b.close?.odds), clv: (b) => clv(b), proj: (b) => b.proj.mean ?? b.proj.pts, actual: (b) => (typeof b.actual === "number" ? b.actual : b.result?.pts),
+    pl: (b) => (b.status === "won" || b.status === "lost" ? b.profit ?? 0 : null),
+  }, ["player", "book"]);
+  const shown = betSort.sorted;
 
   return (
     <div className="mx-auto max-w-[1200px] space-y-6">
@@ -135,7 +147,7 @@ export default function PaperPage() {
               <div className="overflow-x-auto rounded-xl border border-line bg-panel">
                 <table className="w-full min-w-[980px] text-sm">
                   <thead className="bg-panel-2 text-xs text-muted">
-                    <tr>{["Date", "Player", "Bet", "Book", "Odds", "Our %", "Edge", "Close", "CLV", kind === "doubles" ? "Projection" : "Proj", kind === "doubles" ? "Result" : "Actual", "P/L"].map((h, i) => <th key={h} className={cx("px-3 py-2 font-medium", i < 2 ? "text-left" : "text-center", i === 0 && "pl-4")}>{h}</th>)}</tr>
+                    <tr>{([["date", "Date"], ["player", "Player"], ["bet", "Bet"], ["book", "Book"], ["odds", "Odds"], ["prob", "Our %"], ["edge", "Edge"], ["close", "Close"], ["clv", "CLV"], ["proj", kind === "doubles" ? "Projection" : "Proj"], ["actual", kind === "doubles" ? "Result" : "Actual"], ["pl", "P/L"]] as const).map(([k, h], i) => <SortTh key={k} label={h} {...betSort.props(k)} align={i < 2 ? "left" : "center"} className={cx("px-3 py-2 font-medium", i < 2 ? "text-left" : "text-center", i === 0 && "pl-4")} />)}</tr>
                   </thead>
                   <tbody>
                     {shown.map((b) => {

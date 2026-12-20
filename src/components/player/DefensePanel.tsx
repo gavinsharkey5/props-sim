@@ -5,6 +5,7 @@ import { marketStats } from "@/lib/markets";
 import { POS_GROUPS, POS_GROUP_LABEL, posGroup, type PosGroup } from "@/lib/positions";
 import type { Slate, Sport, Team } from "@/lib/types";
 import { cx, fmtLine } from "../ui";
+import { SortTh, sortControl, sortRows, type SortState } from "../sortable";
 
 interface Row { date: string; athleteId: string; name: string; teamId: string; min: number; stats: Record<string, number>; avg: Record<string, number> }
 
@@ -23,6 +24,8 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line }: {
   const [group, setGroup] = useState<PosGroup>(posGroup(pos));
   const [rows, setRows] = useState<Row[] | null>(null);
   const [err, setErr] = useState(false);
+  const [srt, setSrt] = useState<SortState>({ key: null, dir: -1 });
+  const sp = sortControl(srt, setSrt, ["player"]);
   useEffect(() => setGroup(posGroup(pos)), [pos]);
   useEffect(() => {
     if (sport !== "NBA") return;
@@ -109,15 +112,15 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line }: {
           <table className="w-full text-[13px]">
             <thead className="sticky top-0 bg-panel text-[11px] uppercase tracking-wide text-muted">
               <tr className="border-b border-line">
-                <th className="px-4 py-2 text-left font-semibold">Player</th>
-                <th className="px-2 text-right font-semibold">{market.short ?? market.label}</th>
-                <th className="px-2 text-right font-semibold">Avg</th>
-                <th className="px-2 text-right font-semibold">Min</th>
-                <th className="px-4 text-right font-semibold">Date</th>
+                <SortTh label="Player" {...sp("player")} align="left" className="px-4 py-2 text-left font-semibold" />
+                <SortTh label={market.short ?? market.label} {...sp("val")} align="right" className="px-2 text-right font-semibold" />
+                <SortTh label="Avg" {...sp("avg")} align="right" className="px-2 text-right font-semibold" />
+                <SortTh label="Min" {...sp("min")} align="right" className="px-2 text-right font-semibold" />
+                <SortTh label="Date" {...sp("date")} align="right" className="px-4 text-right font-semibold" />
               </tr>
             </thead>
             <tbody>
-              {shown.map((r) => {
+              {sortRows(shown, { player: (r) => r.name, val: (r) => val(r.stats), avg: (r) => val(r.avg), min: (r) => r.min, date: (r) => r.date }, srt).map((r) => {
                 const v = val(r.stats), a = val(r.avg), up = v > a;
                 return (
                   <tr key={r.date + r.athleteId} className="border-b border-line/50 last:border-0">

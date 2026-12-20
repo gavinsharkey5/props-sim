@@ -15,6 +15,7 @@ import { resolveSet } from "@/lib/projections";
 import { nflSimulatorHref } from "@/lib/nflSim/link";
 import { simulatorHref } from "@/lib/nbaSim/link";
 import { BookBadge, Headshot, TeamLogo, cx, fmtDay, fmtLine, fmtTime } from "./ui";
+import { SortTh, oddsKey, sortControl, sortRows, type SortState } from "./sortable";
 
 interface MarketRow {
   e: EvalProp;
@@ -302,6 +303,8 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
   );
   const toggleStar = (id: string) => setGrid({ pvStars: myStars.includes(id) ? myStars.filter((x) => x !== id) : [...myStars, id] });
   const [sel, setSel] = useState<string | null>(null); // Side Panel: selected player|market
+  const [cardSort, setCardSort] = useState<SortState>({ key: null, dir: -1 }); // one sort for every card's markets
+  const cardSp = sortControl(cardSort, setCardSort, ["market", "bet"]);
   const [openRungs, setOpenRungs] = useState<Set<number>>(new Set()); // ladder lines expanded to every book
   const allBooks = useApp((st) => st.grid.pvAllBooks ?? false);
   useEffect(() => setOpenRungs(new Set()), [sel]);
@@ -313,21 +316,22 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
     if (!r.best || r.edge == null || r.edge < floorOf(r)) return null;
     return isAtdYes(r.e.market.key, r.over ? "over" : "under") ? { amt: atdStake(r.best.odds, r.edge), atd: true } : { amt: unitUsd, atd: false };
   };
-  const head = (cols: string[], right: number[] = []) => (
-    <thead>
-      <tr className="text-center text-[11px] font-semibold uppercase tracking-wider text-dim">
-        {cols.map((c, i) => <th key={i} className={cx("px-3 py-2 font-semibold", right.includes(i) && "text-right")}>{c}</th>)}
-      </tr>
-    </thead>
-  );
-
   /** Side Panel: click a market; its full ladder (every line, over and under) opens in the open space. */
   const PaneRows = ({ rows, shown }: { rows: MarketRow[]; shown: MarketRow[] }) => (
     <table className="w-full table-fixed text-[14px]">
       <colgroup><col /><col className={sel ? "w-12" : "w-14"} /><col className={sel ? "w-24" : "w-24"} /><col className={sel ? "w-[84px]" : "w-24"} /><col className={sel ? "w-[92px]" : "w-[150px]"} /><col className={sel ? "w-14" : "w-[72px]"} /><col className={sel ? "w-14" : "w-[136px]"} /><col className="w-[104px]" /></colgroup>
-      {head(["Market", "Proj", "Bet", "Edge", "Price", "Stake", sel ? "Alts" : `Alts ${ap.threshold}%+`, ""])}
+      <thead>
+        <tr className="text-center text-[11px] font-semibold uppercase tracking-wider text-dim">
+          {([["market", "Market"], ["proj", "Proj"], ["bet", "Bet"], ["edge", "Edge"], ["price", "Price"], ["stake", "Stake"], ["alts", sel ? "Alts" : `Alts ${ap.threshold}%+`], ["pick", "Pick"]] as const)
+            .map(([k, l]) => <SortTh key={k} label={l} {...cardSp(k)} className="px-3 py-2 font-semibold" />)}
+        </tr>
+      </thead>
       <tbody>
-        {shown.map((r) => {
+        {sortRows(shown, {
+          market: (r) => r.e.market.label, proj: (r) => r.e.projection, bet: (r) => r.lean, edge: (r) => r.edge, price: (r) => oddsKey(r.best?.odds),
+          stake: (r) => stakeOf(r)?.amt, alts: (r) => (r.alts.length ? Math.max(...r.alts.map((a) => a.edge)) : null),
+          pick: (r) => (slip[r.e.player.id]?.propId === r.e.prop.id ? 1 : 0),
+        }, cardSort).map((r) => {
           const k = `${r.e.player.id}|${r.e.market.key}`;
           return (
             <tr key={r.e.prop.id} onClick={() => setSel(k)} className={cx("cursor-pointer border-t border-line/50 hover:bg-panel-2/50", sel === k && "bg-warn/10 outline outline-1 outline-warn/40")}>
@@ -525,6 +529,8 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
   const pick = useApp((st) => st.pick);
   const atdView = "singles" as "singles" | "parlays"; // TD parlays live on the Parlays page
   const atdPool = useMemo(() => atdLegs(evals.filter((e) => e.market.key === "anytime_td" && !e.prop.alt)), [evals]);
+  const [atdSort, setAtdSort] = useState<SortState>({ key: null, dir: -1 });
+  const atdSp = sortControl(atdSort, setAtdSort, ["player", "cell"]);
   const AtdTable = () => {
     const rows = atdRows;
     const total = rows.reduce((n, r) => n + atdStake(r.best!.odds, r.edge!), 0);
@@ -586,21 +592,26 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
           <table className="w-full text-[13px]">
             <thead className="border-b border-line text-[12px] text-muted">
               <tr>
-                <th className="px-4 py-2.5 text-left font-semibold">Player</th>
-                <th className="px-3 py-2.5 text-center font-semibold">Hit %</th>
-                <th className="px-3 py-2.5 text-center font-semibold">Fair</th>
-                <th className="px-3 py-2.5 text-center font-semibold">Best Price</th>
-                <th className="px-3 py-2.5 text-center font-semibold">Edge</th>
-                <th className="px-3 py-2.5 text-center font-semibold">Table Cell</th>
-                <th className="px-3 py-2.5 text-center font-semibold">Stake</th>
-                <th className="w-[78px] px-2 py-2.5 text-center font-semibold">Pick</th>
-                <th className="w-[96px] px-2 py-2.5 text-center font-semibold">Bet</th>
-                <th className="w-[64px] px-2 py-2.5 text-center font-semibold">Placed</th>
+                <SortTh label="Player" {...atdSp("player")} align="left" className="px-4 py-2.5 text-left font-semibold" />
+                <SortTh label="Hit %" {...atdSp("hit")} className="px-3 py-2.5 text-center font-semibold" />
+                <SortTh label="Fair" {...atdSp("fair")} className="px-3 py-2.5 text-center font-semibold" />
+                <SortTh label="Best Price" {...atdSp("price")} className="px-3 py-2.5 text-center font-semibold" />
+                <SortTh label="Edge" {...atdSp("edge")} className="px-3 py-2.5 text-center font-semibold" />
+                <SortTh label="Table Cell" {...atdSp("cell")} className="px-3 py-2.5 text-center font-semibold" />
+                <SortTh label="Stake" {...atdSp("stake")} className="px-3 py-2.5 text-center font-semibold" />
+                <SortTh label="Pick" {...atdSp("pick")} className="w-[78px] px-2 py-2.5 text-center font-semibold" />
+                <SortTh label="Bet" {...atdSp("bet")} className="w-[96px] px-2 py-2.5 text-center font-semibold" title="Sort by book" />
+                <SortTh label="Placed" {...atdSp("placed")} className="w-[64px] px-2 py-2.5 text-center font-semibold" />
               </tr>
             </thead>
             <tbody>
               {!rows.length && <tr><td colSpan={10} className="px-4 py-10 text-center text-muted">No Anytime TD plays at or above your {formatPct(atdFloor)} ATD floor. Upload projections or lower the floor.</td></tr>}
-              {rows.map((r) => {
+              {sortRows(rows, {
+                player: (r) => r.e.player.name, hit: (r) => r.e.fair?.pOver, fair: (r) => (r.e.fair ? 1 / r.e.fair.pOver : null), price: (r) => oddsKey(r.best?.odds),
+                edge: (r) => r.edge, cell: (r) => { const [ri, ci] = atdCell(r.best!.odds, r.edge!); return ri * 100 + ci; }, stake: (r) => atdStake(r.best!.odds, r.edge!),
+                pick: (r) => (slip[r.e.player.id]?.propId === r.e.prop.id ? 1 : 0), bet: (r) => r.best?.book,
+                placed: (r) => (isPlaced(placedKey(r.e.prop.id, "over", r.e.line)) ? 1 : 0),
+              }, atdSort).map((r) => {
                 const o = toOpp(r);
                 const [ri, ci] = atdCell(r.best!.odds, r.edge!);
                 return (
