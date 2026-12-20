@@ -220,6 +220,21 @@ function ShellGlyph({ k, on }: { k: Shell; on: boolean }) {
 
 /** Palette button: pick the look and the layout. */
 /** "Signed in as … · Sign out" (hidden when login isn't on) */
+/** Side-menu Sign out (shown only when the login is on and you're signed in). */
+export function SignOutButton() {
+  const [email, setEmail] = useState<string | null>(null);
+  useEffect(() => { fetch("/api/auth/me").then((r) => r.json()).then((d: { email: string | null }) => setEmail(d.email)).catch(() => {}); }, []);
+  if (!email) return null;
+  return (
+    <button title={`Signed in as ${email}. Click to sign out`}
+      onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); window.location.href = "/login"; }}
+      className="flex w-full flex-col items-center gap-1 rounded-lg py-2.5 text-[11px] font-semibold text-muted hover:bg-neg/10 hover:text-neg">
+      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="M10 17l-5-5 5-5" /><path d="M5 12h11" /></svg>
+      Sign out
+    </button>
+  );
+}
+
 function SignedIn() {
   const [email, setEmail] = useState<string | null>(null);
   useEffect(() => { fetch("/api/auth/me").then((r) => r.json()).then((d: { email: string | null }) => setEmail(d.email)).catch(() => {}); }, []);

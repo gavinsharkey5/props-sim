@@ -7,7 +7,7 @@ import { GamesList } from "../Sidebar";
 import { SearchBox } from "../TopBar";
 import { cx } from "../ui";
 import { IChevronDown, IMenu, IStar } from "../icons";
-import { AppearanceMenu, Logo, NAV_GROUPS, SportSwitch, useNav, usePageTitle, useSections, type Section } from "./nav";
+import { AppearanceMenu, Logo, NAV_GROUPS, SignOutButton, SportSwitch, useNav, usePageTitle, useSections, type Section } from "./nav";
 
 /* ---------------- shared bits ---------------- */
 
@@ -143,6 +143,7 @@ export function RailShell({ children, ready }: { children: React.ReactNode; read
           {sections.filter((s) => s.key !== "settings").map((s) => <SectionButton key={s.key} s={s} />)}
         </nav>
         {sections.filter((s) => s.key === "settings").map((s) => <SectionButton key={s.key} s={s} />)}
+        <SignOutButton />
       </aside>
       <MobileDrawer open={drawer} onClose={() => setDrawer(false)}><WorkflowNav onNavigate={() => setDrawer(false)} /></MobileDrawer>
       <div className="flex min-w-0 flex-1 flex-col">

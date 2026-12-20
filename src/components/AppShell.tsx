@@ -33,6 +33,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       return res;
     };
   }, []);
+  // ?placed=key,key… (a link from Claude or another device) marks those bets as placed, then tidies the address bar
+  useEffect(() => {
+    if (!ready || onLogin) return;
+    const q = new URLSearchParams(window.location.search);
+    const keys = (q.get("placed") ?? "").split(",").map((k) => k.trim()).filter((k) => /^[\w.:-]+\|(over|under)\|-?[\d.]+$/.test(k));
+    if (!q.has("placed")) return;
+    if (keys.length) {
+      const now = Date.now();
+      useApp.setState((st) => ({ placed: { ...(st.placed ?? {}), ...Object.fromEntries(keys.map((k) => [k, now])) } }));
+    }
+    q.delete("placed");
+    window.history.replaceState(null, "", window.location.pathname + (q.size ? `?${q}` : ""));
+  }, [ready, onLogin]);
   useDailyRollover(ready && !onLogin);
   usePaperPing(ready && !onLogin);
   if (onLogin) return <>{children}</>;
