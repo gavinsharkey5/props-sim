@@ -22,7 +22,7 @@ export type LegType = "main" | "alt" | "atd";
 export interface Parlay { key: string; book: string; legs: Leg[]; p: number; pInd: number; dec: number; odds: number; ev: number; sameGame: boolean }
 export type ParlaySort = "balanced" | "ev" | "likely";
 export type LegCount = 2 | 3 | 4;
-export interface ParlayPrefs { legs: LegCount; sort: ParlaySort; minHit: number; minEv: number; minLegHit: number; sameGame: boolean; maxPerPlayer: number; starsOnly?: boolean; stakeU?: number; build?: boolean; picks?: string[]; playsOnly?: boolean; anyEdge?: boolean /* Build: include legs without an edge */ }
+export interface ParlayPrefs { legs: LegCount; sort: ParlaySort; minHit: number; minEv: number; minLegHit: number; sameGame: boolean; maxPerPlayer: number; starsOnly?: boolean; stakeU?: number; build?: boolean; picks?: string[]; playsOnly?: boolean; anyEdge?: boolean /* include legs without an edge (any line you like) */ }
 export const DEFAULT_PARLAY: ParlayPrefs = { legs: 2, sort: "balanced", minHit: 8, minEv: 15, minLegHit: 15, sameGame: false, maxPerPlayer: 3 };
 export const DEFAULT_LADDER_PARLAY: ParlayPrefs = { legs: 2, sort: "balanced", minHit: 15, minEv: 15, minLegHit: 25, sameGame: false, maxPerPlayer: 3 };
 /** default "Parlay hit" floor for each leg count */
@@ -31,7 +31,7 @@ export type ParlayKind = "atd" | "ladder" | "main";
 
 const POOL: Record<LegCount, number> = { 2: 80, 3: 40, 4: 24 }; // legs per book considered (best chance x edge first)
 
-/** Main-line legs: each prop's main line (and books posting a different main line) at every book with a positive edge. */
+/** Main-line legs: each prop's main line (and books posting a different main line) at every book, both sides. */
 export function mainLegs(evals: EvalProp[]): Leg[] {
   const out: Leg[] = [];
   for (const e of evals) {
@@ -39,7 +39,7 @@ export function mainLegs(evals: EvalProp[]): Leg[] {
     for (const b of e.books) {
       for (const over of [true, false]) {
         const odds = over ? b.over : b.under, p = over ? b.pOver : b.pUnder, edge = over ? b.edgeOver : b.edgeUnder;
-        if (odds == null || p == null || edge == null || edge <= 0) continue;
+        if (odds == null || p == null || edge == null) continue; // edge is checked by the filters ("Legs without an edge" lets any through)
         const label = e.market.binary ? `${e.market.label} ${over ? "Yes" : "No"}` : `${over ? "o" : "u"}${b.line} ${e.market.short}`;
         out.push({ e, label, book: b.book, odds, p, edge });
       }
@@ -71,7 +71,7 @@ const legOk = (l: Leg, books: string[], pr: ParlayPrefs, stars?: Set<string>, an
 export function combineParlays(pool: Leg[], books: string[], pr: ParlayPrefs, stars?: Set<string>): Parlay[] {
   const byBook = new Map<string, Leg[]>();
   for (const l of pool) {
-    if (!legOk(l, books, pr, stars)) continue;
+    if (!legOk(l, books, pr, stars, !!pr.anyEdge)) continue;
     const list = byBook.get(l.book) ?? [];
     const dup = list.find((x) => x.e.player.id === l.e.player.id && x.label === l.label);
     if (dup) { if (l.odds > dup.odds) Object.assign(dup, l); continue; }
@@ -147,8 +147,8 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars: li
   const sameGame = pr.sameGame || !!oneGame;
   const correlated = sport !== "NBA";
   const list = useMemo(() => (build ? [] : combineParlays(pool, books, { ...pr, sameGame }, stars)), // eslint-disable-next-line react-hooks/exhaustive-deps
-    [build, pool, books, stars, pr.legs, pr.sort, pr.minHit, pr.minEv, pr.minLegHit, sameGame, pr.starsOnly]);
-  const buildPool = useMemo(() => (build ? (buildFrom ?? pool).filter((l) => legOk(l, books, pr, stars, !!(buildFrom && pr.anyEdge))) : []), // eslint-disable-next-line react-hooks/exhaustive-deps
+    [build, pool, books, stars, pr.legs, pr.sort, pr.minHit, pr.minEv, pr.minLegHit, sameGame, pr.starsOnly, pr.anyEdge]);
+  const buildPool = useMemo(() => (build ? (buildFrom ?? pool).filter((l) => legOk(l, books, pr, stars, !!pr.anyEdge)) : []), // eslint-disable-next-line react-hooks/exhaustive-deps
     [build, buildFrom, pool, books, stars, pr.minLegHit, pr.starsOnly, pr.anyEdge]);
   // your built parlay is shared by every Legs from tab
   const buildPicks = useApp((st) => st.grid.pvBuildPicks) ?? [];
@@ -239,7 +239,7 @@ export default function ParlayBoard({ kind, pool: allPool, books, fmt, stars: li
       </Group>
       <Group label="Players">
         <div className="flex flex-col gap-3">
-          {build && buildFrom && <Switch label="Legs without an edge" help="Also list lines priced at or below fair, so you can add any rung" on={!!pr.anyEdge} set={(v) => set({ anyEdge: v })} />}
+          <Switch label="Legs without an edge" help={build ? "Also list lines priced at or below fair, so you can add any rung" : "Let parlays use lines priced at or below fair too (the parlay still has to clear Parlay hit and EV)"} on={!!pr.anyEdge} set={(v) => set({ anyEdge: v })} />
           {playsPool && !(build && buildFrom) && <Switch label="Plays only" help={playsHelp ?? "Only legs on your Plays list"} on={playsOnly} set={(v) => set({ playsOnly: v })} />}
           {stars && <Switch label="★ Stars only" help="Only players on your star list" on={!!pr.starsOnly} tone="warn" set={(v) => set({ starsOnly: v })} />}
           {!build && !oneGame && <Switch label="Same-game legs" help="Books reprice these, so the payout may be lower" on={pr.sameGame} set={(v) => set({ sameGame: v })} />}
