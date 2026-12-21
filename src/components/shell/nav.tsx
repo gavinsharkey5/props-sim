@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp, type Shell, type Theme } from "@/store/app";
 import { SPORTS, type Sport } from "@/lib/types";
 import { cx } from "../ui";
-import { IBolt, IBookmark, IChart, ICheck, IFlask, IGrid, IMarkets, IProps, ISettings, IStar, IList, ICard, ILadder, ICoins, ILink, ITrendUp, IReceipt } from "../icons";
+import { IBolt, IBookmark, IChart, ICheck, IFlask, IGrid, IMarkets, IProps, ISettings, IStar, IList, ICard, ILadder, ICoins, ILink, ITrendUp, IReceipt, ITarget, ISliders } from "../icons";
 
 export interface NavItem {
   key: string;
@@ -36,6 +36,8 @@ export function useNav(onNavigate?: () => void): NavItem[] {
     { key: "simulator", label: "Simulator", short: "Sim", icon: <IChart />, group: "research", active: path.startsWith("/simulator"), go: nav("/simulator") },
     { key: "markets", label: "Markets", short: "Markets", icon: <IMarkets />, group: "research", active: path === "/markets", go: nav("/markets") },
     { key: "projections", label: "Projections", short: "Proj", icon: <IFlask />, group: "model", active: path.startsWith("/projections"), go: nav("/projections") },
+    { key: "model-teams", label: "NFL Teams", short: "Teams", icon: <ITarget />, group: "model", active: path === "/model", go: nav("/model") },
+    { key: "model-callers", label: "Play-Callers", short: "Callers", icon: <ISliders />, group: "model", active: path === "/model/callers", go: nav("/model/callers") },
     { key: "paper", label: "Paper Trades", short: "Paper", icon: <IBookmark />, group: "model", active: path === "/paper", go: nav("/paper") },
     { key: "audit", label: "Audit", short: "Audit", icon: <ICheck />, group: "model", active: path === "/audit", go: nav("/audit") },
     { key: "settings", label: "Settings", short: "Settings", icon: <ISettings />, group: "model", active: path === "/settings", go: nav("/settings") },
@@ -83,6 +85,10 @@ export function useSections(onNavigate?: () => void): Section[] {
   const modelTabs: SectionTab[] = [
     { key: "simulator", label: "Simulator", icon: <IFlask />, active: path.startsWith("/simulator"), go: toPath("/simulator") },
     { key: "projections", label: "Projections", icon: <IChart />, active: path.startsWith("/projections"), go: toPath("/projections") },
+    ...(sport === "NFL" ? [
+      { key: "model-teams", label: "Teams", icon: <ITarget />, active: path === "/model", go: toPath("/model") },
+      { key: "model-callers", label: "Play-Callers", icon: <ISliders />, active: path === "/model/callers", go: toPath("/model/callers") },
+    ] : []),
     { key: "paper", label: "Paper Trades", icon: <IReceipt />, active: path === "/paper", go: toPath("/paper") },
     { key: "audit", label: "Audit", icon: <ICheck />, active: path === "/audit", go: toPath("/audit") },
   ];
@@ -108,6 +114,8 @@ export function usePageTitle(): { title: string; sub?: string } {
   if (path.startsWith("/player")) return { title: "Player", sub: sport };
   if (path.startsWith("/projections/archive")) return { title: "Projection archive", sub: "Every upload, by date" };
   if (path.startsWith("/projections")) return { title: "Projections", sub: "Upload and manage projection sets" };
+  if (path === "/model") return { title: "Teams", sub: "NFL model · your Mastersheet" };
+  if (path.startsWith("/model/callers")) return { title: "Play-Callers", sub: "NFL model · your Mastersheet" };
   if (path.startsWith("/simulator")) return { title: "Simulator", sub: "Projection → fair odds at every line" };
   if (path.startsWith("/markets")) return { title: "Markets", sub: sport };
   if (path.startsWith("/watchlist")) return { title: "Watchlist", sub: sport };

@@ -11,6 +11,7 @@ import GameChart from "./GameChart";
 import SimHistogram from "./SimHistogram";
 import LineHistory from "./LineHistory";
 import DefensePanel from "./DefensePanel";
+import ModelPanel from "../model/ModelPanel";
 import { simulatorHref } from "@/lib/nbaSim/link";
 import { nflSimulatorHref } from "@/lib/nflSim/link";
 import { BookBadge, GradeBadge, Headshot, Pill, TeamLogo, cx, edgeBg, fmtDay, fmtLine, fmtTime, hitColor } from "../ui";
@@ -283,6 +284,7 @@ export default function PlayerDetail() {
               </div>
             </div>
           </section>
+          {sport === "NFL" && <ModelPanel name={player.name} team={team.abbr} pos={player.pos} opp={e.opp.abbr} />}
           <DefensePanel sport={sport} slate={slate} opp={e.opp} pos={player.pos} market={e.market} line={e.line} />
         </aside>
       </div>

@@ -15,6 +15,7 @@ import { resolveSet } from "@/lib/projections";
 import { nflSimulatorHref } from "@/lib/nflSim/link";
 import { simulatorHref } from "@/lib/nbaSim/link";
 import { BookBadge, Headshot, TeamLogo, cx, fmtDay, fmtLine, fmtTime } from "./ui";
+import ModelChips from "./model/ModelChips";
 import { SortTh, oddsKey, sortControl, sortRows, type SortState } from "./sortable";
 
 interface MarketRow {
@@ -805,6 +806,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
               <div className="min-w-0 flex-1">
                 <Link href={`/player/${p.player.id}`} onClick={(ev) => ev.stopPropagation()} className="text-[16px] font-semibold text-strong hover:text-pos">{p.player.name}</Link>
                 <div className="flex items-center gap-1.5 text-[12px] text-muted">{p.player.pos} · <Matchup e={p} /> · {fmtDay(p.game.start)} {fmtTime(p.game.start)}</div>
+                {sport === "NFL" && <ModelChips name={p.player.name} team={p.team.abbr} pos={p.player.pos} opp={p.opp.abbr} className="mt-0.5" />}
               </div>
               <button onClick={(ev) => { ev.stopPropagation(); toggleStar(p.player.id); }} title={myStars.includes(p.player.id) ? "Remove from your stars" : starIds.has(p.player.id) ? (sport === "NFL" ? "On your NFL star list" : "Auto star (top 20% at position). Click to pin") : "Mark as a star"}
                 className={cx("text-[16px] leading-none", myStars.includes(p.player.id) ? "text-warn" : starIds.has(p.player.id) ? "text-warn/50" : "text-dim hover:text-warn")}>{starIds.has(p.player.id) ? "★" : "☆"}</button>

@@ -8,6 +8,7 @@ import { PickButton, PlacedToggle, placedKey, usePlaced } from "./edges/common";
 import { SortArrow, SortTh, oddsKey, useSort } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { BookBadge, Headshot, TeamLogo, cx, fmtLine, fmtTime } from "./ui";
+import ModelChips from "./model/ModelChips";
 
 const NONE: string[] = [];
 
@@ -166,6 +167,7 @@ function PlaysTable({ plays, stakeOf, fmt, showFair, toggleFair, toOpp }: { play
                         {pl.e.player.pos ? `${pl.e.player.pos} · ` : ""}{pl.e.game.homeId === pl.e.team.id ? "vs" : "@"} {pl.e.opp.abbr} · {fmtTime(pl.e.game.start)}
                         {pl.e.projection != null && !pl.e.market.binary && <> · Proj <span className="text-muted">{pl.e.projection.toFixed(1)}</span></>}
                       </div>
+                      {pl.e.game.sport === "NFL" && <ModelChips name={pl.e.player.name} team={pl.e.team.abbr} pos={pl.e.player.pos} opp={pl.e.opp.abbr} className="mt-0.5" />}
                     </div>
                   </div>
                 </td>
