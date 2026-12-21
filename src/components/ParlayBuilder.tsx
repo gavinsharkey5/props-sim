@@ -141,18 +141,20 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
             </tr>
           </thead>
           {famSort.sorted.slice(0, limit).map((f) => {
-            const l = f.first, picked = pickedIn(f), show = picked ?? f.best, isOpen = open.has(f.id) || autoOpen;
+            const l = f.first, picked = pickedIn(f), show = picked ?? f.best;
             const binary = l.e.market.binary, atd = l.e.market.key === "anytime_td";
+            const single = atd && f.rows.length === 1; // Anytime TD has one line: the row itself adds it, no ladder
+            const isOpen = !single && (open.has(f.id) || autoOpen);
             const side = sideBy[f.id] ?? sideOf(show.first);
             const sides = new Set(f.rows.map((g) => sideOf(g.first)));
             const rungs = f.rows.filter((g) => atd || sideOf(g.first) === side).sort((a, b) => lineOf(a.first) - lineOf(b.first));
             const clash = !picked && players.has(l.e.player.id);
             return (
               <tbody key={f.id} className="border-t border-line/60">
-                <tr onClick={() => flip(f.id)} aria-expanded={isOpen} className={cx("cursor-pointer", isOpen ? "bg-panel-2/70" : "hover:bg-panel-2/50", picked && "bg-pos/5")}>
+                <tr onClick={() => (single ? toggle(f.rows[0].id) : flip(f.id))} aria-expanded={single ? undefined : isOpen} className={cx("cursor-pointer", isOpen ? "bg-panel-2/70" : "hover:bg-panel-2/50", picked && "bg-pos/5")}>
                   <td className="px-4 py-2.5">
                     <span className="flex min-w-0 items-center gap-2" title={`${l.e.player.name} · ${l.e.player.pos} · ${l.e.team.abbr} ${l.e.game.homeId === l.e.team.id ? "vs" : "@"} ${l.e.opp.abbr}`}>
-                      <span className={cx("w-3 shrink-0 text-[11px] text-dim transition-transform", isOpen && "rotate-90")}>›</span>
+                      <span className={cx("w-3 shrink-0 text-[11px] text-dim transition-transform", isOpen && "rotate-90")}>{single ? "" : "›"}</span>
                       <Headshot name={l.e.player.name} color={l.e.team.color} size={24} src={l.e.player.headshot} />
                       <TeamLogo team={l.e.team} size={14} />
                       <span className="truncate font-semibold text-fg">{l.e.player.name}</span>
@@ -161,7 +163,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
                   </td>
                   <td className="whitespace-nowrap px-2 py-2.5 text-muted">{l.e.market.label}{atd && mixed && <span className={cx("ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-bold", TAG.atd![1])}>ATD</span>}</td>
                   <td className="whitespace-nowrap px-2 py-2.5 text-right">
-                    <span className="text-[11px] text-dim">{picked ? "Picked " : ""}</span>
+                    <span className="text-[11px] text-dim">{picked && !single ? "Picked " : ""}</span>
                     <span className="font-semibold text-up">{show.first.label.replace(` ${l.e.market.short}`, "")}</span>
                     <span className="ml-2 inline-flex items-center gap-1 align-middle"><BookBadge book={show.best.book} size="xs" iconOnly /><b className="tabular-nums text-strong">{formatOdds(show.best.odds, fmt)}</b></span>
                     <span className={cx("ml-2 tabular-nums", edgeCls(show.best.edge))}>{formatPct(show.best.edge)}</span>
@@ -169,7 +171,8 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
                   <td className="px-2 py-2.5 text-center tabular-nums text-muted">{(show.p * 100).toFixed(0)}%</td>
                   <td className="px-2 py-2.5 text-center"><span className="rounded-full border border-line px-2 py-0.5 text-[11px] tabular-nums text-muted">{f.rows.length}</span></td>
                   <td className="px-3 py-2.5 text-right">
-                    {picked ? <span className="inline-flex h-7 w-8 items-center justify-center rounded-md bg-pos text-[12px] font-semibold text-on-accent" title="A rung of this market is in your parlay">✓</span>
+                    {picked ? <span className="inline-flex h-7 w-8 items-center justify-center rounded-md bg-pos text-[12px] font-semibold text-on-accent" title={single ? "In your parlay: click to remove" : "A rung of this market is in your parlay"}>✓</span>
+                      : single ? <span className={cx("inline-flex h-7 w-8 items-center justify-center rounded-md border text-[12px] font-semibold", clash ? "border-line text-dim" : "border-pos/50 text-pos")} title={clash ? "This player already has a leg in your parlay" : "Add to your parlay"}>+</span>
                       : <span className={cx("text-[11px]", clash ? "text-dim" : "text-muted")} title={clash ? "This player already has a leg in your parlay" : "Open to pick a rung"}>{clash ? "in parlay" : "Open"}</span>}
                   </td>
                 </tr>
