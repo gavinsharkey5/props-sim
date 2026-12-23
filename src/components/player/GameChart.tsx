@@ -7,14 +7,14 @@ import { useWidth } from "@/lib/useWidth";
 export default function GameChart({ games, values, line, teams, side }: { games: GameLog[]; values: number[]; line: number; teams: Record<string, Team>; side: "over" | "under" }) {
   const [ref, cw] = useWidth<HTMLDivElement>();
   const n = values.length;
-  const H = 250, padB = 36, padT = 18;
+  const H = 260, padB = 42, padT = 20;
   const max = Math.max(line * 1.35, ...values, 1);
   const y = (v: number) => padT + (H - padT - padB) * (1 - v / max);
   const W = Math.max(cw, n * 9);
   const per = W / Math.max(n, 1);
   const bw = Math.min(30, per * 0.7);
   const showVals = per >= 20;
-  const labelEvery = Math.max(1, Math.ceil(30 / per));
+  const labelEvery = Math.max(1, Math.ceil(36 / per));
   if (!n) return <div ref={ref} className="flex h-56 items-center justify-center text-sm text-muted">No games match these filters.</div>;
   return (
     <div ref={ref} className="overflow-x-auto">
@@ -34,18 +34,18 @@ export default function GameChart({ games, values, line, teams, side }: { games:
               <rect x={cx - bw / 2} y={y(v)} width={bw} height={Math.max(2, y(0) - y(v))} rx={per >= 14 ? 3 : 1.5} className={hit ? "fill-pos" : "fill-neg"} opacity={0.88}>
                 <title>{`${g.date} ${g.home ? "vs" : "@"} ${opp?.abbr ?? "?"}: ${fmtLine(v)} (${g.minutes} min)`}</title>
               </rect>
-              {showVals && <text x={cx} y={y(v) - 4} textAnchor="middle" className="fill-fg text-[11px] font-semibold">{fmtLine(v)}</text>}
+              {showVals && <text x={cx} y={y(v) - 4} textAnchor="middle" className="fill-fg text-[12px] font-medium">{fmtLine(v)}</text>}
               {i % labelEvery === 0 && (
                 <>
-                  <text x={cx} y={H - padB + 14} textAnchor="middle" className="fill-muted text-[9px]">{g.home ? "" : "@"}{opp?.abbr ?? "?"}</text>
-                  <text x={cx} y={H - padB + 26} textAnchor="middle" className="fill-dim text-[8px]">{g.date.slice(5).replace("-", "/")}</text>
+                  <text x={cx} y={H - padB + 16} textAnchor="middle" className="fill-muted text-[11px] font-medium">{g.home ? "" : "@"}{opp?.abbr ?? "?"}</text>
+                  <text x={cx} y={H - padB + 31} textAnchor="middle" className="fill-dim text-[10px]">{g.date.slice(5).replace("-", "/")}</text>
                 </>
               )}
             </g>
           );
         })}
         <line x1={0} x2={W} y1={y(line)} y2={y(line)} style={{ stroke: "var(--color-fg)" }} strokeDasharray="5 4" strokeOpacity={0.8} />
-        <text x={W - 4} y={y(line) - 4} textAnchor="end" className="fill-fg text-[10px]">{fmtLine(line)}</text>
+        <text x={W - 4} y={y(line) - 4} textAnchor="end" className="fill-fg text-[11px] font-medium">{fmtLine(line)}</text>
       </svg>
     </div>
   );

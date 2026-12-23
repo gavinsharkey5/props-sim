@@ -30,7 +30,7 @@ export default function LineHistory({ sport, propId, book, onClose }: { sport: S
               <g key={i}>
                 <circle cx={X(i)} cy={Y(americanToProb(d.over))} r={2.5} style={{ fill: "var(--color-pos)" }} />
                 <text x={X(i)} y={Y(americanToProb(d.over)) - 6} textAnchor="middle" className="fill-fg text-[10px]">{formatOdds(d.over)}</text>
-                <text x={X(i)} y={H - 4} textAnchor="middle" className="fill-dim text-[9px]">{new Date(d.t).toLocaleTimeString([], { hour: "numeric" })}</text>
+                <text x={X(i)} y={H - 4} textAnchor="middle" className="fill-dim text-[10.5px]">{new Date(d.t).toLocaleTimeString([], { hour: "numeric" })}</text>
               </g>
             ))}
           </svg>

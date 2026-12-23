@@ -61,7 +61,7 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line }: {
   return (
     <section className="overflow-hidden rounded-xl border border-line bg-panel">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <h2 className="text-[13px] font-bold uppercase tracking-wide">{opp.abbr} Defense vs</h2>
+        <h2 className="text-[15px] font-semibold text-strong">{opp.abbr} Defense vs</h2>
         <div className="flex rounded-lg border border-line bg-panel-2 p-0.5 text-xs">
           {POS_GROUPS.map((g) => (
             <button key={g} onClick={() => setGroup(g)} className={cx("rounded-md px-2.5 py-1", group === g ? "bg-bg font-semibold text-fg" : "text-muted hover:text-fg")}>{POS_GROUP_LABEL[g]}</button>
@@ -73,7 +73,7 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line }: {
       <div className="grid grid-cols-4 border-b border-line text-center">
         {RANK_STATS.map(([k, label]) => (
           <div key={k} className={cx("px-2 py-2.5", stats.includes(k) && "bg-panel-2")}>
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-muted">{label}</div>
+            <div className="text-[12px] font-medium text-muted">{label}</div>
             <div className={cx("text-[15px] font-bold tabular-nums", rankCls(ranks?.[k], n))}>{ranks?.[k] ? ord(ranks[k]) : "—"}</div>
             <div className="text-[11px] tabular-nums text-dim">{allowed?.[k] != null ? `${allowed[k].toFixed(1)} allowed` : ""}</div>
           </div>
@@ -110,7 +110,7 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line }: {
       ) : (
         <div className="max-h-[440px] overflow-y-auto">
           <table className="w-full text-[13px]">
-            <thead className="sticky top-0 bg-panel text-[11px] uppercase tracking-wide text-muted">
+            <thead className="sticky top-0 bg-panel text-[12px] font-medium text-muted">
               <tr className="border-b border-line">
                 <SortTh label="Player" {...sp("player")} align="left" className="px-4 py-2 text-left font-semibold" />
                 <SortTh label={market.short ?? market.label} {...sp("val")} align="right" className="px-2 text-right font-semibold" />

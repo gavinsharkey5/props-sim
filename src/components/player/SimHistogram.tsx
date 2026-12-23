@@ -47,7 +47,7 @@ export default function SimHistogram({ model, line, binary }: { model: PropModel
         })}
         <line x1={x(line)} x2={x(line)} y1={0} y2={H - pb} style={{ stroke: "var(--color-fg)" }} strokeDasharray="4 3" />
         {data.filter((_, i) => i % every === 0).map((d) => (
-          <text key={d.x} x={x(d.x)} y={H - 4} textAnchor="middle" className="fill-dim text-[10px]">{d.x}</text>
+          <text key={d.x} x={x(d.x)} y={H - 4} textAnchor="middle" className="fill-dim text-[11px]">{d.x}</text>
         ))}
       </svg>
     </div>

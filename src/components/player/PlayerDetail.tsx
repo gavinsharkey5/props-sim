@@ -145,7 +145,7 @@ export default function PlayerDetail() {
             </Tile>
             <a href="#matchup" className="flex flex-col items-center justify-center rounded-lg border border-line bg-panel-2/50 px-3" title="Matchup grade">
               <GradeBadge g={e.grade} />
-              <span className="mt-0.5 text-[10px] uppercase tracking-wide text-muted">Matchup</span>
+              <span className="mt-0.5 text-[11.5px] font-medium text-muted">Matchup</span>
             </a>
           </div>
         </div>
@@ -160,7 +160,7 @@ export default function PlayerDetail() {
           {/* ---------- game log chart ---------- */}
           <section className="rounded-xl border border-line bg-panel">
             <div className="flex flex-wrap items-center gap-2 px-4 pt-4">
-              <h2 className="text-[13px] font-bold uppercase tracking-wide">{e.market.label}</h2>
+              <h2 className="text-[15px] font-semibold text-strong">{e.market.label}</h2>
               <span className="text-[13px] text-muted">
                 avg <b className="text-fg">{showNum(chartAvg)}</b> · {lean(side)} {e.market.binary ? "" : fmtLine(e.line)} hit <b className={hitColor(hitRate(chartVals, e.line, side).rate)}>{hitRate(chartVals, e.line, side).hits}/{chartVals.length}</b>
               </span>
@@ -202,11 +202,11 @@ export default function PlayerDetail() {
           {/* ---------- odds ---------- */}
           <section className="overflow-hidden rounded-xl border border-line bg-panel">
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
-              <h2 className="text-[13px] font-bold uppercase tracking-wide">Odds</h2>
+              <h2 className="text-[15px] font-semibold text-strong">Odds</h2>
               {e.fair && <span className="text-[12px] text-muted">Fair @ {fmtLine(e.line)}: Over <b className="text-fg">{formatOdds(e.fair.over, fmt)}</b> · Under <b className="text-fg">{formatOdds(e.fair.under, fmt)}</b></span>}
             </div>
             <table className="w-full text-[14px]">
-              <thead className="text-[11px] uppercase tracking-wide text-muted">
+              <thead className="text-[12px] font-medium text-muted">
                 <tr className="border-b border-line">
                   <SortTh label="Book" {...bookSp("book")} align="left" className="px-4 py-2 text-left font-semibold" />
                   <SortTh label="Line" {...bookSp("line")} className="px-2 text-center font-semibold" />
@@ -246,7 +246,7 @@ export default function PlayerDetail() {
           {/* ---------- simulator ---------- */}
           <section className="rounded-xl border border-line bg-panel p-4">
             <div className="mb-3 flex flex-wrap items-center gap-3">
-              <h2 className="text-[13px] font-bold uppercase tracking-wide">Simulation</h2>
+              <h2 className="text-[15px] font-semibold text-strong">Simulation</h2>
               {e.projection != null && <span className="text-[13px] text-muted">Projection <b className="text-fg">{e.market.binary ? `${(e.projection * 100).toFixed(1)}%` : e.projection.toFixed(2)}</b></span>}
               {(() => {
                 const args = { name: player.name, pos: player.pos, values: projections[player.id]?.values, market: e.market.key, line: e.line, over: e.best.over?.odds, under: e.best.under?.odds };
@@ -296,7 +296,7 @@ export default function PlayerDetail() {
 function Tile({ label, children, accent }: { label: string; children: React.ReactNode; accent?: boolean }) {
   return (
     <div className={cx("flex min-w-[78px] flex-col justify-center rounded-lg border px-3 py-1.5", accent ? "border-up/40 bg-up/5" : "border-line bg-panel-2/50")}>
-      <div className="text-[10px] font-semibold uppercase tracking-wide text-muted">{label}</div>
+      <div className="text-[11.5px] font-medium text-muted">{label}</div>
       <div className="text-[17px] font-bold tabular-nums">{children}</div>
     </div>
   );
