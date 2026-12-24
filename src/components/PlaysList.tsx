@@ -1,5 +1,5 @@
 "use client";
-import { useMemo } from "react";
+import { useMemo, Fragment } from "react";
 import { useApp } from "@/store/app";
 import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
@@ -27,6 +27,8 @@ export function groupOf(key: string): Exclude<PlayGroup, "all"> {
   return "other";
 }
 const GROUPS: [PlayGroup, string][] = [["all", "All"], ["pass", "Passing"], ["rush", "Rushing"], ["rec", "Receiving"], ["td", "Anytime TD"], ["other", "Other"]];
+const GROUP_LABEL = Object.fromEntries(GROUPS) as Record<PlayGroup, string>;
+const SECTION_ORDER: Exclude<PlayGroup, "all">[] = ["pass", "rush", "rec", "td", "other"];
 
 export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: OddsFormat }) {
   const floorPct = useApp((s) => s.edgePrefs.threshold);
@@ -130,7 +132,7 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
           No plays at {floorPct}%+ edge{football ? ` (ATD ${atdPct}%+)` : ""} right now{evals.some((e) => e.fair) ? "" : " (load a projection set to price props)"}.
         </div>
       ) : (
-        <PlaysTable plays={shownPlays} stakeOf={stakeOf} fmt={fmt} showFair={showFair} toggleFair={() => setGrid({ playsFair: !showFair })} toOpp={toOpp} />
+        <PlaysTable plays={shownPlays} grouped={football && group === "all"} stakeOf={stakeOf} fmt={fmt} showFair={showFair} toggleFair={() => setGrid({ playsFair: !showFair })} toOpp={toOpp} />
       )}
 
       {alts && (
@@ -148,7 +150,7 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
           {shownAlts.length === 0 ? (
             <div className="rounded-xl border border-line bg-panel px-6 py-6 text-center text-sm text-muted">No {group !== "all" && football ? `${groupLabel.toLowerCase()} ` : ""}alt lines at {floorPct}%+ edge up to +{altMax}.</div>
           ) : (
-            <PlaysTable plays={shownAlts} stakeOf={stakeOf} fmt={fmt} showFair={showFair} toggleFair={() => setGrid({ playsFair: !showFair })} toOpp={toOpp} />
+            <PlaysTable plays={shownAlts} grouped={football && group === "all"} stakeOf={stakeOf} fmt={fmt} showFair={showFair} toggleFair={() => setGrid({ playsFair: !showFair })} toOpp={toOpp} />
           )}
         </div>
       )}
@@ -158,7 +160,7 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
 
 const money = (x: number) => `$${x % 1 ? x.toFixed(2) : x}`;
 
-function PlaysTable({ plays, stakeOf, fmt, showFair, toggleFair, toOpp }: { plays: Play[]; stakeOf: (pl: Play) => { amt: number; atd: boolean }; fmt: OddsFormat; showFair: boolean; toggleFair: () => void; toOpp: (pl: Play) => EdgeOpp }) {
+function PlaysTable({ plays, grouped, stakeOf, fmt, showFair, toggleFair, toOpp }: { plays: Play[]; grouped?: boolean; stakeOf: (pl: Play) => { amt: number; atd: boolean }; fmt: OddsFormat; showFair: boolean; toggleFair: () => void; toOpp: (pl: Play) => EdgeOpp }) {
   const th = "whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-dim";
   const total = plays.reduce((t, pl) => t + stakeOf(pl).amt, 0);
   const isPlaced = usePlaced();
@@ -190,12 +192,25 @@ function PlaysTable({ plays, stakeOf, fmt, showFair, toggleFair, toOpp }: { play
           </tr>
         </thead>
         <tbody>
-          {sorted.map((pl) => {
+          {(grouped
+            ? SECTION_ORDER.map((g) => [g, sorted.filter((pl) => groupOf(pl.e.market.key) === g)] as const).filter(([, rows]) => rows.length)
+            : [[null, sorted] as const]
+          ).map(([g, rows]) => (
+            <Fragment key={g ?? "all"}>
+              {g && (
+                <tr>
+                  <td colSpan={9} className="border-t border-line bg-panel-2/50 px-4 py-2">
+                    <span className="text-[13px] font-semibold text-strong">{GROUP_LABEL[g]}</span>
+                    <span className="ml-2 text-[12px] text-dim">{rows.length} play{rows.length === 1 ? "" : "s"} · {money(rows.reduce((t, pl) => t + stakeOf(pl).amt, 0))}</span>
+                  </td>
+                </tr>
+              )}
+          {rows.map((pl, ri) => {
             const bet = pl.e.market.binary ? (pl.side === "over" ? "Yes" : "No") : `${pl.side === "over" ? "o" : "u"}${fmtLine(pl.line)}`;
             const td = "border-t border-line px-3 py-3 align-middle";
             return (
               <tr key={`${pl.e.prop.id}|${pl.side}|${pl.line}`} className="hover:bg-panel-2/60">
-                <td className={cx(td, "text-center text-[12px] tabular-nums text-dim")}>{rank.get(pl)}</td>
+                <td className={cx(td, "text-center text-[12px] tabular-nums text-dim")}>{g ? ri + 1 : rank.get(pl)}</td>
                 <td className={td}>
                   <div className="flex items-center gap-3">
                     <Headshot name={pl.e.player.name} color={pl.e.team.color} size={40} src={pl.e.player.headshot} />
@@ -245,6 +260,8 @@ function PlaysTable({ plays, stakeOf, fmt, showFair, toggleFair, toOpp }: { play
               </tr>
             );
           })}
+            </Fragment>
+          ))}
         </tbody>
       </table>
     </div>
