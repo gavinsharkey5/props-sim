@@ -279,13 +279,16 @@ export function buildModel(
   } else if (m.type === "atLeast") {
     const lambda = stats.reduce((a, k) => a + (means[k] ?? 0), 0);
     // Unabated prices RB touchdowns with extra spread (negative binomial, r = 2: var = λ + λ²/2);
-    // QB / TE touchdowns are plain Poisson. Fitted to Unabated's anytime-TD fair odds.
-    // WRs get a little extra spread too (r = 5, fitted Dec 17: six WRs within 0.2%)
+    // QB touchdowns are plain Poisson. Fitted to Unabated's anytime-TD fair odds.
     const P = sport !== "NBA" ? pos.toUpperCase() : "";
     // Goal-line backs (λ above ~0.6) move part way back toward Poisson: r rises from 2 to 8 by λ = 1.15.
     // Least-squares fit to McCaffrey 1.15 → 67.3% and Jacobs 1.05 → 60.6% (both within ~1.5 pts)
     const rbR = lambda <= 0.6 ? 2 : Math.exp(Math.log(2) + (Math.log(4) * (Math.min(lambda, 1.15) - 0.6)) / 0.55);
-    const r = P.startsWith("RB") ? rbR : P.startsWith("WR") ? 5 : 0;
+    // TEs: a touch of extra spread (r = 12) up to λ 0.3, easing to plain Poisson by λ 0.6.
+    // WRs: r = 7 up to λ 0.25, tightening to 4.2 by λ 0.5. Both fitted to 9 TE / 10 WR Unabated prices (Dec 13-24), all within 0.1%.
+    const teR = lambda <= 0.3 ? 12 : lambda >= 0.6 ? 0 : 12 / (1 - (lambda - 0.3) / 0.3);
+    const wrR = lambda <= 0.25 ? 7 : Math.max(4.2, 7 - 11.2 * (lambda - 0.25));
+    const r = P.startsWith("RB") ? rbR : P.startsWith("WR") ? wrR : P.startsWith("TE") ? teR : 0;
     const d = r && lambda > 0 ? makeDist("negbin", lambda, Math.sqrt(lambda + (lambda * lambda) / r)) : makeDist("poisson", lambda);
     const k = m.k;
     model = {

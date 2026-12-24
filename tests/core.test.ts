@@ -243,11 +243,13 @@ describe("matches Unabated NFL fair odds", () => {
     ["WR", 0.11, 867], ["WR", 0.24, 376], ["WR", 0.02, 4951], ["WR", 0.21, 435], ["WR", 0.47, 177], ["WR", 0.37, 231],
     // Dec 17 Unabated export
     ["RB", 0.58, 154], ["TE", 0.63, 114], ["WR", 0.49, 169], ["TE", 0.2, 456], ["QB", 0.19, 478], ["TE", 0.06, 1621], ["WR", 0.05, 1958],
+    // Dec 24 screenshot (HOU @ PHI)
+    ["RB", 0.15, 643], ["TE", 0.19, 482], ["TE", 0.22, 410], ["WR", 0.24, 376], ["WR", 0.14, 672], ["QB", 0.07, 1379],
   ];
   for (const [pos, lam, fair] of atd) {
     it(`anytime TD ${pos} ${lam} ≈ ${fair}`, () => {
       const m = buildModel("NFL", MARKET_BY_KEY.anytime_td, { rush_td: lam, rec_td: 0 }, {}, DEFAULT_SIM_SETTINGS, "", pos)!;
-      expect(Math.abs(m.at(0.5).over - am(fair))).toBeLessThan(0.006);
+      expect(Math.abs(m.at(0.5).over - am(fair))).toBeLessThan(pos === "RB" ? 0.006 : 0.0015);
     });
   }
   // High-projection backs: one curve can't hit both exactly, so the fit splits the gap (≤ 2 pts each)
