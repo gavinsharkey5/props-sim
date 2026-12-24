@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectPlays } from "@/components/PlaysList";
+import { collectPlays, groupOf } from "@/components/PlaysList";
 import { MARKET_BY_KEY } from "@/lib/markets";
 import type { EvalProp } from "@/lib/evaluate";
 
@@ -68,5 +68,15 @@ describe("one bet per group (Top Plays side panel)", () => {
       { e: ev("davis", "rush_yds", 1.5, []), edge: 0.258 },
     ];
     expect(oneBetPerGroup(rows).map((r) => `${r.e.player.id}:${r.e.market.key}`)).toEqual(["allen:rush_att", "allen:anytime_td", "davis:rush_yds"]);
+  });
+});
+
+describe("plays market groups", () => {
+  it("puts each football market in one group", () => {
+    expect(["pass_yds", "pass_cmp", "pass_rush_yds"].map(groupOf)).toEqual(["pass", "pass", "pass"]);
+    expect(["rush_yds", "rush_att", "rush_rec_yds"].map(groupOf)).toEqual(["rush", "rush", "rush"]);
+    expect(["rec", "rec_yds", "rec_long"].map(groupOf)).toEqual(["rec", "rec", "rec"]);
+    expect(groupOf("anytime_td")).toBe("td");
+    expect(["first_td", "two_td", "kick_pts"].map(groupOf)).toEqual(["other", "other", "other"]);
   });
 });

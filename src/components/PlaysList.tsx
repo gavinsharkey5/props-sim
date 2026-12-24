@@ -17,6 +17,17 @@ export { collectPlays, type Play } from "@/lib/plays";
 
 const edgeCls = (x: number) => (x >= 0.5 ? "text-up" : "text-pos");
 
+/** Football market groups for the Plays tab. Combos go with their first stat (Pass+Rush → Passing, Rush+Rec → Rushing); First TD, 2+ TDs and kicking are "Other". */
+export type PlayGroup = "all" | "pass" | "rush" | "rec" | "td" | "other";
+export function groupOf(key: string): Exclude<PlayGroup, "all"> {
+  if (key.startsWith("pass")) return "pass";
+  if (key.startsWith("rush")) return "rush";
+  if (key.startsWith("rec")) return "rec";
+  if (key === "anytime_td") return "td";
+  return "other";
+}
+const GROUPS: [PlayGroup, string][] = [["all", "All"], ["pass", "Passing"], ["rush", "Rushing"], ["rec", "Receiving"], ["td", "Anytime TD"], ["other", "Other"]];
+
 export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: OddsFormat }) {
   const floorPct = useApp((s) => s.edgePrefs.threshold);
   const setEdgePrefs = useApp((s) => s.setEdgePrefs);
@@ -48,7 +59,19 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
     () => (alts ? collectPlays(evals, { myBooks, floor: floorPct / 100, alts: false, altsOnly: true, minOdds, maxOdds: Math.min(maxOdds ?? Infinity, altMax), maxEdge: maxEdgePct == null ? null : maxEdgePct / 100 }) : []),
     [evals, myBooks, floorPct, alts, minOdds, maxOdds, altMax, maxEdgePct],
   );
-  const players = new Set(plays.map((p) => p.e.player.id)).size;
+  const groupPref = useApp((s) => (s.grid.playsGroup ?? "all") as PlayGroup);
+  const counts = useMemo(() => {
+    const c: Record<PlayGroup, number> = { all: 0, pass: 0, rush: 0, rec: 0, td: 0, other: 0 };
+    for (const pl of [...plays, ...altPlays]) { c.all++; c[groupOf(pl.e.market.key)]++; }
+    return c;
+  }, [plays, altPlays]);
+  const group: PlayGroup = !football || (groupPref === "other" && counts.other === 0) ? "all" : groupPref;
+  const inGroup = (pl: Play) => group === "all" || groupOf(pl.e.market.key) === group;
+  const allPlays = plays;
+  const shownPlays = football ? plays.filter(inGroup) : plays;
+  const shownAlts = football ? altPlays.filter(inGroup) : altPlays;
+  const players = new Set(shownPlays.map((p) => p.e.player.id)).size;
+  const groupLabel = GROUPS.find(([g]) => g === group)?.[1] ?? "";
 
   const toOpp = (pl: Play): EdgeOpp => ({
     key: `${pl.e.prop.id}|${pl.side}|${pl.line}`, e: pl.e, side: pl.side, line: pl.line, book: pl.books[0].book, odds: pl.books[0].odds,
@@ -57,9 +80,20 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
 
   return (
     <div className="max-w-[1280px]">
+      {football && (
+        <div role="tablist" aria-label="Market group" className="mb-3 flex w-fit flex-wrap items-center gap-1 rounded-xl border border-line bg-panel p-1">
+          {GROUPS.filter(([g]) => g !== "other" || counts.other > 0).map(([g, l]) => (
+            <button key={g} role="tab" aria-selected={group === g} title="Main-line and alt-line plays" onClick={() => setGrid({ playsGroup: g })}
+              className={cx("flex h-9 items-center gap-2 rounded-lg px-4 text-[13.5px] font-semibold transition", group === g ? "bg-panel-2 text-strong ring-1 ring-line-2" : "text-muted hover:bg-panel-2/60 hover:text-fg")}>
+              {l}
+              <span className={cx("min-w-[22px] rounded-md px-1.5 py-px text-center text-[11.5px] tabular-nums", group === g ? "bg-pos/15 text-pos" : "bg-panel-2 text-dim")}>{counts[g]}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <div className="text-[15px] font-semibold text-strong">
-          {plays.length} play{plays.length === 1 ? "" : "s"} <span className="font-normal text-muted">· {players} player{players === 1 ? "" : "s"}</span>
+          {football && group !== "all" ? `${groupLabel} · ` : ""}{shownPlays.length} play{shownPlays.length === 1 ? "" : "s"} <span className="font-normal text-muted">· {players} player{players === 1 ? "" : "s"}</span>
         </div>
         <label className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-panel px-3 text-[13px] text-muted">
           Edge ≥
@@ -87,19 +121,23 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
         <span className="text-[12px] text-dim">One play per bet: overlapping markets (Points vs PRA) show only the best edge. Double/triple-doubles are left out.{football ? " Anytime TD uses its own floor." : ""}</span>
       </div>
 
-      {plays.length === 0 ? (
+      {shownPlays.length === 0 && allPlays.length > 0 ? (
+        <div className="rounded-xl border border-line bg-panel px-6 py-10 text-center text-sm text-muted">
+          No {groupLabel.toLowerCase()} main-line plays at {floorPct}%+ edge right now.{shownAlts.length ? " See the alt lines below." : ""}
+        </div>
+      ) : shownPlays.length === 0 ? (
         <div className="rounded-xl border border-line bg-panel px-6 py-10 text-center text-sm text-muted">
           No plays at {floorPct}%+ edge{football ? ` (ATD ${atdPct}%+)` : ""} right now{evals.some((e) => e.fair) ? "" : " (load a projection set to price props)"}.
         </div>
       ) : (
-        <PlaysTable plays={plays} stakeOf={stakeOf} fmt={fmt} showFair={showFair} toggleFair={() => setGrid({ playsFair: !showFair })} toOpp={toOpp} />
+        <PlaysTable plays={shownPlays} stakeOf={stakeOf} fmt={fmt} showFair={showFair} toggleFair={() => setGrid({ playsFair: !showFair })} toOpp={toOpp} />
       )}
 
       {alts && (
         <div className="mt-8">
           <div className="mb-3 flex flex-wrap items-center gap-3">
             <div className="text-[15px] font-semibold text-strong">
-              Alt lines <span className="font-normal text-muted">· {altPlays.length} play{altPlays.length === 1 ? "" : "s"}</span>
+              Alt lines <span className="font-normal text-muted">· {shownAlts.length} play{shownAlts.length === 1 ? "" : "s"}</span>
             </div>
             <label className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-panel px-3 text-[13px] text-muted" title="Leave out long ladder rungs priced above this">
               Odds up to +
@@ -107,10 +145,10 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
             </label>
             <span className="text-[12px] text-dim">Alt rungs at {floorPct}%+ edge, best one per player and bet. The main-line play above is kept separately.</span>
           </div>
-          {altPlays.length === 0 ? (
-            <div className="rounded-xl border border-line bg-panel px-6 py-6 text-center text-sm text-muted">No alt lines at {floorPct}%+ edge up to +{altMax}.</div>
+          {shownAlts.length === 0 ? (
+            <div className="rounded-xl border border-line bg-panel px-6 py-6 text-center text-sm text-muted">No {group !== "all" && football ? `${groupLabel.toLowerCase()} ` : ""}alt lines at {floorPct}%+ edge up to +{altMax}.</div>
           ) : (
-            <PlaysTable plays={altPlays} stakeOf={stakeOf} fmt={fmt} showFair={showFair} toggleFair={() => setGrid({ playsFair: !showFair })} toOpp={toOpp} />
+            <PlaysTable plays={shownAlts} stakeOf={stakeOf} fmt={fmt} showFair={showFair} toggleFair={() => setGrid({ playsFair: !showFair })} toOpp={toOpp} />
           )}
         </div>
       )}

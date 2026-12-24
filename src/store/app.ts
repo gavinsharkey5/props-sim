@@ -163,6 +163,8 @@ export interface GridPrefs {
   parlaySource?: "main" | "plays" | "ladder" | "atd"; // Parlays page: where the legs come from
   playsAlts?: boolean; // Plays list: include alt lines
   playsAltMax?: number; // Plays list: highest alt price shown (American, e.g. 400)
+  /** Plays tab market group (football): all, pass, rush, rec, td, other */
+  playsGroup?: string;
   playsFair?: boolean; // Plays list: show fair odds instead of edge
   pvBetTypes?: string[]; // Player / Ladders tabs: markets shown (empty = all)
 }
