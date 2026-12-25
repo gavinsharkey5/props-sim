@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp, type Shell, type Theme } from "@/store/app";
 import { SPORTS, type Sport } from "@/lib/types";
 import { cx } from "../ui";
-import { IBolt, IBookmark, IChart, ICheck, IFlask, IGrid, IMarkets, IProps, ISettings, IStar, IList, ICard, ILadder, ICoins, ILink, ITrendUp, IReceipt, ITarget, ISliders } from "../icons";
+import { IBolt, IBookmark, IChart, ICheck, IFlask, IGrid, IMarkets, IProps, ISettings, IStar, IList, ICard, ILadder, ICoins, ILink, ITrendUp, IReceipt, ITarget, ISliders, IScale } from "../icons";
 
 export interface NavItem {
   key: string;
@@ -31,6 +31,7 @@ export function useNav(onNavigate?: () => void): NavItem[] {
   return [
     { key: "edges", label: `Edges ${floor}%+`, short: "Edges", icon: <IBolt />, group: "bets", active: path === "/edges", go: nav("/edges") },
     { key: "watchlist", label: "Watchlist", short: "Watch", icon: <IStar />, group: "bets", active: path === "/watchlist", count: watchlist.length, go: nav("/watchlist") },
+    { key: "calculator", label: "Calculator", short: "Calc", icon: <IScale />, group: "bets", active: path === "/calculator", go: nav("/calculator") },
     { key: "props", label: "Props", short: "Props", icon: <IProps />, group: "research", active: path === "/" && view === "card", go: nav("/", "card") },
     { key: "grid", label: "Grid", short: "Grid", icon: <IGrid />, group: "research", active: path === "/" && view === "grid", go: nav("/", "grid") },
     { key: "simulator", label: "Simulator", short: "Sim", icon: <IChart />, group: "research", active: path.startsWith("/simulator"), go: nav("/simulator") },
@@ -74,6 +75,7 @@ export function useSections(onNavigate?: () => void): Section[] {
     { key: "ladders", label: "Ladders", icon: <ILadder />, active: onGrid && layout === "ladders", go: toGrid("ladders") },
     ...(sport === "NBA" ? [] : [{ key: "td", label: "TD Allocation", icon: <ICoins />, active: onGrid && layout === "td", go: toGrid("td") }]),
     { key: "parlays", label: "Parlays", icon: <ILink />, active: onGrid && layout === "parlays", go: toGrid("parlays") },
+    { key: "calculator", label: "Calculator", icon: <IScale />, active: path === "/calculator", go: toPath("/calculator") },
   ];
   const boardTabs: SectionTab[] = [
     { key: "grid", label: "Odds Grid", icon: <IGrid />, active: onGrid && !(BET_LAYOUTS as readonly string[]).includes(layout), go: toGrid("compact") },
@@ -116,6 +118,7 @@ export function usePageTitle(): { title: string; sub?: string } {
   if (path.startsWith("/projections")) return { title: "Projections", sub: "Upload and manage projection sets" };
   if (path === "/model") return { title: "Teams", sub: "NFL model · your Mastersheet" };
   if (path.startsWith("/model/callers")) return { title: "Play-Callers", sub: "NFL model · your Mastersheet" };
+  if (path.startsWith("/calculator")) return { title: "Calculator", sub: "Edge, fair odds and payouts" };
   if (path.startsWith("/simulator")) return { title: "Simulator", sub: "Projection → fair odds at every line" };
   if (path.startsWith("/markets")) return { title: "Markets", sub: sport };
   if (path.startsWith("/watchlist")) return { title: "Watchlist", sub: sport };
