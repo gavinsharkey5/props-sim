@@ -17,7 +17,7 @@ import { ALT_MAX_ODDS, PAPER_FLOOR, STAKE, gradeAlt, gradeBet, kindOf, type Pape
  */
 const FILE = "paper/nba-doubles.json"; // holds every kind (name kept so existing bets stay)
 // same as the site's default book list (store/app.ts DEFAULT_SETTINGS.myBooks)
-const BOOKS = ["kalshi", "polymarket", "fanduel", "draftkings", "betmgm", "caesars", "thescore", "hardrock", "betrivers", "fanatics", "bet365"];
+const BOOKS = ["kalshi", "polymarket", "novig", "prophetx", "fanduel", "draftkings", "betmgm", "caesars", "thescore", "hardrock", "betrivers", "fanatics", "bet365"];
 const BOOK_SET = new Set(BOOKS);
 const SPORTS: Sport[] = ["NBA", "NFL"];
 const etDay = (d: Date | string) => new Date(d).toLocaleDateString("en-CA", { timeZone: "America/New_York" });

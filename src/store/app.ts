@@ -217,7 +217,7 @@ export const DEFAULT_SETTINGS: Settings = {
   oddsFormat: "american",
   bankroll: 1000,
   kellyFraction: 0.25,
-  myBooks: ["kalshi", "polymarket", "fanduel", "draftkings", "betmgm", "caesars", "thescore", "hardrock", "betrivers", "fanatics", "bet365"],
+  myBooks: ["kalshi", "polymarket", "novig", "prophetx", "fanduel", "draftkings", "betmgm", "caesars", "thescore", "hardrock", "betrivers", "fanatics", "bet365"],
   stakeMode: "flat",
   flatStakes: { NBA: 20, NFL: 30, CFB: 30 },
   theme: "midnight",
@@ -296,7 +296,7 @@ export const useApp = create<AppState>()(
     }),
     {
       name: "propsim-v1",
-      version: 11,
+      version: 12,
       migrate: (persisted, version) => {
         const p = (persisted ?? {}) as Partial<AppState>;
         if (version < 2 && p.settings) {
@@ -319,6 +319,7 @@ export const useApp = create<AppState>()(
           p.settings = { ...p.settings, sim: { ...p.settings.sim, stats } };
         }
         if (version < 11 && p.settings?.sim) p.settings = { ...p.settings, sim: { ...DEFAULT_SIM_SETTINGS, stats: defaultStatSettings(), custom: false } }; // Unabated shapes are the standard
+        if (version < 12 && p.settings) p.settings = { ...p.settings, myBooks: Array.from(new Set([...(p.settings.myBooks ?? DEFAULT_SETTINGS.myBooks), "novig", "prophetx"])) }; // new exchanges
         return p as AppState;
       },
       merge: (persisted, current) => {

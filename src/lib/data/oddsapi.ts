@@ -1,8 +1,8 @@
 /**
  * Live data: player props from The Odds API (sportsbooks + Kalshi/Polymarket US), teams/rosters/game logs from ESPN.
  *
- * Credits: an event-odds call costs (unique markets returned) x (regions). We request the user's 10 books with the
- * `bookmakers` parameter, which counts as ONE region, and cache responses (ODDS_TTL_MIN, default 60 min).
+ * Credits: an event-odds call costs (unique markets returned) x (regions). We request 12 books with the
+ * `bookmakers` parameter, which counts as TWO regions (every 10 books = 1 region; the user chose to add Novig and ProphetX), and cache responses (ODDS_TTL_MIN, default 60 min).
  * The /events list and /sports calls are free.
  */
 import { revalidateTag } from "next/cache";
@@ -17,10 +17,11 @@ import { espnGameLog, espnRoster, espnScoreboard, espnTeams, pool, type EspnTeam
 
 const SPORT_KEY: Record<Sport, string> = { NBA: "basketball_nba", NFL: "americanfootball_nfl", CFB: "americanfootball_ncaaf" };
 
-/** Odds API bookmaker key -> our book key. Exactly 10 books = 1 region of credit cost. */
+/** Odds API bookmaker key -> our book key. 12 books = 2 regions of credit cost (10 would be 1). */
 const BOOKS: Record<string, string> = {
   draftkings: "draftkings", fanduel: "fanduel", betmgm: "betmgm", williamhill_us: "caesars", betrivers: "betrivers",
   fanatics: "fanatics", espnbet: "thescore", hardrockbet: "hardrock", kalshi: "kalshi", polymarket_us: "polymarket",
+  novig: "novig", prophetx: "prophetx",
 };
 
 /** Odds API market -> [our market key, is alternate]. */
@@ -224,7 +225,7 @@ async function build(sport: Sport, only?: Set<string>): Promise<Built> {
         const [market, isAlt] = def;
         const binary = MARKET_BY_KEY[market]?.binary;
         for (const o of m.outcomes) {
-          if (!o.description) continue;
+          if (!o.description || o.price <= -10000) continue; // exchanges post placeholder asks like -99900 with no size
           const pid = resolve(o.description);
           if (!pid) continue;
           const line = binary ? 0.5 : o.point;
@@ -236,7 +237,9 @@ async function build(sport: Sport, only?: Set<string>): Promise<Built> {
           const bp = slot.get(book) ?? { book, line, over: null, under: null, updated: m.last_update ?? bm.last_update };
           const isOver = o.name === "Over" || o.name === "Yes";
           const price = withFee(book, o.price);
-          if (isOver) { bp.over = price; bp.overLink = o.link ?? undefined; } else { bp.under = price; bp.underLink = o.link ?? undefined; }
+          // exchanges (ProphetX) list several price levels per side: keep the best
+          const better = (cur: number | null) => cur == null || price > cur;
+          if (isOver) { if (better(bp.over)) { bp.over = price; bp.overLink = o.link ?? undefined; } } else if (better(bp.under)) { bp.under = price; bp.underLink = o.link ?? undefined; }
           if (o.bet_limit != null) bp.liquidity = Math.max(bp.liquidity ?? 0, o.bet_limit);
           slot.set(book, bp);
         }

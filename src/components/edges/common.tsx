@@ -26,7 +26,7 @@ const BOOK_HOME: Record<string, string> = {
   polymarket: "https://polymarket.com/sports", kalshi: "https://kalshi.com/sports", draftkings: "https://sportsbook.draftkings.com",
   fanduel: "https://sportsbook.fanduel.com", caesars: "https://sportsbook.caesars.com", betmgm: "https://sports.betmgm.com",
   betrivers: "https://www.betrivers.com", thescore: "https://sportsbook.thescore.bet", hardrock: "https://app.hardrock.bet",
-  fanatics: "https://sportsbook.fanatics.com", bet365: "https://www.bet365.com",
+  fanatics: "https://sportsbook.fanatics.com", bet365: "https://www.bet365.com", novig: "https://novig.us", prophetx: "https://www.prophetx.co",
 };
 /** Where "Bet" goes: the book's exact-bet link (with your state and stake filled in), or the book's site when it sends none. */
 export function betHref(p: { link?: string; book: string; stake: number }, state?: string): { href: string; exact: boolean; needsState?: boolean } | null {
