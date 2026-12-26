@@ -15,6 +15,7 @@ import PlayDetails, { betText } from "./plays/PlayDetails";
 import AllLines from "./plays/AllLines";
 import { BooksFilter, CheckRow, Drawer, FiltersButton, NumberRow, OptRow, PlayerPhoto, money, useWide, when } from "./plays/common";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
+import InjuryTag from "./InjuryTag";
 import Unverified from "./Unverified";
 import { BookBadge, cx } from "./ui";
 
@@ -87,7 +88,7 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
   const details = sel && selOpp && (
     <PlayDetails key={rowKey(sel)} fmt={fmt} action={<PickButton o={selOpp} />}
       pl={{ e: sel.e, side: selOpp.side, line: selOpp.line, edge: selOpp.edge, p: selOpp.p, books: [{ book: selOpp.book, odds: selOpp.odds, edge: selOpp.edge }] }}
-      lines={sel.e.market.binary ? undefined : <AllLines rows={ladderFor(sel.e.player.id, sel.e.market.key).filter((l) => l.line >= sel.e.line)} main={sel.e.line} side0={selOpp.side} fmt={fmt} showFair={showFair} altOpp={altOpp} />}
+      lines={sel.e.market.binary ? undefined : <AllLines rows={ladderFor(sel.e.player.id, sel.e.market.key).filter((l) => l.line >= sel.e.line || sel.alts.some((a) => a.line === l.line))} main={sel.e.line} side0={selOpp.side} fmt={fmt} showFair={showFair} altOpp={altOpp} />}
       link={sim ? <Link href={sim} className="hover:text-fg hover:underline">Simulate</Link> : undefined} />
   );
 
@@ -193,7 +194,7 @@ function Card({ rows, shown, closedCount, open, onToggle, star, pinned, onStar, 
       <header className="flex items-center gap-3 pb-3">
         <PlayerPhoto e={e} />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[17px] font-bold leading-snug tracking-[-0.015em] text-strong"><Link href={`/player/${e.player.id}`} className="hover:underline">{e.player.name}</Link></h2>
+          <h2 className="truncate text-[17px] font-bold leading-snug tracking-[-0.015em] text-strong"><Link href={`/player/${e.player.id}`} className="hover:underline">{e.player.name}</Link> <InjuryTag player={e.player} className="ml-1 align-middle" /></h2>
           <div className="text-[13px] leading-snug text-muted">{e.player.pos ? `${e.player.pos} ` : ""}{e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "at"} {e.opp.abbr} · <span className="whitespace-nowrap text-dim">{when(e.game.start)}</span></div>
           {e.game.sport === "NFL" && <ModelChips name={e.player.name} team={e.team.abbr} pos={e.player.pos} opp={e.opp.abbr} className="mt-0.5" />}
         </div>

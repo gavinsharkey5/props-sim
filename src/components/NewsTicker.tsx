@@ -2,19 +2,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/store/app";
 import { useData } from "@/store/data";
+import { useNews, useNewsPolling, type NewsItem } from "@/store/news";
+import { injuryBadge } from "@/lib/injury";
 import { cx } from "./ui";
 
-interface NewsItem {
-  id: string; name: string; pos: string; team: string; status: string; text: string; long?: string; date: string;
-  headshot?: string; espnId?: string; url?: string; injury?: string; back?: string; logo?: string; skill?: boolean; prop?: boolean;
-}
-
-const STATUS: Record<string, [string, string]> = {
-  Out: ["OUT", "bg-neg/20 text-down"], "Injured Reserve": ["IR", "bg-neg/20 text-down"], Suspension: ["SUSP", "bg-neg/20 text-down"],
-  Doubtful: ["DOUBT", "bg-orange-500/20 text-orange-300"], Questionable: ["Q", "bg-warn/20 text-warn"],
-  Probable: ["PROB", "bg-pos/15 text-up"], "Day-To-Day": ["DAY", "bg-sky-500/15 text-sky-300"], Active: ["", ""],
-};
 const ESPN = { NFL: "nfl", NBA: "nba", CFB: "college-football" } as const;
+const NONE: NewsItem[] = [];
 const SPEED = 40; // px per second
 const ago = (iso: string) => {
   const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
@@ -35,7 +28,8 @@ function Logo({ src }: { src?: string }) {
 export default function NewsTicker() {
   const sport = useApp((s) => s.sport);
   const hidden = useApp((s) => !!s.settings.hideNews);
-  const [all, setItems] = useState<NewsItem[]>([]);
+  useNewsPolling(sport); // keeps running with the bar hidden: the injury tags use it too
+  const all = useNews((s) => s.items[sport]) ?? NONE;
   const selected = useApp((s) => s.selectedGames);
   const slate = useData((s) => s.slates[sport]);
   const games = (slate?.games ?? []).filter((g) => selected.includes(g.id));
@@ -75,18 +69,10 @@ export default function NewsTicker() {
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => { cancelAnimationFrame(raf); el.removeEventListener("wheel", onWheel); };
   }, [items.length]);
-  useEffect(() => {
-    if (hidden) return;
-    let live = true;
-    const load = () => fetch(`/api/news/${sport}`).then((r) => r.json()).then((d) => live && setItems(d.items ?? [])).catch(() => {});
-    load();
-    const t = setInterval(load, 5 * 60_000);
-    return () => { live = false; clearInterval(t); };
-  }, [sport, hidden]);
   if (hidden || (!items.length && !games.length)) return null;
 
   const row = items.map((n) => {
-    const [badge, cls] = STATUS[n.status] ?? [n.status.slice(0, 4).toUpperCase(), "bg-line text-muted"];
+    const [badge, cls] = injuryBadge(n.status);
     return (
       <a key={n.id} href={n.url ?? (n.espnId ? `https://www.espn.com/${ESPN[sport]}/player/_/id/${n.espnId}` : undefined)} target="_blank" rel="noopener noreferrer"
         title={`${n.name} (${n.pos}, ${n.team}) · ${n.status}\n\n${n.text}${n.long ? `\n\n${n.long}` : ""}`}

@@ -13,6 +13,7 @@ import PlayDetails from "./plays/PlayDetails";
 import { BooksFilter, CheckRow, Drawer, FiltersButton, NumberRow, OptRow, PlayerPhoto, useWide, when } from "./plays/common";
 import type { CardsChrome } from "./PlayerCards";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
+import InjuryTag from "./InjuryTag";
 import Unverified from "./Unverified";
 import { BookBadge, cx, fmtLine } from "./ui";
 
@@ -147,7 +148,7 @@ function LadderCard({ l, star, fmt, showFair, altOpp, selected, onSelect }: { l:
       <header className="flex items-center gap-3 pb-3">
         <PlayerPhoto e={e} />
         <div className="min-w-0 flex-1">
-          <h2 className="flex items-center gap-1.5 text-[17px] font-bold leading-snug tracking-[-0.015em] text-strong"><Link href={`/player/${e.player.id}?market=${e.market.key}&line=${e.line}`} className="truncate hover:underline">{e.player.name}</Link>{star && <span className="text-[14px] text-warn" title="On your star list">★</span>}</h2>
+          <h2 className="flex items-center gap-1.5 text-[17px] font-bold leading-snug tracking-[-0.015em] text-strong"><Link href={`/player/${e.player.id}?market=${e.market.key}&line=${e.line}`} className="truncate hover:underline">{e.player.name}</Link><InjuryTag player={e.player} />{star && <span className="text-[14px] text-warn" title="On your star list">★</span>}</h2>
           <div className="truncate text-[13px] leading-snug text-fg">{e.market.label} <span className="text-muted">· main {fmtLine(e.line)}{e.projection != null && ` · proj ${e.projection.toFixed(1)}`}</span></div>
           <div className="truncate text-[12.5px] leading-snug text-dim">{e.player.pos ? `${e.player.pos} ` : ""}{e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "at"} {e.opp.abbr} · {when(e.game.start)}</div>
         </div>

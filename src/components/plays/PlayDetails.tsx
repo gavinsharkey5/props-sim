@@ -5,6 +5,7 @@ import type { Play } from "@/lib/plays";
 import { marketValue } from "@/lib/markets";
 import { formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { useData } from "@/store/data";
+import InjuryTag from "../InjuryTag";
 import Unverified from "../Unverified";
 import { BookBadge, Headshot, TeamLogo, cx, fmtDay, fmtLine, fmtTime } from "../ui";
 
@@ -67,6 +68,7 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
             <TeamLogo team={e.team} size={16} />{e.player.pos} {e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "at"} {e.opp.abbr}
           </div>
           <div className="text-[12px] text-dim">{fmtDay(e.game.start)} {fmtTime(e.game.start)}</div>
+          <InjuryTag player={e.player} full className="mt-1 block whitespace-normal!" />
         </div>
       </div>
       <div className="mt-4 flex items-center justify-between gap-3">

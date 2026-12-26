@@ -516,6 +516,10 @@ export const oddsApiProvider: DataProvider = {
     return { ...lastMeta, provider: "oddsapi" };
   },
   builtAt: oddsBuiltAt,
+  async held(sport) {
+    const c = await loadCached(sport);
+    return c && { builtAt: c.builtAt, fresh: fresh(c), starts: c.slate.games.map((g) => g.start) };
+  },
   /** Re-pull one game's props now and splice them into the shared build. */
   async refreshGame(sport, gameId) {
     const cur = await getBuilt(sport);

@@ -15,6 +15,7 @@ import PlayDetails, { betText } from "./plays/PlayDetails";
 import type { SlateBase } from "@/lib/data/provider";
 import LoadProjections from "./LoadProjections";
 import ModelChips from "./model/ModelChips";
+import InjuryTag from "./InjuryTag";
 import Unverified from "./Unverified";
 
 const NONE: string[] = [];
@@ -246,7 +247,7 @@ function PlayRow({ pl, fmt, showFair, stakeOf, toOpp, selected, onSelect }: { pl
           <Unverified e={e} line={pl.line} className="text-[12px]" />
         </div>
         <div className="text-[13px] leading-snug text-muted">
-          <span className="text-fg">{e.player.name}</span> · {e.player.pos ? `${e.player.pos} ` : ""}{e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "at"} {e.opp.abbr}
+          <span className="text-fg">{e.player.name}</span> <InjuryTag player={e.player} /> · {e.player.pos ? `${e.player.pos} ` : ""}{e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "at"} {e.opp.abbr}
           <span className="hidden text-dim @[520px]:inline"> · <span className="whitespace-nowrap">{when(e.game.start)}</span></span>
           {e.projection != null && !e.market.binary && <span className="hidden text-dim @[900px]:inline"> · Proj {e.projection.toFixed(1)}</span>}
         </div>
