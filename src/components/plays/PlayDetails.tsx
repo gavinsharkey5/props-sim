@@ -19,7 +19,7 @@ export function betText(pl: Play, short = false): string {
 
 const ordinal = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 
-/** Last 10 games against this play's own line and side (an alt line differs from the prop's main line). */
+/** Last 10 games against this play's own line and side (an alt line differs from the prop's main line). Green games win the bet, red lose it (so an under is green below the line), gray lands on the line. */
 function Last10({ pl }: { pl: Play }) {
   const logs = useData((s) => s.slates[pl.e.player.sport]?.logs[pl.e.player.id]);
   const vals = (logs ?? []).slice(-10).map((g) => marketValue(pl.e.market, g.stats));
@@ -32,7 +32,7 @@ function Last10({ pl }: { pl: Play }) {
     <div className="mt-5">
       <div className="relative flex h-24 items-end gap-1.5" role="img" aria-label={`Hit in ${n} of the last ${vals.length} games: ${vals.join(", ")}`}>
         {vals.map((v, i) => (
-          <span key={i} title={String(v)} className={cx("flex-1 rounded-t-[3px]", hit(v) ? "bg-fg" : "bg-line-2")} style={{ height: `${Math.max(3, (v / max) * 100)}%` }} />
+          <span key={i} title={String(v)} className={cx("flex-1 rounded-t-[3px]", v === line ? "bg-line-2" : hit(v) ? "bg-pos" : "bg-neg")} style={{ height: `${Math.max(3, (v / max) * 100)}%` }} />
         ))}
         <span className="absolute inset-x-0 border-t border-dashed border-muted" style={{ bottom: `${(line / max) * 100}%` }} />
       </div>
