@@ -112,7 +112,7 @@ export function Slip() {
   return (
     <aside className="rounded-xl border border-line bg-panel">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <h2 className="font-semibold">Bet Slip <span className="text-xs font-normal text-muted">{picks.length} · 1 per player</span></h2>
+        <h2 className="whitespace-nowrap font-semibold" title="One bet per player">Bet slip <span className="text-xs font-normal text-muted">{picks.length}</span></h2>
         <span className="text-xs text-muted">{settings.stakeMode === "flat" ? `Flat $${settings.flatStakes?.[sport] ?? 20} ${sport}${sport !== "NBA" ? " · ATD by table" : ""}` : `$${settings.bankroll.toLocaleString()} · ${settings.kellyFraction}× Kelly`}</span>
       </div>
       {!picks.length ? (
@@ -127,10 +127,10 @@ export function Slip() {
               </div>
           {picks.filter((p) => p.book === bk).map((p) => (
             <div key={p.playerId} className={cx("px-4 py-2.5", p.sport !== sport && "opacity-60")}>
-              <div className="flex items-start gap-2">
+              <div className="text-sm font-medium">{p.label}</div>
+              <div className="mt-1.5 flex items-center gap-2">
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">{p.label}</div>
-                  <div className="mt-0.5 flex items-center gap-2 text-xs text-muted">
+                  <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
                     <b className="text-fg">{formatOdds(p.odds, fmt)}</b> <span className="text-pos">{formatPct(p.edge)}</span>
                     {p.sport !== sport && <span className="rounded bg-line px-1 text-[10px]">{p.sport}</span>}
                   </div>

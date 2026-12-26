@@ -10,7 +10,7 @@ export type SectionKey = "bet" | "research" | "model" | "results" | "settings";
 export interface SectionTab { key: string; label: string; icon: React.ReactNode; href: string; active: boolean }
 export interface Section { key: SectionKey; label: string; icon: React.ReactNode; href: string; active: boolean; tabs: SectionTab[] }
 
-/** Every page on the site, by section. The desktop rail, the page tabs and the phone menu all read this list. */
+/** Every page on the site, by section. The sidebar, the page tabs and the phone menu all read this list. */
 export function useSections(): Section[] {
   const path = usePathname();
   const sport = useApp((s) => s.sport);
@@ -82,7 +82,7 @@ export function SportSwitch({ logos }: { logos?: boolean }) {
           key={s}
           onClick={() => pick(s)}
           aria-checked={sport === s} role="radio"
-          className={cx("flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-bold transition-colors", sport === s ? "bg-pos/15 text-pos ring-1 ring-pos/40" : "text-muted hover:bg-panel hover:text-fg")}
+          className={cx("flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-bold transition-colors", sport === s ? "bg-panel text-strong ring-1 ring-line-2" : "text-muted hover:bg-panel hover:text-fg")}
         >
           <SportLogo sport={s} always={logos} />{s}
         </button>
@@ -91,11 +91,11 @@ export function SportSwitch({ logos }: { logos?: boolean }) {
   );
 }
 
-export function Logo({ compact }: { compact?: boolean }) {
+export function Logo({ small }: { small?: boolean }) {
   return (
     <span className="flex items-center gap-2">
-      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-pos text-sm font-black text-on-accent">B</span>
-      {!compact && <span className="text-lg font-bold tracking-tight">BetProps<span className="text-pos">Right</span></span>}
+      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-strong text-sm font-black text-bg">B</span>
+      <span className={cx("font-bold tracking-tight text-strong", small ? "text-base" : "text-lg")}>BetPropsRight</span>
     </span>
   );
 }
@@ -130,8 +130,8 @@ export function SignOutButton() {
   return (
     <button title={`Signed in as ${email}. Click to sign out`}
       onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); window.location.href = "/login"; }}
-      className="flex w-full flex-col items-center gap-1 rounded-lg py-2.5 text-[11px] font-semibold text-muted hover:bg-neg/10 hover:text-neg">
-      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="M10 17l-5-5 5-5" /><path d="M5 12h11" /></svg>
+      className="flex h-9 w-full items-center gap-3 rounded-lg px-3 text-[13.5px] font-medium text-muted hover:bg-neg/10 hover:text-neg">
+      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="M10 17l-5-5 5-5" /><path d="M5 12h11" /></svg>
       Sign out
     </button>
   );

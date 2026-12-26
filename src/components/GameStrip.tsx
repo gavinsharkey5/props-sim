@@ -65,7 +65,7 @@ export default function GameStrip({ slate, bare }: { slate: SlateBase; bare?: bo
               <button
                 key={g.id}
                 onClick={() => toggleGame(g.id)}
-                className={cx("flex shrink-0 flex-col gap-1 rounded-xl border px-3 py-2 text-left text-xs transition", on ? "border-pos/60 bg-pos/10" : "border-line bg-panel hover:border-line-2")}
+                className={cx("flex shrink-0 flex-col gap-1 rounded-xl border px-3 py-2 text-left text-xs transition", on ? "border-fg bg-panel-2" : "border-line bg-panel hover:border-line-2")}
               >
                 <div className="flex items-center gap-1.5">
                   <TeamLogo team={a} size={18} /><span className="font-semibold">{a.abbr}</span>
