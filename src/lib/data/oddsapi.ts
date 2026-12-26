@@ -12,7 +12,7 @@ import { MARKET_BY_KEY, belowMinLine } from "../markets";
 import { americanToProb } from "../odds";
 import type { BookPrice, Game, GameLog, Player, Prop, Sport, Team } from "../types";
 import type { DataProvider, OddsMeta, SlateBase } from "./provider";
-import { defenseSupported, defenseTables, leagueBoxScores, type DefenseTables } from "./defense";
+import { defenseSupported, leagueDefense } from "./defense";
 import { espnGameLog, espnRoster, espnScoreboard, espnTeams, pool, type EspnTeam } from "./espn";
 
 const SPORT_KEY: Record<Sport, string> = { NBA: "basketball_nba", NFL: "americanfootball_nfl", CFB: "americanfootball_ncaaf" };
@@ -334,17 +334,9 @@ async function build(sport: Sport, only?: Set<string>): Promise<Built> {
   for (const id of Object.keys(players)) logs[id] ??= [];
 
   const currentSeason = Math.max(0, ...Object.values(logs).flatMap((l) => l.map((g) => g.season)));
-  // defense vs position from this season's box scores (NBA); skipped if ESPN is slow on a cold cache
-  let def: DefenseTables | null = null;
-  if (defenseSupported(sport) && !only) {
-    def = await Promise.race([
-      leagueBoxScores().then(defenseTables).catch(() => null),
-      new Promise<null>((r) => setTimeout(() => r(null), 20000)),
-    ]);
-  }
   const slate: SlateBase = {
     sport, updatedAt: new Date().toISOString(), teams, games: games.filter((g) => [...byId.values()].some((p) => p.gameId === g.id) || true),
-    players, logs, dvp: def?.dvp ?? {}, allowed: def?.allowed ?? {}, dvpTeams: def?.teams || (sport === "CFB" ? 134 : sport === "NFL" ? 32 : 30), currentSeason,
+    players, logs, dvp: {}, allowed: {} /* filled by withDefense */, dvpTeams: sport === "CFB" ? 134 : sport === "NFL" ? 32 : 30, currentSeason,
   };
   const at = Date.now();
   // an empty slate is real only if the events call worked, ESPN teams loaded, and no event fell in the window
@@ -458,10 +450,28 @@ export async function oddsBuiltAt(sport: Sport): Promise<number | null> {
   return (await loadCached(sport))?.builtAt ?? null;
 }
 
+const DEFENSE_WAIT_MS = 20000;
+
+/**
+ * Adds defense vs position each time the slate is read, so odds never wait for it and a slow first
+ * load isn't saved with the odds for an hour. Box scores already downloaded are kept for the next try.
+ */
+async function withDefense(sport: Sport, slate: Promise<SlateBase>): Promise<SlateBase> {
+  if (!defenseSupported(sport)) return slate;
+  const [s, def] = await Promise.all([
+    slate,
+    Promise.race([
+      leagueDefense(sport).catch((e) => { console.warn(`${sport} defense vs position failed`, e); return null; }),
+      new Promise<null>((r) => setTimeout(() => r(null), DEFENSE_WAIT_MS)),
+    ]),
+  ]);
+  return def?.teams ? { ...s, dvp: def.dvp, allowed: def.allowed, dvpTeams: def.teams } : s;
+}
+
 export const oddsApiProvider: DataProvider = {
   name: "oddsapi",
   async getSlate(sport) {
-    return (await getBuilt(sport)).slate;
+    return withDefense(sport, getBuilt(sport).then((b) => b.slate));
   },
   async getOdds(sport) {
     const b = await getBuilt(sport);

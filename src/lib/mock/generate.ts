@@ -118,6 +118,12 @@ export function generateSlate(sport: Sport, now = new Date()): Built {
         (allowed[tid][pos] ??= {})[st] = +(base * (0.85 + 0.3 * (rank / dvpTeams))).toFixed(1);
       });
     }
+    // touchdown markets rank on total TDs
+    if (!isNBA) for (const tid of Object.keys(teams)) {
+      const r = dvp[tid][pos], a = allowed[tid][pos];
+      r.td = Math.round((r.rush_td + r.rec_td) / 2);
+      a.td = +(a.rush_td + a.rec_td).toFixed(1);
+    }
   }
 
   // ---------- players ----------
