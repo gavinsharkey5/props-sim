@@ -3,6 +3,7 @@ import { useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useApp } from "@/store/app";
 import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
+import { edgeFade } from "@/lib/edgeFade";
 import type { EdgeOpp } from "@/lib/edges";
 import type { EvalProp, Side } from "@/lib/evaluate";
 import { bookLines, type BookLine, type Rung } from "@/lib/plays";
@@ -32,6 +33,7 @@ interface Props extends CardsChrome {
   players: MarketRow[][]; // one list per player, best edge first
   fmt: OddsFormat;
   inEdge: (r: MarketRow) => boolean;
+  floorOf: (r: MarketRow) => number; // minimum edge for this market, as a fraction
   stakeOf: (r: MarketRow) => { amt: number; atd: boolean } | null;
   toOpp: (r: MarketRow) => EdgeOpp | null;
   altOpp: (a: AltStep) => EdgeOpp;
@@ -48,7 +50,7 @@ const NONE: string[] = [];
 const rowKey = (r: MarketRow) => `${r.e.player.id}|${r.e.market.key}`;
 
 /** Player Cards: each player's plays together, with every other market one click away. */
-export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altOpp, ladderFor, rungsFor, starIds, simulate, priced, slate, notice, search, tools, filters, filterCount }: Props) {
+export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, toOpp, altOpp, ladderFor, rungsFor, starIds, simulate, priced, slate, notice, search, tools, filters, filterCount }: Props) {
   const sport = useApp((s) => s.sport);
   const football = sport !== "NBA";
   const setGrid = useApp((s) => s.setGrid);
@@ -170,7 +172,7 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
             const id = rows[0].e.player.id;
             return <Card key={id} rows={rows} shown={shownOf(rows)} closedCount={top(rows).length} open={open.has(id)} onToggle={() => toggle(id)} star={starIds.has(id)} pinned={myStars.includes(id)}
               onStar={() => setGrid({ pvStars: myStars.includes(id) ? myStars.filter((x) => x !== id) : [...myStars, id] })}
-              fmt={fmt} showFair={showFair} linesOf={linesOf} rungsFor={rungsFor} altOpp={altOpp} inEdge={inEdge} stakeOf={stakeOf} toOpp={toOpp} selected={sel ? rowKey(sel) : null} onSelect={(r) => setSelKey(rowKey(r))} />;
+              fmt={fmt} showFair={showFair} linesOf={linesOf} rungsFor={rungsFor} altOpp={altOpp} inEdge={inEdge} floorOf={floorOf} stakeOf={stakeOf} toOpp={toOpp} selected={sel ? rowKey(sel) : null} onSelect={(r) => setSelKey(rowKey(r))} />;
           })}
           {!list.length && (
             <div className="rounded-xl bg-panel px-6 py-10 text-center text-sm text-muted">
@@ -191,7 +193,7 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
   );
 }
 
-interface CardProps extends Pick<Props, "fmt" | "inEdge" | "stakeOf" | "toOpp" | "altOpp" | "rungsFor"> {
+interface CardProps extends Pick<Props, "fmt" | "inEdge" | "floorOf" | "stakeOf" | "toOpp" | "altOpp" | "rungsFor"> {
   rows: MarketRow[]; shown: MarketRow[]; closedCount: number; open: boolean; onToggle: () => void; star: boolean; pinned: boolean; onStar: () => void;
   showFair: boolean; linesOf: (e: EvalProp, side: Side) => BookLine[]; selected: string | null; onSelect: (r: MarketRow) => void;
 }
@@ -245,8 +247,9 @@ function CardLadder({ id, r, fmt, showFair, rungsFor, altOpp }: { id: string; r:
 }
 
 /** One market on a card, laid out like a row on Plays. */
-function MarketLine({ r, fmt, showFair, linesOf, rungsFor, altOpp, inEdge, stakeOf, toOpp, selected, onSelect }: { r: MarketRow; selected: boolean; onSelect: () => void } & Pick<CardProps, "fmt" | "showFair" | "linesOf" | "rungsFor" | "altOpp" | "inEdge" | "stakeOf" | "toOpp">) {
+function MarketLine({ r, fmt, showFair, linesOf, rungsFor, altOpp, inEdge, floorOf, stakeOf, toOpp, selected, onSelect }: { r: MarketRow; selected: boolean; onSelect: () => void } & Pick<CardProps, "fmt" | "showFair" | "linesOf" | "rungsFor" | "altOpp" | "inEdge" | "floorOf" | "stakeOf" | "toOpp">) {
   const o = toOpp(r), st = stakeOf(r), good = inEdge(r);
+  const fade = showFair || good || r.offLine ? undefined : edgeFade(r.edge, floorOf(r)); // amber to green as it nears the minimum
   const isPlaced = usePlaced();
   const key = o && placedKey(r.e.prop.id, o.side, o.line);
   const side: Side = r.over ? "over" : "under";
@@ -271,7 +274,7 @@ function MarketLine({ r, fmt, showFair, linesOf, rungsFor, altOpp, inEdge, stake
           </button></>}
         </div>
       </div>
-      <div className={cx("text-right text-[18px] font-bold tabular-nums tracking-[-0.02em]", showFair ? "text-strong" : good ? "text-pos" : "text-muted")} title={showFair ? `${formatPct(r.edge)} edge` : `Fair ${fair}`}>
+      <div className={cx("text-right text-[18px] font-bold tabular-nums tracking-[-0.02em]", showFair ? "text-strong" : good ? "text-pos" : "text-muted")} style={fade ? { color: fade } : undefined} title={showFair ? `${formatPct(r.edge)} edge` : `Fair ${fair}`}>
         {showFair ? fair : r.edge != null ? formatPct(r.edge, 1) : "—"}
       </div>
       <div className="flex min-w-0 items-center gap-2">

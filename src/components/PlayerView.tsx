@@ -448,7 +448,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
   if (mode === "ladders")
     return <Ladders {...chrome} ladders={ladderTargets} fmt={fmt} altOpp={altOpp} ladderFor={ladderFor} starIds={starIds} simulate={simulate} />;
   if (mode === "player")
-    return <PlayerCards {...chrome} players={players} fmt={fmt} inEdge={inEdge} stakeOf={stakeOf} toOpp={toOpp} altOpp={altOpp} ladderFor={ladderFor} rungsFor={rungsFor} starIds={starIds} simulate={simulate} />;
+    return <PlayerCards {...chrome} players={players} fmt={fmt} inEdge={inEdge} floorOf={floorOf} stakeOf={stakeOf} toOpp={toOpp} altOpp={altOpp} ladderFor={ladderFor} rungsFor={rungsFor} starIds={starIds} simulate={simulate} />;
 
   if (mode === "td")
     return sport !== "NBA" ? AtdTable(chrome) : (
