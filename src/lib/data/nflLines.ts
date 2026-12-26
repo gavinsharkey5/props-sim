@@ -3,10 +3,13 @@
  * historical endpoint. One saved file per game. Costs 10 credits per market returned, so a finished
  * game is only ever fetched once.
  */
-import { readJson, writeJson } from "../archive/server";
+import { unstable_cache } from "next/cache";
+import { listPaths, readJson, writeJson } from "../archive/server";
 import { matchPlayer, normName } from "../projections";
 import type { Player } from "../types";
-import { easternDate, parseNflBox, type NflSummary } from "./nflDefense";
+import type { DefenseGameRow } from "./defense";
+import { completedNflEvents, easternDate, parseNflBox, type NflSummary } from "./nflDefense";
+import { espnTeams, pool } from "./espn";
 
 /** Odds API market -> our market key. */
 export const LINE_MARKETS: Record<string, string> = {
@@ -47,18 +50,25 @@ export interface HistOdds {
   data: { id: string; commence_time: string; bookmakers: { key: string; markets: { key: string; outcomes: { name: string; description?: string; price: number; point?: number }[] }[] }[] };
 }
 
+/** Same last name and first initial, so a player who sat out is never taken for a teammate. */
+const sameSurname = (a: string, b: string) => {
+  const x = normName(a), y = normName(b);
+  return x[0] === y[0] && x.split(" ").at(-1) === y.split(" ").at(-1);
+};
+
 /** Prices -> saved lines, matched only to players in that game's box score. */
 export function parseLines(d: HistOdds, box: { id: string; name: string }[]): Pick<GameLines, "players" | "misses" | "fuzzy"> {
-  const pool = box.map((p): Player => ({ id: p.id, sport: "NFL", name: p.name, teamId: "", pos: "" }));
+  const roster = box.map((p): Player => ({ id: p.id, sport: "NFL", name: p.name, teamId: "", pos: "" }));
   const found = new Map<string, string | null>();
   const fuzzy: string[] = [];
   const find = (name: string) => {
     if (found.has(name)) return found.get(name)!;
-    const same = pool.filter((p) => normName(p.name) === normName(name));
+    const same = roster.filter((p) => normName(p.name) === normName(name));
     let id = same.length === 1 ? same[0].id : null;
     if (!same.length) {
-      id = matchPlayer(name, undefined, pool, {}, {}).playerId;
-      if (id) fuzzy.push(`${name} -> ${pool.find((p) => p.id === id)!.name}`);
+      const close = roster.filter((p) => sameSurname(p.name, name));
+      id = close.length === 1 ? matchPlayer(name, undefined, close, {}, {}).playerId : null;
+      if (id) fuzzy.push(`${name} -> ${close[0].name}`);
     }
     found.set(name, id);
     return id;
@@ -121,3 +131,60 @@ export async function saveGameLines(espnId: string): Promise<GameLines & { used:
 }
 
 export const readGameLines = (season: number, espnId: string) => readJson<GameLines>(linesPath(season, espnId));
+
+/** ESPN event ids already saved for a season. */
+export async function savedLineIds(season: number): Promise<Set<string>> {
+  return new Set((await listPaths(linesPath(season, "").replace(".json", ""))).map((p) => p.split("/").at(-1)!.replace(".json", "")));
+}
+
+/** Most games one automatic run may buy (a full week is 16). */
+const MAX_PER_RUN = 20;
+
+/** Buys lines for finished games that aren't saved yet. */
+export async function saveNewLines(now = new Date()) {
+  const season = nflSeason(easternDate(now.toISOString()));
+  const [ids, saved] = await Promise.all([espnTeams("NFL").then((t) => completedNflEvents(t.map((x) => x.id))), savedLineIds(season)]);
+  const missing = ids.filter((id) => !saved.has(id));
+  let credits = 0;
+  const errors: string[] = [];
+  await pool(missing.slice(0, MAX_PER_RUN), 4, async (id) => {
+    try { credits += (await saveGameLines(id)).cost; } catch (e) { errors.push(`${id}: ${String(e)}`); }
+  });
+  return { finished: ids.length, missing: missing.length, saved: Math.min(missing.length, MAX_PER_RUN) - errors.length, credits, errors };
+}
+
+// ---------- reading ----------
+
+const PRICE_ORDER = ["fanduel", "draftkings", "betmgm", "caesars"];
+
+/** The line most books had (ties: the one nearest the middle of all books), and the over price there. */
+export function mainLine(rows: SavedLine[] | undefined): { line: number; odds: number | null } | null {
+  if (!rows?.length) return null;
+  const count = new Map<number, number>();
+  for (const r of rows) count.set(r[1], (count.get(r[1]) ?? 0) + 1);
+  const sorted = rows.map((r) => r[1]).sort((a, b) => a - b);
+  const mid = (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2;
+  const line = [...count].sort((a, b) => b[1] - a[1] || Math.abs(a[0] - mid) - Math.abs(b[0] - mid) || a[0] - b[0])[0][0];
+  const at = rows.filter((r) => r[1] === line && r[2] != null);
+  const pick = PRICE_ORDER.map((b) => at.find((r) => r[0] === b)).find(Boolean) ?? at[0];
+  return { line, odds: pick?.[2] ?? null };
+}
+
+/** Saved games never change; one that isn't saved yet throws, so it is looked for again. */
+const cachedLines = (season: number, id: string) =>
+  unstable_cache(async () => {
+    const g = await readGameLines(season, id);
+    if (!g) throw new Error("not saved");
+    return g.players;
+  }, ["nfl-lines-v1", String(season), id], { revalidate: 30 * 86400, tags: ["nfl-lines"] })().catch(() => null);
+
+/** Adds the line each player faced, by market. */
+export async function withLines(rows: DefenseGameRow[]): Promise<DefenseGameRow[]> {
+  const ids = new Map(rows.filter((r) => r.eventId).map((r) => [r.eventId!, nflSeason(r.date)]));
+  const games = new Map(await Promise.all([...ids].map(async ([id, season]) => [id, await cachedLines(season, id)] as const)));
+  return rows.map((r) => {
+    const mine = games.get(r.eventId ?? "")?.[r.athleteId];
+    if (!mine) return r;
+    return { ...r, lines: Object.fromEntries(Object.entries(mine).flatMap(([m, l]) => { const x = mainLine(l); return x ? [[m, x]] : []; })) };
+  });
+}

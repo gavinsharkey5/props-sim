@@ -9,9 +9,8 @@
  * Reads ODDS_API_KEY and BLOB_READ_WRITE_TOKEN from .env.backfill (never committed).
  */
 import fs from "node:fs";
-import { list } from "@vercel/blob";
 import { completedNflEvents } from "../src/lib/data/nflDefense";
-import { MAX_GAME_COST, linesPath, readGameLines, saveGameLines } from "../src/lib/data/nflLines";
+import { MAX_GAME_COST, readGameLines, saveGameLines, savedLineIds } from "../src/lib/data/nflLines";
 import { espnTeams, pool } from "../src/lib/data/espn";
 
 for (const l of fs.readFileSync(".env.backfill", "utf8").split(/\r?\n/)) {
@@ -26,8 +25,7 @@ if (!isFinite(CAP)) throw new Error("--cap must be a number");
 
 async function main() {
   const ids = await completedNflEvents((await espnTeams("NFL")).map((t) => t.id));
-  const dir = linesPath(SEASON, "").replace(/\.json$/, "");
-  const saved = new Set((await list({ prefix: dir, limit: 1000 })).blobs.map((b) => b.pathname.slice(dir.length).replace(/\.json$/, "")));
+  const saved = await savedLineIds(SEASON);
   let spent = (await pool([...saved], 12, (id) => readGameLines(SEASON, id))).reduce((a, g) => a + (g?.cost ?? 0), 0);
   const one = opt("--game");
   if (args.includes("--game") && (!one || !ids.includes(one))) throw new Error("--game needs a completed game's ESPN event id");

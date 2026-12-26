@@ -51,4 +51,5 @@ Set `ODDS_API_KEY` (Vercel → Settings → Environment Variables) and the site 
 - **Caching:** responses are cached for `ODDS_TTL_MIN` minutes (default 60). Page views never spend credits; only cache expiry and the **Refresh now** button (max once per 5 min) do.
 - **Rosters, headshots, records, game logs:** ESPN's public site API (no key), cached for hours.
 - **Defense vs position (NBA, NFL):** built from ESPN box scores (`src/lib/data/defense.ts`, `nflDefense.ts`) and added each time the slate is read. NFL = a position's total against a defense ÷ that defense's games.
+- **Past NFL lines:** each finished game's prices from five minutes before kickoff, one Blob file per game (`src/lib/data/nflLines.ts`). `/api/lines/run` adds new games daily, about 130 credits each; `scripts/backfill-nfl-lines.ts` fills in many at once.
 - Not yet wired for live data: line-movement history (needs the historical endpoint, 10× credits) and CFB defense vs position.
