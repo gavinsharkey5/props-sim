@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useApp } from "@/store/app";
-import { formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
+import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
 import type { EdgeOpp } from "@/lib/edges";
 import type { Side } from "@/lib/evaluate";
 import type { SlateBase } from "@/lib/data/provider";
@@ -12,9 +12,10 @@ import GameStrip from "./GameStrip";
 import LoadProjections from "./LoadProjections";
 import ModelChips from "./model/ModelChips";
 import PlayDetails, { betText } from "./plays/PlayDetails";
-import { CheckRow, Drawer, FiltersButton, NumberRow, OptRow, PlayerPhoto, money, useWide, when } from "./plays/common";
+import AllLines from "./plays/AllLines";
+import { BooksFilter, CheckRow, Drawer, FiltersButton, NumberRow, OptRow, PlayerPhoto, money, useWide, when } from "./plays/common";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
-import { BookBadge, cx, fmtLine } from "./ui";
+import { BookBadge, cx } from "./ui";
 
 /** The parts of the page GridView owns: search, projections, menu and the shared filters. */
 export interface CardsChrome { priced: boolean; slate: SlateBase; notice?: React.ReactNode; search: React.ReactNode; tools: React.ReactNode; filters: React.ReactNode; filterCount: number }
@@ -53,10 +54,7 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
   const showFair = useApp((s) => !!s.grid.pvShowFair);
   const starMin = useApp((s) => s.grid.pvStarMin ?? 2);
   const myStars = useApp((s) => s.grid.pvStars) ?? NONE;
-  const allMyBooks = useApp((s) => s.settings.myBooks);
-  const hiddenBy = useApp((s) => s.grid.pvHiddenBooksBy);
   const hidden = useApp((s) => s.grid.pvHiddenBooksBy?.[s.sport] ?? s.grid.pvHiddenBooks) ?? NONE; // per sport, shared with Plays
-  const setHidden = (list: string[]) => setGrid({ pvHiddenBooksBy: { ...hiddenBy, [sport]: list } });
 
   const hot = (r: MarketRow) => inEdge(r) || r.alts.length > 0;
   const withPlays = players.filter((rows) => rows.some(hot));
@@ -135,18 +133,7 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
             <CheckRow label="Projection agrees with alt line" on={ap.requireAgree} onChange={(v) => setAltPrefs({ requireAgree: v })} />
             <NumberRow label="Minimum edge for stars" unit="%" step={1} value={starMin} title="On the Stars tab, also list main lines from this edge up" onChange={(v) => setGrid({ pvStarMin: Math.max(0, v) })} />
             <CheckRow label="Show fair odds instead of edge" on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />
-            <details className="text-[13.5px] text-muted">
-              <summary className="flex min-h-9 cursor-pointer items-center justify-between">Books <b className="font-semibold text-fg">{allMyBooks.filter((b) => !hidden.includes(b)).length} of {allMyBooks.length}</b></summary>
-              <div className="rounded-lg border border-line bg-bg p-1.5">
-                {allMyBooks.map((k) => (
-                  <label key={k} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-panel-2">
-                    <input type="checkbox" checked={!hidden.includes(k)} onChange={(ev) => setHidden(ev.target.checked ? hidden.filter((x) => x !== k) : [...hidden, k])} className="accent-[var(--color-fg)]" />
-                    <BookBadge book={k} size="sm" className="text-fg" />
-                  </label>
-                ))}
-                {hidden.length > 0 && <button onClick={() => setHidden([])} className="px-1.5 py-1 text-[12px] font-semibold text-fg hover:underline">Show all books</button>}
-              </div>
-            </details>
+            <BooksFilter />
           </FiltersButton>
           <div className="ml-auto flex items-center gap-2">{tools}</div>
         </div>
@@ -249,47 +236,5 @@ function MarketLine({ r, fmt, showFair, inEdge, stakeOf, toOpp, selected, onSele
         {o && key && <>{((r.edge ?? 0) > 0 || isPlaced(key)) && <PickButton o={o} compact />}<PlacedToggle k={key} /></>}
       </div>
     </li>
-  );
-}
-
-/** Every posted line for one market, from the main line up. Click a line for each book's price. */
-function AllLines({ rows, main, side0, fmt, showFair, altOpp }: { rows: LadderRow[]; main: number; side0: Side; fmt: OddsFormat; showFair: boolean; altOpp: (a: AltStep) => EdgeOpp }) {
-  const [side, setSide] = useState<Side>(side0);
-  const [openLine, setOpenLine] = useState<number | null>(null);
-  const ap = useApp((s) => s.altPrefs);
-  const list = rows.filter((l) => l[side]);
-  const value = (s: AltStep) => (showFair ? formatOdds(probToAmerican(s.p), fmt) : formatPct(s.edge, 1));
-  const cls = (s: AltStep) => (showFair ? "text-strong" : s.edge * 100 >= ap.threshold ? "text-pos" : "text-muted");
-  return (
-    <div>
-      <div className="flex items-center justify-between text-[12px] text-dim">
-        <div role="tablist" aria-label="Side" className="flex gap-1">
-          {(["over", "under"] as Side[]).map((s) => <button key={s} role="tab" aria-selected={side === s} onClick={() => setSide(s)} className={cx("h-7 rounded-md px-2.5 text-[13px] font-semibold capitalize", side === s ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>{s}</button>)}
-        </div>
-        Chance · Price · {showFair ? "Fair" : "Edge"}
-      </div>
-      <ul className="mt-2 text-[13.5px] tabular-nums">
-        {list.map((l) => {
-          const s = l[side]!, books = l.all.filter((b) => b[side]), on = openLine === l.line;
-          return (
-            <li key={l.line} className="border-t border-line">
-              <div className="grid grid-cols-[52px_34px_minmax(0,1fr)_54px_62px] items-center gap-x-2 py-1.5">
-                <button onClick={() => setOpenLine(on ? null : l.line)} aria-expanded={on} title={l.line === main ? "Main line. Click for every book" : "Click for every book"} className={cx("text-left font-semibold hover:underline", l.line === main ? "text-strong" : "text-fg")}>{fmtLine(l.line)}{l.line === main && <span className="block text-[10.5px] font-medium leading-none text-dim">main</span>}</button>
-                <span className="text-right text-muted">{(s.p * 100).toFixed(0)}%</span>
-                <span className="flex min-w-0 items-center justify-end gap-1.5 font-bold text-strong">{formatOdds(s.odds, fmt)}<BookBadge book={s.book} size="sm" iconOnly /></span>
-                <span className={cx("text-right font-semibold", cls(s))}>{value(s)}</span>
-                {s.edge > 0 ? <PickButton o={altOpp(s)} compact /> : <span />}
-              </div>
-              {on && (
-                <ul className="mb-2 space-y-1 rounded-lg bg-panel-2 px-3 py-2 text-[13px]">
-                  {books.map((b) => { const x = b[side]!; return <li key={b.book} className="flex items-center gap-3"><BookBadge book={b.book} size="sm" className="flex-1 text-muted" /><b className="text-strong">{formatOdds(x.odds, fmt)}</b><span className={cx("w-14 text-right", cls(x))}>{value(x)}</span></li>; })}
-                </ul>
-              )}
-            </li>
-          );
-        })}
-        {!list.length && <li className="py-3 text-muted">No {side} prices at your books.</li>}
-      </ul>
-    </div>
   );
 }

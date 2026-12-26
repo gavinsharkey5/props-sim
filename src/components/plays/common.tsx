@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useApp } from "@/store/app";
 import type { EvalProp } from "@/lib/evaluate";
-import { Headshot, TeamLogo, cx, fmtTime } from "../ui";
+import { BookBadge, Headshot, TeamLogo, cx, fmtTime } from "../ui";
 import { IFilter, IX } from "../icons";
 
 /** Headshot ringed in the team color, with the team logo at the bottom right. */
@@ -105,5 +106,30 @@ export function OptRow({ label, unit, value, step, title, onChange }: { label: s
         {unit}
       </span>
     </label>
+  );
+}
+
+const NONE: string[] = [];
+/** Which of your books count, per sport. Shared by Plays, Player Cards and Ladders. */
+export function BooksFilter() {
+  const sport = useApp((s) => s.sport);
+  const setGrid = useApp((s) => s.setGrid);
+  const mine = useApp((s) => s.settings.myBooks);
+  const by = useApp((s) => s.grid.pvHiddenBooksBy);
+  const hidden = useApp((s) => s.grid.pvHiddenBooksBy?.[s.sport] ?? s.grid.pvHiddenBooks) ?? NONE;
+  const setHidden = (list: string[]) => setGrid({ pvHiddenBooksBy: { ...by, [sport]: list } });
+  return (
+    <details className="text-[13.5px] text-muted">
+      <summary className="flex min-h-9 cursor-pointer items-center justify-between">Books <b className="font-semibold text-fg">{mine.filter((b) => !hidden.includes(b)).length} of {mine.length}</b></summary>
+      <div className="rounded-lg border border-line bg-bg p-1.5">
+        {mine.map((k) => (
+          <label key={k} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-panel-2">
+            <input type="checkbox" checked={!hidden.includes(k)} onChange={(ev) => setHidden(ev.target.checked ? hidden.filter((x) => x !== k) : [...hidden, k])} className="accent-[var(--color-fg)]" />
+            <BookBadge book={k} size="sm" className="text-fg" />
+          </label>
+        ))}
+        {hidden.length > 0 && <button onClick={() => setHidden([])} className="px-1.5 py-1 text-[12px] font-semibold text-fg hover:underline">Show all books</button>}
+      </div>
+    </details>
   );
 }

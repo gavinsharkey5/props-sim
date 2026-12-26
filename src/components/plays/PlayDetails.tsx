@@ -40,8 +40,8 @@ function Last10({ pl }: { pl: Play }) {
 const PRICES = 5;
 
 /** One play up close: recent games, our numbers, and every book's price at this line. */
-export default function PlayDetails({ pl, fmt, action, lines, link }: { pl: Play; fmt: OddsFormat; action: React.ReactNode; lines?: React.ReactNode /* adds an "All lines" tab */; link?: React.ReactNode }) {
-  const [tab, setTab] = useState<"bet" | "lines">("bet");
+export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "bet" }: { pl: Play; fmt: OddsFormat; action: React.ReactNode; lines?: React.ReactNode /* adds an "All lines" tab */; link?: React.ReactNode; firstTab?: "bet" | "lines" }) {
+  const [tab, setTab] = useState<"bet" | "lines">(firstTab);
   const [all, setAll] = useState(false);
   const { e, side, line } = pl;
   const prices = e.books

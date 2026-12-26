@@ -281,7 +281,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
           </div>
   );
 
-  if (layout === "plays" || layout === "player") {
+  if (layout === "plays" || layout === "player" || layout === "ladders") {
     const chrome = {
       priced, slate, notice, search,
       tools: <><ProjectionPicker toolbar />{pageMenu}</>,
@@ -292,7 +292,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
           <div className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted">Games {phase}</div>
         </>,
     };
-    return layout === "plays" ? <PlaysList evals={playerEvals} fmt={fmt} {...chrome} /> : <PlayerView evals={playerEvals} fmt={fmt} mode="player" chrome={chrome} />;
+    return layout === "plays" ? <PlaysList evals={playerEvals} fmt={fmt} {...chrome} /> : <PlayerView evals={playerEvals} fmt={fmt} mode={layout} chrome={chrome} />;
   }
 
   return (
@@ -376,7 +376,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
       )}
 
       {/* grid */}
-      {isPV ? <PlayerView evals={playerEvals} fmt={fmt} mode={layout as "ladders" | "td" | "parlays"} /> : (
+      {isPV ? <PlayerView evals={playerEvals} fmt={fmt} mode={layout as "td" | "parlays"} /> : (
       <div ref={parentRef} className="h-[calc(100vh-268px)] min-h-[400px] overflow-auto rounded-xl border border-line bg-panel">
         <table className={cx("w-max min-w-full border-separate border-spacing-0", layout === "full" ? "text-[13px]" : "text-xs")}>
           <thead className="sticky top-0 z-20">
