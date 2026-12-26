@@ -4,7 +4,7 @@ import { useApp } from "@/store/app";
 import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import { BetLink, PickButton, PlacedToggle, placedKey, toPick, usePlaced } from "./edges/common";
-import ParlayBoard, { atdLegs, mainLegs, type Leg } from "./ParlayBoard";
+import ParlayBoard, { atdLegs, mainLegs, type Leg, type ParlayKind } from "./ParlayBoard";
 import { collectPlays } from "@/lib/plays";
 import { isNflStar } from "@/lib/stars";
 import type { EvalProp, Side } from "@/lib/evaluate";
@@ -49,7 +49,7 @@ export interface LadderRow { line: number; over?: AltStep; under?: AltStep; all:
 
 
 
-export default function PlayerView({ evals, fmt, mode = "player", chrome }: { evals: EvalProp[]; fmt: OddsFormat; mode?: "player" | "ladders" | "td" | "parlays"; chrome?: CardsChrome }) {
+export default function PlayerView({ evals, fmt, mode = "player", chrome }: { evals: EvalProp[]; fmt: OddsFormat; mode?: "player" | "ladders" | "td" | "parlays"; chrome: CardsChrome }) {
   const floor = useApp((st) => st.edgePrefs.threshold) / 100; // edge floor, e.g. 22.5%
   const atdFloor = useApp((st) => st.edgePrefs.atdThreshold ?? 1) / 100; // Anytime TD "Yes" has its own floor
   const floorOf = (r: { e: EvalProp; over: boolean }) => (isAtdYes(r.e.market.key, r.over ? "over" : "under") ? atdFloor : floor);
@@ -61,7 +61,6 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
   const inEdge = (r: { e: EvalProp; over: boolean; edge: number | null }) => (r.edge ?? 0) >= floorOf(r) && (maxEdgePct == null || (r.edge ?? 0) * 100 <= maxEdgePct);
   const minOdds = useApp((st) => st.grid.pvMinOdds ?? null);
   const maxOdds = useApp((st) => st.grid.pvMaxOdds ?? null);
-  const setGrid = useApp((st) => st.setGrid);
   const setEdgePrefs = useApp((st) => st.setEdgePrefs);
   const inRange = (o: number) => (minOdds == null || o >= minOdds) && (maxOdds == null || o <= maxOdds);
   const ap = useApp((st) => st.altPrefs);
@@ -403,22 +402,11 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
       e: pl.e, book: b.book, odds: b.odds, p: pl.p, edge: b.edge,
       label: pl.e.market.binary ? `${pl.e.market.label} ${pl.side === "over" ? "Yes" : "No"}` : `${pl.side === "over" ? "o" : "u"}${fmtLine(pl.line)} ${pl.e.market.short}`,
     }))), [evals, myBooks, floor, minOdds, maxOdds, maxEdgePct, sport, atdFloor]);
-  const SOURCES: [typeof src, string, string][] = [
-    ["main", "Main Lines", "Every main line with a positive edge, either side, at each book's own line."],
-    ["ladder", "Alt Lines", "Overs above the main line from the Ladders list."],
-    ...(sport === "NBA" ? [] : [["atd", "Anytime TD", "Anytime TD Yes at each book."] as [typeof src, string, string]]),
+  const SOURCES: [ParlayKind, string, string][] = [
+    ["main", "Main lines", "Every main line with a positive edge, either side, at each book's own line."],
+    ["ladder", "Alt lines", "Overs above the main line from the Ladders list."],
+    ...(sport === "NBA" ? [] : [["atd", "Anytime TD", "Anytime TD Yes at each book."] as [ParlayKind, string, string]]),
   ];
-  /** "Legs from" tabs: sit above the filter panel and span its full width. */
-  const legsFrom = (
-    <div className="flex flex-col gap-1.5 text-[13px]">
-      <span className="text-[10px] font-semibold uppercase tracking-wider text-dim">Legs from</span>
-      <div className={cx("grid h-9 items-center rounded-lg border border-line bg-panel p-0.5", SOURCES.length === 3 ? "grid-cols-3" : "grid-cols-2")} role="tablist" aria-label="Parlay legs from">
-        {SOURCES.map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={src === k} onClick={() => setGrid({ parlaySource: k })} className={cx("h-full whitespace-nowrap rounded-md px-1 font-semibold", src === k ? "bg-pos/15 text-pos" : "text-muted hover:text-fg")}>{l}</button>
-        ))}
-      </div>
-    </div>
-  );
   /** Build mode: main lines, alt lines and Anytime TDs in one list, so a parlay can mix them. */
   /** Every posted line (every rung, over and under) at every book you use; the builder filters by edge and hit. */
   const buildLegs = useMemo((): Leg[] => {
@@ -439,11 +427,11 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ladderMap, players, sport, minOdds, maxOdds]);
   const ParlaysTab = () => (
-    <div className="pb-6">
-      {src === "atd" ? <ParlayBoard key="atd" kind="atd" top={legsFrom} pool={atdPool} buildFrom={buildLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} />
-        : src === "ladder" ? <ParlayBoard key="ladder" kind="ladder" top={legsFrom} pool={ladderPool} buildFrom={buildLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} stars={starIds} />
-        : <ParlayBoard key="main" kind="main" top={legsFrom} pool={mainPool} buildFrom={buildLegs} buildStars={sport === "NFL" ? starIds : undefined} playsPool={playsPool} playsHelp={`Only legs at your ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ Plays edge${sport === "NBA" ? "" : ` (ATD ${(atdFloor * 100).toFixed(1).replace(/\.0$/, "")}%+)`}`} books={myBooks} fmt={fmt} stars={sport === "NFL" ? starIds : undefined} />}
-    </div>
+    <>
+      {src === "atd" ? <ParlayBoard key="atd" kind="atd" sources={SOURCES} chrome={chrome} pool={atdPool} buildFrom={buildLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} />
+        : src === "ladder" ? <ParlayBoard key="ladder" kind="ladder" sources={SOURCES} chrome={chrome} pool={ladderPool} buildFrom={buildLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} stars={starIds} />
+        : <ParlayBoard key="main" kind="main" sources={SOURCES} chrome={chrome} pool={mainPool} buildFrom={buildLegs} buildStars={sport === "NFL" ? starIds : undefined} playsPool={playsPool} playsHelp={`Only legs at your ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ Plays edge${sport === "NBA" ? "" : ` (ATD ${(atdFloor * 100).toFixed(1).replace(/\.0$/, "")}%+)`}`} books={myBooks} fmt={fmt} stars={sport === "NFL" ? starIds : undefined} />}
+    </>
   );
 
   const simulate = (r: MarketRow) => {
@@ -451,29 +439,15 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
     const args = { name: r.e.player.name, pos: r.e.player.pos, values: projections[r.e.player.id]?.values, market: r.e.market.key, line: r.e.line, over: lad?.over?.odds, under: lad?.under?.odds };
     return sport === "NBA" ? simulatorHref(args) : nflSimulatorHref(args);
   };
-  if (mode === "ladders" && chrome)
+  if (mode === "ladders")
     return <Ladders {...chrome} ladders={ladderTargets} fmt={fmt} altOpp={altOpp} ladderFor={ladderFor} starIds={starIds} simulate={simulate} />;
-  if (mode === "player" && chrome)
+  if (mode === "player")
     return <PlayerCards {...chrome} players={players} fmt={fmt} inEdge={inEdge} stakeOf={stakeOf} toOpp={toOpp} altOpp={altOpp} ladderFor={ladderFor} starIds={starIds} simulate={simulate} />;
 
-  if (mode === "td" && chrome)
+  if (mode === "td")
     return sport !== "NBA" ? AtdTable(chrome) : (
       <div className="rounded-xl bg-panel p-10 text-center text-muted">TD Allocation is for NFL and CFB. Switch sport to see Anytime TD plays.</div>
     );
 
-  if (!players.length)
-    return (
-      <div className="rounded-xl border border-line bg-panel p-10 text-center text-muted">
-        No props match.{" "}
-        {(minOdds != null || maxOdds != null) && <button onClick={() => setGrid({ pvMinOdds: null, pvMaxOdds: null })} className="font-semibold text-pos underline">Clear the odds range</button>}
-      </div>
-    );
-
-  return (
-    <div className="flex h-[calc(100vh-268px)] min-h-[400px] gap-4">
-    <div className="min-w-0 flex-1 overflow-auto pr-1">
-    {ParlaysTab()}
-    </div>
-    </div>
-  );
+  return ParlaysTab();
 }

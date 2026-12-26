@@ -281,9 +281,9 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
           </div>
   );
 
-  if (layout === "plays" || layout === "player" || layout === "ladders" || layout === "td") {
+  if (layout === "plays" || layout === "player" || layout === "ladders" || layout === "td" || layout === "parlays") {
     const chrome = {
-      priced, slate, notice, search,
+      priced, slate, notice, search, clearSearch: () => setQ(""),
       tools: <><ProjectionPicker toolbar />{pageMenu}</>,
       filterCount: (grid.phase !== "pregame" ? 1 : 0) + (!atdMode && curTypes.length !== allMarkets.length ? 1 : 0),
       filters: <>{!atdMode && <>
@@ -306,13 +306,11 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
 
       {/* one toolbar row: density (odds grid), the filters you use most, search, then projections / menu */}
       <div className="flex flex-wrap items-center gap-2 min-[1600px]:flex-nowrap">
-        {!isPV && (
           <div className={seg} title="Grid density">
             {([["compact", "Compact"], ["full", "Full"]] as const).map(([k, l]) => (
               <button key={k} onClick={() => setGrid({ oddsFull: k === "full" })} className={segBtn(layout === k)}>{l}</button>
             ))}
           </div>
-        )}
         <label className="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-line bg-panel px-3 text-[13px]">
           <span className="text-muted">Market</span>
           {marketSelect}
@@ -375,7 +373,6 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
       )}
 
       {/* grid */}
-      {isPV ? <PlayerView evals={playerEvals} fmt={fmt} mode="parlays" /> : (
       <div ref={parentRef} className="h-[calc(100vh-268px)] min-h-[400px] overflow-auto rounded-xl border border-line bg-panel">
         <table className={cx("w-max min-w-full border-separate border-spacing-0", layout === "full" ? "text-[13px]" : "text-xs")}>
           <thead className="sticky top-0 z-20">
@@ -482,7 +479,6 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
         </table>
         {!rows.length && <div className="p-10 text-center text-muted">No props match.</div>}
       </div>
-      )}
     </div>
   );
 }

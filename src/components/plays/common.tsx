@@ -6,11 +6,11 @@ import { BookBadge, Headshot, TeamLogo, cx, fmtTime } from "../ui";
 import { IFilter, IX } from "../icons";
 
 /** Headshot ringed in the team color, with the team logo at the bottom right. */
-export function PlayerPhoto({ e }: { e: EvalProp }) {
+export function PlayerPhoto({ e, size = 42 }: { e: EvalProp; size?: number }) {
   return (
     <span className="relative flex shrink-0 rounded-full p-0.5" style={{ boxShadow: `0 0 0 2px ${e.team.color}` }}>
-      <Headshot name={e.player.name} color={e.team.color} size={42} src={e.player.headshot} />
-      <span className="absolute -bottom-1 -right-1.5 flex rounded-full bg-bg p-0.5"><TeamLogo team={e.team} size={18} /></span>
+      <Headshot name={e.player.name} color={e.team.color} size={size} src={e.player.headshot} />
+      <span className="absolute -bottom-1 -right-1.5 flex rounded-full bg-bg p-0.5"><TeamLogo team={e.team} size={size < 36 ? 14 : 18} /></span>
     </span>
   );
 }
