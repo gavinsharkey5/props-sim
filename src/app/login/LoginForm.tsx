@@ -27,7 +27,7 @@ export default function LoginForm() {
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-pos text-lg font-black text-on-accent">B</span>
           <span className="text-xl font-bold tracking-tight">BetProps<span className="text-pos">Right</span></span>
         </div>
-        <h1 className="mb-1 text-lg font-semibold text-strong">Sign in</h1>
+        <h1 className="mb-1 text-lg font-semibold text-strong">Sign In</h1>
         <p className="mb-5 text-[13px] text-muted">This site is private.</p>
         <label className="mb-3 block">
           <span className="mb-1 block text-[12px] font-semibold uppercase tracking-wide text-muted">Email</span>

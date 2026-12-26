@@ -316,7 +316,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
     <div className="pt-2">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
-          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{total.toLocaleString("en-US")} {sport} {total === 1 ? "prop" : "props"}</h1>
+          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{total.toLocaleString("en-US")} {sport} {total === 1 ? "Prop" : "Props"}</h1>
           <p className="mt-1 text-[14px] text-muted">{marketName}{layout !== "best" && ` · ${bookCols.length} ${bookCols.length === 1 ? "book" : "books"}`}</p>
         </div>
         <DataStatus sport={sport} />

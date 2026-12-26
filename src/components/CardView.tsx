@@ -30,7 +30,7 @@ export default function CardView({ slate, evals, hasProjections }: { slate: Slat
     <div className="mx-auto max-w-[1400px] pb-6 pt-2">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
-          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{rows.length.toLocaleString("en-US")} {sport} {rows.length === 1 ? "prop" : "props"}</h1>
+          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{rows.length.toLocaleString("en-US")} {sport} {rows.length === 1 ? "Prop" : "Props"}</h1>
           <p className="mt-1 text-[14px] text-muted">{[market === "all" ? "All markets" : MARKET_BY_KEY[market]?.label ?? market, source].filter(Boolean).join(" · ")}</p>
         </div>
         <DataStatus sport={sport} />

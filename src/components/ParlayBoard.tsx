@@ -205,7 +205,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
     <div className="@container mx-auto max-w-[1400px] pb-6 pt-2">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
-          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{build ? `Build ${sport === "NBA" || sport === "NFL" ? "an" : "a"} ${sport} parlay` : `${allowed.length.toLocaleString("en-US")} ${sport} ${allowed.length === 1 ? "parlay" : "parlays"}`}</h1>
+          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{build ? `Build ${sport === "NBA" || sport === "NFL" ? "an" : "a"} ${sport} Parlay` : `${allowed.length.toLocaleString("en-US")} ${sport} ${allowed.length === 1 ? "Parlay" : "Parlays"}`}</h1>
           <p className="mt-1 text-[14px] text-muted">
             {build ? "Pick two or more legs to see what every book pays" : `${pr.legs} legs · ${pr.minHit}%+ to hit · ${pr.minEv}%+ EV`}
             {!build && capped > 0 && <> · <button onClick={() => set({ maxPerPlayer: 0 })} title={`Each player is in at most ${pr.maxPerPlayer} parlays. Click to remove that limit.`} className="underline decoration-dim underline-offset-2 hover:text-fg">{capped.toLocaleString("en-US")} more with repeat players</button></>}
