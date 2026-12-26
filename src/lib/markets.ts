@@ -151,8 +151,15 @@ export const MARKETS: MarketDef[] = [
 
 export const MARKET_BY_KEY: Record<string, MarketDef> = Object.fromEntries(MARKETS.map((m) => [m.key, m]));
 
+/** Markets kept off the site for a sport: Unabated can't sim these, so their edges can't be checked. */
+export const HIDDEN_MARKETS: Partial<Record<Sport, string[]>> = {
+  NFL: ["pass_att", "rush_rec_yds", "pass_rush_yds"],
+};
+
+export const isHiddenMarket = (sport: Sport, key: string): boolean => HIDDEN_MARKETS[sport]?.includes(key) ?? false;
+
 export function marketsFor(sport: Sport): MarketDef[] {
-  return MARKETS.filter((m) => m.sport.includes(sport));
+  return MARKETS.filter((m) => m.sport.includes(sport) && !isHiddenMarket(sport, m.key));
 }
 
 /** Stat value of a market from a game log's stats (for hit rates / charts). */

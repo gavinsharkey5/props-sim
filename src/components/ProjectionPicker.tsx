@@ -77,7 +77,7 @@ export default function ProjectionPicker({ compact, toolbar }: { compact?: boole
           </select>
         )}
         <button onClick={up.open} title="Upload a RotoGrinders / FantasyPros / Unabated CSV — columns are detected automatically"
-          className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-pos px-3 text-[13px] font-semibold text-black hover:bg-up">
+          className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-panel-2 px-3 text-[13px] font-semibold text-fg ring-1 ring-line-2 hover:bg-line">
           <IUpload className="h-3.5 w-3.5" /> Upload
         </button>
         {up.input}

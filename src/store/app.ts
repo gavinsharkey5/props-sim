@@ -2,6 +2,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { DEFAULT_SIM_SETTINGS, defaultStatSettings, type SimSettings } from "@/lib/sim";
+import { isHiddenMarket } from "@/lib/markets";
 import type { OddsFormat } from "@/lib/odds";
 import type { Sport } from "@/lib/types";
 
@@ -282,7 +283,7 @@ export const useApp = create<AppState>()(
     }),
     {
       name: "propsim-v1",
-      version: 12,
+      version: 13,
       migrate: (persisted, version) => {
         const p = (persisted ?? {}) as Partial<AppState>;
         if (version < 2 && p.settings) {
@@ -304,6 +305,12 @@ export const useApp = create<AppState>()(
         }
         if (version < 11 && p.settings?.sim) p.settings = { ...p.settings, sim: { ...DEFAULT_SIM_SETTINGS, stats: defaultStatSettings(), custom: false } }; // Unabated shapes are the standard
         if (version < 12 && p.settings) p.settings = { ...p.settings, myBooks: Array.from(new Set([...(p.settings.myBooks ?? DEFAULT_SETTINGS.myBooks), "novig", "prophetx"])) }; // new exchanges
+        if (version < 13) {
+          // drop saved picks of markets that are now hidden, so no page opens on an empty list
+          const shown = (k: string) => !(p.sport && isHiddenMarket(p.sport, k));
+          if (p.market && !shown(p.market)) p.market = "all";
+          if (p.grid) p.grid = { ...p.grid, betTypes: (p.grid.betTypes ?? []).filter(shown), pvBetTypes: (p.grid.pvBetTypes ?? []).filter(shown) };
+        }
         return p as AppState;
       },
       merge: (persisted, current) => {

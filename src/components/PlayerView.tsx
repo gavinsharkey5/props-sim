@@ -320,7 +320,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
   /** Side Panel: click a market; its full ladder (every line, over and under) opens in the open space. */
   const PaneRows = ({ rows, shown }: { rows: MarketRow[]; shown: MarketRow[] }) => (
     <table className="w-full table-fixed text-[14px]">
-      <colgroup><col /><col className={sel ? "w-12" : "w-14"} /><col className={sel ? "w-24" : "w-24"} /><col className={sel ? "w-[84px]" : "w-24"} /><col className={sel ? "w-[92px]" : "w-[150px]"} /><col className={sel ? "w-14" : "w-[72px]"} /><col className={sel ? "w-14" : "w-[136px]"} /><col className="w-[104px]" /></colgroup>
+      <colgroup><col /><col className={sel ? "w-12" : "w-14"} /><col className={sel ? "w-24" : "w-24"} /><col className={sel ? "w-[84px]" : "w-24"} /><col className={sel ? "w-[92px]" : "w-[150px]"} /><col className={sel ? "w-14" : "w-[60px] min-[1580px]:w-[72px]"} /><col className={sel ? "w-14" : "w-[88px] min-[1580px]:w-[136px]"} /><col className="w-[104px]" /></colgroup>
       <thead>
         <tr className="text-center text-[11px] font-semibold uppercase tracking-wider text-dim">
           {([["market", "Market"], ["proj", "Proj"], ["bet", "Bet"], ["edge", "Edge"], ["price", "Price"], ["stake", "Stake"], ["alts", sel ? "Alts" : `Alts ${ap.threshold}%+`], ["pick", "Pick"]] as const)
@@ -486,7 +486,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
         {ladView === "parlays" ? <ParlayBoard kind="ladder" pool={ladderPool} books={myBooks} fmt={fmt} stars={starIds} /> : ladderList.length === 0 ? (
           <div className="rounded-xl border border-line bg-panel px-4 py-8 text-center text-[13px] text-muted">No {ladStarsOnly ? "star " : ""}ladders with 2+ rungs at {ladderMin}%+.{ladStarsOnly && " Untick ★ Stars only to see everyone."}</div>
         ) : (
-          <div className={cx("grid gap-3", sel ? "grid-cols-1 2xl:grid-cols-2" : "grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3")}>
+          <div className={cx("grid gap-3", sel ? "grid-cols-1 min-[1660px]:grid-cols-2" : "grid-cols-1 xl:grid-cols-2 min-[1660px]:grid-cols-3")}>
             {ladderList.map(({ r, rungs }) => {
               const k = `${r.e.player.id}|${r.e.market.key}`;
               return (
@@ -831,7 +831,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
     </div>
     </>)}
     </div>
-    <aside className={cx("hidden w-[400px] shrink-0 flex-col gap-4", mode === "player" && !asideOff ? "min-[1440px]:flex" : "")}>
+    <aside className={cx("hidden w-[340px] shrink-0 flex-col gap-4 min-[1580px]:w-[400px]", mode === "player" && !asideOff ? "min-[1440px]:flex" : "")}>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-panel">
         <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2.5">
           <div className="flex rounded-lg border border-line bg-panel-2/60 p-0.5 text-[12px]">
@@ -857,7 +857,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
               {list.map((r, i) => {
                 const o = toOpp(r);
                 return (
-                  <li key={r.e.prop.id} className="flex items-center gap-3 px-4 py-2.5">
+                  <li key={r.e.prop.id} className="flex items-center gap-2 px-3 py-2.5 min-[1580px]:gap-3 min-[1580px]:px-4">
                     <span className="w-4 text-right text-[12px] tabular-nums text-dim">{i + 1}</span>
                     <button onClick={() => jumpTo(r.e.player.id)} className="min-w-0 flex-1 text-left">
                       <div className="flex items-center gap-1.5"><TeamLogo team={r.e.team} size={18} /><span className="truncate text-[14px] font-semibold text-fg hover:underline">{r.e.player.name}</span></div>
@@ -867,7 +867,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
                     </button>
                     <div className="text-right">
                       <div className={cx("text-[13px] font-bold tabular-nums", asideTab === "top" ? "text-up" : "text-fg")}>{formatPct(r.edge)}</div>
-                      {r.best && <div className="flex items-center justify-end gap-1 text-[12px] tabular-nums text-fg">{formatOdds(r.best.odds, fmt)} <BookBadge book={r.best.book} size="xs" /></div>}
+                      {r.best && <div className="flex items-center justify-end gap-1 text-[12px] tabular-nums text-fg">{formatOdds(r.best.odds, fmt)} <BookBadge book={r.best.book} size="sm" iconOnly /></div>}
                     </div>
                     {o && <PickButton o={o} compact />}
                     {o && <PlacedToggle k={placedKey(r.e.prop.id, o.side, o.line)} />}
@@ -879,10 +879,10 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
         })()}
       </div>
       {slipCount > 0
-        ? <div className="max-h-[40%] shrink-0 overflow-auto min-[2100px]:hidden"><Slip /></div>
-        : <div className="shrink-0 rounded-xl border border-line bg-panel px-4 py-3 text-[13px] text-muted min-[2100px]:hidden"><b className="text-fg">Bet slip</b> · empty. Pick a play to add it.</div>}
+        ? <div className="max-h-[40%] shrink-0 overflow-auto min-[2230px]:hidden"><Slip /></div>
+        : <div className="shrink-0 rounded-xl border border-line bg-panel px-4 py-3 text-[13px] text-muted min-[2230px]:hidden"><b className="text-fg">Bet slip</b> · empty. Pick a play to add it.</div>}
     </aside>
-    <aside className="hidden w-[340px] shrink-0 overflow-auto min-[2100px]:block"><Slip /></aside>
+    <aside className="hidden w-[340px] shrink-0 overflow-auto min-[2230px]:block"><Slip /></aside>
     </div>
   );
 }

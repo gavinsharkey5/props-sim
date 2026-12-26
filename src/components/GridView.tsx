@@ -196,32 +196,13 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
 
   const ctl = "flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-panel px-3 text-[13px] text-muted transition-colors hover:border-muted/50 hover:text-fg";
   const seg = "flex h-9 shrink-0 items-center rounded-lg border border-line bg-panel p-0.5 text-[13px]";
-  const segBtn = (on: boolean) => cx("flex h-full items-center rounded-md px-3 transition-colors", on ? "bg-pos/15 font-semibold text-pos" : "text-muted hover:text-fg");
+  const segBtn = (on: boolean) => cx("flex h-full items-center rounded-md px-3 transition-colors", on ? "bg-panel-2 font-semibold text-strong" : "text-muted hover:text-fg");
   const priced = useMemo(() => evals.some((e) => e.fair), [evals]);
   const nFilters = activeFilterCount(filters);
   const nChanged = Object.keys(changed).length;
   const moreCount = (grid.phase !== "pregame" ? 1 : 0) + (selectedGames.length ? 1 : 0) + (!atdMode && curTypes.length !== allMarkets.length ? 1 : 0);
 
-  return (
-    <div className="space-y-3">
-      {/* toolbar: sport + games + prices in one card, then view / key filters / search */}
-      <div className="flex items-center gap-4 rounded-xl border border-line bg-panel px-4 py-3">
-        <div className="min-w-0 flex-1"><GameStrip slate={slate} bare /></div>
-        <div className="shrink-0"><DataStatus sport={sport} /></div>
-      </div>
-
-      {/* one toolbar row: density (odds grid), the filters you use most, search, then projections / menu */}
-      <div className="flex flex-wrap items-center gap-2 min-[1440px]:flex-nowrap">
-        {!isPV && (
-          <div className={seg} title="Grid density">
-            {([["compact", "Compact"], ["full", "Full"]] as const).map(([k, l]) => (
-              <button key={k} onClick={() => setGrid({ oddsFull: k === "full" })} className={segBtn(layout === k)}>{l}</button>
-            ))}
-          </div>
-        )}
-        {!atdMode && (
-        <label className="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-pos/50 bg-pos/10 px-3 text-[13px]">
-          <span className="font-semibold text-pos">Market</span>
+  const marketSelect = (
           <select
             value={curSingle}
             onChange={(e) => { const v = e.target.value; setTypes(v === "all" ? allMarkets.map((m) => m.key) : v.startsWith("g:") ? groups.find((g) => `g:${g.label}` === v)?.keys ?? [] : [v]); }}
@@ -236,36 +217,14 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
             ))}
             {curSingle === "custom" && <option value="custom">Custom ({curTypes.length})</option>}
           </select>
-        </label>
-        )}
-        {layout === "player" && <span ref={setMainSlot} className="contents" />}
-        {(layout === "compact" || layout === "full") && (
-          <div className="relative">
-            <button className={ctl} onClick={() => setMenu(menu === "books" ? null : "books")}>Books <b className="text-fg">{bookCols.length}</b> <IChevronDown className="h-3 w-3 text-dim" /></button>
-          {menu === "books" && (
-            <Menu onClose={() => setMenu(null)}>
-              {(grid.bookOrder.length ? [...grid.bookOrder, ...BOOKS.map((b) => b.key).filter((k) => !grid.bookOrder.includes(k))] : BOOKS.map((b) => b.key)).map((k, i, arr) => (
-                <div key={k} className="flex items-center gap-2 rounded px-2 py-1 text-xs hover:bg-panel-2">
-                  <input type="checkbox" className="accent-green-500" checked={!hiddenCols.includes(k)} onChange={() => setHiddenCols(hiddenCols.includes(k) ? hiddenCols.filter((x) => x !== k) : [...hiddenCols, k])} />
-                  <BookBadge book={k} className="flex-1" />
-                  <button disabled={i === 0} className="px-1 text-muted disabled:opacity-30" onClick={() => { const a = [...arr]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; setGrid({ bookOrder: a }); }}>↑</button>
-                  <button disabled={i === arr.length - 1} className="px-1 text-muted disabled:opacity-30" onClick={() => { const a = [...arr]; [a[i + 1], a[i]] = [a[i], a[i + 1]]; setGrid({ bookOrder: a }); }}>↓</button>
-                </div>
-              ))}
-            </Menu>
-          )}
-          </div>
-        )}
+  );
+  const search = (
         <div className="relative w-64 min-w-40 shrink">
           <ISearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-dim" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search players, teams…" className="h-9 w-full rounded-lg border border-line bg-panel pl-8 pr-3 text-[13px] text-fg outline-none placeholder:text-dim focus:border-pos/60" />
         </div>
-        <button onClick={() => setMore(!more)} className={cx("flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold transition-colors hover:bg-panel hover:text-fg", more ? "text-fg" : "text-muted")}>
-          {more ? "− Fewer filters" : "+ More filters"}{!more && moreCount > 0 && <span className="rounded-full bg-pos px-1.5 text-[11px] text-black">{moreCount}</span>}
-        </button>
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          {layout === "player" && <AsideToggle />}
-          <ProjectionPicker toolbar />
+  );
+  const pageMenu = (
           <div className="relative">
             <button className={cx(ctl, "px-3 font-bold text-fg")} onClick={() => setMenu(menu === "more" ? null : "more")} title="Export, odds format, updates">⋯{nChanged > 0 && <span className="h-1.5 w-1.5 rounded-full bg-warn" />}</button>
             {menu === "more" && (
@@ -284,22 +243,15 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
               </Menu>
             )}
           </div>
-        </div>
-      </div>
-
-      {nFilters > 0 && (
+  );
+  const notice = nFilters > 0 && (
         <div className="flex items-center gap-3 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">
           <span>{filters.team && slate.teams[filters.team] && nFilters === 1 ? `Showing ${slate.teams[filters.team].name} only.` : `${nFilters} filter${nFilters > 1 ? "s" : ""} from Props also apply here.`}</span>
           <button onClick={app.resetFilters} className="font-semibold underline">Clear</button>
         </div>
-      )}
-
-      {more && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-panel/60 px-3 py-2.5">
-          {!atdMode && <div className="relative">
-            <button className={ctl} onClick={() => setMenu(menu === "bets" ? null : "bets")}>Bet types <b className="text-fg">{curTypes.length} of {allMarkets.length}</b> <IChevronDown className="h-3 w-3 text-dim" /></button>
-          {menu === "bets" && (
-            <Menu onClose={() => setMenu(null)}>
+  );
+  const typeList = (
+    <>
               <label className="flex items-center gap-2 rounded border-b border-line px-2 py-1.5 text-xs font-semibold text-fg hover:bg-panel-2">
                 <input type="checkbox" className="accent-green-500" checked={curTypes.length === allMarkets.length} onChange={() => setTypes(curTypes.length === allMarkets.length ? [allMarkets[0]?.key].filter(Boolean) as string[] : allMarkets.map((m) => m.key))} />
                 All markets
@@ -322,6 +274,89 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
                   </div>
                 );
               })}
+    </>
+  );
+  const phase = (
+          <div className={seg}>
+            {(["pregame", "both", "live"] as const).map((p) => (
+              <button key={p} onClick={() => setGrid({ phase: p })} className={cx(segBtn(grid.phase === p), "capitalize")}>{p}</button>
+            ))}
+          </div>
+  );
+
+  if (layout === "plays")
+    return (
+      <PlaysList evals={playerEvals} fmt={fmt} priced={priced} slate={slate} notice={notice} search={search}
+        tools={<><ProjectionPicker toolbar />{pageMenu}</>}
+        filterCount={(grid.phase !== "pregame" ? 1 : 0) + (curTypes.length !== allMarkets.length ? 1 : 0)}
+        filters={<>
+          <label className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted">Market <span className="flex h-8 items-center rounded-lg border border-line bg-bg px-2">{marketSelect}</span></label>
+          <details className="text-[13.5px] text-muted"><summary className="flex min-h-9 cursor-pointer items-center justify-between">Choose several markets <b className="font-semibold text-fg">{curTypes.length} of {allMarkets.length}</b></summary><div className="max-h-56 overflow-y-auto rounded-lg border border-line bg-bg p-1.5">{typeList}</div></details>
+          <div className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted">Games {phase}</div>
+        </>} />
+    );
+
+  return (
+    <div className="space-y-3">
+      {/* toolbar: sport + games + prices in one card, then view / key filters / search */}
+      <div className="flex items-center gap-4 rounded-xl border border-line bg-panel px-4 py-3">
+        <div className="min-w-0 flex-1"><GameStrip slate={slate} bare /></div>
+        <div className="shrink-0"><DataStatus sport={sport} /></div>
+      </div>
+
+      {/* one toolbar row: density (odds grid), the filters you use most, search, then projections / menu */}
+      <div className="flex flex-wrap items-center gap-2 min-[1600px]:flex-nowrap">
+        {!isPV && (
+          <div className={seg} title="Grid density">
+            {([["compact", "Compact"], ["full", "Full"]] as const).map(([k, l]) => (
+              <button key={k} onClick={() => setGrid({ oddsFull: k === "full" })} className={segBtn(layout === k)}>{l}</button>
+            ))}
+          </div>
+        )}
+        {!atdMode && (
+        <label className="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-line bg-panel px-3 text-[13px]">
+          <span className="text-muted">Market</span>
+          {marketSelect}
+        </label>
+        )}
+        {layout === "player" && <span ref={setMainSlot} className="contents" />}
+        {(layout === "compact" || layout === "full") && (
+          <div className="relative">
+            <button className={ctl} onClick={() => setMenu(menu === "books" ? null : "books")}>Books <b className="text-fg">{bookCols.length}</b> <IChevronDown className="h-3 w-3 text-dim" /></button>
+          {menu === "books" && (
+            <Menu onClose={() => setMenu(null)}>
+              {(grid.bookOrder.length ? [...grid.bookOrder, ...BOOKS.map((b) => b.key).filter((k) => !grid.bookOrder.includes(k))] : BOOKS.map((b) => b.key)).map((k, i, arr) => (
+                <div key={k} className="flex items-center gap-2 rounded px-2 py-1 text-xs hover:bg-panel-2">
+                  <input type="checkbox" className="accent-green-500" checked={!hiddenCols.includes(k)} onChange={() => setHiddenCols(hiddenCols.includes(k) ? hiddenCols.filter((x) => x !== k) : [...hiddenCols, k])} />
+                  <BookBadge book={k} className="flex-1" />
+                  <button disabled={i === 0} className="px-1 text-muted disabled:opacity-30" onClick={() => { const a = [...arr]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; setGrid({ bookOrder: a }); }}>↑</button>
+                  <button disabled={i === arr.length - 1} className="px-1 text-muted disabled:opacity-30" onClick={() => { const a = [...arr]; [a[i + 1], a[i]] = [a[i], a[i + 1]]; setGrid({ bookOrder: a }); }}>↓</button>
+                </div>
+              ))}
+            </Menu>
+          )}
+          </div>
+        )}
+        {search}
+        <button onClick={() => setMore(!more)} className={cx("flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold transition-colors hover:bg-panel hover:text-fg", more ? "text-fg" : "text-muted")}>
+          {more ? "− Fewer filters" : "+ More filters"}{!more && moreCount > 0 && <span className="rounded-full bg-strong px-1.5 text-[11px] text-bg">{moreCount}</span>}
+        </button>
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {layout === "player" && <AsideToggle />}
+          <ProjectionPicker toolbar />
+          {pageMenu}
+        </div>
+      </div>
+
+      {notice}
+
+      {more && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-panel/60 px-3 py-2.5">
+          {!atdMode && <div className="relative">
+            <button className={ctl} onClick={() => setMenu(menu === "bets" ? null : "bets")}>Bet types <b className="text-fg">{curTypes.length} of {allMarkets.length}</b> <IChevronDown className="h-3 w-3 text-dim" /></button>
+          {menu === "bets" && (
+            <Menu onClose={() => setMenu(null)}>
+              {typeList}
             </Menu>
           )}
           </div>}
@@ -339,17 +374,13 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
             </Menu>
           )}
           </div>
-          <div className={seg}>
-            {(["pregame", "both", "live"] as const).map((p) => (
-              <button key={p} onClick={() => setGrid({ phase: p })} className={cx(segBtn(grid.phase === p), "capitalize")}>{p}</button>
-            ))}
-          </div>
+          {phase}
           {layout === "player" && <span ref={setMoreSlot} className="contents" />}
         </div>
       )}
 
       {/* grid */}
-      {layout === "plays" ? <PlaysList evals={playerEvals} fmt={fmt} priced={priced} /> : isPV ? <PlayerView evals={playerEvals} fmt={fmt} mode={layout as "player" | "ladders" | "td" | "parlays"} slots={{ main: mainSlot, more: more ? moreSlot : null, showMore: more }} /> : (
+      {isPV ? <PlayerView evals={playerEvals} fmt={fmt} mode={layout as "player" | "ladders" | "td" | "parlays"} slots={{ main: mainSlot, more: more ? moreSlot : null, showMore: more }} /> : (
       <div ref={parentRef} className="h-[calc(100vh-268px)] min-h-[400px] overflow-auto rounded-xl border border-line bg-panel">
         <table className={cx("w-max min-w-full border-separate border-spacing-0", layout === "full" ? "text-[13px]" : "text-xs")}>
           <thead className="sticky top-0 z-20">

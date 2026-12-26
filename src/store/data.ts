@@ -2,6 +2,7 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import type { OddsMeta, SlateBase } from "@/lib/data/provider";
+import { isHiddenMarket } from "@/lib/markets";
 import type { Prop, Sport } from "@/lib/types";
 
 interface DataState {
@@ -49,6 +50,7 @@ async function loadOdds(sport: Sport, bust = false) {
     const r = await fetch(`/api/odds/${sport}${bust ? `?t=${Date.now()}` : ""}`, { cache: "no-store" });
     if (!r.ok) throw new Error(`odds ${r.status}`);
     const next: { updatedAt: string; props: Prop[]; gameAt?: Record<string, number>; meta?: OddsMeta } = await r.json();
+    next.props = next.props.filter((p) => !isHiddenMarket(sport, p.market)); // before pricing, so a hidden combo can't replace a shown bet
     const prev = useData.getState().odds[sport];
     const changed: Record<string, number> = {};
     if (prev) {

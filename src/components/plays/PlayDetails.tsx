@@ -1,0 +1,94 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import type { Play } from "@/lib/plays";
+import { marketValue } from "@/lib/markets";
+import { formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
+import { useData } from "@/store/data";
+import { BookBadge, Headshot, TeamLogo, cx, fmtDay, fmtLine, fmtTime } from "../ui";
+
+/** "Over 31.5 Completions", "Anytime TD", "No Anytime TD". */
+export function betText(pl: Play): string {
+  if (pl.e.market.binary) return pl.side === "over" ? pl.e.market.label : `No ${pl.e.market.label}`;
+  return `${pl.side === "over" ? "Over" : "Under"} ${fmtLine(pl.line)} ${pl.e.market.label}`;
+}
+
+const ordinal = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+
+/** Last 10 games against this play's own line and side (an alt line differs from the prop's main line). */
+function Last10({ pl }: { pl: Play }) {
+  const logs = useData((s) => s.slates[pl.e.player.sport]?.logs[pl.e.player.id]);
+  const vals = (logs ?? []).slice(-10).map((g) => marketValue(pl.e.market, g.stats));
+  if (!vals.length) return <p className="mt-4 text-[13px] text-dim">No recent games to show.</p>;
+  const line = pl.e.market.binary ? 0.5 : pl.line;
+  const hit = (v: number) => (pl.side === "over" ? v > line : v < line);
+  const n = vals.filter(hit).length;
+  const max = Math.max(line, ...vals) * 1.05;
+  return (
+    <div className="mt-5">
+      <div className="relative flex h-24 items-end gap-1.5" role="img" aria-label={`Hit in ${n} of the last ${vals.length} games: ${vals.join(", ")}`}>
+        {vals.map((v, i) => (
+          <span key={i} title={String(v)} className={cx("flex-1 rounded-t-[3px]", hit(v) ? "bg-fg" : "bg-line-2")} style={{ height: `${Math.max(3, (v / max) * 100)}%` }} />
+        ))}
+        <span className="absolute inset-x-0 border-t border-dashed border-muted" style={{ bottom: `${(line / max) * 100}%` }} />
+      </div>
+      <p className="mt-2 text-[13px] text-muted">Hit in <b className="text-strong">{n} of the last {vals.length}</b> games</p>
+    </div>
+  );
+}
+
+const PRICES = 5;
+
+/** One play up close: recent games, our numbers, and every book's price at this line. */
+export default function PlayDetails({ pl, fmt, action }: { pl: Play; fmt: OddsFormat; action: React.ReactNode }) {
+  const [all, setAll] = useState(false);
+  const { e, side, line } = pl;
+  const prices = e.books
+    .filter((b) => b.line === line)
+    .map((b) => ({ book: b.book, odds: side === "over" ? b.over : b.under, edge: side === "over" ? b.edgeOver : b.edgeUnder }))
+    .filter((b): b is { book: string; odds: number; edge: number | undefined } => b.odds != null)
+    .sort((a, b) => b.odds - a.odds);
+  const href = `/player/${e.player.id}?market=${e.market.key}&line=${line}`;
+  const rows: [string, React.ReactNode][] = [
+    ["Edge", <span key="e" className="text-pos">{formatPct(pl.edge)}</span>],
+    ["Fair odds", formatOdds(probToAmerican(pl.p), fmt)],
+    ...(e.projection != null && !e.market.binary ? [["Projection", e.projection.toFixed(1)] as [string, React.ReactNode]] : []),
+    ...(e.dvpRank != null ? [[`${e.opp.abbr} defense vs ${e.player.pos}`, `${ordinal(e.dvpRank)} toughest`] as [string, React.ReactNode]] : []),
+  ];
+  return (
+    <section aria-label={`${e.player.name} details`}>
+      <div className="flex items-center gap-3">
+        <Headshot name={e.player.name} color={e.team.color} size={52} src={e.player.headshot} />
+        <div className="min-w-0 flex-1">
+          <Link href={href} className="block truncate text-[18px] font-bold tracking-tight text-strong hover:underline">{e.player.name}</Link>
+          <div className="flex items-center gap-1.5 text-[13px] text-muted">
+            <TeamLogo team={e.team} size={16} />{e.player.pos} {e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "at"} {e.opp.abbr}
+          </div>
+          <div className="text-[12px] text-dim">{fmtDay(e.game.start)} {fmtTime(e.game.start)}</div>
+        </div>
+      </div>
+      <div className="mt-4 flex items-center justify-between gap-3">
+        <div className="text-[16px] font-semibold text-strong">{betText(pl)}</div>
+        {action}
+      </div>
+      <Last10 pl={pl} />
+      <dl className="mt-4 space-y-2 text-[13.5px]">
+        {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-muted">{k}</dt><dd className="font-semibold tabular-nums text-strong">{v}</dd></div>)}
+      </dl>
+      <h3 className="mb-2 mt-5 text-[13px] font-semibold text-strong">Prices at this line</h3>
+      <ul className="space-y-1.5 text-[13.5px]">
+        {(all ? prices : prices.slice(0, PRICES)).map((b) => (
+          <li key={b.book} className="flex items-center gap-3">
+            <BookBadge book={b.book} size="sm" className="flex-1 text-[13px]! text-muted" />
+            <b className="tabular-nums text-strong">{formatOdds(b.odds, fmt)}</b>
+            <span className={cx("w-16 text-right tabular-nums", (b.edge ?? 0) > 0 ? "text-pos" : "text-dim")}>{b.edge != null ? formatPct(b.edge) : ""}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3 flex justify-between text-[13px] font-medium text-muted">
+        <Link href={href} className="hover:text-fg hover:underline">Full player page</Link>
+        {prices.length > PRICES && <button onClick={() => setAll(!all)} className="hover:text-fg hover:underline">{all ? "Fewer books" : `${prices.length - PRICES} more books`}</button>}
+      </div>
+    </section>
+  );
+}

@@ -1,13 +1,18 @@
 "use client";
-import { useMemo, Fragment } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/store/app";
 import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import type { EvalProp } from "@/lib/evaluate";
-import { PickButton, PlacedToggle, placedKey, usePlaced } from "./edges/common";
-import { SortArrow, SortTh, oddsKey, useSort } from "./sortable";
+import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/common";
+import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
-import { BookBadge, Headshot, TeamLogo, cx, fmtDay, fmtLine, fmtTime } from "./ui";
+import { BookBadge, Headshot, cx, fmtTime } from "./ui";
+import { IFilter, IX } from "./icons";
+import DataStatus from "./DataStatus";
+import GameStrip from "./GameStrip";
+import PlayDetails, { betText } from "./plays/PlayDetails";
+import type { SlateBase } from "@/lib/data/provider";
 import LoadProjections from "./LoadProjections";
 import ModelChips from "./model/ModelChips";
 
@@ -31,8 +36,34 @@ const GROUPS: [PlayGroup, string][] = [["all", "All"], ["pass", "Passing"], ["ru
 const GROUP_LABEL = Object.fromEntries(GROUPS) as Record<PlayGroup, string>;
 const SECTION_ORDER: Exclude<PlayGroup, "all">[] = ["pass", "rush", "rec", "td", "other"];
 
-/** `priced`: something on the slate has fair odds (checked before search and filters, so "no matches" isn't mistaken for "no projections"). */
-export default function PlaysList({ evals, fmt, priced }: { evals: EvalProp[]; fmt: OddsFormat; priced: boolean }) {
+const SORTS = [["edge", "Best edge"], ["price", "Longest odds"], ["stake", "Biggest stake"], ["time", "Game time"], ["player", "Player"], ["team", "Team"], ["market", "Market"], ["placed", "Not placed first"]] as const;
+type SortKey = (typeof SORTS)[number][0];
+const ASC: SortKey[] = ["time", "player", "team", "market", "placed"];
+
+const money = (x: number) => `$${x.toLocaleString("en-US", { minimumFractionDigits: x % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+const when = (iso: string) => `${new Date(iso).toLocaleDateString([], { weekday: "short" })} ${fmtTime(iso)}`;
+const playKey = (pl: Play) => `${pl.e.prop.id}|${pl.side}|${pl.line}`;
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+/** Matches the width where the right-hand panel appears (min-[1400px] below). */
+const WIDE = "(min-width: 1400px)";
+function useWide() {
+  const [wide, setWide] = useState(() => typeof window !== "undefined" && window.matchMedia(WIDE).matches);
+  useEffect(() => {
+    const m = window.matchMedia(WIDE), on = () => setWide(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return wide;
+}
+
+/**
+ * `priced`: something on the slate has fair odds (checked before search and filters, so "no matches" isn't mistaken for "no projections").
+ * `tools`: search, projections and the page menu. `filters`: the shared filters (market, bet types, live games), shown inside the Filters button; `filterCount` is how many of those are on.
+ */
+export default function PlaysList({ evals, fmt, priced, slate, notice, search, tools, filters, filterCount }: {
+  evals: EvalProp[]; fmt: OddsFormat; priced: boolean; slate: SlateBase; notice?: React.ReactNode; search: React.ReactNode; tools: React.ReactNode; filters: React.ReactNode; filterCount: number;
+}) {
   const floorPct = useApp((s) => s.edgePrefs.threshold);
   const setEdgePrefs = useApp((s) => s.setEdgePrefs);
   const alts = useApp((s) => s.grid.playsAlts ?? true); // alt ladders on unless switched off
@@ -73,10 +104,8 @@ export default function PlaysList({ evals, fmt, priced }: { evals: EvalProp[]; f
   }, [plays, altPlays]);
   const group: PlayGroup = !football || (groupPref === "other" && counts.other === 0) ? "all" : groupPref;
   const inGroup = (pl: Play) => group === "all" || groupOf(pl.e.market.key) === group;
-  const allPlays = plays;
   const shownPlays = football ? plays.filter(inGroup) : plays;
   const shownAlts = football ? altPlays.filter(inGroup) : altPlays;
-  const players = new Set(shownPlays.map((p) => p.e.player.id)).size;
   const groupLabel = GROUPS.find(([g]) => g === group)?.[1] ?? "";
 
   const toOpp = (pl: Play): EdgeOpp => ({
@@ -84,207 +113,237 @@ export default function PlaysList({ evals, fmt, priced }: { evals: EvalProp[]; f
     edge: pl.edge, p: pl.p, kelly: kellyFraction(pl.books[0].odds, pl.p) * kellyMult, altCount: 0, label: oppLabel(pl.e, pl.side, pl.line), bookCount: pl.books.length,
   });
 
-  const summary = (
-    <div className="text-[15px] font-semibold text-strong">
-          {football && group !== "all" ? `${groupLabel} · ` : ""}{shownPlays.length} play{shownPlays.length === 1 ? "" : "s"} <span className="font-normal text-muted">· {players} player{players === 1 ? "" : "s"}</span>
-        </div>
-  );
+  const [sortBy, setSortBy] = useState<SortKey>("edge");
+  const isPlaced = usePlaced();
+  const getters: Getters<Play> = {
+    edge: (pl) => pl.edge, price: (pl) => oddsKey(pl.books[0]?.odds), stake: (pl) => stakeOf(pl).amt, time: (pl) => pl.e.game.start,
+    player: (pl) => pl.e.player.name, team: (pl) => pl.e.team.abbr, market: (pl) => pl.e.market.label, placed: (pl) => (isPlaced(placedKey(pl.e.prop.id, pl.side, pl.line)) ? 1 : 0),
+  };
+  const order = (list: Play[]) => sortRows(list, getters, { key: sortBy, dir: ASC.includes(sortBy) ? 1 : -1 });
+  // sections in the order they're drawn, so the first row on screen is the one the panel opens on
+  const split = (list: Play[]): Section[] => {
+    const l = order(list);
+    if (!football || group !== "all") return l.length ? [{ key: "all", label: null, plays: l }] : [];
+    return SECTION_ORDER.map((g) => ({ key: g, label: GROUP_LABEL[g], plays: l.filter((pl) => groupOf(pl.e.market.key) === g) })).filter((x) => x.plays.length);
+  };
+  const mainSections = split(shownPlays), altSections = split(shownAlts);
+  const every = [...mainSections, ...altSections].flatMap((x) => x.plays);
+  const mainPlays = mainSections.flatMap((x) => x.plays), nAlts = every.length - mainPlays.length; // alt lines are extra ways to bet the same players, so they stay out of the headline
+  const total = mainPlays.reduce((t, pl) => t + stakeOf(pl).amt, 0);
+
+  const wide = useWide();
+  const [selKey, setSelKey] = useState<string | null>(null);
+  // wide screens always show a play in the panel; smaller ones open it on a click
+  const sel = every.find((pl) => playKey(pl) === selKey) ?? (wide ? every[0] : undefined);
+  const row = { fmt, showFair, stakeOf, toOpp, selected: sel ? playKey(sel) : null, onSelect: (pl: Play) => setSelKey(playKey(pl)) };
+  const details = sel && <PlayDetails key={playKey(sel)} pl={sel} fmt={fmt} action={<PickButton o={toOpp(sel)} />} />;
+
+  const nFilters = filterCount + (agree ? 1 : 0) + (alts ? 0 : 1) + (minOdds != null || maxOdds != null ? 1 : 0) + (maxEdgePct != null ? 1 : 0);
+  const box = "rounded-xl bg-panel px-6 py-10 text-center text-sm text-muted";
 
   return (
-    <div className="max-w-[1600px]">
-      {football && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="Market group" className="flex w-fit flex-wrap items-center gap-1 rounded-xl border border-line bg-panel p-1">
-          {GROUPS.filter(([g]) => g !== "other" || counts.other > 0).map(([g, l]) => (
-            <button key={g} role="tab" aria-selected={group === g} title="Main-line and alt-line plays" onClick={() => setGrid({ playsGroup: g })}
-              className={cx("flex h-9 items-center gap-2 rounded-lg px-4 text-[13.5px] font-semibold transition", group === g ? "bg-panel-2 text-strong ring-1 ring-line-2" : "text-muted hover:bg-panel-2/60 hover:text-fg")}>
-              {l}
-              <span className={cx("min-w-[22px] rounded-md px-1.5 py-px text-center text-[11.5px] tabular-nums", group === g ? "bg-pos/15 text-pos" : "bg-panel-2 text-dim")}>{counts[g]}</span>
-            </button>
-          ))}
+    <div className="flex items-start gap-8">
+      <div className="@container mx-auto min-w-0 max-w-[1180px] flex-1 pt-2">
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+          <div>
+            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{mainPlays.length} {sport} {mainPlays.length === 1 ? "play" : "plays"}</h1>
+            <p className="mt-1 text-[14px] text-muted">
+              {mainPlays.length > 0 && <>{money(total)} total stake · </>}{nAlts > 0 && <>{nAlts} alt {nAlts === 1 ? "line" : "lines"} listed below · </>}{floorPct}%+ edge{football ? `, ${atdPct}%+ on Anytime TD` : ""}
+            </p>
+          </div>
+          <DataStatus sport={sport} />
         </div>
-        {summary}
-        </div>
-      )}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        {!football && summary}
-        <label className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-panel px-3 text-[13px] text-muted">
-          Edge ≥
-          <input type="number" step={0.5} min={0} value={floorPct} onChange={(e) => setEdgePrefs({ threshold: Math.max(0, +e.target.value || 0) })} className="w-8 bg-transparent text-right font-semibold text-fg outline-none" /><span>%</span>
-        </label>
-        {football && (
-          <label className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-panel px-3 text-[13px] text-muted" title="Anytime TD Yes has its own edge floor">
-            ATD ≥
-            <input type="number" step={0.5} min={0} value={atdPct} onChange={(e) => setEdgePrefs({ atdThreshold: Math.max(0, +e.target.value || 0) })} className="w-8 bg-transparent text-right font-semibold text-fg outline-none" /><span>%</span>
+
+        <div className="mt-5"><GameStrip slate={slate} bare /></div>
+        {notice && <div className="mt-4">{notice}</div>}
+
+        <div className="mt-5 flex flex-wrap items-center gap-2 @[680px]:flex-nowrap">
+          {search}
+          <label className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted">
+            Sort
+            <select value={sortBy} onChange={(ev) => setSortBy(ev.target.value as SortKey)} className="bg-transparent font-semibold text-fg outline-none">
+              {SORTS.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
+            </select>
           </label>
-        )}
-        <label className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-panel px-3 text-[13px] text-muted" title={`Your 1 unit for ${sport}. Main and alt plays suggest 1u. The bet slip uses it too.`}>
-          1u $
-          <input type="number" step={5} min={1} value={unit} onChange={(e) => setSettings({ flatStakes: { ...flatStakes, [sport]: Math.max(1, +e.target.value || 1) } })} className="w-10 bg-transparent text-right font-semibold text-fg outline-none" />
-        </label>
-        <div className="flex h-9 items-center rounded-lg border border-line bg-panel p-0.5 text-[13px]" title="Show the edge or the fair odds">
-          {([[false, "Edge %"], [true, "Fair odds"]] as const).map(([v, l]) => (
-            <button key={l} onClick={() => setGrid({ playsFair: v })} className={cx("h-full rounded-md px-3 font-semibold", showFair === v ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>{l}</button>
-          ))}
+          <FiltersButton count={nFilters}>
+            {filters}
+            <NumberRow label="Minimum edge" unit="%" step={0.5} value={floorPct} onChange={(v) => setEdgePrefs({ threshold: Math.max(0, v) })} />
+            {football && <NumberRow label="Minimum Anytime TD edge" unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}
+            <NumberRow label={`1 unit for ${sport}`} unit="$" before step={5} value={unit} onChange={(v) => setSettings({ flatStakes: { ...flatStakes, [sport]: Math.max(1, v || 1) } })} />
+            <NumberRow label="Minimum liquidity" unit="$" before step={10} value={minLiquidity} title="Kalshi, Polymarket and exchange prices with less money available than this are ignored" onChange={(v) => setEdgePrefs({ minLiquidity: Math.max(0, v) })} />
+            <CheckRow label="Projection agrees" title="Only bets where your projection is on the bet's side of the line" on={agree} onChange={(v) => setGrid({ playsAgree: v })} />
+            <CheckRow label="Show alt lines" on={alts} onChange={(v) => setGrid({ playsAlts: v })} />
+            {alts && <NumberRow label="Longest alt odds" unit="+" before step={50} value={altMax} title="Leave out long ladder rungs priced above this" onChange={(v) => setGrid({ playsAltMax: Math.max(100, v || 100) })} />}
+            <CheckRow label="Show fair odds instead of edge" on={showFair} onChange={(v) => setGrid({ playsFair: v })} />
+          </FiltersButton>
+          <div className="ml-auto flex items-center gap-2">{tools}</div>
         </div>
-        <label className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-line bg-panel px-3 text-[13px] text-muted">
-          <input type="checkbox" checked={alts} onChange={(e) => setGrid({ playsAlts: e.target.checked })} className="accent-[var(--color-pos)]" />
-          Show alt lines
-        </label>
-        <label className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-line bg-panel px-3 text-[13px] text-muted" title="Only bets where your projection is on the bet's side of the line">
-          <input type="checkbox" checked={agree} onChange={(e) => setGrid({ playsAgree: e.target.checked })} className="accent-[var(--color-pos)]" />
-          Projection agrees
-        </label>
-        <label className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-panel px-3 text-[13px] text-muted" title="Kalshi, Polymarket and exchange prices with less money available than this are ignored">
-          Liquidity ≥ $
-          <input type="number" step={10} min={0} value={minLiquidity} onChange={(e) => setEdgePrefs({ minLiquidity: Math.max(0, +e.target.value || 0) })} className="w-10 bg-transparent text-right font-semibold text-fg outline-none" />
-        </label>
+
+        {football && (
+          <div role="tablist" aria-label="Market group" className="no-scrollbar mt-4 flex gap-1 overflow-x-auto">
+            {GROUPS.filter(([g]) => g !== "other" || counts.other > 0).map(([g, l]) => (
+              <button key={g} role="tab" aria-selected={group === g} onClick={() => setGrid({ playsGroup: g })}
+                className={cx("h-9 shrink-0 whitespace-nowrap rounded-lg px-3 text-[14px] font-semibold", group === g ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>
+                {l} <span className={cx("ml-0.5 font-normal tabular-nums", group === g ? "text-muted" : "text-dim")}>{counts[g]}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="mt-4">
+          {!priced ? <LoadProjections /> : every.length === 0 ? (
+            <div className={box}>
+              No {football && group !== "all" ? `${groupLabel} ` : ""}plays at {floorPct}%+ edge{football ? ` (${atdPct}%+ on Anytime TD)` : ""} right now. Try a lower edge{agree ? ", or turn off Projection agrees" : ""} under Filters.
+            </div>
+          ) : (
+            <>
+              {mainSections.map((x) => <PlaySection key={x.key} s={x} {...row} />)}
+              {altSections.length > 0 && (
+                <>
+                  <div className="mt-10 border-t border-line pt-6">
+                    <h2 className="text-[22px] font-bold tracking-[-0.02em] text-strong">Alt lines</h2>
+                    <p className="mt-0.5 text-[13px] text-muted">{plural(shownAlts.length, "play")} priced up to +{altMax}, the best one per player and bet.</p>
+                  </div>
+                  {altSections.map((x) => <PlaySection key={x.key} s={x} {...row} />)}
+                </>
+              )}
+            </>
+          )}
+          <p className="mt-8 text-[12px] text-dim">One play per bet: overlapping markets show only the best edge.{football ? " Anytime TD uses its own minimum edge." : " Double and triple-doubles are left out."}</p>
+        </div>
       </div>
 
-      {!priced ? <LoadProjections /> : shownPlays.length === 0 && allPlays.length > 0 ? (
-        <div className="rounded-xl border border-line bg-panel px-6 py-10 text-center text-sm text-muted">
-          No {groupLabel.toLowerCase()} main-line plays at {floorPct}%+ edge right now.{shownAlts.length ? " See the alt lines below." : ""}
-        </div>
-      ) : shownPlays.length === 0 ? (
-        <div className="rounded-xl border border-line bg-panel px-6 py-10 text-center text-sm text-muted">
-          No plays at {floorPct}%+ edge{football ? ` (ATD ${atdPct}%+)` : ""} right now. Try a lower edge{agree ? ", or turn off Projection agrees" : ""}.
-        </div>
-      ) : (
-        <PlaysTable plays={shownPlays} grouped={football && group === "all"} stakeOf={stakeOf} fmt={fmt} showFair={showFair} toggleFair={() => setGrid({ playsFair: !showFair })} toOpp={toOpp} />
+      {wide && (
+        <aside aria-label="Player details and bet slip" className="sticky top-14 -my-6 -mr-5 h-[calc(100vh-56px)] w-[372px] shrink-0 overflow-y-auto border-l border-line px-5 py-6">
+          {details && <div className="mb-6">{details}</div>}
+          <Slip />
+        </aside>
       )}
-
-      {alts && priced && (
-        <div className="mt-8">
-          <div className="mb-3 flex flex-wrap items-center gap-3">
-            <div className="text-[15px] font-semibold text-strong">
-              Alt lines <span className="font-normal text-muted">· {shownAlts.length} play{shownAlts.length === 1 ? "" : "s"}</span>
-            </div>
-            <label className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-panel px-3 text-[13px] text-muted" title="Leave out long ladder rungs priced above this">
-              Odds up to +
-              <input type="number" step={50} min={100} value={altMax} onChange={(e) => setGrid({ playsAltMax: Math.max(100, +e.target.value || 100) })} className="w-12 bg-transparent text-right font-semibold text-fg outline-none" />
-            </label>
-            <span className="text-[12px] text-dim">Alt rungs at {floorPct}%+ edge, best one per player and bet. The main-line play above is kept separately.</span>
-          </div>
-          {shownAlts.length === 0 ? (
-            <div className="rounded-xl border border-line bg-panel px-6 py-6 text-center text-sm text-muted">No {group !== "all" && football ? `${groupLabel.toLowerCase()} ` : ""}alt lines at {floorPct}%+ edge up to +{altMax}.</div>
-          ) : (
-            <PlaysTable plays={shownAlts} grouped={football && group === "all"} stakeOf={stakeOf} fmt={fmt} showFair={showFair} toggleFair={() => setGrid({ playsFair: !showFair })} toOpp={toOpp} />
-          )}
-        </div>
-      )}
-      <p className="mt-4 text-[12px] text-dim">One play per bet: overlapping markets (Points vs PRA) show only the best edge. Double/triple-doubles are left out.{football ? " Anytime TD uses its own floor." : ""}</p>
+      {!wide && sel && <Drawer onClose={() => setSelKey(null)}>{details}</Drawer>}
     </div>
   );
 }
 
-const money = (x: number) => `$${x % 1 ? x.toFixed(2) : x}`;
-
-function PlaysTable({ plays, grouped, stakeOf, fmt, showFair, toggleFair, toOpp }: { plays: Play[]; grouped?: boolean; stakeOf: (pl: Play) => { amt: number; atd: boolean }; fmt: OddsFormat; showFair: boolean; toggleFair: () => void; toOpp: (pl: Play) => EdgeOpp }) {
-  const th = "whitespace-nowrap px-3 py-3 text-[11px] font-semibold uppercase tracking-wider text-dim";
-  const total = plays.reduce((t, pl) => t + stakeOf(pl).amt, 0);
-  const isPlaced = usePlaced();
-  const rank = new Map(plays.map((pl, i) => [pl, i + 1]));
-  const { sorted, props: sp } = useSort(plays, {
-    rank: (pl) => rank.get(pl), player: (pl) => pl.e.player.name, team: (pl) => pl.e.team.abbr, time: (pl) => pl.e.game.start, market: (pl) => pl.e.market.label,
-    bet: (pl) => pl.line, edge: (pl) => (showFair ? pl.p : pl.edge), books: (pl) => oddsKey(pl.books[0]?.odds), stake: (pl) => stakeOf(pl).amt,
-    placed: (pl) => (isPlaced(placedKey(pl.e.prop.id, pl.side, pl.line)) ? 1 : 0),
-  }, ["rank", "player", "team", "time", "market"]);
+/** Player details on screens too narrow for the side panel. */
+function Drawer({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null;
+    close.current?.focus();
+    const key = (ev: KeyboardEvent) => { if (ev.key === "Escape") onClose(); };
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("keydown", key); back?.focus?.(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="overflow-x-auto rounded-xl border border-line bg-panel">
-      <table className="w-full min-w-[960px] border-separate border-spacing-0 text-[14px]">
-        <thead>
-          <tr className="text-left">
-            <SortTh label="#" {...sp("rank")} className={cx(th, "w-10 text-center")} />
-            <SortTh label="Player" {...sp("player")} className={th} align="left" />
-            <SortTh label="Team" {...sp("team")} className={cx(th, "text-center")} />
-            <SortTh label="Game" {...sp("time")} className={cx(th, "text-center")} title="Sort by game time" />
-            <SortTh label="Market" {...sp("market")} className={th} align="left" />
-            <SortTh label="Bet" {...sp("bet")} className={cx(th, "text-center")} />
-            <th className={cx(th, "text-center")} aria-sort={sp("edge").active ? (sp("edge").dir === 1 ? "ascending" : "descending") : undefined}>
-              <span className="inline-flex items-center gap-1.5">
-                <button onClick={sp("edge").onSort} className="inline-flex items-center gap-1 uppercase tracking-wider hover:text-fg" title="Sort">{showFair ? "Fair" : "Edge"}<SortArrow active={sp("edge").active} dir={sp("edge").dir} /></button>
-                <button onClick={toggleFair} className="rounded px-1 hover:bg-panel-2 hover:text-fg" title="Switch between edge and fair odds">⇄</button>
-              </span>
-            </th>
-            <SortTh label="Books" {...sp("books")} className={th} align="left" title="Sort by the best price" />
-            <SortTh label={<span><span className="block">Stake</span><span className="mt-0.5 block normal-case tracking-normal text-muted">{money(total)} total</span></span>} {...sp("stake")} className={cx(th, "text-center")} title={`Suggested stake. Total for this list: ${money(total)}`} />
-            <SortTh label="Placed" {...sp("placed")} className={cx(th, "text-right")} align="right" />
-          </tr>
-        </thead>
-        <tbody>
-          {(grouped
-            ? SECTION_ORDER.map((g) => [g, sorted.filter((pl) => groupOf(pl.e.market.key) === g)] as const).filter(([, rows]) => rows.length)
-            : [[null, sorted] as const]
-          ).map(([g, rows]) => (
-            <Fragment key={g ?? "all"}>
-              {g && (
-                <tr>
-                  <td colSpan={10} className="border-t border-line bg-panel-2/50 px-4 py-2">
-                    <span className="text-[13px] font-semibold text-strong">{GROUP_LABEL[g]}</span>
-                    <span className="ml-2 text-[12px] text-dim">{rows.length} play{rows.length === 1 ? "" : "s"} · {money(rows.reduce((t, pl) => t + stakeOf(pl).amt, 0))}</span>
-                  </td>
-                </tr>
-              )}
-          {rows.map((pl, ri) => {
-            const bet = pl.e.market.binary ? (pl.side === "over" ? "Yes" : "No") : `${pl.side === "over" ? "o" : "u"}${fmtLine(pl.line)}`;
-            const td = "border-t border-line px-3 py-3 align-middle";
-            return (
-              <tr key={`${pl.e.prop.id}|${pl.side}|${pl.line}`} className="hover:bg-panel-2/60">
-                <td className={cx(td, "text-center text-[12px] tabular-nums text-dim")}>{g ? ri + 1 : rank.get(pl)}</td>
-                <td className={td}>
-                  <div className="flex items-center gap-3">
-                    <Headshot name={pl.e.player.name} color={pl.e.team.color} size={40} src={pl.e.player.headshot} />
-                    <div className="min-w-0">
-                      <div className="truncate font-semibold text-strong">{pl.e.player.name}</div>
-                      <div className="whitespace-nowrap text-[12px] text-dim">
-                        {pl.e.player.pos ? `${pl.e.player.pos} · ` : ""}{pl.e.game.homeId === pl.e.team.id ? "vs" : "@"} {pl.e.opp.abbr}
-                        {pl.e.projection != null && !pl.e.market.binary && <> · Proj <span className="text-muted">{pl.e.projection.toFixed(1)}</span></>}
-                      </div>
-                      {pl.e.game.sport === "NFL" && <ModelChips name={pl.e.player.name} team={pl.e.team.abbr} pos={pl.e.player.pos} opp={pl.e.opp.abbr} className="mt-0.5" />}
-                    </div>
-                  </div>
-                </td>
-                <td className={cx(td, "text-center")}>
-                  <div className="inline-flex flex-col items-center gap-0.5"><TeamLogo team={pl.e.team} size={26} /><span className="text-[11px] text-dim">{pl.e.team.abbr}</span></div>
-                </td>
-                <td className={cx(td, "whitespace-nowrap text-center text-[12px] text-muted")}><div>{fmtDay(pl.e.game.start)}</div><div>{fmtTime(pl.e.game.start)}</div></td>
-                <td className={cx(td, "whitespace-nowrap text-fg")}>{pl.e.market.label}{pl.e.prop.alt || pl.line !== pl.e.line ? <span className="ml-1.5 whitespace-nowrap rounded bg-warn/15 px-1.5 py-0.5 text-[10px] font-semibold text-warn" title={pl.main != null ? `Alt line; the main line is ${pl.main}` : "Alt line"}>ALT{pl.main != null ? ` · main ${pl.main}` : ""}</span> : null}</td>
-                <td className={cx(td, "text-center text-[15px] font-bold tabular-nums text-strong")}>{bet}</td>
-                <td className={cx(td, "text-center text-[16px] font-bold tabular-nums", showFair ? "text-strong" : edgeCls(pl.edge))} title={showFair ? `${formatPct(pl.edge)} edge` : `Fair ${formatOdds(probToAmerican(pl.p), fmt)}`}>
-                  {showFair ? formatOdds(probToAmerican(pl.p), fmt) : formatPct(pl.edge)}
-                </td>
-                <td className={td}>
-                  <div className="flex flex-nowrap gap-1.5">
-                    {pl.books.slice(0, 3).map((b, j) => (
-                      <span key={b.book} title={`${formatPct(b.edge)} edge`} className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-1", j === 0 ? "border-pos/50 bg-pos/10" : "border-line bg-panel-2")}>
-                        <BookBadge book={b.book} size="xs" iconOnly />
-                        <span className="font-semibold tabular-nums text-fg">{formatOdds(b.odds, fmt)}</span>
-                      </span>
-                    ))}
-                    {pl.books.length > 3 && (
-                      <span title={pl.books.slice(3).map((b) => `${b.book} ${formatOdds(b.odds, fmt)}`).join(" · ")} className="inline-flex items-center whitespace-nowrap rounded-md border border-line px-2 py-1 text-[12px] text-muted">+{pl.books.length - 3}</span>
-                    )}
-                  </div>
-                </td>
-                <td className={cx(td, "whitespace-nowrap text-center")}>
-                  {(() => {
-                    const st = stakeOf(pl);
-                    return (
-                      <div className="inline-flex flex-col items-center leading-tight" title={st.atd ? "From your Anytime TD stake table" : "1 unit"}>
-                        <span className="text-[15px] font-bold tabular-nums text-strong">{money(st.amt)}</span>
-                        <span className="text-[11px] text-dim">{st.atd ? "ATD table" : "1u"}</span>
-                      </div>
-                    );
-                  })()}
-                </td>
-                <td className={cx(td, "w-[112px] text-right")}><span className="inline-flex items-center justify-end gap-1"><PickButton o={toOpp(pl)} compact /><PlacedToggle k={placedKey(pl.e.prop.id, pl.side, pl.line)} /></span></td>
-              </tr>
-            );
-          })}
-            </Fragment>
-          ))}
-        </tbody>
-      </table>
+    <div className="fixed inset-0 z-50" onClick={onClose}>
+      <div className="absolute inset-0 bg-black/60" />
+      <div role="dialog" aria-modal="true" aria-label="Player details" onClick={(ev) => ev.stopPropagation()}
+        className="absolute inset-x-0 bottom-0 max-h-[88vh] overflow-y-auto rounded-t-2xl border-t border-line bg-panel p-5 sm:inset-x-auto sm:inset-y-0 sm:right-0 sm:max-h-none sm:w-[400px] sm:rounded-none sm:border-l sm:border-t-0">
+        <button ref={close} onClick={onClose} aria-label="Close" className="absolute right-3 top-3 rounded-lg p-2 text-muted hover:bg-panel-2 hover:text-fg"><IX /></button>
+        {children}
+      </div>
     </div>
+  );
+}
+
+/** Everything that rarely changes, behind one button. */
+function FiltersButton({ count, children }: { count: number; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const key = (ev: KeyboardEvent) => { if (ev.key === "Escape") setOpen(false); };
+    const away = (ev: MouseEvent) => { if (!ref.current?.contains(ev.target as Node)) setOpen(false); };
+    document.addEventListener("keydown", key);
+    document.addEventListener("mousedown", away);
+    return () => { document.removeEventListener("keydown", key); document.removeEventListener("mousedown", away); };
+  }, [open]);
+  return (
+    <div ref={ref} className="sm:relative">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className={cx("flex h-9 items-center gap-2 rounded-lg px-3 text-[13px] font-semibold text-fg", open ? "bg-panel-2" : "bg-panel hover:bg-panel-2")}>
+        <IFilter className="h-3.5 w-3.5 text-muted" /> Filters{count > 0 && <span className="rounded-full bg-strong px-1.5 text-[11px] text-bg">{count}</span>}
+      </button>
+      {open && <div className="absolute inset-x-3 z-30 mt-2 max-h-[70vh] space-y-1 overflow-y-auto rounded-xl border border-line-2 bg-panel p-4 shadow-2xl sm:inset-x-auto sm:left-0 sm:w-80">{children}</div>}
+    </div>
+  );
+}
+
+const ROW = "flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted";
+function NumberRow({ label, unit, before, value, step, title, onChange }: { label: string; unit: string; before?: boolean; value: number; step: number; title?: string; onChange: (v: number) => void }) {
+  return (
+    <label className={ROW} title={title}>
+      {label}
+      <span className="flex h-8 items-center gap-1 rounded-lg border border-line bg-bg px-2.5">
+        {before && unit}
+        <input type="number" step={step} min={0} value={value} onChange={(ev) => onChange(+ev.target.value || 0)} className="w-12 bg-transparent text-right font-semibold text-fg outline-none" />
+        {!before && unit}
+      </span>
+    </label>
+  );
+}
+function CheckRow({ label, on, title, onChange }: { label: string; on: boolean; title?: string; onChange: (v: boolean) => void }) {
+  return (
+    <label className={cx(ROW, "cursor-pointer")} title={title}>
+      {label}
+      <input type="checkbox" checked={on} onChange={(ev) => onChange(ev.target.checked)} className="h-4 w-4 accent-[var(--color-fg)]" />
+    </label>
+  );
+}
+
+interface Section { key: string; label: string | null; plays: Play[] }
+interface RowProps { fmt: OddsFormat; showFair: boolean; stakeOf: (pl: Play) => { amt: number; atd: boolean }; toOpp: (pl: Play) => EdgeOpp; selected: string | null; onSelect: (pl: Play) => void }
+
+function PlaySection({ s, ...row }: { s: Section } & RowProps) {
+  return (
+    <section className="mb-6" aria-label={s.label ?? "Plays"}>
+      {s.label && (
+        <h2 className="mb-1 flex items-baseline gap-2 text-[17px] font-bold tracking-[-0.015em] text-strong">
+          {s.label}<span className="text-[13px] font-normal tracking-normal text-dim">{plural(s.plays.length, "play")} · {money(s.plays.reduce((t, pl) => t + row.stakeOf(pl).amt, 0))}</span>
+        </h2>
+      )}
+      <ul>{s.plays.map((pl) => <PlayRow key={playKey(pl)} pl={pl} {...row} />)}</ul>
+    </section>
+  );
+}
+
+/** One play: photo, bet, edge, best price, stake, Pick. Clicking the row shows the player's details. */
+function PlayRow({ pl, fmt, showFair, stakeOf, toOpp, selected, onSelect }: { pl: Play } & RowProps) {
+  const { e } = pl;
+  const [top, next] = pl.books;
+  const st = stakeOf(pl);
+  const alt = e.prop.alt || pl.line !== e.line;
+  const fair = formatOdds(probToAmerican(pl.p), fmt);
+  return (
+    <li onClick={() => onSelect(pl)}
+      className={cx("-mx-3 grid cursor-pointer grid-cols-[46px_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1.5 border-t border-line px-3 py-3 @[640px]:grid-cols-[46px_minmax(0,1fr)_84px_160px_44px_96px] @[900px]:grid-cols-[46px_minmax(0,1fr)_92px_170px_52px_98px]",
+        selected === playKey(pl) ? "rounded-xl bg-panel" : "hover:bg-panel/60")}>
+      <span className="flex rounded-full p-0.5" style={{ boxShadow: `0 0 0 2px ${e.team.color}` }}><Headshot name={e.player.name} color={e.team.color} size={42} src={e.player.headshot} /></span>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-x-2">
+          <button className="text-left text-[16px] font-semibold leading-snug tracking-[-0.01em] text-strong">{betText(pl)}</button>
+          {alt && <span className="whitespace-nowrap text-[12px] font-medium text-warn" title="Alt line">Alt{pl.main != null ? `, main ${pl.main}` : ""}</span>}
+        </div>
+        <div className="text-[13px] leading-snug text-muted">
+          <span className="text-fg">{e.player.name}</span> · {e.player.pos ? `${e.player.pos} ` : ""}{e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "at"} {e.opp.abbr}
+          <span className="hidden text-dim @[520px]:inline"> · <span className="whitespace-nowrap">{when(e.game.start)}</span></span>
+          {e.projection != null && !e.market.binary && <span className="hidden text-dim @[900px]:inline"> · Proj {e.projection.toFixed(1)}</span>}
+        </div>
+        {e.game.sport === "NFL" && <ModelChips name={e.player.name} team={e.team.abbr} pos={e.player.pos} opp={e.opp.abbr} className="mt-0.5" />}
+      </div>
+      <div className={cx("text-right text-[20px] font-bold tabular-nums tracking-[-0.02em]", showFair ? "text-strong" : edgeCls(pl.edge))} title={showFair ? `${formatPct(pl.edge)} edge` : `Fair ${fair}`}>
+        {showFair ? fair : formatPct(pl.edge, 1)}
+      </div>
+      <div className="col-start-2 min-w-0 @[640px]:col-start-auto" title={pl.books.map((b) => `${b.book} ${formatOdds(b.odds, fmt)}`).join(", ")}>
+        <div className="flex items-center gap-2">
+          <b className="text-[17px] font-bold tabular-nums text-strong">{formatOdds(top.odds, fmt)}</b>
+          <BookBadge book={top.book} size="sm" className="text-[13px]! text-fg" />
+        </div>
+        {next && <div className="truncate text-[12px] text-dim">next {formatOdds(next.odds, fmt)} <BookBadge book={next.book} size="xs" className="align-middle text-[12px]!" /></div>}
+      </div>
+      <div className="hidden text-right text-[14px] font-semibold tabular-nums text-muted @[640px]:block" title={st.atd ? "From your Anytime TD stake table" : "1 unit"}>{money(st.amt)}</div>
+      <div className="flex items-center justify-end gap-1.5" onClick={(ev) => ev.stopPropagation()}>
+        <PickButton o={toOpp(pl)} compact /><PlacedToggle k={placedKey(e.prop.id, pl.side, pl.line)} />
+      </div>
+    </li>
   );
 }

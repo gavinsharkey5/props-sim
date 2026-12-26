@@ -32,7 +32,7 @@ function SlipMenu() {
   return (
     <div ref={ref}>
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} title="Bet slip"
-        className={cx("flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold", n ? "border-pos/50 bg-pos/10 text-pos" : "border-line text-muted hover:text-fg")}>
+        className={cx("flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold", n ? "border-line-2 bg-panel-2 text-strong" : "border-line text-muted hover:text-fg")}>
         Slip {n}{n ? <span className="hidden font-normal sm:inline">· ${total}</span> : null}
       </button>
       {open && <div className="absolute right-3 top-14 z-50 max-h-[calc(100vh-72px)] w-[min(400px,calc(100vw-24px))] overflow-y-auto rounded-xl shadow-2xl sm:right-5"><Slip /></div>}
@@ -49,13 +49,13 @@ function WatchCount() {
   );
 }
 
-function SectionButton({ s }: { s: Section }) {
+/** One page in the sidebar: icon and name. */
+function SideLink({ t }: { t: { label: string; icon: React.ReactNode; href: string; active: boolean } }) {
   return (
-    <Link href={s.href} title={s.label} aria-current={s.active ? "page" : undefined}
-      className={cx("relative flex w-full flex-col items-center gap-1 rounded-lg py-2.5 text-[11px] font-semibold", s.active ? "bg-pos/10 text-pos" : "text-muted hover:bg-panel-2/60 hover:text-fg")}>
-      {s.active && <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-pos" />}
-      <span className="[&>svg]:h-5 [&>svg]:w-5">{s.icon}</span>
-      {s.label}
+    <Link href={t.href} aria-current={t.active ? "page" : undefined}
+      className={cx("flex h-9 items-center gap-3 rounded-lg px-3 text-[13.5px]", t.active ? "bg-panel-2 font-semibold text-strong" : "font-medium text-muted hover:bg-panel-2/60 hover:text-fg")}>
+      <span className="flex [&>svg]:h-[18px] [&>svg]:w-[18px]">{t.icon}</span>
+      {t.label}
     </Link>
   );
 }
@@ -119,7 +119,7 @@ function MobileMenu({ sections, onClose }: { sections: Section[]; onClose: () =>
   );
 }
 
-/** The site's one layout: a rail of sections, with the section's pages as tabs across the top. */
+/** The site's one layout: every page in a sidebar on computers; on smaller screens a menu, with the section's pages as tabs. */
 export default function Shell({ children }: { children: React.ReactNode }) {
   const sections = useSections();
   const path = usePathname();
@@ -134,27 +134,34 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   }, [path]);
   return (
     <div className="flex min-h-screen">
-      <aside className="sticky top-0 hidden h-screen w-[84px] shrink-0 flex-col items-center gap-2 border-r border-line bg-panel px-2 py-3 lg:flex">
-        <Link href="/" className="mb-2" aria-label="Home"><Logo compact /></Link>
-        <nav className="flex w-full flex-1 flex-col gap-1">
-          {sections.filter((s) => s.key !== "settings").map((s) => <SectionButton key={s.key} s={s} />)}
+      <aside className="sticky top-0 hidden h-screen w-52 shrink-0 flex-col border-r border-line px-2.5 py-3 lg:flex">
+        <Link href="/" className="mb-1 flex h-9 shrink-0 items-center px-2" aria-label="BetPropsRight home"><Logo small /></Link>
+        <nav className="min-h-0 flex-1 overflow-y-auto" aria-label="All pages">
+          {sections.filter((s) => s.tabs.length > 0).map((s) => (
+            <div key={s.key} className="mt-3">
+              <div className="px-3 pb-1 text-[12px] font-medium text-dim">{s.label}</div>
+              {s.tabs.map((t) => <SideLink key={t.key} t={t} />)}
+            </div>
+          ))}
         </nav>
-        {sections.filter((s) => s.key === "settings").map((s) => <SectionButton key={s.key} s={s} />)}
-        <SignOutButton />
+        <div className="shrink-0 border-t border-line pt-2">
+          {sections.filter((s) => s.tabs.length === 0).map((s) => <SideLink key={s.key} t={s} />)}
+          <SignOutButton />
+        </div>
       </aside>
       {menu && <MobileMenu sections={sections} onClose={() => setMenu(false)} />}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-40 border-b border-line bg-bg/95 backdrop-blur">
-          {/* one row on wide screens; the page tabs (and, on phones, search) drop to their own row when it gets tight */}
+          {/* small screens: the page tabs (and, on phones, search) get their own row */}
           <div className="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:gap-x-3 sm:px-5">
             <button className="rounded-lg p-2 text-muted hover:bg-panel-2 lg:hidden" onClick={() => setMenu(true)} aria-label="Menu"><IMenu className="h-5 w-5" /></button>
             <SportSwitch />
             {cur && cur.tabs.length > 0 && (
-              <nav ref={tabsRef} className="no-scrollbar order-3 -mx-1 flex w-full gap-1 overflow-x-auto px-1 xl:order-none xl:mx-0 xl:w-auto xl:border-l xl:border-line xl:pl-3" aria-label={`${cur.label} pages`}>
+              <nav ref={tabsRef} className="no-scrollbar order-3 -mx-1 flex w-full gap-1 overflow-x-auto px-1 lg:hidden" aria-label={`${cur.label} pages`}>
                 {cur.tabs.map((t) => (
                   <Link key={t.key} href={t.href} aria-current={t.active ? "page" : undefined}
                     className={cx("flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold transition-colors",
-                      t.active ? "bg-pos/15 text-pos" : "text-muted hover:bg-panel-2 hover:text-fg")}>
+                      t.active ? "bg-panel-2 text-strong" : "text-muted hover:bg-panel-2 hover:text-fg")}>
                     {t.label}
                   </Link>
                 ))}
