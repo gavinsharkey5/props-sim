@@ -73,7 +73,7 @@ export default function ArchiveDetail({ id }: { id: string }) {
     const nid = `set-${Date.now().toString(36)}`;
     app.upsertSet({ id: nid, sport: set.sport, name: `${set.name} (reloaded)`, fileName: set.fileName, createdAt: new Date().toISOString(), rows: set.rows, archived: true });
     app.set({ activeSet: { ...app.activeSet, [set.sport]: nid }, sport: set.sport });
-    router.push("/edges");
+    router.push("/");
   };
   const remove = async () => {
     if (!set || !confirm(`Delete "${set.fileName ?? set.name}" from the archive? This can't be undone.`)) return;

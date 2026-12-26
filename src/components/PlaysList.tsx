@@ -7,7 +7,8 @@ import type { EvalProp } from "@/lib/evaluate";
 import { PickButton, PlacedToggle, placedKey, usePlaced } from "./edges/common";
 import { SortArrow, SortTh, oddsKey, useSort } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
-import { BookBadge, Headshot, TeamLogo, cx, fmtLine, fmtTime } from "./ui";
+import { BookBadge, Headshot, TeamLogo, cx, fmtDay, fmtLine, fmtTime } from "./ui";
+import LoadProjections from "./LoadProjections";
 import ModelChips from "./model/ModelChips";
 
 const NONE: string[] = [];
@@ -30,7 +31,8 @@ const GROUPS: [PlayGroup, string][] = [["all", "All"], ["pass", "Passing"], ["ru
 const GROUP_LABEL = Object.fromEntries(GROUPS) as Record<PlayGroup, string>;
 const SECTION_ORDER: Exclude<PlayGroup, "all">[] = ["pass", "rush", "rec", "td", "other"];
 
-export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: OddsFormat }) {
+/** `priced`: something on the slate has fair odds (checked before search and filters, so "no matches" isn't mistaken for "no projections"). */
+export default function PlaysList({ evals, fmt, priced }: { evals: EvalProp[]; fmt: OddsFormat; priced: boolean }) {
   const floorPct = useApp((s) => s.edgePrefs.threshold);
   const setEdgePrefs = useApp((s) => s.setEdgePrefs);
   const alts = useApp((s) => s.grid.playsAlts ?? true); // alt ladders on unless switched off
@@ -52,14 +54,16 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
   const stakeOf = (pl: Play) => (isAtdYes(pl.e.market.key, pl.side) ? { amt: atdStake(pl.books[0].odds, pl.edge), atd: true } : { amt: unit, atd: false });
   const myBooks = useMemo(() => allMyBooks.filter((b) => !hidden.includes(b)), [allMyBooks, hidden]);
 
+  const agree = useApp((s) => s.grid.playsAgree ?? false);
+  const minLiquidity = useApp((s) => s.edgePrefs.minLiquidity ?? 10);
   const altMax = useApp((s) => s.grid.playsAltMax ?? 400);
   const plays = useMemo(
-    () => collectPlays(evals, { myBooks, floor: floorPct / 100, alts: false, minOdds, maxOdds, maxEdge: maxEdgePct == null ? null : maxEdgePct / 100, atdFloor: football ? atdPct / 100 : null }),
-    [evals, myBooks, floorPct, minOdds, maxOdds, maxEdgePct, football, atdPct],
+    () => collectPlays(evals, { myBooks, floor: floorPct / 100, alts: false, minOdds, maxOdds, maxEdge: maxEdgePct == null ? null : maxEdgePct / 100, minLiquidity, requireAgree: agree, atdFloor: football ? atdPct / 100 : null }),
+    [evals, myBooks, floorPct, minOdds, maxOdds, maxEdgePct, football, atdPct, minLiquidity, agree],
   );
   const altPlays = useMemo(
-    () => (alts ? collectPlays(evals, { myBooks, floor: floorPct / 100, alts: false, altsOnly: true, minOdds, maxOdds: Math.min(maxOdds ?? Infinity, altMax), maxEdge: maxEdgePct == null ? null : maxEdgePct / 100 }) : []),
-    [evals, myBooks, floorPct, alts, minOdds, maxOdds, altMax, maxEdgePct],
+    () => (alts ? collectPlays(evals, { myBooks, floor: floorPct / 100, alts: false, altsOnly: true, minOdds, maxOdds: Math.min(maxOdds ?? Infinity, altMax), maxEdge: maxEdgePct == null ? null : maxEdgePct / 100, minLiquidity, requireAgree: agree }) : []),
+    [evals, myBooks, floorPct, alts, minOdds, maxOdds, altMax, maxEdgePct, minLiquidity, agree],
   );
   const groupPref = useApp((s) => (s.grid.playsGroup ?? "all") as PlayGroup);
   const counts = useMemo(() => {
@@ -120,22 +124,30 @@ export default function PlaysList({ evals, fmt }: { evals: EvalProp[]; fmt: Odds
           <input type="checkbox" checked={alts} onChange={(e) => setGrid({ playsAlts: e.target.checked })} className="accent-[var(--color-pos)]" />
           Show alt lines
         </label>
+        <label className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-line bg-panel px-3 text-[13px] text-muted" title="Only bets where your projection is on the bet's side of the line">
+          <input type="checkbox" checked={agree} onChange={(e) => setGrid({ playsAgree: e.target.checked })} className="accent-[var(--color-pos)]" />
+          Projection agrees
+        </label>
+        <label className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-panel px-3 text-[13px] text-muted" title="Kalshi, Polymarket and exchange prices with less money available than this are ignored">
+          Liquidity ≥ $
+          <input type="number" step={10} min={0} value={minLiquidity} onChange={(e) => setEdgePrefs({ minLiquidity: Math.max(0, +e.target.value || 0) })} className="w-10 bg-transparent text-right font-semibold text-fg outline-none" />
+        </label>
         <span className="text-[12px] text-dim">One play per bet: overlapping markets (Points vs PRA) show only the best edge. Double/triple-doubles are left out.{football ? " Anytime TD uses its own floor." : ""}</span>
       </div>
 
-      {shownPlays.length === 0 && allPlays.length > 0 ? (
+      {!priced ? <LoadProjections /> : shownPlays.length === 0 && allPlays.length > 0 ? (
         <div className="rounded-xl border border-line bg-panel px-6 py-10 text-center text-sm text-muted">
           No {groupLabel.toLowerCase()} main-line plays at {floorPct}%+ edge right now.{shownAlts.length ? " See the alt lines below." : ""}
         </div>
       ) : shownPlays.length === 0 ? (
         <div className="rounded-xl border border-line bg-panel px-6 py-10 text-center text-sm text-muted">
-          No plays at {floorPct}%+ edge{football ? ` (ATD ${atdPct}%+)` : ""} right now{evals.some((e) => e.fair) ? "" : " (load a projection set to price props)"}.
+          No plays at {floorPct}%+ edge{football ? ` (ATD ${atdPct}%+)` : ""} right now. Try a lower edge{agree ? ", or turn off Projection agrees" : ""}.
         </div>
       ) : (
         <PlaysTable plays={shownPlays} grouped={football && group === "all"} stakeOf={stakeOf} fmt={fmt} showFair={showFair} toggleFair={() => setGrid({ playsFair: !showFair })} toOpp={toOpp} />
       )}
 
-      {alts && (
+      {alts && priced && (
         <div className="mt-8">
           <div className="mb-3 flex flex-wrap items-center gap-3">
             <div className="text-[15px] font-semibold text-strong">
@@ -166,10 +178,10 @@ function PlaysTable({ plays, grouped, stakeOf, fmt, showFair, toggleFair, toOpp 
   const isPlaced = usePlaced();
   const rank = new Map(plays.map((pl, i) => [pl, i + 1]));
   const { sorted, props: sp } = useSort(plays, {
-    rank: (pl) => rank.get(pl), player: (pl) => pl.e.player.name, team: (pl) => pl.e.team.abbr, market: (pl) => pl.e.market.label,
+    rank: (pl) => rank.get(pl), player: (pl) => pl.e.player.name, team: (pl) => pl.e.team.abbr, time: (pl) => pl.e.game.start, market: (pl) => pl.e.market.label,
     bet: (pl) => pl.line, edge: (pl) => (showFair ? pl.p : pl.edge), books: (pl) => oddsKey(pl.books[0]?.odds), stake: (pl) => stakeOf(pl).amt,
     placed: (pl) => (isPlaced(placedKey(pl.e.prop.id, pl.side, pl.line)) ? 1 : 0),
-  }, ["rank", "player", "team", "market"]);
+  }, ["rank", "player", "team", "time", "market"]);
   return (
     <div className="overflow-x-auto rounded-xl border border-line bg-panel">
       <table className="w-full min-w-[960px] border-separate border-spacing-0 text-[14px]">
@@ -178,6 +190,7 @@ function PlaysTable({ plays, grouped, stakeOf, fmt, showFair, toggleFair, toOpp 
             <SortTh label="#" {...sp("rank")} className={cx(th, "w-10 text-center")} />
             <SortTh label="Player" {...sp("player")} className={th} align="left" />
             <SortTh label="Team" {...sp("team")} className={cx(th, "text-center")} />
+            <SortTh label="Game" {...sp("time")} className={cx(th, "text-center")} title="Sort by game time" />
             <SortTh label="Market" {...sp("market")} className={th} align="left" />
             <SortTh label="Bet" {...sp("bet")} className={cx(th, "text-center")} />
             <th className={cx(th, "text-center")} aria-sort={sp("edge").active ? (sp("edge").dir === 1 ? "ascending" : "descending") : undefined}>
@@ -199,7 +212,7 @@ function PlaysTable({ plays, grouped, stakeOf, fmt, showFair, toggleFair, toOpp 
             <Fragment key={g ?? "all"}>
               {g && (
                 <tr>
-                  <td colSpan={9} className="border-t border-line bg-panel-2/50 px-4 py-2">
+                  <td colSpan={10} className="border-t border-line bg-panel-2/50 px-4 py-2">
                     <span className="text-[13px] font-semibold text-strong">{GROUP_LABEL[g]}</span>
                     <span className="ml-2 text-[12px] text-dim">{rows.length} play{rows.length === 1 ? "" : "s"} · {money(rows.reduce((t, pl) => t + stakeOf(pl).amt, 0))}</span>
                   </td>
@@ -217,7 +230,7 @@ function PlaysTable({ plays, grouped, stakeOf, fmt, showFair, toggleFair, toOpp 
                     <div className="min-w-0">
                       <div className="truncate font-semibold text-strong">{pl.e.player.name}</div>
                       <div className="whitespace-nowrap text-[12px] text-dim">
-                        {pl.e.player.pos ? `${pl.e.player.pos} · ` : ""}{pl.e.game.homeId === pl.e.team.id ? "vs" : "@"} {pl.e.opp.abbr} · {fmtTime(pl.e.game.start)}
+                        {pl.e.player.pos ? `${pl.e.player.pos} · ` : ""}{pl.e.game.homeId === pl.e.team.id ? "vs" : "@"} {pl.e.opp.abbr}
                         {pl.e.projection != null && !pl.e.market.binary && <> · Proj <span className="text-muted">{pl.e.projection.toFixed(1)}</span></>}
                       </div>
                       {pl.e.game.sport === "NFL" && <ModelChips name={pl.e.player.name} team={pl.e.team.abbr} pos={pl.e.player.pos} opp={pl.e.opp.abbr} className="mt-0.5" />}
@@ -227,6 +240,7 @@ function PlaysTable({ plays, grouped, stakeOf, fmt, showFair, toggleFair, toOpp 
                 <td className={cx(td, "text-center")}>
                   <div className="inline-flex flex-col items-center gap-0.5"><TeamLogo team={pl.e.team} size={26} /><span className="text-[11px] text-dim">{pl.e.team.abbr}</span></div>
                 </td>
+                <td className={cx(td, "whitespace-nowrap text-center text-[12px] text-muted")}><div>{fmtDay(pl.e.game.start)}</div><div>{fmtTime(pl.e.game.start)}</div></td>
                 <td className={cx(td, "whitespace-nowrap text-fg")}>{pl.e.market.label}{pl.e.prop.alt || pl.line !== pl.e.line ? <span className="ml-1.5 whitespace-nowrap rounded bg-warn/15 px-1.5 py-0.5 text-[10px] font-semibold text-warn" title={pl.main != null ? `Alt line; the main line is ${pl.main}` : "Alt line"}>ALT{pl.main != null ? ` · main ${pl.main}` : ""}</span> : null}</td>
                 <td className={cx(td, "text-center text-[15px] font-bold tabular-nums text-strong")}>{bet}</td>
                 <td className={cx(td, "text-center text-[16px] font-bold tabular-nums", showFair ? "text-strong" : edgeCls(pl.edge))} title={showFair ? `${formatPct(pl.edge)} edge` : `Fair ${formatOdds(probToAmerican(pl.p), fmt)}`}>

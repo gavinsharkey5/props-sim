@@ -7,7 +7,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const plex = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-plex" });
 const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope" });
 // apply the saved look before first paint (no flash)
-const themeScript = `try{var st=JSON.parse(localStorage.getItem("propsim-v1")||"{}").state?.settings||{};if(st.theme)document.documentElement.dataset.theme=st.theme;document.documentElement.dataset.shell=st.shell||"rail"}catch(e){}`;
+const themeScript = `try{var st=JSON.parse(localStorage.getItem("propsim-v1")||"{}").state?.settings||{};if(st.theme)document.documentElement.dataset.theme=st.theme}catch(e){}`;
 
 export const metadata: Metadata = {
   title: "BetPropsRight — Player Prop Research & Simulator",

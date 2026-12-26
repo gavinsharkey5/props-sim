@@ -12,7 +12,7 @@ export interface Play { e: EvalProp; side: Side; line: number; edge: number; p: 
  */
 export function collectPlays(
   evals: EvalProp[],
-  o: { myBooks: string[]; floor: number; alts: boolean; altsOnly?: boolean; minOdds?: number | null; maxOdds?: number | null; maxEdge?: number | null; atdFloor?: number | null },
+  o: { myBooks: string[]; floor: number; alts: boolean; altsOnly?: boolean; minOdds?: number | null; maxOdds?: number | null; maxEdge?: number | null; atdFloor?: number | null; minLiquidity?: number; requireAgree?: boolean },
 ): Play[] {
   const best = new Map<string, Play>(); // player|market|side -> best line
   const mainLine = new Map<string, number>(); // player|market -> main line
@@ -30,7 +30,9 @@ export function collectPlays(
         if (!o.myBooks.includes(b.book)) continue;
         const isAlt = b.line !== ml;
         if (o.altsOnly ? !isAlt : !o.alts && b.line !== e.line) continue;
-        if (b.liquidity != null && b.liquidity < 10) continue;
+        if (b.liquidity != null && b.liquidity < (o.minLiquidity ?? 10)) continue;
+        // projection on the wrong side of the line (yes/no markets have no line to compare)
+        if (o.requireAgree && e.projection != null && !e.market.binary && (side === "over" ? e.projection <= b.line : e.projection >= b.line)) continue;
         const odds = side === "over" ? b.over : b.under, edge = side === "over" ? b.edgeOver : b.edgeUnder;
         const pp = side === "over" ? b.pOver : b.pUnder;
         if (odds == null || edge == null || pp == null) continue;

@@ -4,22 +4,18 @@ import { useApp, DEFAULT_SETTINGS, type FairSource } from "@/store/app";
 import { COMBOS, STATS } from "@/lib/markets";
 import { defaultStatSettings } from "@/lib/sim";
 import { BOOKS, SPORTS, type Sport } from "@/lib/types";
-import { edgeFromOdds } from "@/lib/odds";
 import type { DistKind } from "@/lib/dist";
 import { BookBadge, cx } from "@/components/ui";
-import { LookOptions, ShellOptions } from "@/components/shell/nav";
+import { LookOptions } from "@/components/shell/nav";
 
 export default function SettingsPage() {
   const { settings, setSettings } = useApp();
   const [sport, setSport] = useState<Sport>("NBA");
-  const [book, setBook] = useState("170");
-  const [fair, setFair] = useState("138");
   const sim = settings.sim;
   const card = "rounded-xl border border-line bg-panel p-4";
   const input = "h-8 rounded-md border border-line bg-panel-2 px-2 text-sm";
   const setStat = (key: string, p: Partial<{ dist: DistKind; cv: number; minSd: number; disp: number | undefined; sdK: number | undefined; sdPow: number | undefined }>) =>
     setSettings({ sim: { ...sim, custom: true, stats: { ...sim.stats, [key]: { ...sim.stats[key], ...p } } } });
-  const e = edgeFromOdds(parseFloat(book), parseFloat(fair));
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
@@ -27,10 +23,9 @@ export default function SettingsPage() {
 
       <section className={card}>
         <h2 className="mb-1 font-semibold">Appearance</h2>
-        <p className="mb-3 text-sm text-muted">Pick a look (colours) and a layout (navigation). Also in the Appearance menu at the top.</p>
+        <p className="mb-3 text-sm text-muted">Pick a look (colours). Also in the Appearance menu at the top.</p>
         <div className="grid gap-4 md:grid-cols-2">
           <div><div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">Look</div><LookOptions /></div>
-          <div><div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">Layout</div><ShellOptions /></div>
           <label className="flex cursor-pointer items-center gap-2 text-sm">
             <input type="checkbox" checked={!settings.hideNews} onChange={(e) => setSettings({ hideNews: !e.target.checked })} />
             Injury news bar at the top of the page
@@ -65,7 +60,7 @@ export default function SettingsPage() {
 
       <section id="books" className={card}>
         <h2 className="mb-1 font-semibold">Books I Can Bet</h2>
-        <p className="mb-3 text-xs text-dim">The Edges page only counts prices at these books.</p>
+        <p className="mb-3 text-xs text-dim">The Bet pages only count prices at these books.</p>
         <label className="mb-3 flex items-center gap-2 text-sm">
           <span>Your state</span>
           <input maxLength={2} placeholder="NJ" value={(settings.betState ?? "").toUpperCase()} onChange={(e) => setSettings({ betState: e.target.value.replace(/[^a-z]/gi, "").toLowerCase() || undefined })} className="h-8 w-14 rounded-md border border-line bg-panel-2 px-2 text-center font-semibold uppercase" />
@@ -77,16 +72,6 @@ export default function SettingsPage() {
             return <button key={b.key} onClick={() => setSettings({ myBooks: on ? settings.myBooks.filter((x) => x !== b.key) : [...settings.myBooks, b.key] })} className={cx("rounded-md border px-2 py-1 text-xs", on ? "border-pos/50 bg-pos/10 text-pos" : "border-line text-muted")}><BookBadge book={b.key} size="xs" /></button>;
           })}
         </div>
-      </section>
-
-      <section className={card}>
-        <h2 className="mb-3 font-semibold">Edge Calculator</h2>
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <label className="flex items-center gap-2">Book odds <input className={cx(input, "w-24")} value={book} onChange={(ev) => setBook(ev.target.value)} /></label>
-          <label className="flex items-center gap-2">Fair odds <input className={cx(input, "w-24")} value={fair} onChange={(ev) => setFair(ev.target.value)} /></label>
-          <span>Edge: <b className={e > 0 ? "text-pos" : "text-neg"}>{isFinite(e) ? `${(e * 100).toFixed(2)}%` : "—"}</b></span>
-        </div>
-        <p className="mt-2 text-xs text-dim">Edge = P(win at fair odds) × decimal payout at the book − 1.</p>
       </section>
 
       <section className={card}>
