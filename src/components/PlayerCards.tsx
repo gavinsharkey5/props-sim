@@ -18,7 +18,7 @@ import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import { BookBadge, cx } from "./ui";
 
 /** The parts of the page GridView owns: search, projections, menu and the shared filters. */
-export interface CardsChrome { priced: boolean; slate: SlateBase; notice?: React.ReactNode; search: React.ReactNode; tools: React.ReactNode; filters: React.ReactNode; filterCount: number }
+export interface CardsChrome { priced: boolean; slate: SlateBase; notice?: React.ReactNode; search: React.ReactNode; tools: React.ReactNode; filters: React.ReactNode; filterCount: number; clearSearch: () => void }
 
 interface Props extends CardsChrome {
   players: MarketRow[][]; // one list per player, best edge first
