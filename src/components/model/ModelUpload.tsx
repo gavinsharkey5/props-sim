@@ -32,13 +32,13 @@ export default function ModelUpload() {
   };
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <div className="text-right text-[12px] leading-tight text-dim">
+      <div className="text-[12px] leading-snug text-dim sm:text-right">
         {state.msg ? <span className={state.err ? "text-neg" : "text-pos"}>{state.msg}</span>
           : model ? <>{model.fileName}<br />Updated {new Date(model.uploadedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</>
           : "No Mastersheet uploaded yet"}
       </div>
       <button onClick={() => input.current?.click()} disabled={state.busy}
-        className={cx("flex h-9 items-center gap-2 rounded-lg px-3.5 text-[13px] font-semibold", model ? "border border-line bg-panel text-fg hover:bg-panel-2" : "bg-fg text-bg hover:opacity-90", state.busy && "opacity-60")}>
+        className={cx("flex h-9 items-center gap-2 rounded-lg px-3.5 text-[13px] font-semibold", model ? "border border-line text-fg hover:bg-panel-2" : "bg-fg text-bg hover:opacity-90", state.busy && "opacity-60")}>
         <IUpload className="h-4 w-4" />{state.busy ? "Reading…" : model ? "Replace Mastersheet" : "Upload Mastersheet"}
       </button>
       <input ref={input} type="file" accept=".xlsx,.xlsm,.xls" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); }} />

@@ -1,7 +1,7 @@
 "use client";
 import { TEAM_DATA } from "@/lib/mock/teams";
 import type { Team } from "@/lib/types";
-import { TeamLogo, cx } from "../ui";
+import { TINTS, TeamLogo, cx } from "../ui";
 import ModelUpload from "./ModelUpload";
 import { useModel } from "@/lib/model/useModel";
 
@@ -20,8 +20,8 @@ export function ModelHeader({ title, sub }: { title: string; sub: string }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="page-title text-xl font-bold">{title}</h1>
-        <p className="mt-0.5 text-[13px] text-muted">{sub}</p>
+        <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{title}</h1>
+        <p className="mt-1 text-[14px] text-muted">{sub}</p>
       </div>
       <ModelUpload />
     </div>
@@ -32,9 +32,9 @@ export function ModelHeader({ title, sub }: { title: string; sub: string }) {
 export function NoModel() {
   const { loading } = useModel();
   return (
-    <div className="rounded-xl border border-dashed border-line bg-panel px-6 py-12 text-center">
+    <div className="rounded-xl bg-panel px-6 py-16 text-center">
       {loading ? <div className="text-sm text-muted">Loading model…</div> : <>
-        <div className="font-semibold text-strong">Upload your NFL Mastersheet to see the model</div>
+        <div className="text-[16px] font-semibold text-strong">Upload your NFL Mastersheet to see the model</div>
         <p className="mx-auto mt-1 max-w-[520px] text-[13px] text-muted">The .xlsx is read in your browser. Only the model tabs (talent ranks, OL, play-callers, pace, skill rooms, schedule) are saved to the site. Replace it any time you update the sheet.</p>
       </>}
     </div>
@@ -49,3 +49,11 @@ export const Rank = ({ n, invert, cls }: { n: number | null | undefined; invert?
   const bad = invert ? n <= 10.67 : n > 21.33;
   return <span className={cx("font-semibold", good ? "text-pos" : bad ? "text-neg" : "text-fg", cls)}>{Math.round(n)}</span>;
 };
+
+/** A rank out of 32 on a color scale: green for the best 12, red for the worst 12, plain in the middle. */
+export function RankChip({ n, invert }: { n: number | null | undefined; invert?: boolean }) {
+  if (n == null) return <span className="text-dim">—</span>;
+  const r = invert ? 33 - n : n;
+  const tint = r <= 6 ? TINTS[0] : r <= 12 ? TINTS[1] : r <= 20 ? "text-fg" : r <= 26 ? TINTS[3] : TINTS[4];
+  return <span className={cx("inline-block w-9 rounded-md py-0.5 font-semibold", tint)}>{Math.round(n)}</span>;
+}
