@@ -1,7 +1,6 @@
 "use client";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useApp } from "@/store/app";
-import Link from "next/link";
 import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import { BetLink, PickButton, PlacedToggle, placedKey, toPick, usePlaced } from "./edges/common";
@@ -14,6 +13,7 @@ import { resolveSet } from "@/lib/projections";
 import { nflSimulatorHref } from "@/lib/nflSim/link";
 import { simulatorHref } from "@/lib/nbaSim/link";
 import { BookBadge, Headshot, TeamLogo, cx, fmtLine, fmtTime } from "./ui";
+import Ladders from "./Ladders";
 import PlayerCards, { type CardsChrome } from "./PlayerCards";
 import { SortTh, oddsKey, sortControl, sortRows, type SortState } from "./sortable";
 
@@ -50,7 +50,6 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
   const atdFloor = useApp((st) => st.edgePrefs.atdThreshold ?? 1) / 100; // Anytime TD "Yes" has its own floor
   const floorOf = (r: { e: EvalProp; over: boolean }) => (isAtdYes(r.e.market.key, r.over ? "over" : "under") ? atdFloor : floor);
   const maxEdgePct = useApp((st) => st.grid.pvMaxEdge ?? null);
-  const showFair = useApp((st) => !!st.grid.pvShowFair);
   const sport = useApp((st) => st.sport);
   const projSets = useApp((st) => st.projectionSets);
   const activeSetId = useApp((st) => st.activeSet[st.sport]);
@@ -147,7 +146,6 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
     key: `${a.e.prop.id}|${a.side}|${a.line}`, e: a.e, side: a.side, line: a.line, book: a.book, odds: a.odds, edge: a.edge, p: a.p,
     kelly: kellyFraction(a.odds, a.p) * kellyMult, altCount: 0, label: oppLabel(a.e, a.side, a.line), bookCount: a.books,
   });
-  const altEdgeCls = (x: number) => (x >= 0.5 ? "text-up" : x >= 0.25 ? "text-pos" : "text-fg");
   const atdRows = useMemo(
     () => players.flatMap((rows) => rows.filter((r) => r.e.market.key === "anytime_td" && r.over && r.best && r.edge != null && inEdge(r)))
       .sort((a, b) => atdStake(b.best!.odds, b.edge!) - atdStake(a.best!.odds, a.edge!) || b.edge! - a.edge!),
@@ -157,9 +155,6 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
   const settings = useApp((st) => st.settings);
   const edgeCls = (x: number | null) => (x == null ? "text-dim" : x >= 0.2 ? "text-up" : x > 0 ? "text-fg" : "text-down");
 
-  // ---------- alt-line layouts ----------
-  const heat = (x: number) => (x >= 0.5 ? "bg-pos/25" : x >= 0.35 ? "bg-pos/15" : x >= 0.2 ? "bg-pos/[0.08]" : "");
-  const projTxt = (r: MarketRow) => (r.e.projection == null ? "—" : r.e.market.binary ? `${(r.e.projection * 100).toFixed(0)}%` : r.e.projection.toFixed(1));
 
   const Price = ({ odds, book, big, center, iconOnly }: { odds: number; book: string; big?: boolean; center?: boolean; iconOnly?: boolean }) => (
     <span className={cx("flex items-center gap-2 whitespace-nowrap", center && "justify-center")}>
@@ -247,103 +242,12 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
     }
     return ids;
   }, [players, projections, sport, myStars]);
-  const [sel, setSel] = useState<string | null>(null); // Side Panel: selected player|market
-  const [openRungs, setOpenRungs] = useState<Set<number>>(new Set()); // ladder lines expanded to every book
-  const allBooks = useApp((st) => st.grid.pvAllBooks ?? false);
-  useEffect(() => setOpenRungs(new Set()), [sel]);
-  const toggleRung = (line: number) => setOpenRungs((cur) => { const n = new Set(cur); if (n.has(line)) n.delete(line); else n.add(line); return n; });
-
   const unitUsd = useApp((st) => st.settings.flatStakes?.[sport] ?? 20);
   /** Suggested stake for a card row: 1u on a play (at your edge floor), the ATD table for Anytime TD Yes, nothing below the floor. */
   const stakeOf = (r: MarketRow) => {
     if (!r.best || r.edge == null || r.edge < floorOf(r)) return null;
     return isAtdYes(r.e.market.key, r.over ? "over" : "under") ? { amt: atdStake(r.best.odds, r.edge), atd: true } : { amt: unitUsd, atd: false };
   };
-  const SidePanel = () => {
-    const r = sel ? players.flat().find((x) => `${x.e.player.id}|${x.e.market.key}` === sel) : undefined;
-    if (!r) return (
-      <div className="rounded-xl border border-dashed border-line p-8 text-center text-[13px] text-muted">
-        Click any market on the left to see its full ladder here: every line, Over and Under, with the price, hit chance and edge at your best book.
-      </div>
-    );
-    const fairOf = (p?: number) => (p == null || p <= 0 || p >= 1 ? "—" : formatOdds(probToAmerican(p), fmt));
-    const cols = "grid-cols-[66px_36px_minmax(0,1fr)_minmax(0,1fr)]";
-    const lad = ladderFor(r.e.player.id, r.e.market.key).filter((l) => l.line >= r.e.line); // main line and up
-    const Cell = ({ s }: { s?: AltStep }) => s ? (
-      <div className={cx("grid grid-cols-[1fr_66px_auto] items-center gap-1 rounded-md px-1.5 py-1", heat(s.edge))}>
-        <span className="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap font-bold tabular-nums text-strong">{formatOdds(s.odds, fmt)}<BookBadge book={s.book} size="sm" iconOnly /></span>
-        {showFair
-          ? <span className="text-right font-semibold tabular-nums text-fg" title={`Edge ${formatPct(s.edge)}`}>{fairOf(s.p)}</span>
-          : <span className={cx("text-right font-bold tabular-nums", s.edge >= ap.threshold / 100 ? altEdgeCls(s.edge) : s.edge > 0 ? "text-muted" : "text-down")}>{formatPct(s.edge)}</span>}
-        <span className="flex items-center gap-1">{s.edge >= ap.threshold / 100 && s.p * 100 >= ap.minProb ? <PickButton o={altOpp(s)} compact /> : <span className="w-[62px]" />}{(() => { const k = placedKey(s.e.prop.id, s.side, s.line); const sp = slip[s.e.player.id]; return isPlaced(k) || (sp && sp.propId === s.e.prop.id && sp.side === s.side && sp.line === s.line) ? <PlacedToggle k={k} /> : null; })()}</span>
-      </div>
-    ) : <div className="px-2 text-dim">—</div>;
-    return (
-      <div className="overflow-hidden rounded-xl border border-warn/30 bg-panel">
-        <div className="flex items-center gap-3 border-b border-line px-4 py-3">
-          <Headshot name={r.e.player.name} color={r.e.team.color} size={34} src={r.e.player.headshot} />
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[15px] font-semibold text-strong">{r.e.player.name}</div>
-            <div className="truncate text-[13px] font-semibold text-pos">{r.e.market.label}</div>
-            <div className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-muted">Proj <b className="text-fg">{projTxt(r)}</b> · main line {fmtLine(r.e.line)} · <Matchup e={r.e} /></div>
-          </div>
-          {(() => {
-            const best = (side: Side) => lad.find((l) => l.line === r.e.line)?.[side]?.odds;
-            const args = { name: r.e.player.name, pos: r.e.player.pos, values: projections[r.e.player.id]?.values, market: r.e.market.key, line: r.e.line, over: best("over"), under: best("under") };
-            const href = sport === "NBA" ? simulatorHref(args) : nflSimulatorHref(args);
-            return href ? <Link href={href} className="rounded-md border border-line px-2 py-1 text-[12px] font-semibold text-pos hover:border-pos">Simulate ↗</Link> : null;
-          })()}
-          <button onClick={() => { setGrid({ pvAllBooks: !allBooks }); setOpenRungs(new Set()); }} title="Show every book's price under each line"
-            className={cx("rounded-md border px-2 py-1 text-[12px] font-semibold", allBooks ? "border-pos/60 bg-pos/15 text-pos" : "border-line text-muted hover:text-fg")}>All books</button>
-          <button onClick={() => setGrid({ pvShowFair: !showFair })} title={showFair ? "Showing fair odds: click to show edge %" : "Showing edge %: click to show fair odds"}
-            className={cx("rounded-md border px-2 py-1 text-[12px] font-semibold", showFair ? "border-pos/60 bg-pos/15 text-pos" : "border-line text-muted hover:text-fg")}>Fair</button>
-          <button onClick={() => setSel(null)} className="text-dim hover:text-fg">✕</button>
-        </div>
-        <div className={cx("grid gap-x-2 border-b border-line px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-dim", cols)}>
-          <span>Line</span><span className="text-right">Hit O</span>
-          <span className="text-pos">Over · Price · {showFair ? "Fair" : "Edge"}</span>
-          <span className="text-neg">Under · Price · {showFair ? "Fair" : "Edge"}</span>
-        </div>
-        <div className="max-h-[calc(100vh-330px)] min-h-[200px] overflow-y-auto overscroll-contain">
-          {lad.map((l) => {
-            const open = allBooks !== openRungs.has(l.line);
-            return (
-              <div key={l.line} className="border-t border-line/40">
-                <div className={cx("grid items-center gap-x-2", cols, "px-3 py-1 text-[13px]", l.line === r.e.line && "bg-panel-2/70 shadow-[inset_3px_0_0_var(--color-pos)]")}>
-                  <button onClick={() => toggleRung(l.line)} className="flex items-center gap-1 text-left font-semibold text-fg hover:text-pos" title={open ? "Hide books" : `Show all ${l.all.length} books at this line`}>
-                    <span className={cx("text-[10px] text-dim transition-transform", open && "rotate-90")}>▸</span>{fmtLine(l.line)}{l.line === r.e.line && <span className="text-[9px] font-bold uppercase text-pos" title="Main line">M</span>}
-                  </button>
-                  <span className="text-right tabular-nums text-muted">{l.over ? `${(l.over.p * 100).toFixed(0)}%` : "—"}</span>
-                  <Cell s={l.over} />
-                  <Cell s={l.under} />
-                </div>
-                {open && (
-                  <div className="border-t border-dashed border-line/60 bg-bg/50 py-0.5">
-                    {l.all.map((b) => (
-                      <div key={b.book} className={cx("grid items-center gap-x-2", cols, "px-3 py-0.5 text-[12px]")}>
-                        <span className="col-span-2 flex min-w-0 items-center gap-1.5 truncate pl-3 text-muted"><BookBadge book={b.book} size="sm" /></span>
-                        <Cell s={b.over} />
-                        <Cell s={b.under} />
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
-  };
-
-  const ladView = "list" as "list" | "parlays"; // ladder parlays live on the Parlays page
-  const ladStarsOnly = useApp((st) => st.grid.pvLadStarsOnly ?? true);
-  /** Ladders list: your stars first (or only), then most rungs. */
-  const ladderList = useMemo(() => {
-    const isStar = (x: { r: MarketRow }) => starIds.has(x.r.e.player.id);
-    const list = ladStarsOnly ? ladderTargets.filter(isStar) : ladderTargets;
-    return [...list].sort((a, b) => Number(isStar(b)) - Number(isStar(a)) || b.rungs.length - a.rungs.length || b.score - a.score);
-  }, [ladderTargets, starIds, ladStarsOnly]);
   /** Ladder parlay legs: each target's rungs, at every book posting that line. */
   const ladderPool = useMemo(() => {
     const out: Leg[] = [];
@@ -358,62 +262,6 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ladderTargets, ladderMap]);
-  const LaddersTab = () => (
-    <div className="flex items-start gap-4">
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-3 text-[12px] text-muted">
-          <h2 className="text-[15px] font-bold uppercase tracking-wide text-warn">Ladders to Target <span className="text-fg">{ladderList.length}</span></h2>
-          <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1" title="Rungs above the main line with at least this edge (and an 8%+ chance to hit)">
-            Rungs ≥
-            <input type="number" step={2.5} min={0} value={ladderMin} onChange={(e) => setGrid({ pvLadderMin: Math.max(0, +e.target.value || 0) })} className="w-12 bg-transparent font-semibold text-fg outline-none" />%
-          </label>
-          {ladView === "list" && (
-            <label className="flex cursor-pointer items-center gap-1.5 rounded-md border border-warn/50 px-2 py-1 text-warn" title="Only show ladders for players on your star list (stars are always listed first)">
-              <input type="checkbox" checked={ladStarsOnly} onChange={(e) => setGrid({ pvLadStarsOnly: e.target.checked })} /> ★ Stars only
-            </label>
-          )}
-          <span className="text-dim">Overs above the main line with 2+ rungs at this edge. Stars first. Click one to open its full ladder.</span>
-        </div>
-        {ladView === "parlays" ? <ParlayBoard kind="ladder" pool={ladderPool} books={myBooks} fmt={fmt} stars={starIds} /> : ladderList.length === 0 ? (
-          <div className="rounded-xl border border-line bg-panel px-4 py-8 text-center text-[13px] text-muted">No {ladStarsOnly ? "star " : ""}ladders with 2+ rungs at {ladderMin}%+.{ladStarsOnly && " Untick ★ Stars only to see everyone."}</div>
-        ) : (
-          <div className={cx("grid gap-3", sel ? "grid-cols-1 min-[1660px]:grid-cols-2" : "grid-cols-1 xl:grid-cols-2 min-[1660px]:grid-cols-3")}>
-            {ladderList.map(({ r, rungs }) => {
-              const k = `${r.e.player.id}|${r.e.market.key}`;
-              return (
-                <button key={k} onClick={() => setSel(sel === k ? null : k)} className={cx("rounded-xl border bg-panel px-4 py-3 text-left hover:border-warn/60", sel === k ? "border-warn/70 bg-warn/5" : "border-line")}>
-                  <div className="flex items-center gap-2.5">
-                    <span className="relative shrink-0">
-                      <Headshot name={r.e.player.name} color={r.e.team.color} size={34} src={r.e.player.headshot} />
-                      <span className="absolute -bottom-1 -right-1 rounded-full bg-panel p-px"><TeamLogo team={r.e.team} size={14} /></span>
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-[15px] font-semibold text-strong">{r.e.player.name}{starIds.has(r.e.player.id) && <span className="ml-1.5 text-warn" title="On your star list">★</span>}</div>
-                      <div className="truncate text-[12px] text-muted">{r.e.market.label} · Proj <b className="text-fg">{projTxt(r)}</b> · main {fmtLine(r.e.line)} · <Matchup e={r.e} size={12} /></div>
-                    </div>
-                    <span className="shrink-0 rounded-md bg-warn/15 px-2 py-0.5 text-[12px] font-semibold text-warn">{rungs.length} rungs</span>
-                  </div>
-                  <div className="mt-2.5 space-y-1">
-                    {rungs.slice(0, 5).map((x) => (
-                      <div key={x.line} className={cx("grid grid-cols-[72px_44px_1fr_auto] items-center gap-3 rounded-md px-2.5 py-1 text-[13px] tabular-nums", heat(x.edge))}>
-                        <span className="font-semibold text-up">o{fmtLine(x.line)}</span>
-                        <span className="text-[12px] text-muted">{(x.p * 100).toFixed(0)}%</span>
-                        <span className="flex items-center gap-1.5 font-bold text-strong">{formatOdds(x.odds, fmt)}<BookBadge book={x.book} size="xs" /></span>
-                        <span className="font-bold text-pos">{formatPct(x.edge)}</span>
-                      </div>
-                    ))}
-                    {rungs.length > 5 && <div className="px-2.5 pt-0.5 text-[12px] text-dim">+{rungs.length - 5} more rungs ›</div>}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-      {sel && ladView === "list" && <div className={cx("sticky top-0 hidden shrink-0 lg:block", showFair ? "w-[600px]" : "w-[560px]")}>{SidePanel()}</div>}
-    </div>
-  );
-
   // ---------- Anytime TD allocation: every ATD Yes above the ATD floor, staked from the user's table ----------
   const slip = useApp((st) => st.slip);
   const pick = useApp((st) => st.pick);
@@ -589,13 +437,15 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
     </div>
   );
 
+  const simulate = (r: MarketRow) => {
+    const lad = ladderFor(r.e.player.id, r.e.market.key).find((l) => l.line === r.e.line);
+    const args = { name: r.e.player.name, pos: r.e.player.pos, values: projections[r.e.player.id]?.values, market: r.e.market.key, line: r.e.line, over: lad?.over?.odds, under: lad?.under?.odds };
+    return sport === "NBA" ? simulatorHref(args) : nflSimulatorHref(args);
+  };
+  if (mode === "ladders" && chrome)
+    return <Ladders {...chrome} ladders={ladderTargets} fmt={fmt} altOpp={altOpp} ladderFor={ladderFor} starIds={starIds} simulate={simulate} />;
   if (mode === "player" && chrome)
-    return <PlayerCards {...chrome} players={players} fmt={fmt} inEdge={inEdge} stakeOf={stakeOf} toOpp={toOpp} altOpp={altOpp} ladderFor={ladderFor} starIds={starIds}
-      simulate={(r) => {
-        const lad = ladderFor(r.e.player.id, r.e.market.key).find((l) => l.line === r.e.line);
-        const args = { name: r.e.player.name, pos: r.e.player.pos, values: projections[r.e.player.id]?.values, market: r.e.market.key, line: r.e.line, over: lad?.over?.odds, under: lad?.under?.odds };
-        return sport === "NBA" ? simulatorHref(args) : nflSimulatorHref(args);
-      }} />;
+    return <PlayerCards {...chrome} players={players} fmt={fmt} inEdge={inEdge} stakeOf={stakeOf} toOpp={toOpp} altOpp={altOpp} ladderFor={ladderFor} starIds={starIds} simulate={simulate} />;
 
   if (!players.length)
     return (
@@ -608,7 +458,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
   return (
     <div className="flex h-[calc(100vh-268px)] min-h-[400px] gap-4">
     <div className="min-w-0 flex-1 overflow-auto pr-1">
-    {mode === "ladders" ? LaddersTab() : mode === "td" ? (sport === "NBA" ? (
+    {mode === "td" ? (sport === "NBA" ? (
       <div className="rounded-xl border border-line bg-panel p-10 text-center text-muted">TD Allocation is for NFL and CFB. Switch sport to see Anytime TD plays.</div>
     ) : AtdTable()) : ParlaysTab()}
     </div>
