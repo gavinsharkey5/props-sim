@@ -12,11 +12,13 @@ export default function SimHistogram({ model, line, binary }: { model: PropModel
   if (binary) {
     return (
       <div className="space-y-2">
-        <div className="flex h-8 overflow-hidden rounded-lg text-xs font-semibold">
-          <div className="flex items-center justify-center bg-pos/70 text-on-accent" style={{ width: `${Math.max(8, at.over * 100)}%` }}>Yes {(at.over * 100).toFixed(1)}%</div>
-          <div className="flex flex-1 items-center justify-center bg-neg/60">No {(at.under * 100).toFixed(1)}%</div>
+        <div className="flex h-3 overflow-hidden rounded-full bg-line-2">
+          <div className="bg-pos" style={{ width: `${at.over * 100}%` }} />
         </div>
-        <div className="text-xs text-muted">Fair: Yes {formatOdds(probToAmerican(np.over))} · No {formatOdds(probToAmerican(np.under))}</div>
+        <div className="flex justify-between text-[13px] text-muted">
+          <span>Yes <b className="text-strong">{(at.over * 100).toFixed(1)}%</b> · fair {formatOdds(probToAmerican(np.over))}</span>
+          <span>No <b className="text-strong">{(at.under * 100).toFixed(1)}%</b> · fair {formatOdds(probToAmerican(np.under))}</span>
+        </div>
       </div>
     );
   }
@@ -32,18 +34,17 @@ export default function SimHistogram({ model, line, binary }: { model: PropModel
   const every = Math.max(1, Math.ceil(data.length / 12));
   return (
     <div ref={ref}>
-      <div className="mb-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
-        <span>Mean <b>{model.mean.toFixed(2)}</b></span>
-        <span className="text-pos">P(Over {fmtLine(line)}) <b>{(at.over * 100).toFixed(1)}%</b></span>
-        <span className="text-neg">P(Under) <b>{(at.under * 100).toFixed(1)}%</b></span>
-        {at.push > 0 && <span className="text-warn">Push <b>{(at.push * 100).toFixed(1)}%</b></span>}
-        <span className="text-muted">Fair O {formatOdds(probToAmerican(np.over))} / U {formatOdds(probToAmerican(np.under))}</span>
+      <div className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted">
+        <span>Average <b className="text-strong">{model.mean.toFixed(2)}</b></span>
+        <span>Over {fmtLine(line)} <b className="text-strong">{(at.over * 100).toFixed(1)}%</b> · fair {formatOdds(probToAmerican(np.over))}</span>
+        <span>Under {fmtLine(line)} <b className="text-strong">{(at.under * 100).toFixed(1)}%</b> · fair {formatOdds(probToAmerican(np.under))}</span>
+        {at.push > 0 && <span>Push <b className="text-strong">{(at.push * 100).toFixed(1)}%</b></span>}
       </div>
       <svg width={W} height={H}>
         {data.map((d, i) => {
           const bh = (d.p / max) * (H - pb - 4);
-          const cls = d.x === line ? "fill-warn" : d.x > line ? "fill-pos" : "fill-neg";
-          return <rect key={d.x} x={i * bw + 0.5} y={H - pb - bh} width={Math.max(1, bw - 1)} height={bh} className={cls} opacity={0.75} />;
+          const cls = d.x === line ? "fill-warn" : d.x > line ? "fill-pos" : "fill-line-2";
+          return <rect key={d.x} x={i * bw + 0.5} y={H - pb - bh} width={Math.max(1, bw - 1)} height={bh} className={cls} />;
         })}
         <line x1={x(line)} x2={x(line)} y1={0} y2={H - pb} style={{ stroke: "var(--color-fg)" }} strokeDasharray="4 3" />
         {data.filter((_, i) => i % every === 0).map((d) => (
