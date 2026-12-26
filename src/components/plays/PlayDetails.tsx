@@ -8,6 +8,7 @@ import { useData } from "@/store/data";
 import InjuryTag from "../InjuryTag";
 import Unverified from "../Unverified";
 import { BookBadge, Headshot, TeamLogo, cx, fmtDay, fmtLine, fmtTime } from "../ui";
+import { IUser } from "../icons";
 
 /** "Over 31.5 Completions", "Anytime TD", "No Anytime TD". */
 export function betText(pl: Play): string {
@@ -99,7 +100,7 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
       </ul>
       </>)}
       <div className="mt-3 flex justify-between gap-3 text-[13px] font-medium text-muted">
-        <Link href={href} className="hover:text-fg hover:underline">Full player page</Link>
+        <Link href={href} className="flex items-center gap-1.5 hover:text-fg hover:underline"><IUser className="h-3.5 w-3.5" />Full player page</Link>
         {link}
         {tab === "bet" && prices.length > PRICES && <button onClick={() => setAll(!all)} className="hover:text-fg hover:underline">{all ? "Fewer books" : `${prices.length - PRICES} more books`}</button>}
       </div>

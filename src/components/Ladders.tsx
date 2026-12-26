@@ -17,7 +17,7 @@ import InjuryTag from "./InjuryTag";
 import Unverified from "./Unverified";
 import { BookBadge, cx, fmtLine } from "./ui";
 import { SportTitleLogo } from "./shell/nav";
-import { IStar } from "./icons";
+import { IFlask, IStar } from "./icons";
 
 /** A player's market with two or more overs above the main line at the rung floor. */
 export interface Ladder { r: MarketRow; rungs: AltStep[]; score: number }
@@ -64,7 +64,7 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
     <PlayDetails key={ladderKey(sel)} fmt={fmt} firstTab="lines" action={<PickButton o={altOpp(rung)} />}
       pl={{ e: rung.e, side: rung.side, line: rung.line, edge: rung.edge, p: rung.p, books: [{ book: rung.book, odds: rung.odds, edge: rung.edge }] }}
       lines={<AllLines rows={ladderFor(sel.r.e.player.id, sel.r.e.market.key).filter((l) => l.line >= sel.r.e.line)} main={sel.r.e.line} side0="over" fmt={fmt} showFair={showFair} altOpp={altOpp} />}
-      link={sim ? <Link href={sim} className="hover:text-fg hover:underline">Simulate</Link> : undefined} />
+      link={sim ? <Link href={sim} className="flex items-center gap-1.5 hover:text-fg hover:underline"><IFlask className="h-3.5 w-3.5" />Simulate</Link> : undefined} />
   );
 
   const nFilters = filterCount + (minOdds != null || maxOdds != null ? 1 : 0) + (hidden.length ? 1 : 0);

@@ -7,6 +7,7 @@ import { useWidth } from "@/lib/useWidth";
 import { OddsField } from "../OddsField";
 import { cx, edgeTint } from "../ui";
 import { SportTitleLogo } from "@/components/shell/nav";
+import { IChart, IGrid, IMarkets, IProps, IReceipt } from "../icons";
 
 export type Fmt = "american" | "prob";
 /** One line with pushes already removed from over and under. */
@@ -37,12 +38,12 @@ export function SimLayout({ sport, sub, inputs, children }: { sport: Sport; sub:
   );
 }
 
-export function Seg<T extends string>({ label, value, options, onChange, fill }: { label: string; value: T; options: { key: T; label: string; title?: string }[]; onChange: (v: T) => void; fill?: boolean }) {
+export function Seg<T extends string>({ label, value, options, onChange, fill }: { label: string; value: T; options: { key: T; label: string; title?: string; icon?: React.ReactNode }[]; onChange: (v: T) => void; fill?: boolean }) {
   return (
     <div role="radiogroup" aria-label={label} className={cx("flex max-w-full overflow-x-auto rounded-lg bg-bg p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", !fill && "w-fit")}>
       {options.map((o) => (
         <button key={o.key} role="radio" aria-checked={value === o.key} title={o.title} onClick={() => onChange(o.key)}
-          className={cx("h-8 shrink-0 rounded-md px-2 text-[13px] font-semibold", fill ? "flex-1" : "sm:px-3", value === o.key ? "bg-panel-2 text-strong ring-1 ring-inset ring-line-2" : "text-muted hover:text-fg")}>{o.label}</button>
+          className={cx("flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-[13px] font-semibold", fill ? "flex-1" : "sm:px-3", value === o.key ? "bg-panel-2 text-strong ring-1 ring-inset ring-line-2" : "text-muted hover:text-fg")}>{o.icon}{o.label}</button>
       ))}
     </div>
   );
@@ -123,11 +124,13 @@ export function PriceCheck({ market, rows, line, setLine, overPx, setOverPx, und
   );
 }
 
+const VIEW_ICON: Record<string, React.ReactNode> = { lines: <IProps className="h-3.5 w-3.5" />, ranges: <IGrid className="h-3.5 w-3.5" />, graph: <IMarkets className="h-3.5 w-3.5" />, curve: <IChart className="h-3.5 w-3.5" />, summary: <IReceipt className="h-3.5 w-3.5" /> };
+
 export function ResultsCard<T extends string>({ tab, tabs, setTab, fmt, setFmt, children }: { tab: T; tabs: { key: T; label: string }[]; setTab: (t: T) => void; fmt: Fmt; setFmt: (f: Fmt) => void; children: React.ReactNode }) {
   return (
     <section className="rounded-xl bg-panel p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <Seg label="View" value={tab} options={tabs} onChange={setTab} />
+        <Seg label="View" value={tab} options={tabs.map((t) => ({ ...t, icon: VIEW_ICON[t.key] }))} onChange={setTab} />
         <Seg label="Show fair odds as" value={fmt} options={[{ key: "american", label: "Odds" }, { key: "prob", label: "Win %" }]} onChange={setFmt} />
       </div>
       {children}

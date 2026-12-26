@@ -6,6 +6,7 @@ import { formatOdds, formatPct } from "@/lib/odds";
 import { BookBadge, Headshot, TeamLogo, cx, edgeBg, fmtTime } from "../ui";
 import type { EvalProp } from "@/lib/evaluate";
 import { atdStake, isAtdYes } from "@/lib/atd";
+import { ICopy, ITrash } from "../icons";
 
 export function stakeFor(o: EdgeOpp, s: Settings): number {
   if (s.stakeMode === "flat") return isAtdYes(o.e.market.key, o.side) ? atdStake(o.odds, o.edge) : s.flatStakes?.[o.e.player.sport] ?? 20;
@@ -160,8 +161,8 @@ export function Slip() {
           <div className="flex justify-between"><span className="text-muted">Expected profit</span><b className="text-pos">+${ev.toFixed(2)}</b></div>
           <div className="flex justify-between"><span className="text-muted">Games</span><span>{byGame.size} · max ${Math.max(...byGame.values())} in one game</span></div>
           <div className="flex gap-2 pt-2">
-            <button onClick={copy} className="h-8 flex-1 rounded-md bg-pos text-xs font-semibold text-on-accent">Copy slip</button>
-            <button onClick={() => set({ slip: {} })} className="h-8 rounded-md border border-line px-3 text-xs text-muted hover:text-neg">Clear</button>
+            <button onClick={copy} className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md bg-pos text-xs font-semibold text-on-accent"><ICopy className="h-3.5 w-3.5" />Copy slip</button>
+            <button onClick={() => { if (confirm(`Clear all ${picks.length} ${picks.length === 1 ? "pick" : "picks"} from your slip?`)) set({ slip: {} }); }} aria-label="Clear slip" title="Clear slip" className="flex h-8 w-8 items-center justify-center rounded-md border border-line text-muted hover:text-neg"><ITrash /></button>
           </div>
         </div>
       )}
