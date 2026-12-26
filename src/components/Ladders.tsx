@@ -13,6 +13,7 @@ import PlayDetails from "./plays/PlayDetails";
 import { BooksFilter, CheckRow, Drawer, FiltersButton, NumberRow, OptRow, PlayerPhoto, useWide, when } from "./plays/common";
 import type { CardsChrome } from "./PlayerCards";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
+import Unverified from "./Unverified";
 import { BookBadge, cx, fmtLine } from "./ui";
 
 /** A player's market with two or more overs above the main line at the rung floor. */
@@ -154,7 +155,7 @@ function LadderCard({ l, star, fmt, showFair, altOpp, selected, onSelect }: { l:
       <ul>
         {(open ? l.rungs : l.rungs.slice(0, SHOWN)).map((x) => (
           <li key={x.line} onClick={() => onSelect(x.line)} className={cx("-mx-2 grid cursor-pointer grid-cols-[80px_30px_minmax(0,1fr)_56px_62px] items-center gap-x-2 @[430px]:grid-cols-[90px_34px_minmax(0,1fr)_60px_62px] border-t border-line px-2 py-1.5 tabular-nums", selected === x.line ? "rounded-lg bg-panel-2" : "hover:bg-panel-2/50")}>
-            <button aria-label={`Over ${fmtLine(x.line)} ${e.market.label} details`} className="whitespace-nowrap text-left text-[14px] font-semibold text-strong @[430px]:text-[15px]">Over {fmtLine(x.line)}</button>
+            <button aria-label={`Over ${fmtLine(x.line)} ${e.market.label} details`} className="whitespace-nowrap text-left text-[14px] font-semibold text-strong @[430px]:text-[15px]">Over {fmtLine(x.line)}<Unverified e={x.e} line={x.line} className="block text-[11px] leading-none" /></button>
             <span className="text-right text-[13px] text-muted" title="Chance to hit">{(x.p * 100).toFixed(0)}%</span>
             <span className="flex min-w-0 items-center gap-1.5 @[430px]:pl-2"><b className="text-[15px] font-bold text-strong">{formatOdds(x.odds, fmt)}</b><BookBadge book={x.book} size="sm" className="text-[12.5px]! text-fg [&>span:last-child]:hidden @[430px]:[&>span:last-child]:inline" /></span>
             <span className={cx("text-right text-[15px] font-bold", showFair ? "text-strong" : "text-pos")}>{showFair ? formatOdds(probToAmerican(x.p), fmt) : formatPct(x.edge, 1)}</span>

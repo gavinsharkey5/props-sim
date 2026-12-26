@@ -15,6 +15,7 @@ import PlayDetails, { betText } from "./plays/PlayDetails";
 import AllLines from "./plays/AllLines";
 import { BooksFilter, CheckRow, Drawer, FiltersButton, NumberRow, OptRow, PlayerPhoto, money, useWide, when } from "./plays/common";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
+import Unverified from "./Unverified";
 import { BookBadge, cx } from "./ui";
 
 /** The parts of the page GridView owns: search, projections, menu and the shared filters. */
@@ -220,6 +221,7 @@ function MarketLine({ r, fmt, showFair, inEdge, stakeOf, toOpp, selected, onSele
         o && "cursor-pointer", selected ? "rounded-lg bg-panel-2" : o && "hover:bg-panel-2/50")}>
       <div className="min-w-0">
         {o ? <button className={cx("text-left text-[15px] font-semibold leading-snug", good ? "text-strong" : "text-fg")}>{bet}</button> : <span className="text-[15px] font-semibold text-fg">{bet}</span>}
+        <Unverified e={r.e} line={r.best?.line} className="ml-2 text-[12px]" />
         <div className="text-[12.5px] leading-snug text-dim">
           {r.e.projection != null && <>Proj {r.e.market.binary ? `${(r.e.projection * 100).toFixed(0)}%` : r.e.projection.toFixed(1)}</>}
           {r.alts.length > 0 && <span className="whitespace-nowrap font-medium text-warn">{r.e.projection != null && " · "}{r.alts.length} alt {r.alts.length === 1 ? "line" : "lines"}, best {formatPct(Math.max(...r.alts.map((a) => a.edge)), 1)}</span>}

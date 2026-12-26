@@ -4,7 +4,7 @@ import { makeDist, makeHurdleGamma, rng, hashStr, normInv, type Dist, type DistK
 /** Receiving-yards spread when a receptions projection is present (fitted to Unabated, Dec 2026). */
 // receiving yards shape, fitted to Unabated's fair odds (Dec 12-13 screenshots)
 export const REC_HURDLE = {
-  sdK: 2.8, sdPow: 0.6, // WR
+  sdK: 2.8, sdPow: 0.6, // WR (CFB only; NFL WR and TE use REC_COMPOUND)
   te: { sdK: 2.05, sdPow: 0.675, nbR: 10 },
   rb: { sdK: 2.0, sdPow: 0.7, nbR: 4 }, // more no-catch games
 }; // refit to Unabated, Dec 13-17 (73 lines)
@@ -58,12 +58,56 @@ function passYdsDist(mean: number, completions: number): Dist {
   return { kind: "gamma", mean: y.mean, sd: y.sd, discrete: false, cdf: y.cdf, inv };
 }
 
+/**
+ * NFL receiving yards, WR and TE: catches (Poisson for WR, slightly wider for TE) x lognormal yards per catch whose
+ * spread is a fixed number of YARDS, not a % of yards per catch. Fitted to Unabated Dec 12-26 (103 lines).
+ */
+export const REC_COMPOUND = {
+  WR: { sdPerCatch: 8.98, countDispersion: 1 },
+  TE: { sdPerCatch: 6.48, countDispersion: 1.25 },
+};
+function recYdsDist(mean: number, receptions: number, c: { sdPerCatch: number; countDispersion: number }): Dist {
+  const y = yardsCdf("WR", "Receiving", receptions, mean, {
+    count: c.countDispersion > 1 ? "negbin" : "poisson", countDispersion: c.countDispersion, ypeCV: c.sdPerCatch / (mean / receptions),
+  });
+  const inv = (u: number) => {
+    if (u <= y.cdf(0)) return 0;
+    let lo = 0, hi = Math.max(100, mean * 6);
+    for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (y.cdf(mid) < u) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  };
+  // analyticModel adds +0.5 to continuous dists, so P(X <= 9) is read at 9.5, i.e. at the posted half-point line
+  return { kind: "gamma", mean: y.mean, sd: y.sd, discrete: false, cdf: y.cdf, inv };
+}
+
+/** Straight-line lookup between [x, y] knots, flat outside them. */
+function knots(x: number, k: [number, number][]): number {
+  if (x <= k[0][0]) return k[0][1];
+  for (let i = 1; i < k.length; i++) if (x <= k[i][0]) return k[i - 1][1] + ((k[i][1] - k[i - 1][1]) * (x - k[i - 1][0])) / (k[i][0] - k[i - 1][0]);
+  return k[k.length - 1][1];
+}
+/** Extra touchdown spread as 1/r (0 = plain Poisson) by projected TDs. Fitted to Unabated Dec 13-26. */
+export const TD_INV_R: Record<"RB" | "WR" | "TE", [number, number][]> = {
+  RB: [[0.34, 0.5], [0.58, 0.59], [0.7, 0.58], [0.81, 0.43], [1.05, 0.25], [1.15, 0.05]],
+  WR: [[0.25, 0.143], [0.37, 0.156], [0.49, 0.227], [0.72, 0]], // 0.49-0.72 is interpolated: no Unabated prices there yet
+  TE: [[0.22, 0.085], [0.31, 0]],
+};
+
+/** CFB touchdown spread (negative binomial r; 0 = plain Poisson): the earlier NFL fit, kept until there are CFB prices from Unabated to check. */
+function cfbTdR(g: "RB" | "WR" | "TE", lambda: number): number {
+  if (g === "RB") return lambda <= 0.6 ? 2 : Math.exp(Math.log(2) + (Math.log(4) * (Math.min(lambda, 1.15) - 0.6)) / 0.55);
+  if (g === "TE") return lambda <= 0.3 ? 12 : lambda >= 0.6 ? 0 : 12 / (1 - (lambda - 0.3) / 0.3);
+  return lambda <= 0.25 ? 7 : Math.max(4.2, 7 - 11.2 * (lambda - 0.25));
+}
+
 function statDist(sport: Sport, stat: string, mean: number, sd: number | undefined, settings: SimSettings, receptions?: number, completions?: number, pos = "", rushAtt?: number): Dist {
   if (stat === "pass_yds" && sport !== "NBA" && sd == null && completions != null && completions > 0 && mean > 0) return passYdsDist(mean, completions);
   const st: StatSetting = settings.stats[`${sport}:${stat}`] ?? { dist: "normal", cv: 0.3, minSd: 1 };
   // receiving yards: no-catch chance from the receptions projection (matches Unabated)
   if (stat === "rec_yds" && sport !== "NBA" && sd == null && st.dist === "gamma" && receptions != null && receptions > 0 && mean > 0)
     {
+    const g = /^TE/i.test(pos) ? "TE" : /^(RB|FB)/i.test(pos) ? null : "WR";
+    if (g && sport === "NFL") return recYdsDist(mean, receptions, REC_COMPOUND[g]);
     const h: { sdK: number; sdPow: number; nbR?: number } = /^(RB|FB)/i.test(pos) ? REC_HURDLE.rb : /^TE/i.test(pos) ? REC_HURDLE.te
       : { sdK: REC_HURDLE.sdK, sdPow: REC_HURDLE.sdPow };
     return makeHurdleGamma(mean, receptions, h.sdK, h.sdPow, h.nbR);
@@ -278,17 +322,11 @@ export function buildModel(
     model = { ...analyticModel(makeDist(kind, mean, kind === "poisson" ? undefined : Math.sqrt(disp * mean))), mean: proj };
   } else if (m.type === "atLeast") {
     const lambda = stats.reduce((a, k) => a + (means[k] ?? 0), 0);
-    // Unabated prices RB touchdowns with extra spread (negative binomial, r = 2: var = λ + λ²/2);
-    // QB touchdowns are plain Poisson. Fitted to Unabated's anytime-TD fair odds.
+    // RB, WR and TE touchdowns get extra spread (negative binomial: var = λ + λ²/r) from TD_INV_R; QBs are plain Poisson.
     const P = sport !== "NBA" ? pos.toUpperCase() : "";
-    // Goal-line backs (λ above ~0.6) move part way back toward Poisson: r rises from 2 to 8 by λ = 1.15.
-    // Least-squares fit to McCaffrey 1.15 → 67.3% and Jacobs 1.05 → 60.6% (both within ~1.5 pts)
-    const rbR = lambda <= 0.6 ? 2 : Math.exp(Math.log(2) + (Math.log(4) * (Math.min(lambda, 1.15) - 0.6)) / 0.55);
-    // TEs: a touch of extra spread (r = 12) up to λ 0.3, easing to plain Poisson by λ 0.6.
-    // WRs: r = 7 up to λ 0.25, tightening to 4.2 by λ 0.5. Both fitted to 9 TE / 10 WR Unabated prices (Dec 13-24), all within 0.1%.
-    const teR = lambda <= 0.3 ? 12 : lambda >= 0.6 ? 0 : 12 / (1 - (lambda - 0.3) / 0.3);
-    const wrR = lambda <= 0.25 ? 7 : Math.max(4.2, 7 - 11.2 * (lambda - 0.25));
-    const r = P.startsWith("RB") ? rbR : P.startsWith("WR") ? wrR : P.startsWith("TE") ? teR : 0;
+    const g = P.startsWith("RB") ? "RB" : P.startsWith("WR") ? "WR" : P.startsWith("TE") ? "TE" : null;
+    const invR = g ? knots(lambda, TD_INV_R[g]) : 0;
+    const r = sport === "NFL" ? (invR > 1e-6 ? 1 / invR : 0) : g ? cfbTdR(g, lambda) : 0;
     const d = r && lambda > 0 ? makeDist("negbin", lambda, Math.sqrt(lambda + (lambda * lambda) / r)) : makeDist("poisson", lambda);
     const k = m.k;
     model = {

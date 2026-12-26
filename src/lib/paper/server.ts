@@ -102,7 +102,7 @@ function logAlts(sport: Sport, bets: PaperBet[], byId: Map<string, PaperBet>, ev
     }
     if (best) { b.close = { book: best.book, odds: best.odds, at: now.toISOString() }; updated++; }
   }
-  const plays = collectPlays(live, { myBooks: BOOKS, floor: PAPER_FLOOR, alts: false, altsOnly: true, maxOdds: ALT_MAX_ODDS });
+  const plays = collectPlays(live, { myBooks: BOOKS, floor: PAPER_FLOOR, alts: false, altsOnly: true, maxOdds: ALT_MAX_ODDS, qbRushYds: true });
   for (const pl of plays) {
     const e = pl.e;
     const id = `${etDay(e.game.start)}|alt|${e.player.id}|${e.market.key}|${pl.side}`; // one alt per player, market and side per day

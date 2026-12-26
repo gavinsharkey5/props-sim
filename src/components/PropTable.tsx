@@ -6,6 +6,7 @@ import type { EvalProp, Hit } from "@/lib/evaluate";
 import { formatPct } from "@/lib/odds";
 import MiniChart from "./MiniChart";
 import { PlayerPhoto } from "./plays/common";
+import Unverified from "./Unverified";
 import { BookBadge, CHIP, Odds, cx, favorTint, fmtLine, fmtTime, gradeTint } from "./ui";
 import { IArrowDown, IArrowUp, IStar } from "./icons";
 
@@ -112,6 +113,7 @@ export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTea
                     {e.market.binary ? <span className="font-medium text-fg">{bet(e)}</span> : <>
                       <span className="block font-semibold text-fg">{e.side === "over" ? "Over" : "Under"} {fmtLine(e.line)}{e.prop.alt && <span className="ml-1.5 text-[12px] font-normal text-dim">alt</span>}</span>
                       <span className="block text-[12.5px] text-muted">{e.market.label}</span>
+                      <Unverified e={e} className="block text-[12px]" />
                     </>}
                   </td>
                   <td className="px-2"><span className="flex items-center gap-2.5"><MiniChart values={e.last10} line={e.line} width={70} height={26} /><span className={cx("text-[12.5px]", tone(e.hit.l10.rate))}>{e.hit.l10.rate == null ? "—" : `${e.hit.l10.hits}/${e.hit.l10.n}`}</span></span></td>
@@ -149,6 +151,7 @@ export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTea
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[15px] font-semibold text-strong">{e.player.name}</span>
                       <span className="block text-[14px] font-medium leading-snug text-fg">{bet(e)}{e.prop.alt && <span className="ml-1.5 text-[12px] font-normal text-dim">alt</span>}</span>
+                      <Unverified e={e} className="block text-[12px]" />
                       <span className="block text-[12px] text-dim">{matchup(e)}</span>
                     </span>
                     <span className="shrink-0 text-right">

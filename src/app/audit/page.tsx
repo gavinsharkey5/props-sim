@@ -44,7 +44,7 @@ function PromptCard({ sport }: { sport: "NFL" | "NBA" }) {
 function Summary({ rows: raw, onPick, picked }: { rows: MarketSummary[]; onPick: (m: string | null) => void; picked: string | null }) {
   const BAND = { ok: 0, warn: 1, bad: 2, none: -1 } as const;
   const { sorted: rows, props } = useSort(raw, {
-    market: (r) => r.market, n: (r) => r.n, avg: (r) => (r.n ? r.avg : null), worst: (r) => (r.n ? r.worst : null), status: (r) => (r.n ? BAND[band(r.worst)] : null),
+    market: (r) => r.market, n: (r) => r.n, avg: (r) => (r.n ? r.avg : null), worst: (r) => (r.n ? r.worst : null), same: (r) => (r.same == null ? null : r.same / r.n), status: (r) => (r.n ? BAND[band(r.worst)] : null),
   }, ["market"]);
   return (
     <div className="overflow-hidden rounded-xl border border-line bg-panel">
@@ -55,6 +55,7 @@ function Summary({ rows: raw, onPick, picked }: { rows: MarketSummary[]; onPick:
             <SortTh label="Lines" {...props("n")} className="px-3 py-2 text-center font-medium" />
             <SortTh label="Avg off" {...props("avg")} className="px-3 py-2 text-center font-medium" />
             <SortTh label="Worst" {...props("worst")} className="px-3 py-2 text-center font-medium" />
+            <SortTh label="Same whole %" {...props("same")} className="px-3 py-2 text-center font-medium" />
             <SortTh label="Status" {...props("status")} className="px-3 py-2 text-center font-medium" />
           </tr>
         </thead>
@@ -67,6 +68,7 @@ function Summary({ rows: raw, onPick, picked }: { rows: MarketSummary[]; onPick:
                 <td className="px-3 py-2.5 text-center tabular-nums">{r.n}</td>
                 <td className="px-3 py-2.5 text-center tabular-nums">{r.n ? `${r.avg.toFixed(1)} pts` : "—"}</td>
                 <td className={cx("px-3 py-2.5 text-center font-semibold tabular-nums", TONE[b])}>{r.n ? `${r.worst.toFixed(1)} pts` : "—"}</td>
+                <td className="px-3 py-2.5 text-center tabular-nums text-muted" title={r.same == null ? "Unabated doesn't round this market" : "Lines equal to Unabated once ours is rounded to a whole percent"}>{r.same == null ? "—" : `${r.same} of ${r.n}`}</td>
                 <td className="px-3 py-2.5 text-center"><span className={cx("inline-block h-2.5 w-2.5 rounded-full", DOT[b])} title={b === "ok" ? "Within 1 point" : b === "warn" ? "1–2 points off" : b === "bad" ? "More than 2 points off" : "Not priced"} /></td>
               </tr>
             );
@@ -79,7 +81,7 @@ function Summary({ rows: raw, onPick, picked }: { rows: MarketSummary[]; onPick:
 
 function Lines({ lines: raw }: { lines: AuditLine[] }) {
   const { sorted: lines, props } = useSort(raw, {
-    player: (l) => l.player, market: (l) => l.market, proj: (l) => l.proj, line: (l) => l.line, theirs: (l) => oddsKey(l.theirs), ours: (l) => oddsKey(l.ours), off: (l) => (l.diff == null ? null : Math.abs(l.diff)),
+    player: (l) => l.player, market: (l) => l.market, proj: (l) => l.proj, line: (l) => l.line, theirs: (l) => oddsKey(l.theirs), ours: (l) => oddsKey(l.ours), off: (l) => (l.diff == null ? null : Math.abs(l.diff)), same: (l) => (l.sameWhole == null ? null : Number(l.sameWhole)),
   }, ["player", "market", "proj"]);
   return (
     <div className="overflow-x-auto rounded-xl border border-line bg-panel">
@@ -93,6 +95,7 @@ function Lines({ lines: raw }: { lines: AuditLine[] }) {
             <SortTh label="Unabated" {...props("theirs")} className="px-3 py-2 text-center font-medium" />
             <SortTh label="Ours" {...props("ours")} className="px-3 py-2 text-center font-medium" />
             <SortTh label="Off by" {...props("off")} className="px-3 py-2 text-center font-medium" />
+            <SortTh label="Same whole %" {...props("same")} className="px-3 py-2 text-center font-medium" />
           </tr>
         </thead>
         <tbody>
@@ -107,6 +110,7 @@ function Lines({ lines: raw }: { lines: AuditLine[] }) {
                 <td className="px-3 py-2 text-center tabular-nums">{am(l.theirs)}</td>
                 <td className="px-3 py-2 text-center tabular-nums">{am(l.ours)}</td>
                 <td className={cx("px-3 py-2 text-center font-semibold tabular-nums", TONE[b])}>{l.diff == null ? <span className="text-xs font-normal">{l.note}</span> : `${pts(l.diff)} pts`}</td>
+                <td className="px-3 py-2 text-center text-muted">{l.sameWhole == null ? "—" : l.sameWhole ? "Yes" : "No"}</td>
               </tr>
             );
           })}
@@ -151,7 +155,7 @@ export default function AuditPage() {
     <div className="max-w-[1200px] space-y-6">
       <div>
         <h1 className="page-title text-xl font-bold">Audit</h1>
-        <p className="mt-1 text-sm text-muted">Check that our fair odds match Unabated. Upload the same projections to both, run the Chrome prompt on Unabated, then drop its CSV here.</p>
+        <p className="mt-1 text-sm text-muted">Check that our fair odds match Unabated. Upload the same projections to both, run the Chrome prompt on Unabated, then drop its CSV here. Unabated rounds yardage and completions to a whole percent, so “Same whole %” shows whether we match once ours is rounded too.</p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
