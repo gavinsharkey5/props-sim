@@ -172,7 +172,7 @@ export function BooksFilter() {
             <BookBadge book={k} size="sm" className="text-fg" />
           </label>
         ))}
-        {hidden.length > 0 && <button onClick={() => setHidden([])} className="px-1.5 py-1 text-[12px] font-semibold text-fg hover:underline">Show all books</button>}
+        {hidden.length > 0 && <button onClick={() => setHidden([])} className="px-1.5 py-1 text-[12px] font-semibold text-fg hover:underline">Show All Books</button>}
       </div>
     </details>
   );

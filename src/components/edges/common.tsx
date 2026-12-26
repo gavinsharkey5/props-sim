@@ -113,7 +113,7 @@ export function Slip() {
   return (
     <aside className="rounded-xl border border-line bg-panel">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <h2 className="whitespace-nowrap font-semibold" title="One bet per player">Bet slip <span className="text-xs font-normal text-muted">{picks.length}</span></h2>
+        <h2 className="whitespace-nowrap font-semibold" title="One bet per player">Bet Slip <span className="text-xs font-normal text-muted">{picks.length}</span></h2>
         <span className="text-xs text-muted">{settings.stakeMode === "flat" ? `Flat $${settings.flatStakes?.[sport] ?? 20} ${sport}${sport !== "NBA" ? " · ATD by table" : ""}` : `$${settings.bankroll.toLocaleString()} · ${settings.kellyFraction}× Kelly`}</span>
       </div>
       {!picks.length ? (
@@ -157,11 +157,11 @@ export function Slip() {
       )}
       {picks.length > 0 && (
         <div className="space-y-1 border-t border-line px-4 py-3 text-xs">
-          <div className="flex justify-between"><span className="text-muted">Total stake</span><b>${total.toLocaleString()} <span className="font-normal text-muted">({((total / Math.max(1, settings.bankroll)) * 100).toFixed(1)}% of bankroll)</span></b></div>
-          <div className="flex justify-between"><span className="text-muted">Expected profit</span><b className="text-pos">+${ev.toFixed(2)}</b></div>
+          <div className="flex justify-between"><span className="text-muted">Total Stake</span><b>${total.toLocaleString()} <span className="font-normal text-muted">({((total / Math.max(1, settings.bankroll)) * 100).toFixed(1)}% of bankroll)</span></b></div>
+          <div className="flex justify-between"><span className="text-muted">Expected Profit</span><b className="text-pos">+${ev.toFixed(2)}</b></div>
           <div className="flex justify-between"><span className="text-muted">Games</span><span>{byGame.size} · max ${Math.max(...byGame.values())} in one game</span></div>
           <div className="flex gap-2 pt-2">
-            <button onClick={copy} className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md bg-pos text-xs font-semibold text-on-accent"><ICopy className="h-3.5 w-3.5" />Copy slip</button>
+            <button onClick={copy} className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md bg-pos text-xs font-semibold text-on-accent"><ICopy className="h-3.5 w-3.5" />Copy Slip</button>
             <button onClick={() => { if (confirm(`Clear all ${picks.length} ${picks.length === 1 ? "pick" : "picks"} from your slip?`)) set({ slip: {} }); }} aria-label="Clear slip" title="Clear slip" className="flex h-8 w-8 items-center justify-center rounded-md border border-line text-muted hover:text-neg"><ITrash /></button>
           </div>
         </div>
@@ -175,7 +175,7 @@ export function BetLink({ p }: { p: { link?: string; book: string; stake: number
   const b = betHref(p, state);
   if (!b) return null;
   if (b.needsState)
-    return <Link href={b.href} className="inline-flex h-7 w-[76px] shrink-0 items-center justify-center whitespace-nowrap rounded-md border border-warn/60 text-xs font-semibold text-warn" title="This book's bet links need your state. Set it in Settings.">Set state</Link>;
+    return <Link href={b.href} className="inline-flex h-7 w-[76px] shrink-0 items-center justify-center whitespace-nowrap rounded-md border border-warn/60 text-xs font-semibold text-warn" title="This book's bet links need your state. Set it in Settings.">Set State</Link>;
   return (
     <a href={b.href} target="_blank" rel="noopener noreferrer"
       className={cx("inline-flex h-7 w-[76px] shrink-0 items-center justify-center whitespace-nowrap rounded-md text-xs font-semibold", b.exact ? "bg-pos text-on-accent" : "border border-line text-muted hover:text-fg")}

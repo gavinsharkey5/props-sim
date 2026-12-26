@@ -55,9 +55,9 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
   const href = `/player/${e.player.id}?market=${e.market.key}&line=${line}`;
   const rows: [string, React.ReactNode][] = [
     ["Edge", <span key="e" className={pl.edge > 0 ? "text-pos" : "text-muted"}>{formatPct(pl.edge)}</span>],
-    ["Fair odds", formatOdds(probToAmerican(pl.p), fmt)],
+    ["Fair Odds", formatOdds(probToAmerican(pl.p), fmt)],
     ...(e.projection != null && !e.market.binary ? [["Projection", e.projection.toFixed(1)] as [string, React.ReactNode]] : []),
-    ...(e.dvpRank != null ? [[`${e.opp.abbr} defense vs ${e.player.pos}`, `${ordinal(e.dvpRank)} toughest`] as [string, React.ReactNode]] : []),
+    ...(e.dvpRank != null ? [[`${e.opp.abbr} Defense vs ${e.player.pos}`, `${ordinal(e.dvpRank)} toughest`] as [string, React.ReactNode]] : []),
   ];
   return (
     <section aria-label={`${e.player.name} details`}>
@@ -78,7 +78,7 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
       </div>
       {lines && (
         <div role="tablist" aria-label="Details" className="mt-4 grid grid-cols-2 rounded-lg bg-panel-2 p-0.5 text-[13px]">
-          {([["bet", "This bet"], ["lines", "All lines"]] as const).map(([k, l]) => (
+          {([["bet", "This Bet"], ["lines", "All Lines"]] as const).map(([k, l]) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cx("h-8 rounded-md font-semibold", tab === k ? "bg-bg text-strong" : "text-muted hover:text-fg")}>{l}</button>
           ))}
         </div>
@@ -88,7 +88,7 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
       <dl className="mt-4 space-y-2 text-[13.5px]">
         {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-muted">{k}</dt><dd className="font-semibold tabular-nums text-strong">{v}</dd></div>)}
       </dl>
-      <h3 className="mb-2 mt-5 text-[13px] font-semibold text-strong">Prices at this line</h3>
+      <h3 className="mb-2 mt-5 text-[13px] font-semibold text-strong">Prices at This Line</h3>
       <ul className="space-y-1.5 text-[13.5px]">
         {(all ? prices : prices.slice(0, PRICES)).map((b) => (
           <li key={b.book} className="flex items-center gap-3">
@@ -100,9 +100,9 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
       </ul>
       </>)}
       <div className="mt-3 flex justify-between gap-3 text-[13px] font-medium text-muted">
-        <Link href={href} className="flex items-center gap-1.5 hover:text-fg hover:underline"><IUser className="h-3.5 w-3.5" />Full player page</Link>
+        <Link href={href} className="flex items-center gap-1.5 hover:text-fg hover:underline"><IUser className="h-3.5 w-3.5" />Full Player Page</Link>
         {link}
-        {tab === "bet" && prices.length > PRICES && <button onClick={() => setAll(!all)} className="hover:text-fg hover:underline">{all ? "Fewer books" : `${prices.length - PRICES} more books`}</button>}
+        {tab === "bet" && prices.length > PRICES && <button onClick={() => setAll(!all)} className="hover:text-fg hover:underline">{all ? "Fewer Books" : `${prices.length - PRICES} More Books`}</button>}
       </div>
     </section>
   );

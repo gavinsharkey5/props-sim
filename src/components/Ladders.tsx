@@ -22,7 +22,7 @@ import { IFlask, IStar } from "./icons";
 /** A player's market with two or more overs above the main line at the rung floor. */
 export interface Ladder { r: MarketRow; rungs: AltStep[]; score: number }
 
-const SORTS = [["rungs", "Most rungs"], ["edge", "Best edge"], ["time", "Game time"], ["player", "Player"], ["market", "Market"]] as const;
+const SORTS = [["rungs", "Most Rungs"], ["edge", "Best Edge"], ["time", "Game Time"], ["player", "Player"], ["market", "Market"]] as const;
 type SortKey = (typeof SORTS)[number][0];
 const NONE: string[] = [];
 const SHOWN = 5; // rungs listed on a card; the rest open with "more rungs"
@@ -98,9 +98,9 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
           <FiltersButton count={nFilters}>
             <SortRow value={sortBy} options={SORTS} onChange={setSortBy} />
             {filters}
-            <NumberRow label="Minimum rung edge" unit="%" step={2.5} value={min} title="Rungs also need at least an 8% chance to hit" onChange={(v) => setGrid({ pvLadderMin: Math.max(0, v) })} />
-            <OptRow label="Shortest odds" step={25} value={minOdds} title="Leave out prices below this" onChange={(v) => setGrid({ pvMinOdds: v })} />
-            <OptRow label="Longest odds" step={25} value={maxOdds} title="Leave out prices above this" onChange={(v) => setGrid({ pvMaxOdds: v })} />
+            <NumberRow label="Minimum Rung Edge" unit="%" step={2.5} value={min} title="Rungs also need at least an 8% chance to hit" onChange={(v) => setGrid({ pvLadderMin: Math.max(0, v) })} />
+            <OptRow label="Shortest Odds" step={25} value={minOdds} title="Leave out prices below this" onChange={(v) => setGrid({ pvMinOdds: v })} />
+            <OptRow label="Longest Odds" step={25} value={maxOdds} title="Leave out prices above this" onChange={(v) => setGrid({ pvMaxOdds: v })} />
             <CheckRow label="Show fair odds instead of edge" on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />
             <BooksFilter />
           </FiltersButton>
@@ -167,7 +167,7 @@ function LadderCard({ l, star, fmt, showFair, altOpp, selected, onSelect }: { l:
           </li>
         ))}
       </ul>
-      {more > 0 && <button aria-expanded={open} onClick={() => setOpen(!open)} className="w-full border-t border-line py-2 text-left text-[13px] font-medium text-muted hover:text-fg">{open ? "Show fewer" : `${more} more ${more === 1 ? "rung" : "rungs"}`}</button>}
+      {more > 0 && <button aria-expanded={open} onClick={() => setOpen(!open)} className="w-full border-t border-line py-2 text-left text-[13px] font-medium text-muted hover:text-fg">{open ? "Show Fewer" : `${more} More ${more === 1 ? "Rung" : "Rungs"}`}</button>}
     </section>
   );
 }

@@ -63,7 +63,7 @@ export default function PlayerDetail() {
 
   if (loading || !slate) return <div className="p-8 text-muted">Loading…</div>;
   const player = slate.players[id];
-  if (!player) return <div className="p-8 text-muted">Player not found on today&apos;s {sport} slate. <Link className="text-pos" href="/props">Back to props</Link></div>;
+  if (!player) return <div className="p-8 text-muted">Player not found on today&apos;s {sport} slate. <Link className="text-pos" href="/props">Back to Props</Link></div>;
   if (!e) return <div className="p-8 text-muted">No props posted for {player.name}.</div>;
 
   const side: Side = sideOverride ?? e.side;
@@ -89,7 +89,7 @@ export default function PlayerDetail() {
       default: return base.slice(-({ l5: 5, l10: 10, l20: 20, l30: 30 } as Record<string, number>)[r]);
     }
   };
-  const RANGES: [Range, string][] = [["l5", "Last 5"], ["l10", "Last 10"], ["l20", "Last 20"], ["l30", "Last 30"], ["season", "This season"], ["last", "Last season"], ["h2h", `vs ${e.opp.abbr}`]];
+  const RANGES: [Range, string][] = [["l5", "Last 5"], ["l10", "Last 10"], ["l20", "Last 20"], ["l30", "Last 30"], ["season", "This Season"], ["last", "Last Season"], ["h2h", `vs ${e.opp.abbr}`]];
   const idx = pick(range);
   const chartGames = idx.map((i) => logs[i]);
   const chartVals = idx.map((i) => allVals[i]);
@@ -185,8 +185,8 @@ export default function PlayerDetail() {
           )}
         </div>
         <Stat label={<>Edge<Unverified e={e} className="ml-1.5" /></>}><span className={cx("inline-block rounded-lg text-[26px] font-bold leading-9 tracking-[-0.02em]", edge != null && "px-2", edgeTint(edge, floor))}>{edge != null ? formatPct(edge) : "—"}</span></Stat>
-        <Stat label="Best price">{best ? <span className="flex items-center gap-2 text-[22px]">{formatOdds(best.odds, fmt)}<BookBadge book={best.book} size="sm" className="text-[13px]! font-medium text-muted" /></span> : "—"}</Stat>
-        <Stat label="Fair odds">{fair != null ? formatOdds(fair, fmt) : "—"}</Stat>
+        <Stat label="Best Price">{best ? <span className="flex items-center gap-2 text-[22px]">{formatOdds(best.odds, fmt)}<BookBadge book={best.book} size="sm" className="text-[13px]! font-medium text-muted" /></span> : "—"}</Stat>
+        <Stat label="Fair Odds">{fair != null ? formatOdds(fair, fmt) : "—"}</Stat>
         <Stat label="Projection">{e.projection != null ? showNum(e.projection) : "—"}</Stat>
         <Stat label={side === e.side ? "Matchup" : `Matchup for ${lean(e.side)}`}><a href="#matchup" title="Defense, recent form and history combined, A to F" className={cx(CHIP, "text-[16px]", gradeTint(e.grade))}>{e.grade}</a></Stat>
       </section>
@@ -206,7 +206,7 @@ export default function PlayerDetail() {
               </select>
               {teammates.length > 0 && (
                 <select aria-label="Teammates" value={without} onChange={(ev) => setWithout(ev.target.value)} className={cx(FIELD, "max-w-[190px]")}>
-                  <option value="">With all teammates</option>
+                  <option value="">With All Teammates</option>
                   {teammates.map((t) => <option key={t.id} value={t.id}>Without {t.name}</option>)}
                 </select>
               )}
@@ -254,7 +254,7 @@ export default function PlayerDetail() {
               {otherRows.length > 0 && (
                 <tr className="border-t border-line/70">
                   <td colSpan={5} className="p-0">
-                    <button onClick={() => setShowOther(!showOther)} aria-expanded={showOther} className="h-11 w-full text-[13px] font-semibold text-muted hover:bg-panel-2 hover:text-fg">{showOther ? "Hide other lines" : `Other lines (${otherRows.length})`}</button>
+                    <button onClick={() => setShowOther(!showOther)} aria-expanded={showOther} className="h-11 w-full text-[13px] font-semibold text-muted hover:bg-panel-2 hover:text-fg">{showOther ? "Hide Other Lines" : `Other Lines (${otherRows.length})`}</button>
                   </td>
                 </tr>
               )}
@@ -267,7 +267,7 @@ export default function PlayerDetail() {
         <section className="min-w-0 rounded-xl bg-panel p-5 xl:col-start-1 xl:row-start-3 min-[106rem]:row-start-2">
           <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             <h2 className="text-[16px] font-semibold text-strong">Simulation</h2>
-            {simHref && <Link href={simHref} className="text-[13px] font-medium text-muted hover:text-fg hover:underline">Open in simulator</Link>}
+            {simHref && <Link href={simHref} className="text-[13px] font-medium text-muted hover:text-fg hover:underline">Open in Simulator</Link>}
             {e.model && !e.market.binary && (
               <form className="ml-auto flex items-center gap-2 text-[13px]" onSubmit={(ev) => { ev.preventDefault(); const v = parseFloat(overrideText); app.setOverride(e.watchKey, isFinite(v) ? v : null); }}>
                 <label className="flex items-center gap-2 text-muted">Your projection
@@ -280,7 +280,7 @@ export default function PlayerDetail() {
           </div>
           {e.model ? <SimHistogram model={e.model} line={e.line} binary={e.market.binary} /> : (
             <p className="py-6 text-center text-[14px] text-muted">
-              {e.market.model.type === "none" ? "This market has no projection model (odds only)." : <>No projection for this player. <Link href="/projections" className="font-medium text-fg underline underline-offset-2">Upload projections</Link> to see the simulated distribution, fair odds and edge.</>}
+              {e.market.model.type === "none" ? "This market has no projection model (odds only)." : <>No projection for this player. <Link href="/projections" className="font-medium text-fg underline underline-offset-2">Upload Projections</Link> to see the simulated distribution, fair odds and edge.</>}
             </p>
           )}
         </section>

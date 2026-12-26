@@ -43,7 +43,7 @@ export default function CardView({ slate, evals, hasProjections }: { slate: Slat
         <label className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted">
           Market
           <select value={market} onChange={(ev) => set({ market: ev.target.value })} className="max-w-[11rem] truncate bg-transparent font-semibold text-fg outline-none">
-            <option value="all">All markets</option>
+            <option value="all">All Markets</option>
             {!listed && <option value={market}>{MARKET_BY_KEY[market]?.label ?? market}</option>}
             {groups.map((g) => <optgroup key={g.label} label={g.label}>{g.keys.map((k) => <option key={k} value={k}>{MARKET_BY_KEY[k].label}</option>)}</optgroup>)}
           </select>
@@ -58,7 +58,7 @@ export default function CardView({ slate, evals, hasProjections }: { slate: Slat
       <div className="mt-4">
         {rows.length ? <PropTable rows={rows} dvpTeams={slate.dvpTeams} /> : (
           <div className="rounded-xl bg-panel p-10 text-center text-[14px] text-muted">
-            No props match. {n > 0 && <button onClick={resetFilters} className="font-semibold text-fg underline underline-offset-2">Reset filters</button>}
+            No props match. {n > 0 && <button onClick={resetFilters} className="font-semibold text-fg underline underline-offset-2">Reset Filters</button>}
           </div>
         )}
       </div>

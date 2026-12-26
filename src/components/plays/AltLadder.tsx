@@ -35,7 +35,7 @@ export default function AltLadder({ id, rungs, side, line, main, fmt, showFair, 
   return (
     <div id={id} onClick={(ev) => ev.stopPropagation()} className="col-span-full mt-1 cursor-default rounded-lg border border-line bg-bg px-2 py-2 text-[13px] @[640px]:px-3 tabular-nums">
       <div className={cx(GRID, "pb-1 text-[12px] font-medium text-dim")}>
-        <span>{side === "over" ? "Over" : "Under"}</span><span className="hidden @[640px]:block">Chance</span><span className="whitespace-nowrap">Best price</span><span className="text-right">{showFair ? "Fair" : "Edge"}</span><span className="text-right"><span className="hidden @[640px]:inline">Books</span></span><span />
+        <span>{side === "over" ? "Over" : "Under"}</span><span className="hidden @[640px]:block">Chance</span><span className="whitespace-nowrap">Best Price</span><span className="text-right">{showFair ? "Fair" : "Edge"}</span><span className="text-right"><span className="hidden @[640px]:inline">Books</span></span><span />
       </div>
       <ul>
         {(all ? rungs : rungs.slice(0, n)).map((r) => {
@@ -63,7 +63,7 @@ export default function AltLadder({ id, rungs, side, line, main, fmt, showFair, 
           );
         })}
       </ul>
-      {rungs.length > n && <button onClick={() => setAll(!all)} aria-expanded={all} className="w-full border-t border-line pb-0.5 pt-2 text-left font-medium text-muted hover:text-fg">{all ? "Show fewer" : `${rungs.length - n} more ${rungs.length - n === 1 ? "line" : "lines"}`}</button>}
+      {rungs.length > n && <button onClick={() => setAll(!all)} aria-expanded={all} className="w-full border-t border-line pb-0.5 pt-2 text-left font-medium text-muted hover:text-fg">{all ? "Show Fewer" : `${rungs.length - n} More ${rungs.length - n === 1 ? "Line" : "Lines"}`}</button>}
     </div>
   );
 }

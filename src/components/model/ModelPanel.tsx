@@ -17,7 +17,7 @@ export default function ModelPanel({ name, team, pos, opp }: { name: string; tea
     <section className="rounded-xl bg-panel p-5">
       <div className="mb-2 flex items-center justify-between">
         <h2 className="text-[16px] font-semibold text-strong">Your Mastersheet</h2>
-        <Link href="/model" className="text-[13px] text-muted hover:text-fg hover:underline">All teams</Link>
+        <Link href="/model" className="text-[13px] text-muted hover:text-fg hover:underline">All Teams</Link>
       </div>
       <div className="mb-3 flex items-center gap-4">
         <div>

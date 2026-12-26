@@ -87,7 +87,7 @@ function Compare() {
             <div className="mt-5 grid grid-cols-2 items-start gap-2 sm:gap-4">{card("a")}{card("b")}</div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-[12px] text-dim">
               <p>The higher line wins; on the same line, the over price decides. Top number: the line most books have, with its over price (FanDuel first, and the same book for both players when possible). Below: each book&apos;s line and over price. Collapsed: the best over price at that line.</p>
-              {(a || b) && <button onClick={clear} className="font-semibold text-muted hover:text-fg hover:underline">Clear both</button>}
+              {(a || b) && <button onClick={clear} className="font-semibold text-muted hover:text-fg hover:underline">Clear Both</button>}
             </div>
           </>}
     </div>

@@ -61,23 +61,23 @@ export default function ModelCallers() {
                 <tr className="text-[12px] text-dim">
                   <th className={cx(FIRST, "bg-panel")} />
                   <th colSpan={2} className="pt-3" />
-                  <th colSpan={7} className={cx(EDGE, "pt-3 font-medium")}>Share of targets</th>
-                  <th colSpan={3} className={cx(EDGE, "pt-3 font-medium")}>Share of carries</th>
+                  <th colSpan={7} className={cx(EDGE, "pt-3 font-medium")}>Share of Targets</th>
+                  <th colSpan={3} className={cx(EDGE, "pt-3 font-medium")}>Share of Carries</th>
                 </tr>
                 <tr>
                   <SortTh quiet label="Play-caller" {...oc.props("name")} align="left" className={cx(H, FIRST, "bg-panel")} />
                   <SortTh quiet label="Rank" {...oc.props("rank")} className={H} title="Offensive play-caller rank (1 = best)" />
                   <SortTh quiet label="Seasons" {...oc.props("seasons")} className={H} title="Seasons calling plays" />
-                  <SortTh quiet label="Top target" {...oc.props("top")} className={cx(H, EDGE)} title="Average share for his most targeted player. Green at 26%" />
+                  <SortTh quiet label="Top Target" {...oc.props("top")} className={cx(H, EDGE)} title="Average share for his most targeted player. Green at 26%" />
                   <SortTh quiet label="Swing" {...oc.props("cons")} className={H} title="How much the top target's share changes from year to year. Lower is more reliable, green at 3% or less" />
                   <SortTh quiet label="Top 3" {...oc.props("top3")} className={H} title="Combined share for his three most targeted players. Green at 60%" />
                   <SortTh quiet label="WR1" {...oc.props("wr1")} className={H} title="Green at 26%" />
                   <SortTh quiet label="TE1" {...oc.props("te1")} className={H} title="Green at 20%" />
                   <SortTh quiet label="All RBs" {...oc.props("rb")} className={H} title="Running backs' combined share of targets. Green at 20%" />
                   <SortTh quiet label="Focus" {...oc.props("hhi")} className={H} title="Target concentration (HHI). Higher means fewer players get the ball" />
-                  <SortTh quiet label="Lead back" {...oc.props("lead")} className={cx(H, EDGE)} title="Lead back's share of carries. Green at 60%" />
+                  <SortTh quiet label="Lead Back" {...oc.props("lead")} className={cx(H, EDGE)} title="Lead back's share of carries. Green at 60%" />
                   <SortTh quiet label="Inside 5" {...oc.props("i5")} className={H} title="Lead back's share of carries inside the 5-yard line. Green at 60%" />
-                  <SortTh quiet label="QB runs" {...oc.props("qb")} className={cx(H, "pr-4")} title="Designed runs for the quarterback" />
+                  <SortTh quiet label="QB Runs" {...oc.props("qb")} className={cx(H, "pr-4")} title="Designed runs for the quarterback" />
                 </tr>
               </thead>
               <tbody>

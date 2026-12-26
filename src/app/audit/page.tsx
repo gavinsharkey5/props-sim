@@ -68,7 +68,7 @@ function Summary({ rows: raw, onPick, picked }: { rows: MarketSummary[]; onPick:
   const th = "whitespace-nowrap px-2 pb-2 pt-3 align-bottom font-medium max-sm:px-1", td = "border-t border-line/60 px-2 py-2.5 text-center max-sm:px-1";
   return (
     <section>
-      <h2 className={H2}>By market</h2>
+      <h2 className={H2}>By Market</h2>
       <p className="mt-0.5 text-[13px] text-muted">Points off Unabated&apos;s win %. Select a market to see only its lines.</p>
       <div className="mt-2.5 overflow-hidden rounded-xl bg-panel">
         <table className="w-full border-separate border-spacing-0 text-[13.5px] tabular-nums">
@@ -78,7 +78,7 @@ function Summary({ rows: raw, onPick, picked }: { rows: MarketSummary[]; onPick:
               <SortTh quiet label="Lines" {...props("n")} className={th} />
               <SortTh quiet label="Average" {...props("avg")} className={th} title="Average points off" />
               <SortTh quiet label="Worst" {...props("worst")} className={th} title="The line furthest off. Green is within 1 point, yellow is 1 to 2, red is more than 2" />
-              <SortTh quiet label="Same whole %" {...props("same")} className={cx(th, "pr-4 max-sm:whitespace-normal max-sm:pr-3")} title={SAME_HELP} />
+              <SortTh quiet label="Same Whole %" {...props("same")} className={cx(th, "pr-4 max-sm:whitespace-normal max-sm:pr-3")} title={SAME_HELP} />
             </tr>
           </thead>
           <tbody>
@@ -100,8 +100,8 @@ function Summary({ rows: raw, onPick, picked }: { rows: MarketSummary[]; onPick:
 
 const LINE_COLS: [string, string, "left" | "right", string?][] = [
   ["player", "Player", "left"], ["market", "Bet", "left"], ["proj", "Projection", "left"], ["theirs", "Unabated", "right", "Unabated's fair odds"], ["ours", "Ours", "right", "Our fair odds"],
-  ["off", "Points off", "right", "Our win % minus Unabated's. Plus means we think the over is more likely than they do"],
-  ["same", "Same whole %", "right", SAME_HELP],
+  ["off", "Points Off", "right", "Our win % minus Unabated's. Plus means we think the over is more likely than they do"],
+  ["same", "Same Whole %", "right", SAME_HELP],
 ];
 function Lines({ lines: raw, sport }: { lines: AuditLine[]; sport: Sport }) {
   const { sorted: lines, sort, pick, props } = useSort(raw, {
@@ -151,7 +151,7 @@ function Lines({ lines: raw, sport }: { lines: AuditLine[]; sport: Sport }) {
         <label className="mb-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted">
           Sort
           <select value={sort.key ?? ""} onChange={(ev) => pick(ev.target.value || null)} className="bg-transparent font-semibold text-fg outline-none">
-            <option value="">Furthest off</option>
+            <option value="">Furthest Off</option>
             <option value="player">Player</option>
             <option value="market">Market</option>
           </select>
@@ -217,7 +217,7 @@ export default function AuditPage() {
   const summary = useMemo(() => (current ? summarize(current.lines) : []), [current]);
   const inMarket = useMemo(() => (current?.lines ?? []).filter((l) => !market || l.market === market).sort((a, b) => Math.abs(b.diff ?? -1) - Math.abs(a.diff ?? -1)), [current, market]);
   const lists: Record<View, AuditLine[]> = { off: inMarket.filter((l) => l.diff != null && Math.abs(l.diff) > 1), all: inMarket, none: inMarket.filter((l) => l.diff == null) };
-  const views = ([["off", "Over 1 point off"], ["all", "All"], ["none", "Not priced"]] as const).filter(([k]) => k !== "none" || lists.none.length > 0);
+  const views = ([["off", "Over 1 Point Off"], ["all", "All"], ["none", "Not Priced"]] as const).filter(([k]) => k !== "none" || lists.none.length > 0);
   const shownView: View = view === "none" && !lists.none.length ? "off" : view;
   const shown = lists[shownView];
   const total = score(current?.lines ?? []);
@@ -251,10 +251,10 @@ export default function AuditPage() {
             <h2 className={cx(H2, "break-words")}>{current.file}</h2>
             <p className="mt-0.5 text-[13px] text-muted">{current.sport} · checked {new Date(current.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>
             <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4">
-              <Stat label="Within 1 point" value={total.n ? `${share(total.count.ok)}%` : "—"} sub={`${total.count.ok} of ${total.n} lines`} />
-              <Stat label="Average miss" value={total.avg == null ? "—" : total.avg.toFixed(1)} sub="points of win %" />
-              <Stat label="Worst miss" value={total.worst == null ? "—" : total.worst.toFixed(1)} sub="points of win %" />
-              <Stat label="Not priced" value={`${total.count.none}`} sub="lines we couldn't compare" />
+              <Stat label="Within 1 Point" value={total.n ? `${share(total.count.ok)}%` : "—"} sub={`${total.count.ok} of ${total.n} lines`} />
+              <Stat label="Average Miss" value={total.avg == null ? "—" : total.avg.toFixed(1)} sub="points of win %" />
+              <Stat label="Worst Miss" value={total.worst == null ? "—" : total.worst.toFixed(1)} sub="points of win %" />
+              <Stat label="Not Priced" value={`${total.count.none}`} sub="lines we couldn't compare" />
             </div>
             {total.n > 0 && <>
               <div aria-hidden className="mt-5 flex h-2 gap-0.5 overflow-hidden rounded-full">
@@ -270,7 +270,7 @@ export default function AuditPage() {
             <Summary rows={summary} picked={market} onPick={setMarket} />
             <section className="min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                <h2 className={H2}>{market ?? "Lines"}{market && <button onClick={() => setMarket(null)} className="ml-3 text-[13px] font-medium text-muted hover:text-fg">Show all markets</button>}</h2>
+                <h2 className={H2}>{market ?? "Lines"}{market && <button onClick={() => setMarket(null)} className="ml-3 text-[13px] font-medium text-muted hover:text-fg">Show All Markets</button>}</h2>
                 <div role="tablist" aria-label="Lines shown" className="flex gap-1">
                   {views.map(([k, l]) => (
                     <button key={k} role="tab" aria-selected={shownView === k} onClick={() => setView(k)} className={cx("h-9 whitespace-nowrap rounded-lg px-2.5 text-[13.5px] font-semibold sm:px-3", shownView === k ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>{l}<span className="ml-1.5 text-[12.5px] font-medium text-dim">{lists[k].length}</span></button>
@@ -287,7 +287,7 @@ export default function AuditPage() {
 
       {history.length > 0 && (
         <section className="mt-8">
-          <h2 className={H2}>Past checks</h2>
+          <h2 className={H2}>Past Checks</h2>
           <p className="mt-0.5 text-[13px] text-muted">Saved in this browser only. Select one to open it.</p>
           <ul className="mt-2.5 overflow-hidden rounded-xl bg-panel">
             {history.map((h) => {

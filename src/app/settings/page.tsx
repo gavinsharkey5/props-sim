@@ -42,7 +42,7 @@ export default function SettingsPage() {
         </div>
         {settings.fairSource === "blend" && (
           <label className="mt-3 flex items-center gap-3 text-sm">
-            <span className="text-muted">Projection weight</span>
+            <span className="text-muted">Projection Weight</span>
             <input type="range" min={0} max={100} value={Math.round(settings.projWeight * 100)} onChange={(ev) => setSettings({ projWeight: +ev.target.value / 100 })} className="flex-1 accent-green-500" />
             <span className="w-24 text-right">{Math.round(settings.projWeight * 100)}% / {100 - Math.round(settings.projWeight * 100)}% sharp</span>
           </label>
@@ -62,7 +62,7 @@ export default function SettingsPage() {
         <h2 className="mb-1 font-semibold">Books I Can Bet</h2>
         <p className="mb-3 text-xs text-dim">The Bet pages only count prices at these books.</p>
         <label className="mb-3 flex items-center gap-2 text-sm">
-          <span>Your state</span>
+          <span>Your State</span>
           <input maxLength={2} placeholder="NJ" value={(settings.betState ?? "").toUpperCase()} onChange={(e) => setSettings({ betState: e.target.value.replace(/[^a-z]/gi, "").toLowerCase() || undefined })} className="h-8 w-14 rounded-md border border-line bg-panel-2 px-2 text-center font-semibold uppercase" />
           <span className="text-xs text-dim">BetMGM and BetRivers bet links open the bet in your state&apos;s app.</span>
         </label>
@@ -79,7 +79,7 @@ export default function SettingsPage() {
         <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
           <div className="flex rounded-lg border border-line bg-panel-2 p-0.5 text-xs">
             {(["flat", "kelly"] as const).map((m) => (
-              <button key={m} onClick={() => setSettings({ stakeMode: m })} className={cx("rounded-md px-3 py-1", settings.stakeMode === m ? "bg-bg text-fg" : "text-muted")}>{m === "flat" ? "Flat stake" : "Kelly"}</button>
+              <button key={m} onClick={() => setSettings({ stakeMode: m })} className={cx("rounded-md px-3 py-1", settings.stakeMode === m ? "bg-bg text-fg" : "text-muted")}>{m === "flat" ? "Flat Stake" : "Kelly"}</button>
             ))}
           </div>
           {settings.stakeMode === "flat" && SPORTS.map((sp) => (
@@ -115,7 +115,7 @@ export default function SettingsPage() {
             </select>
           </label>
           <span className={cx("ml-auto rounded-md px-2 py-1 text-xs font-semibold", sim.custom ? "bg-warn/15 text-warn" : "bg-pos/15 text-pos")}>{sim.custom ? "Custom shapes (not Unabated)" : "✓ Unabated-matched shapes"}</span>
-          <button onClick={() => setSettings({ sim: { ...DEFAULT_SETTINGS.sim, stats: defaultStatSettings(), custom: false } })} className="text-xs text-muted hover:text-fg">Reset to Unabated shapes</button>
+          <button onClick={() => setSettings({ sim: { ...DEFAULT_SETTINGS.sim, stats: defaultStatSettings(), custom: false } })} className="text-xs text-muted hover:text-fg">Reset to Unabated Shapes</button>
         </div>
         <div className="mb-2 flex rounded-lg border border-line bg-panel-2 p-0.5 text-xs" style={{ width: "fit-content" }}>
           {SPORTS.map((s) => <button key={s} onClick={() => setSport(s)} className={cx("rounded-md px-3 py-1", sport === s ? "bg-bg text-fg" : "text-muted")}>{s}</button>)}
@@ -131,11 +131,11 @@ export default function SettingsPage() {
                 return (
                   <tr key={key} className="border-t border-line/60">
                     <td className="py-1.5">{st.label}</td>
-                    <td><select className={input} value={v.dist} onChange={(ev) => setStat(key, { dist: ev.target.value as DistKind })}>{["normal", "gamma", "poisson", "negbin"].map((d) => <option key={d} value={d}>{d === "negbin" ? "Negative binomial" : d[0].toUpperCase() + d.slice(1)}</option>)}</select></td>
+                    <td><select className={input} value={v.dist} onChange={(ev) => setStat(key, { dist: ev.target.value as DistKind })}>{["normal", "gamma", "poisson", "negbin"].map((d) => <option key={d} value={d}>{d === "negbin" ? "Negative Binomial" : d[0].toUpperCase() + d.slice(1)}</option>)}</select></td>
                     <td><input type="number" step={0.05} placeholder="—" className={cx(input, "w-20")} value={v.disp ?? ""} disabled={v.dist === "poisson"} onChange={(ev) => setStat(key, { disp: ev.target.value === "" ? undefined : +ev.target.value })} title="If set, variance = this × projection (overrides CV / Min SD)" /></td>
                     {v.sdK != null && v.disp == null && v.dist !== "poisson" ? (
                       <td colSpan={2} className="text-xs text-muted" title="Fitted to Unabated fair odds">
-                        SD = {v.sdK} × proj^{v.sdPow} <button className="ml-2 text-accent underline" onClick={() => setStat(key, { sdK: undefined, sdPow: undefined })}>Use CV instead</button>
+                        SD = {v.sdK} × proj^{v.sdPow} <button className="ml-2 text-accent underline" onClick={() => setStat(key, { sdK: undefined, sdPow: undefined })}>Use CV Instead</button>
                       </td>
                     ) : (
                       <>
