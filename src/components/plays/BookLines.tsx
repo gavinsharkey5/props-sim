@@ -6,16 +6,16 @@ import { IChevronDown } from "../icons";
 import { BookBadge, cx, fmtLine } from "../ui";
 
 /** The small arrow beside a row's price. The row itself still opens the player's details. */
-export function BookLinesToggle({ open, id, label, onToggle }: { open: boolean; id: string; label: string; onToggle: () => void }) {
+export function BookLinesToggle({ open, id, label, ladder, onToggle }: { open: boolean; id: string; label: string; ladder?: boolean /* opens an alt ladder instead */; onToggle: () => void }) {
   return (
-    <button aria-expanded={open} aria-controls={open ? id : undefined} aria-label={`${open ? "Hide" : "Show"} every book's main line for ${label}`} title={open ? "Hide books" : "Main line at each book"}
+    <button aria-expanded={open} aria-controls={open ? id : undefined} aria-label={`${open ? "Hide" : "Show"} ${ladder ? "the alt line ladder" : "every book's main line"} for ${label}`} title={ladder ? (open ? "Hide ladder" : "Every alt line") : open ? "Hide books" : "Main line at each book"}
       onClick={(ev) => { ev.stopPropagation(); onToggle(); }} className={cx("-my-1 -ml-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md hover:bg-line hover:text-fg", open ? "text-fg" : "text-muted")}>
       <IChevronDown className={cx("h-4 w-4 transition-transform", open && "rotate-180")} />
     </button>
   );
 }
 
-/** Each book's own main line and prices, under a row on Plays or Player Cards. `e` is the main prop, even under an alt line. */
+/** Each book's own main line and prices, under a main-line row on Plays or Player Cards. `e` is the main prop. */
 export default function BookLines({ id, e, side, lines, fmt, showFair }: { id: string; e: EvalProp; side: Side; lines: BookLine[]; fmt: OddsFormat; showFair: boolean }) {
   const yesNo = e.market.binary;
   const price = (s: Side, x: number | null) => <td className={cx("py-1 text-right", s === side ? "font-bold text-strong" : "text-muted")}>{x != null ? formatOdds(x, fmt) : "—"}</td>;

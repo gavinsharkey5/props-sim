@@ -12,6 +12,7 @@ import { CheckRow, Drawer, FiltersButton, NumberRow, SortRow, PlayerPhoto, Toggl
 import { IFootball, IGoal, IHand, ILadder, IRun, IScale, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
+import AltLadder from "./plays/AltLadder";
 import BookLines, { BookLinesToggle } from "./plays/BookLines";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import type { SlateBase } from "@/lib/data/provider";
@@ -23,7 +24,7 @@ import Unverified from "./Unverified";
 
 const NONE: string[] = [];
 
-import { bookLines, collectPlays, type BookLine, type Play } from "@/lib/plays";
+import { bookLines, collectPlays, ladderRungs, type BookLine, type Play, type Rung } from "@/lib/plays";
 export { collectPlays, type Play } from "@/lib/plays";
 
 const edgeCls = (x: number) => (x >= 0.5 ? "text-up" : "text-pos");
@@ -127,13 +128,15 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   const [selKey, setSelKey] = useState<string | null>(null);
   // wide screens always show a play in the panel; smaller ones open it on a click
   const sel = every.find((pl) => playKey(pl) === selKey) ?? (wide ? every[0] : undefined);
-  const mains = useMemo(() => new Map(evals.filter((e) => !e.prop.alt).map((e) => [`${e.player.id}|${e.market.key}`, e])), [evals]);
-  /** The main prop behind a play (an alt line has its own prop) and each book's line on it. */
-  const booksOf = (pl: Play) => {
-    const e = mains.get(`${pl.e.player.id}|${pl.e.market.key}`);
-    return e ? { e, lines: bookLines(e, pl.side, { myBooks, minLiquidity }) } : null;
-  };
-  const row = { fmt, showFair, booksOf, stakeOf, toOpp, selected: sel ? playKey(sel) : null, onSelect: (pl: Play) => setSelKey(playKey(pl)) };
+  const byMarket = useMemo(() => {
+    const m = new Map<string, EvalProp[]>();
+    for (const e of evals) { const k = `${e.player.id}|${e.market.key}`; const l = m.get(k); if (l) l.push(e); else m.set(k, [e]); }
+    return m;
+  }, [evals]);
+  /** What a row's arrow opens: each book's main line, or every rung for an alt line. */
+  const booksOf = (pl: Play) => bookLines(pl.e, pl.side, { myBooks, minLiquidity });
+  const rungsOf = (pl: Play) => ladderRungs(byMarket.get(`${pl.e.player.id}|${pl.e.market.key}`) ?? [], pl.side, pl.line, { myBooks, minLiquidity });
+  const row = { fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected: sel ? playKey(sel) : null, onSelect: (pl: Play) => setSelKey(playKey(pl)) };
   const details = sel && <PlayDetails key={playKey(sel)} pl={sel} fmt={fmt} action={<PickButton o={toOpp(sel)} />} />;
 
   const nFilters = filterCount + (minOdds != null || maxOdds != null ? 1 : 0) + (maxEdgePct != null ? 1 : 0);
@@ -236,7 +239,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
 }
 
 interface Section { key: string; label: string | null; plays: Play[] }
-interface RowProps { fmt: OddsFormat; showFair: boolean; booksOf: (pl: Play) => { e: EvalProp; lines: BookLine[] } | null; stakeOf: (pl: Play) => { amt: number; atd: boolean }; toOpp: (pl: Play) => EdgeOpp; selected: string | null; onSelect: (pl: Play) => void }
+interface RowProps { fmt: OddsFormat; showFair: boolean; booksOf: (pl: Play) => BookLine[]; rungsOf: (pl: Play) => Rung[]; stakeOf: (pl: Play) => { amt: number; atd: boolean }; toOpp: (pl: Play) => EdgeOpp; selected: string | null; onSelect: (pl: Play) => void }
 
 function PlaySection({ s, ...row }: { s: Section } & RowProps) {
   return (
@@ -252,14 +255,14 @@ function PlaySection({ s, ...row }: { s: Section } & RowProps) {
 }
 
 /** One play: photo, bet, edge, best price, stake, Pick. Clicking the row shows the player's details. */
-function PlayRow({ pl, fmt, showFair, booksOf, stakeOf, toOpp, selected, onSelect }: { pl: Play } & RowProps) {
+function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected, onSelect }: { pl: Play } & RowProps) {
   const { e } = pl;
   const [top, next] = pl.books;
   const [open, setOpen] = useState(false);
   const id = useId();
-  const books = booksOf(pl);
   const st = stakeOf(pl);
   const alt = e.prop.alt || pl.line !== e.line;
+  const books = alt ? [] : booksOf(pl);
   const fair = formatOdds(probToAmerican(pl.p), fmt);
   return (
     <li onClick={() => onSelect(pl)}
@@ -286,7 +289,7 @@ function PlayRow({ pl, fmt, showFair, booksOf, stakeOf, toOpp, selected, onSelec
         <div className="flex items-center gap-2">
           <b className="text-[17px] font-bold tabular-nums text-strong">{formatOdds(top.odds, fmt)}</b>
           <BookBadge book={top.book} size="sm" className="text-[13px]! text-fg" />
-          {!!books?.lines.length && <BookLinesToggle open={open} id={id} label={`${e.player.name} ${e.market.label}`} onToggle={() => setOpen(!open)} />}
+          {(alt || books.length > 0) && <BookLinesToggle open={open} id={id} ladder={alt} label={`${e.player.name} ${e.market.label}`} onToggle={() => setOpen(!open)} />}
         </div>
         {next && <div className="truncate text-[12px] text-dim">next {formatOdds(next.odds, fmt)} <BookBadge book={next.book} size="xs" className="align-middle text-[12px]!" /></div>}
       </div>
@@ -294,7 +297,8 @@ function PlayRow({ pl, fmt, showFair, booksOf, stakeOf, toOpp, selected, onSelec
       <div className="flex items-center justify-end gap-1.5" onClick={(ev) => ev.stopPropagation()}>
         <PickButton o={toOpp(pl)} compact /><PlacedToggle k={placedKey(e.prop.id, pl.side, pl.line)} />
       </div>
-      {open && !!books?.lines.length && <BookLines id={id} e={books.e} side={pl.side} lines={books.lines} fmt={fmt} showFair={showFair} />}
+      {open && alt && <AltLadder id={id} rungs={rungsOf(pl)} side={pl.side} line={pl.line} main={pl.main} fmt={fmt} showFair={showFair} toOpp={toOpp} />}
+      {open && !alt && books.length > 0 && <BookLines id={id} e={e} side={pl.side} lines={books} fmt={fmt} showFair={showFair} />}
     </li>
   );
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { collectPlays, groupOf } from "@/components/PlaysList";
 import { MARKET_BY_KEY } from "@/lib/markets";
-import { bookLines } from "@/lib/plays";
+import { bookLines, ladderRungs } from "@/lib/plays";
 import type { EvalBook, EvalProp } from "@/lib/evaluate";
 
 const ev = (player: string, market: string, line: number, books: [string, number, number][], alt = false) =>
@@ -111,5 +111,27 @@ describe("bookLines", () => {
   it("skips thin prices, hidden books and empty quotes, and keeps one-sided ones", () => {
     const e = { line: 24.5, books: [book({ book: "kalshi", liquidity: 3 }), book({ book: "bet365" }), book({ book: "novig", over: null, under: null }), book({ under: null })] };
     expect(bookLines(e, "under", o)).toMatchObject([{ book: "fanduel", over: -110, under: null }]);
+  });
+});
+
+describe("ladderRungs", () => {
+  const o = { myBooks: ["dk", "fd"], minLiquidity: 10 };
+  const evals = [
+    ev("a", "rush_yds", 24.5, [["dk", -110, 0.1], ["fd", -105, 0.12], ["other", 500, 2]]),
+    ev("a", "rush_yds", 39.5, [["fd", 260, 0.9], ["dk", 265, 1.1]], true),
+    ev("a", "rush_yds", 14.5, [["dk", -300, 0.05]], true),
+  ];
+  it("runs from the main line toward longer odds, best price first, at your books", () => {
+    expect(ladderRungs(evals, "over", 39.5, o).map((r) => [r.line, r.prices.map((x) => x.book)])).toEqual([[24.5, ["fd", "dk"]], [39.5, ["dk", "fd"]]]);
+    expect(ladderRungs(evals, "under", 14.5, o).map((r) => r.line)).toEqual([24.5, 14.5]);
+  });
+  it("starts at the row's own line when it is on the short side, and keeps each price's own prop", () => {
+    const r = ladderRungs(evals, "over", 14.5, o);
+    expect(r.map((x) => x.line)).toEqual([14.5, 24.5, 39.5]);
+    expect(r[2].prices[0].e.prop.id).toBe("a-rush_yds-39.5");
+  });
+  it("lists a book once per rung, at its better price", () => {
+    const r = ladderRungs([...evals, ev("a", "rush_yds", 39.5, [["dk", 280, 1.2]], true)], "over", 39.5, o);
+    expect(r[1].prices.map((x) => [x.book, x.odds])).toEqual([["dk", 280], ["fd", 260]]);
   });
 });
