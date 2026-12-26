@@ -5,6 +5,7 @@ import type { Play } from "@/lib/plays";
 import { marketValue } from "@/lib/markets";
 import { formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { useData } from "@/store/data";
+import Unverified from "../Unverified";
 import { BookBadge, Headshot, TeamLogo, cx, fmtDay, fmtLine, fmtTime } from "../ui";
 
 /** "Over 31.5 Completions", "Anytime TD", "No Anytime TD". */
@@ -69,7 +70,7 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
         </div>
       </div>
       <div className="mt-4 flex items-center justify-between gap-3">
-        <div className="text-[16px] font-semibold text-strong">{betText(pl)}</div>
+        <div className="text-[16px] font-semibold text-strong">{betText(pl)}<Unverified e={e} line={line} className="block text-[12px]" /></div>
         {action}
       </div>
       {lines && (

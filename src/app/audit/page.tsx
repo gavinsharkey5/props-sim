@@ -28,6 +28,9 @@ const PRIMARY = "h-9 shrink-0 rounded-lg bg-fg px-4 text-[13.5px] font-semibold 
 const QUIET = "h-9 shrink-0 rounded-lg bg-panel-2 px-3.5 text-[13.5px] font-semibold text-fg ring-1 ring-line-2 hover:bg-line";
 const H2 = "text-[17px] font-bold tracking-[-0.01em] text-strong";
 
+const SAME_HELP = "Unabated rounds yardage and completions to a whole percent. This shows whether we match once ours is rounded too";
+const sameText = (l: AuditLine) => (l.sameWhole == null ? null : l.sameWhole ? "Yes" : "No");
+
 /** How a saved check did: priced lines, how many fell in each band, and the size of the misses. */
 function score(lines: AuditLine[]) {
   const off = lines.filter((l) => l.diff != null).map((l) => Math.abs(l.diff!));
@@ -61,8 +64,8 @@ function Prompts() {
 }
 
 function Summary({ rows: raw, onPick, picked }: { rows: MarketSummary[]; onPick: (m: string | null) => void; picked: string | null }) {
-  const { sorted: rows, props } = useSort(raw, { market: (r) => r.market, n: (r) => r.n, avg: (r) => (r.n ? r.avg : null), worst: (r) => (r.n ? r.worst : null) }, ["market"]);
-  const th = "whitespace-nowrap px-2 pb-2 pt-3 font-medium", td = "border-t border-line/60 px-2 py-2.5 text-center";
+  const { sorted: rows, props } = useSort(raw, { market: (r) => r.market, n: (r) => r.n, avg: (r) => (r.n ? r.avg : null), worst: (r) => (r.n ? r.worst : null), same: (r) => (r.same == null ? null : r.same / r.n) }, ["market"]);
+  const th = "whitespace-nowrap px-2 pb-2 pt-3 align-bottom font-medium max-sm:px-1", td = "border-t border-line/60 px-2 py-2.5 text-center max-sm:px-1";
   return (
     <section>
       <h2 className={H2}>By market</h2>
@@ -71,19 +74,21 @@ function Summary({ rows: raw, onPick, picked }: { rows: MarketSummary[]; onPick:
         <table className="w-full border-separate border-spacing-0 text-[13.5px] tabular-nums">
           <thead className="text-[12.5px] text-muted">
             <tr>
-              <SortTh quiet label="Market" {...props("market")} align="left" className={cx(th, "pl-4 text-left")} />
+              <SortTh quiet label="Market" {...props("market")} align="left" className={cx(th, "pl-4 text-left max-sm:pl-3")} />
               <SortTh quiet label="Lines" {...props("n")} className={th} />
               <SortTh quiet label="Average" {...props("avg")} className={th} title="Average points off" />
-              <SortTh quiet label="Worst" {...props("worst")} className={cx(th, "pr-4")} title="The line furthest off. Green is within 1 point, yellow is 1 to 2, red is more than 2" />
+              <SortTh quiet label="Worst" {...props("worst")} className={th} title="The line furthest off. Green is within 1 point, yellow is 1 to 2, red is more than 2" />
+              <SortTh quiet label="Same whole %" {...props("same")} className={cx(th, "pr-4 max-sm:whitespace-normal max-sm:pr-3")} title={SAME_HELP} />
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.market} onClick={() => onPick(picked === r.market ? null : r.market)} className={cx("cursor-pointer hover:bg-panel-2/60", picked === r.market && "bg-panel-2")}>
-                <td className={cx(td, "pl-4 !text-left")}><button aria-pressed={picked === r.market} className="text-left font-semibold text-strong">{r.market}</button>{r.skipped > 0 && <span className="whitespace-nowrap text-[12px] text-dim">{" "}{r.skipped} not priced</span>}</td>
+                <td className={cx(td, "pl-4 !text-left max-sm:pl-3")}><button aria-pressed={picked === r.market} className="text-left font-semibold text-strong">{r.market}</button>{r.skipped > 0 && <span className="whitespace-nowrap text-[12px] text-dim">{" "}{r.skipped} not priced</span>}</td>
                 <td className={td}>{r.n}</td>
                 <td className={cx(td, "text-muted")}>{r.n ? r.avg.toFixed(1) : "—"}</td>
-                <td className={cx(td, "pr-4")}>{r.n ? <OffChip d={r.worst} /> : <span className="text-dim">—</span>}</td>
+                <td className={td}>{r.n ? <OffChip d={r.worst} /> : <span className="text-dim">—</span>}</td>
+                <td className={cx(td, "whitespace-nowrap pr-4 text-muted max-sm:pr-3")}>{r.same == null ? <span className="text-dim">—</span> : `${r.same} of ${r.n}`}</td>
               </tr>
             ))}
           </tbody>
@@ -96,10 +101,11 @@ function Summary({ rows: raw, onPick, picked }: { rows: MarketSummary[]; onPick:
 const LINE_COLS: [string, string, "left" | "right", string?][] = [
   ["player", "Player", "left"], ["market", "Bet", "left"], ["proj", "Projection", "left"], ["theirs", "Unabated", "right", "Unabated's fair odds"], ["ours", "Ours", "right", "Our fair odds"],
   ["off", "Points off", "right", "Our win % minus Unabated's. Plus means we think the over is more likely than they do"],
+  ["same", "Same whole %", "right", SAME_HELP],
 ];
 function Lines({ lines: raw, sport }: { lines: AuditLine[]; sport: Sport }) {
   const { sorted: lines, sort, pick, props } = useSort(raw, {
-    player: (l) => l.player, market: (l) => l.market, proj: (l) => l.proj, theirs: (l) => oddsKey(l.theirs), ours: (l) => oddsKey(l.ours), off: (l) => (l.diff == null ? null : Math.abs(l.diff)),
+    player: (l) => l.player, market: (l) => l.market, proj: (l) => l.proj, theirs: (l) => oddsKey(l.theirs), ours: (l) => oddsKey(l.ours), off: (l) => (l.diff == null ? null : Math.abs(l.diff)), same: (l) => (l.sameWhole == null ? null : Number(l.sameWhole)),
   }, ["player", "market", "proj"]);
   const [limit, setLimit] = useState(PAGE);
   // photos and team colors for players in the current slate, matched by name; anyone else shows initials
@@ -133,6 +139,7 @@ function Lines({ lines: raw, sport }: { lines: AuditLine[]; sport: Sport }) {
                 <td className="px-2 text-right font-semibold text-fg">{am(l.theirs)}</td>
                 <td className="px-2 text-right font-semibold text-fg">{am(l.ours)}</td>
                 <td className="px-2 text-right">{off(l)}</td>
+                <td className="px-2 text-right text-muted">{sameText(l) ?? <span className="text-dim">—</span>}</td>
               </tr>
             ))}
           </tbody>
@@ -161,7 +168,7 @@ function Lines({ lines: raw, sport }: { lines: AuditLine[]; sport: Sport }) {
                 </span>
                 <span className="max-w-[40%] shrink-0 text-right">{off(l)}</span>
               </div>
-              <p className="mt-2 text-[13px] text-muted">Unabated <b className="font-semibold text-fg">{am(l.theirs)}</b><span className="ml-5">Ours <b className="font-semibold text-fg">{am(l.ours)}</b></span></p>
+              <p className="mt-2 text-[13px] text-muted">Unabated <b className="font-semibold text-fg">{am(l.theirs)}</b><span className="ml-5">Ours <b className="font-semibold text-fg">{am(l.ours)}</b></span>{sameText(l) && <span className="ml-5">Same whole % <b className="font-semibold text-fg">{sameText(l)}</b></span>}</p>
             </li>
           ))}
         </ul>

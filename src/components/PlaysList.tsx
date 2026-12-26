@@ -15,6 +15,7 @@ import PlayDetails, { betText } from "./plays/PlayDetails";
 import type { SlateBase } from "@/lib/data/provider";
 import LoadProjections from "./LoadProjections";
 import ModelChips from "./model/ModelChips";
+import Unverified from "./Unverified";
 
 const NONE: string[] = [];
 
@@ -195,7 +196,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
               )}
             </>
           )}
-          <p className="mt-8 text-[12px] text-dim">One play per bet: overlapping markets show only the best edge.{football ? " Anytime TD uses its own minimum edge." : " Double and triple-doubles are left out."}</p>
+          <p className="mt-8 text-[12px] text-dim">One play per bet: overlapping markets show only the best edge.{football ? `${sport === "NFL" ? " QB rushing yards are left out: Unabated has no fair price to check them against." : ""} Anytime TD uses its own minimum edge.` : " Double and triple-doubles are left out."}</p>
         </div>
       </div>
 
@@ -242,6 +243,7 @@ function PlayRow({ pl, fmt, showFair, stakeOf, toOpp, selected, onSelect }: { pl
         <div className="flex flex-wrap items-center gap-x-2">
           <button className="text-left text-[16px] font-semibold leading-snug tracking-[-0.01em] text-strong">{betText(pl)}</button>
           {alt && <span className="whitespace-nowrap text-[12px] font-medium text-warn" title="Alt line">Alt{pl.main != null ? `, main ${pl.main}` : ""}</span>}
+          <Unverified e={e} line={pl.line} className="text-[12px]" />
         </div>
         <div className="text-[13px] leading-snug text-muted">
           <span className="text-fg">{e.player.name}</span> · {e.player.pos ? `${e.player.pos} ` : ""}{e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "at"} {e.opp.abbr}
