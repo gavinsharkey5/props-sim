@@ -1,7 +1,7 @@
 "use client";
 import { TEAM_DATA } from "@/lib/mock/teams";
 import type { Team } from "@/lib/types";
-import { TINTS, TeamLogo, cx } from "../ui";
+import { TINTS, cx } from "../ui";
 import ModelUpload from "./ModelUpload";
 import { useModel } from "@/lib/model/useModel";
 
@@ -10,11 +10,6 @@ const NFL: Record<string, Team> = Object.fromEntries(TEAM_DATA.NFL.map(([abbr, n
   id: abbr, sport: "NFL", abbr, name, color, record: "", logo: `https://a.espncdn.com/i/teamlogos/nfl/500/${ESPN_CODE[abbr] ?? abbr.toLowerCase()}.png`,
 } satisfies Team]));
 export const nflTeam = (abbr: string) => NFL[abbr];
-
-export function TeamCell({ abbr }: { abbr: string }) {
-  const t = NFL[abbr];
-  return <span className="flex items-center gap-2 whitespace-nowrap"><TeamLogo team={t} size={22} /><span className="font-semibold text-strong">{abbr}</span></span>;
-}
 
 export function ModelHeader({ title, sub }: { title: string; sub: string }) {
   return (
@@ -40,15 +35,6 @@ export function NoModel() {
     </div>
   );
 }
-
-export const th = "px-3 py-2 text-center font-medium";
-export const td = "border-t border-line px-3 py-2.5 text-center tabular-nums";
-export const Rank = ({ n, invert, cls }: { n: number | null | undefined; invert?: boolean; cls?: string }) => {
-  if (n == null) return <span className="text-dim">—</span>;
-  const good = invert ? n > 21.33 : n <= 10.67;
-  const bad = invert ? n <= 10.67 : n > 21.33;
-  return <span className={cx("font-semibold", good ? "text-pos" : bad ? "text-neg" : "text-fg", cls)}>{Math.round(n)}</span>;
-};
 
 /** A rank out of 32 on a color scale: green for the best 12, red for the worst 12, plain in the middle. */
 export function RankChip({ n, invert }: { n: number | null | undefined; invert?: boolean }) {
