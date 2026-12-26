@@ -50,4 +50,5 @@ Set `ODDS_API_KEY` (Vercel → Settings → Environment Variables) and the site 
 - **Odds:** player props (main + alt lines) from DraftKings, FanDuel, BetMGM, Caesars, BetRivers, Fanatics, theScore, Hard Rock, Kalshi and Polymarket US via The Odds API, including add-to-betslip links. Requesting exactly these 10 books counts as one region, so a full NBA slate costs roughly 20–25 credits per game.
 - **Caching:** responses are cached for `ODDS_TTL_MIN` minutes (default 60). Page views never spend credits; only cache expiry and the **Refresh now** button (max once per 5 min) do.
 - **Rosters, headshots, records, game logs:** ESPN's public site API (no key), cached for hours.
-- Not yet wired for live data: line-movement history (needs the historical endpoint, 10× credits) and defense-vs-position ranks.
+- **Defense vs position (NBA, NFL):** built from ESPN box scores (`src/lib/data/defense.ts`, `nflDefense.ts`) and added each time the slate is read. NFL = a position's total against a defense ÷ that defense's games.
+- Not yet wired for live data: line-movement history (needs the historical endpoint, 10× credits) and CFB defense vs position.

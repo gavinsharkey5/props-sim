@@ -186,6 +186,13 @@ export function marketStats(m: MarketDef): string[] {
   }
 }
 
+const TD_MARKETS = new Set(["anytime_td", "first_td", "two_td"]);
+
+/** Stats that rank a defense for a market. Touchdown markets use total TDs, not separate rushing and receiving ranks. */
+export function defenseStats(m: MarketDef): string[] {
+  return TD_MARKETS.has(m.key) ? ["td"] : marketStats(m);
+}
+
 /** Market groups for the Market dropdown and Bet Types menu. */
 export const MARKET_GROUPS: Record<"NBA" | "FB", { label: string; keys: string[] }[]> = {
   FB: [

@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import type { OddsMeta, SlateBase } from "@/lib/data/provider";
 import { isHiddenMarket } from "@/lib/markets";
+import { posGroupsFor } from "@/lib/positions";
 import type { Prop, Sport } from "@/lib/types";
 
 interface DataState {
@@ -25,15 +26,20 @@ export const useData = create<DataState>()((set) => ({
 
 const inflight = new Set<string>();
 
-async function loadSlate(sport: Sport) {
-  if (inflight.has(`s:${sport}`) || useData.getState().slates[sport]) return;
+/** Defense ranks can still be loading on the server right after a deploy: ask again a few times. */
+const DEFENSE_RETRIES = 4;
+
+async function loadSlate(sport: Sport, retry = 0) {
+  if (inflight.has(`s:${sport}`) || (useData.getState().slates[sport] && !retry)) return;
   inflight.add(`s:${sport}`);
-  useData.setState((s) => ({ loading: { ...s.loading, [sport]: true } }));
+  if (!retry) useData.setState((s) => ({ loading: { ...s.loading, [sport]: true } }));
   try {
     const r = await fetch(`/api/slate/${sport}`);
     if (!r.ok) throw new Error(`slate ${r.status}`);
     const slate: SlateBase = await r.json();
-    useData.setState((s) => ({ slates: { ...s.slates, [sport]: slate } }));
+    const waiting = posGroupsFor(sport).length > 0 && !Object.keys(slate.dvp).length;
+    if (!retry || !waiting) useData.setState((s) => ({ slates: { ...s.slates, [sport]: slate } }));
+    if (waiting && retry < DEFENSE_RETRIES) setTimeout(() => loadSlate(sport, retry + 1), 25000);
   } catch (e) {
     useData.setState({ error: String(e) });
   } finally {

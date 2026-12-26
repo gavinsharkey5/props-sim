@@ -1,15 +1,15 @@
 /**
- * Defense vs position (NBA) from ESPN box scores: how each team's opponents at each position
- * (G / F / C) have done this season. Completed box scores never change, so each one is cached
+ * Defense vs position from ESPN box scores: how each team's opponents at each position have done
+ * this season. The NBA (G / F / C) is built here; the NFL has its own definition in nflDefense.ts. Completed box scores never change, so each one is cached
  * for a month; the league roll-up is cached for a few hours.
  */
 import { unstable_cache } from "next/cache";
 import type { Sport } from "../types";
 import { espnTeams, fixAbbr, pool } from "./espn";
-import { posGroup, POS_GROUPS, POS_GROUP_LABEL, type PosGroup } from "../positions";
+import { posGroup, posGroupsFor, type PosGroup } from "../positions";
+import { nflBoxScores, nflDefenseRows, nflDefenseTables } from "./nflDefense";
 
 export const DEF_STATS = ["pts", "reb", "ast", "fg3m", "stl", "blk", "tov", "fga", "fg3a", "ftm"] as const;
-export { posGroup, POS_GROUPS, POS_GROUP_LABEL, type PosGroup };
 
 /** [athleteId, name, group, minutes, ...DEF_STATS] */
 type BoxRow = [string, string, PosGroup, number, ...number[]];
@@ -48,7 +48,7 @@ async function fetchBox(eventId: string): Promise<BoxGame | null> {
           pts: n(a.stats[iPts]), reb: n(a.stats[iReb]), ast: n(a.stats[iAst]), fg3m, stl: n(a.stats[iStl]), blk: n(a.stats[iBlk]),
           tov: n(a.stats[iTo]), fga, fg3a, ftm,
         };
-        p.push([a.athlete.id, a.athlete.displayName, posGroup(a.athlete.position?.abbreviation ?? "F"), min, ...DEF_STATS.map((k) => vals[k])]);
+        p.push([a.athlete.id, a.athlete.displayName, posGroup("NBA", a.athlete.position?.abbreviation || "F")!, min, ...DEF_STATS.map((k) => vals[k])]);
       }
       out.t.push({ tid: teamId(t.team.abbreviation), p });
     }
@@ -89,7 +89,7 @@ const MIN_MINUTES = 20; // "allowed" counts rotation players only, so it compare
 export interface DefenseTables {
   /** dvp[teamId][group][stat] = rank, 1 = allows least (toughest) */
   dvp: Record<string, Record<string, Record<string, number>>>;
-  /** allowed[teamId][group][stat] = avg per player-game (20+ min) */
+  /** allowed[teamId][group][stat] = NBA: avg per player-game (20+ min). NFL: position total per game */
   allowed: Record<string, Record<string, Record<string, number>>>;
   teams: number;
 }
@@ -116,7 +116,7 @@ export function defenseTables(games: BoxGame[]): DefenseTables {
   }
   const dvp: DefenseTables["dvp"] = {};
   const tids = Object.keys(allowed);
-  for (const grp of POS_GROUPS) {
+  for (const grp of posGroupsFor("NBA")) {
     for (const k of DEF_STATS) {
       const ranked = tids.filter((t) => allowed[t][grp]).sort((a, b) => allowed[a][grp][k] - allowed[b][grp][k]);
       ranked.forEach((t, i) => (((dvp[t] ??= {})[grp] ??= {})[k] = i + 1));
@@ -131,7 +131,7 @@ export interface DefenseGameRow {
   name: string;
   teamId: string; // the opposing player's team
   group: PosGroup;
-  min: number;
+  min?: number; // NBA only
   stats: Record<string, number>;
   /** that player's season average per stat (all games) */
   avg: Record<string, number>;
@@ -165,5 +165,15 @@ export function teamDefenseRows(games: BoxGame[], defTeamId: string, group: PosG
 }
 
 export function defenseSupported(sport: Sport) {
-  return sport === "NBA";
+  return sport === "NBA" || sport === "NFL";
+}
+
+/** Ranks and averages for every team in a sport that has them. */
+export async function leagueDefense(sport: Sport): Promise<DefenseTables> {
+  return sport === "NFL" ? nflDefenseTables(await nflBoxScores()) : defenseTables(await leagueBoxScores());
+}
+
+/** Games by one position group against one team, newest first. */
+export async function defenseRows(sport: Sport, team: string, group: PosGroup): Promise<DefenseGameRow[]> {
+  return sport === "NFL" ? nflDefenseRows(await nflBoxScores(), team, group) : teamDefenseRows(await leagueBoxScores(), team, group);
 }
