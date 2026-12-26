@@ -7,7 +7,7 @@ import NewsTicker from "../NewsTicker";
 import GamesList from "../GamesList";
 import SearchBox from "../SearchBox";
 import { Slip } from "../edges/common";
-import { cx } from "../ui";
+import { EdgeHandle, cx } from "../ui";
 import { IChevronDown, IMenu, IStar } from "../icons";
 import { AppearanceMenu, Logo, SignOutButton, SportSwitch, useSections, type Section } from "./nav";
 
@@ -49,13 +49,13 @@ function WatchCount() {
   );
 }
 
-/** One page in the sidebar: icon and name. */
-function SideLink({ t }: { t: { label: string; icon: React.ReactNode; href: string; active: boolean } }) {
+/** One page in the sidebar: icon and name, or just the icon when the sidebar is small. */
+function SideLink({ t, small }: { small: boolean; t: { label: string; icon: React.ReactNode; href: string; active: boolean } }) {
   return (
-    <Link href={t.href} aria-current={t.active ? "page" : undefined}
-      className={cx("flex h-9 items-center gap-3 rounded-lg px-3 text-[13.5px]", t.active ? "bg-panel-2 font-semibold text-strong" : "font-medium text-muted hover:bg-panel-2/60 hover:text-fg")}>
+    <Link href={t.href} aria-current={t.active ? "page" : undefined} aria-label={t.label} title={small ? t.label : undefined}
+      className={cx("flex h-9 items-center gap-3 rounded-lg text-[13.5px]", small ? "justify-center" : "px-3", t.active ? "bg-panel-2 font-semibold text-strong" : "font-medium text-muted hover:bg-panel-2/60 hover:text-fg")}>
       <span className="flex [&>svg]:h-[18px] [&>svg]:w-[18px]">{t.icon}</span>
-      {t.label}
+      {!small && t.label}
     </Link>
   );
 }
@@ -124,6 +124,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const sections = useSections();
   const path = usePathname();
   const [menu, setMenu] = useState(false);
+  const small = useApp((s) => !!s.grid.navSmall);
+  const setGrid = useApp((s) => s.setGrid);
   const cur = sections.find((s) => s.active);
   const ownSearch = OWN_SEARCH.includes(path);
   // phones: bring the current page's tab into view when the row is wider than the screen
@@ -134,19 +136,20 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   }, [path]);
   return (
     <div className="flex min-h-screen">
-      <aside className="sticky top-0 hidden h-screen w-52 shrink-0 flex-col border-r border-line px-2.5 py-3 lg:flex">
-        <Link href="/" className="mb-1 flex h-9 shrink-0 items-center px-2" aria-label="BetPropsRight home"><Logo small /></Link>
-        <nav className="min-h-0 flex-1 overflow-y-auto" aria-label="All pages">
-          {sections.filter((s) => s.tabs.length > 0).map((s) => (
-            <div key={s.key} className="mt-3">
-              <div className="px-3 pb-1 text-[12px] font-medium text-dim">{s.label}</div>
-              {s.tabs.map((t) => <SideLink key={t.key} t={t} />)}
+      <aside className={cx("sticky top-0 z-30 hidden h-screen shrink-0 flex-col border-r border-line px-2.5 py-3 lg:flex", small ? "w-[60px]" : "w-52")}>
+        <EdgeHandle label={small ? "Expand sidebar" : "Shrink sidebar to icons"} expanded={!small} points={small ? "right" : "left"} className="-right-3.5 top-[76px]" onClick={() => setGrid({ navSmall: !small })} />
+        <Link href="/" className={cx("mb-1 flex h-9 shrink-0 items-center", small ? "justify-center" : "px-2")} aria-label="BetPropsRight home"><Logo small mark={small} /></Link>
+        <nav className={cx("min-h-0 flex-1 overflow-y-auto", small && "no-scrollbar")} aria-label="All pages">
+          {sections.filter((s) => s.tabs.length > 0).map((s, i) => (
+            <div key={s.key} className={small ? cx(i > 0 && "mt-2 border-t border-line pt-2") : "mt-3"}>
+              {!small && <div className="px-3 pb-1 text-[12px] font-medium text-dim">{s.label}</div>}
+              {s.tabs.map((t) => <SideLink key={t.key} t={t} small={small} />)}
             </div>
           ))}
         </nav>
         <div className="shrink-0 border-t border-line pt-2">
-          {sections.filter((s) => s.tabs.length === 0).map((s) => <SideLink key={s.key} t={s} />)}
-          <SignOutButton />
+          {sections.filter((s) => s.tabs.length === 0).map((s) => <SideLink key={s.key} t={s} small={small} />)}
+          <SignOutButton small={small} />
         </div>
       </aside>
       {menu && <MobileMenu sections={sections} onClose={() => setMenu(false)} />}
