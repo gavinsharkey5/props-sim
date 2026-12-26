@@ -38,9 +38,6 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   const [sort, setSort] = useState<{ col: SortCol; dir: 1 | -1 }>({ col: "edge", dir: -1 });
   const [menu, setMenu] = useState<null | "bets" | "events" | "books" | "more">(null);
   const [more, setMore] = useState(false);
-  // Player view renders its own filters (edge, books, odds, ATD, alt lines) into these toolbar slots
-  const [mainSlot, setMainSlot] = useState<HTMLElement | null>(null);
-  const [moreSlot, setMoreSlot] = useState<HTMLElement | null>(null);
   const fmt = settings.oddsFormat;
 
   const allMarkets = useMemo(() => marketsFor(sport).filter((m) => evals.some((e) => e.market.key === m.key)), [sport, evals]);
@@ -284,17 +281,19 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
           </div>
   );
 
-  if (layout === "plays")
-    return (
-      <PlaysList evals={playerEvals} fmt={fmt} priced={priced} slate={slate} notice={notice} search={search}
-        tools={<><ProjectionPicker toolbar />{pageMenu}</>}
-        filterCount={(grid.phase !== "pregame" ? 1 : 0) + (curTypes.length !== allMarkets.length ? 1 : 0)}
-        filters={<>
+  if (layout === "plays" || layout === "player") {
+    const chrome = {
+      priced, slate, notice, search,
+      tools: <><ProjectionPicker toolbar />{pageMenu}</>,
+      filterCount: (grid.phase !== "pregame" ? 1 : 0) + (curTypes.length !== allMarkets.length ? 1 : 0),
+      filters: <>
           <label className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted">Market <span className="flex h-8 items-center rounded-lg border border-line bg-bg px-2">{marketSelect}</span></label>
           <details className="text-[13.5px] text-muted"><summary className="flex min-h-9 cursor-pointer items-center justify-between">Choose several markets <b className="font-semibold text-fg">{curTypes.length} of {allMarkets.length}</b></summary><div className="max-h-56 overflow-y-auto rounded-lg border border-line bg-bg p-1.5">{typeList}</div></details>
           <div className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted">Games {phase}</div>
-        </>} />
-    );
+        </>,
+    };
+    return layout === "plays" ? <PlaysList evals={playerEvals} fmt={fmt} {...chrome} /> : <PlayerView evals={playerEvals} fmt={fmt} mode="player" chrome={chrome} />;
+  }
 
   return (
     <div className="space-y-3">
@@ -319,7 +318,6 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
           {marketSelect}
         </label>
         )}
-        {layout === "player" && <span ref={setMainSlot} className="contents" />}
         {(layout === "compact" || layout === "full") && (
           <div className="relative">
             <button className={ctl} onClick={() => setMenu(menu === "books" ? null : "books")}>Books <b className="text-fg">{bookCols.length}</b> <IChevronDown className="h-3 w-3 text-dim" /></button>
@@ -342,7 +340,6 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
           {more ? "− Fewer filters" : "+ More filters"}{!more && moreCount > 0 && <span className="rounded-full bg-strong px-1.5 text-[11px] text-bg">{moreCount}</span>}
         </button>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          {layout === "player" && <AsideToggle />}
           <ProjectionPicker toolbar />
           {pageMenu}
         </div>
@@ -375,12 +372,11 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
           )}
           </div>
           {phase}
-          {layout === "player" && <span ref={setMoreSlot} className="contents" />}
         </div>
       )}
 
       {/* grid */}
-      {isPV ? <PlayerView evals={playerEvals} fmt={fmt} mode={layout as "player" | "ladders" | "td" | "parlays"} slots={{ main: mainSlot, more: more ? moreSlot : null, showMore: more }} /> : (
+      {isPV ? <PlayerView evals={playerEvals} fmt={fmt} mode={layout as "ladders" | "td" | "parlays"} /> : (
       <div ref={parentRef} className="h-[calc(100vh-268px)] min-h-[400px] overflow-auto rounded-xl border border-line bg-panel">
         <table className={cx("w-max min-w-full border-separate border-spacing-0", layout === "full" ? "text-[13px]" : "text-xs")}>
           <thead className="sticky top-0 z-20">
@@ -595,16 +591,4 @@ function LeanCells({ e, fmt, layout, bookCols, changed, now }: { e: EvalProp; fm
     );
   }
   return <>{cells}</>;
-}
-
-/** Show or hide the Player Cards side panel (Top Plays / Stars). */
-function AsideToggle() {
-  const off = useApp((s) => !!s.grid.pvAsideOff);
-  const setGrid = useApp((s) => s.setGrid);
-  return (
-    <button onClick={() => setGrid({ pvAsideOff: !off })} className={cx("hidden h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-semibold min-[1440px]:flex", off ? "border-line text-muted hover:text-fg" : "border-pos/40 bg-pos/10 text-pos")} title="Show or hide the Top plays / Stars panel">
-      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={1.5} aria-hidden><rect x="1.5" y="2.5" width="13" height="11" rx="1.5" /><path d="M10 2.5v11" /></svg>
-      Side Panel
-    </button>
-  );
 }

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useApp } from "@/store/app";
 import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
@@ -7,8 +7,8 @@ import type { EvalProp } from "@/lib/evaluate";
 import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/common";
 import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
-import { BookBadge, Headshot, cx, fmtTime } from "./ui";
-import { IFilter, IX } from "./icons";
+import { BookBadge, cx } from "./ui";
+import { CheckRow, Drawer, FiltersButton, NumberRow, PlayerPhoto, money, useWide, when } from "./plays/common";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
 import PlayDetails, { betText } from "./plays/PlayDetails";
@@ -40,22 +40,8 @@ const SORTS = [["edge", "Best edge"], ["price", "Longest odds"], ["stake", "Bigg
 type SortKey = (typeof SORTS)[number][0];
 const ASC: SortKey[] = ["time", "player", "team", "market", "placed"];
 
-const money = (x: number) => `$${x.toLocaleString("en-US", { minimumFractionDigits: x % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
-const when = (iso: string) => `${new Date(iso).toLocaleDateString([], { weekday: "short" })} ${fmtTime(iso)}`;
 const playKey = (pl: Play) => `${pl.e.prop.id}|${pl.side}|${pl.line}`;
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
-
-/** Matches the width where the right-hand panel appears (min-[1400px] below). */
-const WIDE = "(min-width: 1400px)";
-function useWide() {
-  const [wide, setWide] = useState(() => typeof window !== "undefined" && window.matchMedia(WIDE).matches);
-  useEffect(() => {
-    const m = window.matchMedia(WIDE), on = () => setWide(m.matches);
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-  return wide;
-}
 
 /**
  * `priced`: something on the slate has fair odds (checked before search and filters, so "no matches" isn't mistaken for "no projections").
@@ -224,72 +210,6 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   );
 }
 
-/** Player details on screens too narrow for the side panel. */
-function Drawer({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
-  const close = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const back = document.activeElement as HTMLElement | null;
-    close.current?.focus();
-    const key = (ev: KeyboardEvent) => { if (ev.key === "Escape") onClose(); };
-    document.addEventListener("keydown", key);
-    return () => { document.removeEventListener("keydown", key); back?.focus?.(); };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <div className="fixed inset-0 z-50" onClick={onClose}>
-      <div className="absolute inset-0 bg-black/60" />
-      <div role="dialog" aria-modal="true" aria-label="Player details" onClick={(ev) => ev.stopPropagation()}
-        className="absolute inset-x-0 bottom-0 max-h-[88vh] overflow-y-auto rounded-t-2xl border-t border-line bg-panel p-5 sm:inset-x-auto sm:inset-y-0 sm:right-0 sm:max-h-none sm:w-[400px] sm:rounded-none sm:border-l sm:border-t-0">
-        <button ref={close} onClick={onClose} aria-label="Close" className="absolute right-3 top-3 rounded-lg p-2 text-muted hover:bg-panel-2 hover:text-fg"><IX /></button>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-/** Everything that rarely changes, behind one button. */
-function FiltersButton({ count, children }: { count: number; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const key = (ev: KeyboardEvent) => { if (ev.key === "Escape") setOpen(false); };
-    const away = (ev: MouseEvent) => { if (!ref.current?.contains(ev.target as Node)) setOpen(false); };
-    document.addEventListener("keydown", key);
-    document.addEventListener("mousedown", away);
-    return () => { document.removeEventListener("keydown", key); document.removeEventListener("mousedown", away); };
-  }, [open]);
-  return (
-    <div ref={ref} className="sm:relative">
-      <button onClick={() => setOpen(!open)} aria-expanded={open} className={cx("flex h-9 items-center gap-2 rounded-lg px-3 text-[13px] font-semibold text-fg", open ? "bg-panel-2" : "bg-panel hover:bg-panel-2")}>
-        <IFilter className="h-3.5 w-3.5 text-muted" /> Filters{count > 0 && <span className="rounded-full bg-strong px-1.5 text-[11px] text-bg">{count}</span>}
-      </button>
-      {open && <div className="absolute inset-x-3 z-30 mt-2 max-h-[70vh] space-y-1 overflow-y-auto rounded-xl border border-line-2 bg-panel p-4 shadow-2xl sm:inset-x-auto sm:left-0 sm:w-80">{children}</div>}
-    </div>
-  );
-}
-
-const ROW = "flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted";
-function NumberRow({ label, unit, before, value, step, title, onChange }: { label: string; unit: string; before?: boolean; value: number; step: number; title?: string; onChange: (v: number) => void }) {
-  return (
-    <label className={ROW} title={title}>
-      {label}
-      <span className="flex h-8 items-center gap-1 rounded-lg border border-line bg-bg px-2.5">
-        {before && unit}
-        <input type="number" step={step} min={0} value={value} onChange={(ev) => onChange(+ev.target.value || 0)} className="w-12 bg-transparent text-right font-semibold text-fg outline-none" />
-        {!before && unit}
-      </span>
-    </label>
-  );
-}
-function CheckRow({ label, on, title, onChange }: { label: string; on: boolean; title?: string; onChange: (v: boolean) => void }) {
-  return (
-    <label className={cx(ROW, "cursor-pointer")} title={title}>
-      {label}
-      <input type="checkbox" checked={on} onChange={(ev) => onChange(ev.target.checked)} className="h-4 w-4 accent-[var(--color-fg)]" />
-    </label>
-  );
-}
-
 interface Section { key: string; label: string | null; plays: Play[] }
 interface RowProps { fmt: OddsFormat; showFair: boolean; stakeOf: (pl: Play) => { amt: number; atd: boolean }; toOpp: (pl: Play) => EdgeOpp; selected: string | null; onSelect: (pl: Play) => void }
 
@@ -317,7 +237,7 @@ function PlayRow({ pl, fmt, showFair, stakeOf, toOpp, selected, onSelect }: { pl
     <li onClick={() => onSelect(pl)}
       className={cx("-mx-3 grid cursor-pointer grid-cols-[46px_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1.5 border-t border-line px-3 py-3 @[640px]:grid-cols-[46px_minmax(0,1fr)_84px_160px_44px_96px] @[900px]:grid-cols-[46px_minmax(0,1fr)_92px_170px_52px_98px]",
         selected === playKey(pl) ? "rounded-xl bg-panel" : "hover:bg-panel/60")}>
-      <span className="flex rounded-full p-0.5" style={{ boxShadow: `0 0 0 2px ${e.team.color}` }}><Headshot name={e.player.name} color={e.team.color} size={42} src={e.player.headshot} /></span>
+      <PlayerPhoto e={e} />
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2">
           <button className="text-left text-[16px] font-semibold leading-snug tracking-[-0.01em] text-strong">{betText(pl)}</button>

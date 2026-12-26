@@ -125,7 +125,7 @@ export interface GridPrefs {
   pvLadderMin?: number; // Ladders to Target: rung edge floor, %
   pvStarMin?: number; // Star Plays: lowest main-line edge shown, %
   pvStars?: string[]; // players you've starred as stars
-  pvAsideTab?: "top" | "stars";
+  pvCardTab?: "plays" | "stars" | "all"; // Player Cards: which players are listed
   pvShowFair?: boolean;
   pvAllBooks?: boolean; // ladder panel: every book under each line
   pvMode?: "cards" | "atd" | "parlays";
@@ -151,7 +151,6 @@ export interface GridPrefs {
   collapsed: string[]; // market keys
   oddsFull?: boolean; // Odds Grid density: Full instead of Compact
   playsAgree?: boolean; // Plays: only bets your projection is on the same side of
-  pvAsideOff?: boolean; // Player cards: hide the Top plays / Stars side panel
   parlaySource?: "main" | "plays" | "ladder" | "atd"; // Parlays page: where the legs come from
   playsAlts?: boolean; // Plays list: include alt lines
   playsAltMax?: number; // Plays list: highest alt price shown (American, e.g. 400)
