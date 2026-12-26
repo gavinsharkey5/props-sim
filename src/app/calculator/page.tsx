@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { useApp } from "@/store/app";
 import { americanToDecimal, americanToProb, edgeFromOdds, formatOdds, probToAmerican } from "@/lib/odds";
-import { TINTS, cx } from "@/components/ui";
+import { OddsField } from "@/components/OddsField";
+import { cx, edgeTint } from "@/components/ui";
 
 /** American odds typed by hand: "+300", "300", "-120". Valid only at ±100 or beyond. */
 const parseAm = (s: string): number | null => {
@@ -36,34 +37,6 @@ function Field({ label, value, onChange, hint, prefix }: { label: string; value:
       </span>
       <span className={HINT}>{hint}</span>
     </label>
-  );
-}
-
-/** American odds with a tappable sign, because phone number pads have no minus key. Typing or pasting a sign works too. */
-function OddsField({ label, value, onChange, hint }: { label: string; value: string; onChange: (v: string) => void; hint?: string }) {
-  const minus = value.startsWith("-");
-  const digits = value.replace(/^[+-]/, "");
-  const type = (v: string) => {
-    const t = v.trim().replace("−", "-");
-    onChange(/^[+-]/.test(t) ? t : (minus ? "-" : "") + t);
-  };
-  return (
-    <div className="min-w-0">
-      <span className="text-[13px] text-muted">{label}</span>
-      <div className={BOX}>
-        <button
-          type="button"
-          aria-label={`${label}: ${minus ? "minus" : "plus"}, switch sign`}
-          title="Switch between + and −"
-          onClick={() => onChange((minus ? "" : "-") + digits)}
-          className="ml-1.5 grid h-9 w-9 shrink-0 place-items-center rounded-md bg-panel-2 text-[18px] font-semibold text-fg hover:bg-line"
-        >
-          {minus ? "−" : "+"}
-        </button>
-        <input aria-label={label} inputMode="decimal" value={digits} onChange={(e) => type(e.target.value)} className={cx(INPUT, "px-2.5")} />
-      </div>
-      <span className={HINT}>{hint}</span>
-    </div>
   );
 }
 
@@ -111,8 +84,7 @@ export default function Calculator() {
   const f = parseAm(fair);
   const edge = b != null && f != null ? edgeFromOdds(b, f) : null;
   const good = edge != null && edge >= floor / 100;
-  // Green at the floor, light green from halfway there, yellow below that, red once the bet loses money.
-  const tint = edge == null ? "text-dim" : TINTS[good && edge > 0 ? 0 : edge > 0 && edge >= floor / 200 ? 1 : edge >= 0 ? 2 : edge > -0.1 ? 3 : 4];
+  const tint = edgeTint(edge, floor);
   const p = parseProb(prob);
   const s = Number(stake);
   const o = parseAm(odds);

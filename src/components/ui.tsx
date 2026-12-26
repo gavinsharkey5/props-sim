@@ -158,3 +158,9 @@ export function BookBadge({ book, size = "sm", className, iconOnly }: { book: st
 
 /** Background and text colors from best to worst for the bet: strong green, green, yellow, red, strong red. */
 export const TINTS = ["bg-pos/30 text-pos", "bg-pos/12 text-pos", "bg-warn/12 text-warn", "bg-neg/12 text-neg", "bg-neg/28 text-neg"];
+
+/** Edge color against the user's floor (in %): green at the floor, light green from halfway there, yellow below that, red once the bet loses money. */
+export function edgeTint(edge: number | null, floor: number) {
+  if (edge == null) return "text-dim";
+  return TINTS[edge > 0 && edge >= floor / 100 ? 0 : edge > 0 && edge >= floor / 200 ? 1 : edge >= 0 ? 2 : edge > -0.1 ? 3 : 4];
+}
