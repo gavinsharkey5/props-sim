@@ -107,7 +107,7 @@ function PlayerHead({ p, team, teams, game, onChange }: { p: Player; team: Team;
         <div className="mt-0.5 truncate text-[12px] text-muted sm:text-[13px]">
           {p.pos}{game && <> · {home ? "vs" : "@"} {teams[home ? game.awayId : game.homeId]?.abbr}<span className="hidden sm:inline"> · {when(game.start)}</span></>}
         </div>
-        <button onClick={onChange} aria-label={`Change ${p.name}`} className="text-[12px] font-semibold text-dim hover:text-fg hover:underline">Change</button>
+        <button onClick={onChange} aria-label={`Change ${p.name}`} className="mt-1 rounded-md border border-neg/50 bg-neg/10 px-2 text-[12px] font-semibold leading-5 text-down hover:bg-neg/20">Change</button>
       </div>
     </div>
   );
