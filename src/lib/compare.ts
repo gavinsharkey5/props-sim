@@ -1,7 +1,7 @@
 import { MARKET_BY_KEY, type MarketDef } from "./markets";
 import { americanToProb } from "./odds";
 import { posGroup } from "./positions";
-import { BOOKS, type Player, type Prop } from "./types";
+import { BOOKS, type BookPrice, type Player, type Prop } from "./types";
 
 /** Only players of the same type can be compared, so both sides have the same markets. Receivers and tight ends share a type. */
 export type CompareType = "QB" | "RB" | "REC";
@@ -38,13 +38,28 @@ export function higher(a: Quote | null, b: Quote | null): Higher {
   return pa === pb ? null : pa > pb ? "a" : "b"; // +100 and -100 are the same price
 }
 
-/** Each book's quote. A book posting several lines counts at the main line, else at its line closest to it. */
+/** How far a price's win chance can be from every other book's before Compare hides it. */
+const FAR_OFF = 0.25;
+
+/**
+ * Exchanges post placeholder prices nobody can really bet (ProphetX -9750 where every other book is near +100).
+ * True when a price is far from every other book at the same line. Checking each book, not their average, keeps a good
+ * price from being hidden by someone else's bad one. With fewer than two others there is no telling which is wrong.
+ */
+export function isFarOff(b: BookPrice, books: BookPrice[]): boolean {
+  if (b.over == null) return false;
+  const p = americanToProb(b.over);
+  const others = books.filter((x) => x.book !== b.book && x.line === b.line && x.over != null);
+  return others.length >= 2 && others.every((x) => Math.abs(americanToProb(x.over!) - p) >= FAR_OFF);
+}
+
+/** Each book's quote, without far-off prices. A book posting several lines counts at the main line, else at its line closest to it. */
 function quotesByBook(prop: Prop | undefined): Map<string, Quote> {
   const out = new Map<string, Quote>();
   if (!prop) return out;
   const gap = (q: Quote) => Math.abs(q.line - prop.line);
   for (const b of prop.books) {
-    if (b.over == null) continue;
+    if (b.over == null || isFarOff(b, prop.books)) continue;
     const cur = out.get(b.book);
     if (!cur || gap(b) < gap(cur)) out.set(b.book, { line: b.line, over: b.over });
   }
