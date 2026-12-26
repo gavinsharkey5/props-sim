@@ -41,6 +41,16 @@ describe("plays list", () => {
     expect(collectPlays(list, opts).map((p) => p.line)).toEqual([11.5]);
     expect(collectPlays(list, { ...opts, altsOnly: true, maxOdds: 400 }).map((p) => p.line)).toEqual([14.5]);
   });
+  it("can require the projection on the bet's side, and a liquidity minimum", () => {
+    const over = { ...ev("p", "pts", 20.5, [["dk", 120, 0.3]]), projection: 18 } as EvalProp;
+    expect(collectPlays([over], opts)).toHaveLength(1);
+    expect(collectPlays([over], { ...opts, requireAgree: true })).toHaveLength(0);
+    expect(collectPlays([{ ...over, projection: 24 } as EvalProp], { ...opts, requireAgree: true })).toHaveLength(1);
+    const thin = ev("r", "pts", 20.5, [["dk", 120, 0.3]]);
+    thin.books[0].liquidity = 40;
+    expect(collectPlays([thin], opts)).toHaveLength(1);
+    expect(collectPlays([thin], { ...opts, minLiquidity: 50 })).toHaveLength(0);
+  });
   it("adds Anytime TD Yes at its own floor only when asked, and never the No side", () => {
     const atd = ev("d", "anytime_td", 0.5, [["dk", 250, 0.05]]);
     expect(collectPlays([atd], opts)).toHaveLength(0);

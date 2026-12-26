@@ -52,7 +52,7 @@ export default function PlayerDetail() {
 
   if (loading || !slate) return <div className="p-8 text-muted">Loading…</div>;
   const player = slate.players[id];
-  if (!player) return <div className="p-8 text-muted">Player not found on today&apos;s {sport} slate. <Link className="text-pos" href="/">Back to props</Link></div>;
+  if (!player) return <div className="p-8 text-muted">Player not found on today&apos;s {sport} slate. <Link className="text-pos" href="/props">Back to props</Link></div>;
   if (!e) return <div className="p-8 text-muted">No props posted for {player.name}.</div>;
 
   const side: Side = sideOverride ?? e.side;

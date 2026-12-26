@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
 import { useApp, type Settings, type SlipPick } from "@/store/app";
 import type { EdgeOpp } from "@/lib/edges";
 import { formatOdds, formatPct } from "@/lib/odds";
@@ -167,30 +166,6 @@ export function Slip() {
         </div>
       )}
     </aside>
-  );
-}
-
-/** Bet slip as a floating button + panel, for screens too narrow to keep it beside the list. */
-export function FloatingSlip() {
-  const slip = useApp((s) => s.slip);
-  const [open, setOpen] = useState(false);
-  const n = Object.keys(slip).length;
-  const total = Object.values(slip).reduce((a, p) => a + p.stake, 0);
-  return (
-    <div className="2xl:hidden">
-      {open && <div className="fixed inset-0 z-40 bg-black/40" onClick={() => setOpen(false)} />}
-      {open && (
-        <div className="fixed bottom-20 right-4 z-50 max-h-[70vh] w-[min(360px,calc(100vw-32px))] overflow-y-auto rounded-xl shadow-2xl">
-          <Slip />
-        </div>
-      )}
-      <button
-        onClick={() => setOpen((o) => !o)}
-        className={cx("fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full px-4 py-3 text-sm font-semibold shadow-2xl", n ? "bg-pos text-on-accent" : "border border-line bg-panel text-fg")}
-      >
-        Bet Slip · {n}{n ? ` · $${total}` : ""}
-      </button>
-    </div>
   );
 }
 

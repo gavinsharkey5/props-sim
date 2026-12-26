@@ -9,6 +9,9 @@ const nextConfig: NextConfig = {
     return [
       { source: "/", has: OLD_HOST, destination: `${SITE}/`, permanent: true },
       { source: "/:path((?!api/paper/run$).+)", has: OLD_HOST, destination: `${SITE}/:path`, permanent: true },
+      // pages merged into others (Dec 2026)
+      { source: "/edges", destination: "/", permanent: false },
+      { source: "/markets", destination: "/odds", permanent: false },
     ];
   },
 };

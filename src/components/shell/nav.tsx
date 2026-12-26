@@ -1,129 +1,51 @@
 "use client";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useApp, type Shell, type Theme } from "@/store/app";
+import { useApp, type Theme } from "@/store/app";
 import { SPORTS, type Sport } from "@/lib/types";
 import { cx } from "../ui";
-import { IBolt, IBookmark, IChart, ICheck, IFlask, IGrid, IMarkets, IProps, ISettings, IStar, IList, ICard, ILadder, ICoins, ILink, ITrendUp, IReceipt, ITarget, ISliders, IScale } from "../icons";
+import { IBolt, IBookmark, IChart, ICheck, IFlask, IGrid, IProps, ISettings, IList, ICard, ILadder, ICoins, ILink, IReceipt, ITarget, ISliders, IScale } from "../icons";
 
-export interface NavItem {
-  key: string;
-  label: string;
-  short: string;
-  icon: React.ReactNode;
-  group: "bets" | "research" | "model";
-  active: boolean;
-  count?: number;
-  go: () => void;
-}
+export type SectionKey = "bet" | "research" | "model" | "results" | "settings";
+export interface SectionTab { key: string; label: string; icon: React.ReactNode; href: string; active: boolean }
+export interface Section { key: SectionKey; label: string; icon: React.ReactNode; href: string; active: boolean; tabs: SectionTab[] }
 
-/** Every destination in the app, with active state. Props and Grid are the two views of "/". */
-export function useNav(onNavigate?: () => void): NavItem[] {
+/** Every page on the site, by section. The desktop rail, the page tabs and the phone menu all read this list. */
+export function useSections(): Section[] {
   const path = usePathname();
-  const router = useRouter();
-  const { view, set, watchlist } = useApp();
-  const floor = useApp((s) => s.edgePrefs.threshold);
-  const nav = (href: string, v?: "card" | "grid") => () => {
-    if (v) set({ view: v });
-    router.push(href);
-    onNavigate?.();
-  };
-  return [
-    { key: "edges", label: `Edges ${floor}%+`, short: "Edges", icon: <IBolt />, group: "bets", active: path === "/edges", go: nav("/edges") },
-    { key: "watchlist", label: "Watchlist", short: "Watch", icon: <IStar />, group: "bets", active: path === "/watchlist", count: watchlist.length, go: nav("/watchlist") },
-    { key: "calculator", label: "Calculator", short: "Calc", icon: <IScale />, group: "bets", active: path === "/calculator", go: nav("/calculator") },
-    { key: "props", label: "Props", short: "Props", icon: <IProps />, group: "research", active: path === "/" && view === "card", go: nav("/", "card") },
-    { key: "grid", label: "Grid", short: "Grid", icon: <IGrid />, group: "research", active: path === "/" && view === "grid", go: nav("/", "grid") },
-    { key: "simulator", label: "Simulator", short: "Sim", icon: <IChart />, group: "research", active: path.startsWith("/simulator"), go: nav("/simulator") },
-    { key: "markets", label: "Markets", short: "Markets", icon: <IMarkets />, group: "research", active: path === "/markets", go: nav("/markets") },
-    { key: "projections", label: "Projections", short: "Proj", icon: <IFlask />, group: "model", active: path.startsWith("/projections"), go: nav("/projections") },
-    { key: "model-teams", label: "NFL Teams", short: "Teams", icon: <ITarget />, group: "model", active: path === "/model", go: nav("/model") },
-    { key: "model-callers", label: "Play-Callers", short: "Callers", icon: <ISliders />, group: "model", active: path === "/model/callers", go: nav("/model/callers") },
-    { key: "paper", label: "Paper Trades", short: "Paper", icon: <IBookmark />, group: "model", active: path === "/paper", go: nav("/paper") },
-    { key: "audit", label: "Audit", short: "Audit", icon: <ICheck />, group: "model", active: path === "/audit", go: nav("/audit") },
-    { key: "settings", label: "Settings", short: "Settings", icon: <ISettings />, group: "model", active: path === "/settings", go: nav("/settings") },
-  ];
-}
-
-export const NAV_GROUPS: { key: NavItem["group"]; label: string }[] = [
-  { key: "bets", label: "Today's Bets" },
-  { key: "research", label: "Research" },
-  { key: "model", label: "Model" },
-];
-
-export type SectionKey = "bet" | "board" | "model" | "settings";
-export interface SectionTab { key: string; label: string; icon?: React.ReactNode; active: boolean; go: () => void }
-export interface Section { key: SectionKey; label: string; icon: React.ReactNode; active: boolean; tabs: SectionTab[]; go: () => void }
-
-const BET_LAYOUTS = ["plays", "player", "ladders", "td", "parlays"] as const;
-
-/** Section tabs layout: a rail of sections, each with its own row of page tabs. */
-export function useSections(onNavigate?: () => void): Section[] {
-  const path = usePathname();
-  const router = useRouter();
-  const view = useApp((s) => s.view);
   const sport = useApp((s) => s.sport);
-  const layout = useApp((s) => s.grid.layout);
-  const set = useApp((s) => s.set);
-  const setGrid = useApp((s) => s.setGrid);
-  const toGrid = (l: (typeof BET_LAYOUTS)[number] | "compact") => () => { set({ view: "grid" }); setGrid({ layout: l }); if (path !== "/") router.push("/"); onNavigate?.(); };
-  const toPath = (href: string, v?: "card") => () => { if (v) set({ view: v }); router.push(href); onNavigate?.(); };
-  const onGrid = path === "/" && view === "grid";
-  const betTabs: SectionTab[] = [
-    { key: "plays", label: "Plays", icon: <IList />, active: onGrid && layout === "plays", go: toGrid("plays") },
-    { key: "player", label: "Player Cards", icon: <ICard />, active: onGrid && layout === "player", go: toGrid("player") },
-    { key: "ladders", label: "Ladders", icon: <ILadder />, active: onGrid && layout === "ladders", go: toGrid("ladders") },
-    ...(sport === "NBA" ? [] : [{ key: "td", label: "TD Allocation", icon: <ICoins />, active: onGrid && layout === "td", go: toGrid("td") }]),
-    { key: "parlays", label: "Parlays", icon: <ILink />, active: onGrid && layout === "parlays", go: toGrid("parlays") },
-    { key: "calculator", label: "Calculator", icon: <IScale />, active: path === "/calculator", go: toPath("/calculator") },
-  ];
-  const boardTabs: SectionTab[] = [
-    { key: "grid", label: "Odds Grid", icon: <IGrid />, active: onGrid && !(BET_LAYOUTS as readonly string[]).includes(layout), go: toGrid("compact") },
-    { key: "props", label: "Props", icon: <IProps />, active: path === "/" && view === "card", go: toPath("/", "card") },
-    { key: "edges", label: "Edges", icon: <ITrendUp />, active: path === "/edges", go: toPath("/edges") },
-    { key: "markets", label: "Markets", icon: <IMarkets />, active: path === "/markets", go: toPath("/markets") },
-    { key: "watchlist", label: "Watchlist", icon: <IBookmark />, active: path === "/watchlist", go: toPath("/watchlist") },
-  ];
-  const modelTabs: SectionTab[] = [
-    { key: "simulator", label: "Simulator", icon: <IFlask />, active: path.startsWith("/simulator"), go: toPath("/simulator") },
-    { key: "projections", label: "Projections", icon: <IChart />, active: path.startsWith("/projections"), go: toPath("/projections") },
-    ...(sport === "NFL" ? [
-      { key: "model-teams", label: "Teams", icon: <ITarget />, active: path === "/model", go: toPath("/model") },
-      { key: "model-callers", label: "Play-Callers", icon: <ISliders />, active: path === "/model/callers", go: toPath("/model/callers") },
-    ] : []),
-    { key: "paper", label: "Paper Trades", icon: <IReceipt />, active: path === "/paper", go: toPath("/paper") },
-    { key: "audit", label: "Audit", icon: <ICheck />, active: path === "/audit", go: toPath("/audit") },
-  ];
-  const betActive = betTabs.some((t) => t.active) || path.startsWith("/player");
-  const boardActive = boardTabs.some((t) => t.active);
-  const modelActive = modelTabs.some((t) => t.active);
+  const tab = (key: string, label: string, icon: React.ReactNode, href: string, nested = false): SectionTab =>
+    ({ key, label, icon, href, active: path === href || (nested && path.startsWith(`${href}/`)) });
+  const section = (key: SectionKey, label: string, icon: React.ReactNode, tabs: SectionTab[], also = false): Section =>
+    ({ key, label, icon, tabs, href: tabs[0].href, active: also || tabs.some((t) => t.active) });
   return [
-    { key: "bet", label: "Bet", icon: <IBolt />, active: betActive, tabs: betTabs, go: (betTabs.find((t) => t.active) ?? betTabs[0]).go },
-    { key: "board", label: "Board", icon: <IGrid />, active: boardActive, tabs: boardTabs, go: (boardTabs.find((t) => t.active) ?? boardTabs[0]).go },
-    { key: "model", label: "Model", icon: <IFlask />, active: modelActive, tabs: modelTabs, go: (modelTabs.find((t) => t.active) ?? modelTabs[0]).go },
-    { key: "settings", label: "Settings", icon: <ISettings />, active: path === "/settings", tabs: [], go: toPath("/settings") },
+    section("bet", "Bet", <IBolt />, [
+      tab("plays", "Plays", <IList />, "/"),
+      tab("player", "Player Cards", <ICard />, "/cards"),
+      tab("ladders", "Ladders", <ILadder />, "/ladders"),
+      ...(sport === "NBA" ? [] : [tab("td", "TD Allocation", <ICoins />, "/td")]),
+      tab("parlays", "Parlays", <ILink />, "/parlays"),
+      tab("calculator", "Calculator", <IScale />, "/calculator"),
+    ], path.startsWith("/player/")),
+    section("research", "Research", <IGrid />, [
+      tab("odds", "Odds Grid", <IGrid />, "/odds"),
+      tab("props", "Props", <IProps />, "/props"),
+      tab("watchlist", "Watchlist", <IBookmark />, "/watchlist"),
+    ]),
+    section("model", "Model", <IFlask />, [
+      tab("projections", "Projections", <IChart />, "/projections", true),
+      tab("simulator", "Simulator", <IFlask />, "/simulator"),
+      ...(sport === "NFL" ? [
+        tab("model-teams", "NFL Teams", <ITarget />, "/model"),
+        tab("model-callers", "Play-Callers", <ISliders />, "/model/callers"),
+      ] : []),
+    ]),
+    section("results", "Results", <IReceipt />, [
+      tab("paper", "Paper Trades", <IReceipt />, "/paper"),
+      tab("audit", "Audit", <ICheck />, "/audit"),
+    ]),
+    { key: "settings", label: "Settings", icon: <ISettings />, href: "/settings", active: path === "/settings", tabs: [] },
   ];
-}
-
-/** Title for the current page (shown in the Rail and Workflow layouts' header). */
-export function usePageTitle(): { title: string; sub?: string } {
-  const path = usePathname();
-  const view = useApp((s) => s.view);
-  const sport = useApp((s) => s.sport);
-  const floor = useApp((s) => s.edgePrefs.threshold);
-  if (path === "/") return view === "grid" ? { title: "Grid", sub: `${sport} odds screen` } : { title: "Props", sub: `${sport} player props` };
-  if (path.startsWith("/edges")) return { title: `Edges ${floor}%+`, sub: "Best play per player" };
-  if (path.startsWith("/player")) return { title: "Player", sub: sport };
-  if (path.startsWith("/projections/archive")) return { title: "Projection archive", sub: "Every upload, by date" };
-  if (path.startsWith("/projections")) return { title: "Projections", sub: "Upload and manage projection sets" };
-  if (path === "/model") return { title: "Teams", sub: "NFL model · your Mastersheet" };
-  if (path.startsWith("/model/callers")) return { title: "Play-Callers", sub: "NFL model · your Mastersheet" };
-  if (path.startsWith("/calculator")) return { title: "Calculator", sub: "Edge, fair odds and payouts" };
-  if (path.startsWith("/simulator")) return { title: "Simulator", sub: "Projection → fair odds at every line" };
-  if (path.startsWith("/markets")) return { title: "Markets", sub: sport };
-  if (path.startsWith("/watchlist")) return { title: "Watchlist", sub: sport };
-  if (path.startsWith("/settings")) return { title: "Settings" };
-  return { title: "BetPropsRight" };
 }
 
 /** NBA / NFL / CFB segmented switch. */
@@ -138,19 +60,25 @@ function SportLogo({ sport }: { sport: Sport }) {
   const [bad, setBad] = useState(false);
   if (bad) return null;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={SPORT_LOGO[sport]} alt="" width={18} height={18} className="h-[18px] w-[18px] shrink-0 object-contain" onError={() => setBad(true)} />;
+  return <img src={SPORT_LOGO[sport]} alt="" width={18} height={18} className="hidden h-[18px] w-[18px] shrink-0 object-contain sm:block" onError={() => setBad(true)} />;
 }
 
-export function SportSwitch({ vertical, onNavigate }: { vertical?: boolean; onNavigate?: () => void }) {
+export function SportSwitch() {
   const path = usePathname();
   const router = useRouter();
   const { sport, setSport } = useApp();
+  const pick = (s: Sport) => {
+    setSport(s);
+    // leave pages the new sport doesn't have
+    if (path.startsWith("/player/") || (path === "/td" && s === "NBA")) router.push("/");
+    else if (path.startsWith("/model") && s !== "NFL") router.push("/projections");
+  };
   return (
-    <div className={cx("flex rounded-lg border border-line bg-panel-2/60 p-0.5", vertical && "flex-col")} role="radiogroup" aria-label="Sport">
+    <div className="flex rounded-lg border border-line bg-panel-2/60 p-0.5" role="radiogroup" aria-label="Sport">
       {SPORTS.map((s: Sport) => (
         <button
           key={s}
-          onClick={() => { setSport(s); if (path.startsWith("/player")) router.push("/"); onNavigate?.(); }}
+          onClick={() => pick(s)}
           aria-checked={sport === s} role="radio"
           className={cx("flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-bold transition-colors", sport === s ? "bg-pos/15 text-pos ring-1 ring-pos/40" : "text-muted hover:bg-panel hover:text-fg")}
         >
@@ -175,12 +103,6 @@ const LOOKS: { key: Theme; label: string; sw: [string, string] }[] = [
   { key: "slate", label: "Slate", sw: ["#0f1520", "#10b981"] },
   { key: "daylight", label: "Daylight", sw: ["#ffffff", "#16a34a"] },
 ];
-export const SHELLS: { key: Shell; label: string; desc: string }[] = [
-  { key: "rail", label: "Section Tabs", desc: "Icon rail for Bet, Board and Model, with page tabs across the top (default)" },
-  { key: "classic", label: "Classic", desc: "Sidebar with leagues and today's games" },
-  { key: "topnav", label: "Top Nav", desc: "No sidebar; everything in one header, full-width pages" },
-  { key: "workflow", label: "Workflow", desc: "Sidebar grouped by task: bets, research, model" },
-];
 
 export function LookOptions() {
   const theme = useApp((s) => s.settings.theme ?? "midnight");
@@ -197,39 +119,6 @@ export function LookOptions() {
   );
 }
 
-export function ShellOptions() {
-  const shell = useApp((s) => s.settings.shell ?? "rail");
-  const setSettings = useApp((s) => s.setSettings);
-  return (
-    <div className="space-y-1">
-      {SHELLS.map((o) => (
-        <button key={o.key} onClick={() => setSettings({ shell: o.key })} className={cx("flex w-full items-start gap-2.5 rounded-lg border px-3 py-2 text-left", shell === o.key ? "border-pos/60 bg-pos/10" : "border-transparent hover:bg-panel-2")}>
-          <ShellGlyph k={o.key} on={shell === o.key} />
-          <span className="min-w-0">
-            <span className="block text-[13px] font-semibold text-fg">{o.label}</span>
-            <span className="block text-[11px] text-muted">{o.desc}</span>
-          </span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** Tiny wireframe of each layout. */
-function ShellGlyph({ k, on }: { k: Shell; on: boolean }) {
-  const c = on ? "var(--color-pos)" : "var(--color-dim)";
-  return (
-    <svg width="34" height="24" viewBox="0 0 34 24" className="mt-0.5 shrink-0" aria-hidden>
-      <rect x="0.5" y="0.5" width="33" height="23" rx="3" fill="none" style={{ stroke: c }} />
-      {k === "classic" && <rect x="1" y="1" width="9" height="22" style={{ fill: c }} opacity={0.5} />}
-      {k === "topnav" && <rect x="1" y="1" width="32" height="5" style={{ fill: c }} opacity={0.5} />}
-      {k === "rail" && <><rect x="1" y="1" width="4" height="22" style={{ fill: c }} opacity={0.5} /><rect x="5" y="1" width="28" height="4" style={{ fill: c }} opacity={0.25} /></>}
-      {k === "workflow" && <><rect x="1" y="1" width="10" height="22" style={{ fill: c }} opacity={0.25} />{[4, 10, 16].map((y) => <rect key={y} x="2.5" y={y} width="7" height="3" style={{ fill: c }} opacity={0.6} />)}</>}
-    </svg>
-  );
-}
-
-/** Palette button: pick the look and the layout. */
 /** "Signed in as … · Sign out" (hidden when login isn't on) */
 /** Side-menu Sign out (shown only when the login is on and you're signed in). */
 export function SignOutButton() {
@@ -270,7 +159,7 @@ export function AppearanceMenu() {
   }, [open]);
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} className={cx("flex h-8 items-center gap-1.5 rounded-lg border border-line px-2.5 text-xs font-medium", open ? "bg-panel-2 text-fg" : "text-muted hover:text-fg")} title="Look & layout">
+      <button onClick={() => setOpen((o) => !o)} className={cx("flex h-8 items-center gap-1.5 rounded-lg border border-line px-2.5 text-xs font-medium", open ? "bg-panel-2 text-fg" : "text-muted hover:text-fg")} title="Look">
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden><circle cx="12" cy="12" r="9" /><circle cx="8" cy="10" r="1.3" fill="currentColor" /><circle cx="12" cy="7.5" r="1.3" fill="currentColor" /><circle cx="16" cy="10" r="1.3" fill="currentColor" /><path d="M12 21a3 3 0 0 1 0-6h1.5a2 2 0 0 0 0-4" /></svg>
         <span className="hidden md:inline">Appearance</span>
       </button>
@@ -279,10 +168,6 @@ export function AppearanceMenu() {
           <div>
             <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Look</div>
             <LookOptions />
-          </div>
-          <div>
-            <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Layout</div>
-            <ShellOptions />
           </div>
           <SignedIn />
         </div>

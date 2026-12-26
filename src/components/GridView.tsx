@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useApp } from "@/store/app";
 import { useData } from "@/store/data";
-import { applyFilters } from "@/lib/filter";
+import { activeFilterCount, applyFilters } from "@/lib/filter";
 import { marketsFor, MARKET_BY_KEY, MARKET_GROUPS } from "@/lib/markets";
 import { BOOKS, BOOK_BY_KEY } from "@/lib/types";
 import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
@@ -25,7 +25,10 @@ type Row =
 
 type SortCol = "player" | "time" | "proj" | "edge" | string;
 
-export default function GridView({ slate, evals }: { slate: SlateBase; evals: EvalProp[] }) {
+/** Which page is showing: a Bet page, or the Odds Grid. */
+export type BoardKey = "plays" | "player" | "ladders" | "td" | "parlays" | "odds";
+
+export default function GridView({ page, slate, evals }: { page: BoardKey; slate: SlateBase; evals: EvalProp[] }) {
   const app = useApp();
   const { sport, grid, setGrid, filters, selectedGames, settings, setSettings, market } = app;
   const changed = useData((s) => s.changed);
@@ -62,7 +65,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
   // Player view: every market for each player (ignores the Market dropdown)
   // main lines go through every filter; alt rungs only through game/team/position/search, so each
   // market's full ladder (e.g. 199.5 / 224.5 / 249.5 ... passing yards) reaches the side panel
-  const atdMode = grid.layout === "td" && sport !== "NBA";
+  const atdMode = page === "td" && sport !== "NBA";
   // Player / Ladders tabs keep their own bet types (default: every market)
   const pvTypes = useMemo(() => {
     const avail = new Set(allMarkets.map((m) => m.key));
@@ -142,9 +145,9 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
   const items = v.getVirtualItems();
   const padTop = items.length ? items[0].start : 0;
   const padBottom = items.length ? v.getTotalSize() - items[items.length - 1].end : 0;
-  // Tiles was replaced by Player; Best Line is archived (open it with ?layout=best)
+  // Best Line is archived (open it with /odds?layout=best)
   const [archivedBest] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("layout") === "best");
-  const layout = archivedBest ? "best" : grid.layout === "tiles" ? "player" : grid.layout === "best" ? "compact" : grid.layout ?? "compact";
+  const layout = page !== "odds" ? page : archivedBest ? "best" : grid.oddsFull ? "full" : "compact";
   const isPV = layout === "player" || layout === "ladders" || layout === "plays" || layout === "td" || layout === "parlays";
   const curTypes = isPV ? pvTypes : betTypes;
   // groups of markets present today, plus any leftover market in "Other"
@@ -194,6 +197,8 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
   const ctl = "flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-panel px-3 text-[13px] text-muted transition-colors hover:border-muted/50 hover:text-fg";
   const seg = "flex h-9 shrink-0 items-center rounded-lg border border-line bg-panel p-0.5 text-[13px]";
   const segBtn = (on: boolean) => cx("flex h-full items-center rounded-md px-3 transition-colors", on ? "bg-pos/15 font-semibold text-pos" : "text-muted hover:text-fg");
+  const priced = useMemo(() => evals.some((e) => e.fair), [evals]);
+  const nFilters = activeFilterCount(filters);
   const nChanged = Object.keys(changed).length;
   const moreCount = (grid.phase !== "pregame" ? 1 : 0) + (selectedGames.length ? 1 : 0) + (!atdMode && curTypes.length !== allMarkets.length ? 1 : 0);
 
@@ -210,7 +215,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
         {!isPV && (
           <div className={seg} title="Grid density">
             {([["compact", "Compact"], ["full", "Full"]] as const).map(([k, l]) => (
-              <button key={k} onClick={() => setGrid({ layout: k })} className={segBtn(layout === k)}>{l}</button>
+              <button key={k} onClick={() => setGrid({ oddsFull: k === "full" })} className={segBtn(layout === k)}>{l}</button>
             ))}
           </div>
         )}
@@ -282,6 +287,13 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
         </div>
       </div>
 
+      {nFilters > 0 && (
+        <div className="flex items-center gap-3 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">
+          <span>{filters.team && slate.teams[filters.team] && nFilters === 1 ? `Showing ${slate.teams[filters.team].name} only.` : `${nFilters} filter${nFilters > 1 ? "s" : ""} from Props also apply here.`}</span>
+          <button onClick={app.resetFilters} className="font-semibold underline">Clear</button>
+        </div>
+      )}
+
       {more && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-panel/60 px-3 py-2.5">
           {!atdMode && <div className="relative">
@@ -337,7 +349,7 @@ export default function GridView({ slate, evals }: { slate: SlateBase; evals: Ev
       )}
 
       {/* grid */}
-      {layout === "plays" ? <PlaysList evals={playerEvals} fmt={fmt} /> : isPV ? <PlayerView evals={playerEvals} fmt={fmt} mode={layout as "player" | "ladders" | "td" | "parlays"} slots={{ main: mainSlot, more: more ? moreSlot : null, showMore: more }} /> : (
+      {layout === "plays" ? <PlaysList evals={playerEvals} fmt={fmt} priced={priced} /> : isPV ? <PlayerView evals={playerEvals} fmt={fmt} mode={layout as "player" | "ladders" | "td" | "parlays"} slots={{ main: mainSlot, more: more ? moreSlot : null, showMore: more }} /> : (
       <div ref={parentRef} className="h-[calc(100vh-190px)] min-h-[400px] overflow-auto rounded-xl border border-line bg-panel">
         <table className={cx("w-max min-w-full border-separate border-spacing-0", layout === "full" ? "text-[13px]" : "text-xs")}>
           <thead className="sticky top-0 z-20">

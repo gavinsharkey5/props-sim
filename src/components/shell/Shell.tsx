@@ -1,0 +1,134 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useApp } from "@/store/app";
+import NewsTicker from "../NewsTicker";
+import SearchBox from "../SearchBox";
+import { Slip } from "../edges/common";
+import { cx } from "../ui";
+import { IMenu, IStar } from "../icons";
+import { AppearanceMenu, Logo, SignOutButton, SportSwitch, useSections, type Section } from "./nav";
+
+/** Pages whose toolbar already has a search that filters the list in place. */
+const OWN_SEARCH = ["/", "/cards", "/ladders", "/td", "/parlays", "/odds"];
+
+/** Bet slip button in the header, on every page; opens the slip over the page. */
+function SlipMenu() {
+  const slip = useApp((s) => s.slip);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const n = Object.keys(slip).length;
+  const total = Object.values(slip).reduce((a, p) => a + p.stake, 0);
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const away = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("keydown", key);
+    document.addEventListener("mousedown", away);
+    return () => { document.removeEventListener("keydown", key); document.removeEventListener("mousedown", away); };
+  }, [open]);
+  return (
+    <div ref={ref}>
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} title="Bet slip"
+        className={cx("flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold", n ? "border-pos/50 bg-pos/10 text-pos" : "border-line text-muted hover:text-fg")}>
+        Slip {n}{n ? <span className="hidden font-normal sm:inline">· ${total}</span> : null}
+      </button>
+      {open && <div className="absolute right-3 top-14 z-50 max-h-[calc(100vh-72px)] w-[min(400px,calc(100vw-24px))] overflow-y-auto rounded-xl shadow-2xl sm:right-5"><Slip /></div>}
+    </div>
+  );
+}
+
+function WatchCount() {
+  const n = useApp((s) => s.watchlist.length);
+  return (
+    <Link href="/watchlist" className="hidden h-8 items-center gap-1 rounded-lg px-2 text-xs text-muted hover:bg-panel-2 hover:text-fg sm:flex" title="Watchlist">
+      <IStar className="h-4 w-4 text-yellow-400" filled /> {n}
+    </Link>
+  );
+}
+
+function SectionButton({ s }: { s: Section }) {
+  return (
+    <Link href={s.href} title={s.label} aria-current={s.active ? "page" : undefined}
+      className={cx("relative flex w-full flex-col items-center gap-1 rounded-lg py-2.5 text-[11px] font-semibold", s.active ? "bg-pos/10 text-pos" : "text-muted hover:bg-panel-2/60 hover:text-fg")}>
+      {s.active && <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-pos" />}
+      <span className="[&>svg]:h-5 [&>svg]:w-5">{s.icon}</span>
+      {s.label}
+    </Link>
+  );
+}
+
+/** Phone menu: the same sections and pages as the desktop rail and tabs. */
+function MobileMenu({ sections, onClose }: { sections: Section[]; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 lg:hidden" onClick={onClose}>
+      <div className="absolute inset-0 bg-black/60" />
+      <aside className="absolute left-0 top-0 flex h-full w-72 flex-col border-r border-line bg-panel" onClick={(e) => e.stopPropagation()}>
+        <Link href="/" onClick={onClose} className="flex h-14 shrink-0 items-center border-b border-line px-4"><Logo /></Link>
+        <nav className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2 py-4" aria-label="All pages">
+          {sections.map((s) => (
+            <div key={s.key}>
+              {s.tabs.length > 0 && <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-dim">{s.label}</div>}
+              {(s.tabs.length ? s.tabs : [s]).map((t) => (
+                <Link key={t.key} href={t.href} onClick={onClose} aria-current={t.active ? "page" : undefined}
+                  className={cx("flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm", t.active ? "bg-panel-2 font-semibold text-fg" : "text-muted hover:bg-panel-2 hover:text-fg")}>
+                  <span className={cx("flex [&>svg]:h-4 [&>svg]:w-4", t.active && "text-pos")}>{t.icon}</span>{t.label}
+                </Link>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="border-t border-line p-2"><SignOutButton /></div>
+      </aside>
+    </div>
+  );
+}
+
+/** The site's one layout: a rail of sections, with the section's pages as tabs across the top. */
+export default function Shell({ children }: { children: React.ReactNode }) {
+  const sections = useSections();
+  const path = usePathname();
+  const [menu, setMenu] = useState(false);
+  const cur = sections.find((s) => s.active);
+  return (
+    <div className="flex min-h-screen">
+      <aside className="sticky top-0 hidden h-screen w-[84px] shrink-0 flex-col items-center gap-2 border-r border-line bg-panel px-2 py-3 lg:flex">
+        <Link href="/" className="mb-2" aria-label="Home"><Logo compact /></Link>
+        <nav className="flex w-full flex-1 flex-col gap-1">
+          {sections.filter((s) => s.key !== "settings").map((s) => <SectionButton key={s.key} s={s} />)}
+        </nav>
+        {sections.filter((s) => s.key === "settings").map((s) => <SectionButton key={s.key} s={s} />)}
+        <SignOutButton />
+      </aside>
+      {menu && <MobileMenu sections={sections} onClose={() => setMenu(false)} />}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-40 border-b border-line bg-bg/95 backdrop-blur">
+          <div className="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:gap-x-3 sm:px-5">
+            <button className="rounded-lg p-2 text-muted hover:bg-panel-2 lg:hidden" onClick={() => setMenu(true)} aria-label="Menu"><IMenu className="h-5 w-5" /></button>
+            <SportSwitch />
+            {!OWN_SEARCH.includes(path) && <SearchBox className="order-last w-full max-w-none flex-none sm:order-none sm:ml-auto sm:w-auto sm:max-w-md sm:flex-1" />}
+            <div className={cx("ml-auto flex items-center gap-1.5", !OWN_SEARCH.includes(path) && "sm:ml-0")}>
+              <SlipMenu />
+              <WatchCount />
+              <AppearanceMenu />
+            </div>
+          </div>
+          {cur && cur.tabs.length > 0 && (
+            <nav className="no-scrollbar flex gap-2 overflow-x-auto px-3 pb-3 pt-0.5 sm:px-5" aria-label={`${cur.label} pages`}>
+              {cur.tabs.map((t) => (
+                <Link key={t.key} href={t.href} aria-current={t.active ? "page" : undefined}
+                  className={cx("flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-3.5 text-[13px] font-semibold transition-colors",
+                    t.active ? "border-pos/50 bg-pos/15 text-pos" : "border-line bg-panel text-muted hover:border-line-2 hover:text-fg")}>
+                  <span className="flex [&>svg]:h-4 [&>svg]:w-4">{t.icon}</span>
+                  {t.label}
+                </Link>
+              ))}
+            </nav>
+          )}
+        </header>
+        <main className="min-w-0 flex-1 px-3 pb-10 pt-4 sm:px-5"><NewsTicker />{children}</main>
+      </div>
+    </div>
+  );
+}

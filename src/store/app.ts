@@ -82,12 +82,8 @@ export interface Settings {
   flatStakes: Record<Sport, number>;
   /** site look: midnight (default), slate (dense trader), daylight (light) */
   theme?: Theme;
-  /** site layout: classic sidebar, top nav, command rail, or workflow sidebar */
-  shell?: Shell;
   hideNews?: boolean; // hide the injury news ticker
 }
-
-export type Shell = "classic" | "topnav" | "rail" | "workflow";
 
 export type Theme = "midnight" | "slate" | "daylight";
 
@@ -109,13 +105,7 @@ export interface SlipPick {
 
 export interface EdgePrefs {
   threshold: number; // percent
-  includeAlts: boolean;
-  minLiquidity: number; // $ — prediction markets / exchanges below this are ignored
-  sort: "edge" | "time";
-  view: "list" | "cards";
-  minOdds: number; // e.g. -400
-  maxOdds: number; // e.g. +300
-  requireAgree: boolean; // projection on the bet's side of the line
+  minLiquidity: number; // $ — prediction markets / exchanges below this are ignored (Plays)
   atdThreshold: number; // percent: edge floor for Anytime TD "Yes" (the one exception to the main floor)
 }
 
@@ -158,7 +148,8 @@ export interface GridPrefs {
   hiddenBooks: string[];
   bookOrder: string[];
   collapsed: string[]; // market keys
-  layout: "player" | "plays" | "ladders" | "td" | "parlays" | "tiles" | "compact" | "best" | "full";
+  oddsFull?: boolean; // Odds Grid density: Full instead of Compact
+  playsAgree?: boolean; // Plays: only bets your projection is on the same side of
   pvAsideOff?: boolean; // Player cards: hide the Top plays / Stars side panel
   parlaySource?: "main" | "plays" | "ladder" | "atd"; // Parlays page: where the legs come from
   playsAlts?: boolean; // Plays list: include alt lines
@@ -170,12 +161,10 @@ export interface GridPrefs {
 }
 
 interface AppState {
-  view: "card" | "grid";
   sport: Sport;
   market: string; // "all" or market key
   selectedGames: string[];
   filters: Filters;
-  sidebarCollapsed: boolean;
   projectionSets: ProjectionSet[];
   activeSet: Partial<Record<Sport, string | null>>;
   overrides: Record<string, number>; // `${playerId}:${market}` -> mean
@@ -221,18 +210,15 @@ export const DEFAULT_SETTINGS: Settings = {
   stakeMode: "flat",
   flatStakes: { NBA: 20, NFL: 30, CFB: 30 },
   theme: "midnight",
-  shell: "rail",
 };
 
 export const useApp = create<AppState>()(
   persist(
     (set, get) => ({
-      view: "card",
       sport: "NBA",
       market: "all",
       selectedGames: [],
       filters: DEFAULT_FILTERS,
-      sidebarCollapsed: false,
       projectionSets: [],
       activeSet: {},
       overrides: {},
@@ -241,10 +227,10 @@ export const useApp = create<AppState>()(
       watchlist: [],
       saved: [],
       settings: DEFAULT_SETTINGS,
-      grid: { betTypes: [], phase: "pregame", showEdge: false, hiddenBooks: [], bookOrder: [], collapsed: [], layout: "player" },
+      grid: { betTypes: [], phase: "pregame", showEdge: false, hiddenBooks: [], bookOrder: [], collapsed: [] },
       slip: {},
       altPrefs: { threshold: 25, minOdds: -400, maxOdds: 600, minProb: 20, requireAgree: false },
-      edgePrefs: { threshold: 22.5, includeAlts: true, minLiquidity: 10, sort: "edge", view: "list", minOdds: -400, maxOdds: 300, requireAgree: true, atdThreshold: 1 },
+      edgePrefs: { threshold: 22.5, minLiquidity: 10, atdThreshold: 1 },
 
       set: (p) => set(p),
       setSport: (sport) => set({ sport, market: "all", selectedGames: [], grid: { ...get().grid, betTypes: [] }, filters: { ...get().filters, team: "", position: "" } }),
@@ -308,9 +294,7 @@ export const useApp = create<AppState>()(
           // simulator spreads recalibrated to Unabated fair odds + real NBA game logs (Dec 2026)
           p.settings = { ...p.settings, sim: { ...p.settings.sim, stats: defaultStatSettings() } };
         }
-        if (version < 7 && p.grid) p.grid = { ...p.grid, layout: "compact" }; // default grid layout
         if (version < 8 && p.edgePrefs) p.edgePrefs = { ...p.edgePrefs, threshold: 22.5 }; // new edge floor
-        if (version < 9 && p.settings) p.settings = { ...p.settings, shell: "rail" }; // Command Rail is the default layout
         if (version < 10 && p.settings?.sim?.stats) {
           // NFL/CFB spreads fitted to Unabated fair odds (Dec 2026)
           const fresh = defaultStatSettings();

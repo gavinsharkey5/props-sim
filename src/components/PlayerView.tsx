@@ -5,7 +5,7 @@ import { useApp } from "@/store/app";
 import Link from "next/link";
 import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
-import { BetLink, FloatingSlip, PickButton, PlacedToggle, Slip, placedKey, toPick, usePlaced } from "./edges/common";
+import { BetLink, PickButton, PlacedToggle, Slip, placedKey, toPick, usePlaced } from "./edges/common";
 import ParlayBoard, { atdLegs, mainLegs, type Leg } from "./ParlayBoard";
 import { collectPlays, oneBetPerGroup } from "@/lib/plays";
 import { isNflStar } from "@/lib/stars";
@@ -883,7 +883,6 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
         : <div className="shrink-0 rounded-xl border border-line bg-panel px-4 py-3 text-[13px] text-muted min-[2100px]:hidden"><b className="text-fg">Bet slip</b> · empty. Pick a play to add it.</div>}
     </aside>
     <aside className="hidden w-[340px] shrink-0 overflow-auto min-[2100px]:block"><Slip /></aside>
-    <div className={mode === "player" && !asideOff ? "min-[1440px]:hidden" : ""}><FloatingSlip /></div>
     </div>
   );
 }

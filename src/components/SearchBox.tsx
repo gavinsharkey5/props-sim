@@ -1,17 +1,16 @@
 "use client";
 import { useMemo, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useApp } from "@/store/app";
-import { AppearanceMenu } from "./shell/nav";
 import { useSportData } from "@/store/data";
 import { marketsFor } from "@/lib/markets";
 import { Headshot, TeamLogo, cx } from "./ui";
-import { IBookmark, IGrid, IList, IMenu, ISearch, IStar } from "./icons";
+import { ISearch } from "./icons";
 
-export function SearchBox({ ready, className }: { ready: boolean; className?: string }) {
+/** Header search: players open their page; teams and markets open the Odds Grid filtered to them. */
+export default function SearchBox({ className }: { className?: string }) {
   const router = useRouter();
-  const { set, sport, setFilters } = useApp();
+  const { sport, setFilters, setGrid } = useApp();
   const { slate } = useSportData(sport);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
@@ -38,7 +37,7 @@ export function SearchBox({ ready, className }: { ready: boolean; className?: st
           placeholder="Search players, teams, props…"
           className="h-9 w-full rounded-lg border border-line bg-panel pl-9 pr-3 text-sm outline-none placeholder:text-dim focus:border-line-2"
         />
-        {ready && open && results && (
+        {open && results && (
           <div className="absolute left-0 right-0 top-11 z-50 max-h-96 overflow-y-auto rounded-xl border border-line bg-panel p-1 shadow-2xl">
             {results.players.map((p) => (
               <button key={p.id} onMouseDown={() => go(`/player/${p.id}`)} className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-panel-2">
@@ -48,12 +47,12 @@ export function SearchBox({ ready, className }: { ready: boolean; className?: st
               </button>
             ))}
             {results.teams.map((t) => (
-              <button key={t.id} onMouseDown={() => { setFilters({ team: t.id }); set({ market: "all" }); go("/"); }} className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-panel-2">
+              <button key={t.id} onMouseDown={() => { setFilters({ team: t.id }); go("/odds"); }} className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-panel-2">
                 <TeamLogo team={t} size={24} /> <span className="flex-1">{t.name}</span><span className="text-xs text-muted">Team</span>
               </button>
             ))}
             {results.markets.map((m) => (
-              <button key={m.key} onMouseDown={() => { set({ market: m.key }); go("/"); }} className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-panel-2">
+              <button key={m.key} onMouseDown={() => { setGrid({ betTypes: [m.key] }); go("/odds"); }} className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-panel-2">
                 <span className="w-6 text-center text-[10px] font-bold text-pos">{m.short}</span><span className="flex-1">{m.label}</span><span className="text-xs text-muted">Market</span>
               </button>
             ))}
@@ -63,39 +62,3 @@ export function SearchBox({ ready, className }: { ready: boolean; className?: st
       </div>
   );
 }
-
-export default function TopBar({ onMenu, ready }: { onMenu: () => void; ready: boolean }) {
-  const path = usePathname();
-  const router = useRouter();
-  const { view, set, watchlist, saved } = useApp();
-
-  return (
-    <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-line bg-bg/90 px-3 backdrop-blur sm:gap-3 sm:px-5">
-      <button className="rounded-lg p-2 text-muted hover:bg-panel-2 lg:hidden" onClick={onMenu} aria-label="Menu"><IMenu className="h-5 w-5" /></button>
-      <SearchBox ready={ready} />
-      <div className="ml-auto flex items-center gap-1 sm:gap-2">
-        <div className="flex rounded-lg border border-line bg-panel p-0.5" role="tablist" aria-label="View">
-          {(["card", "grid"] as const).map((v) => (
-            <button
-              key={v}
-              onClick={() => { set({ view: v }); if (path !== "/") router.push("/"); }}
-              className={cx("flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium sm:px-3", ready && view === v ? "bg-panel-2 text-fg" : "text-muted hover:text-fg")}
-            >
-              {v === "card" ? <IList /> : <IGrid />}
-              <span className="hidden sm:inline">{v === "card" ? "Cards" : "Grid"}</span>
-            </button>
-          ))}
-        </div>
-        <AppearanceMenu />
-        <Link href="/watchlist" className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs text-muted hover:bg-panel-2 hover:text-fg" title="Watchlist">
-          <IStar className="h-4 w-4 text-yellow-400" filled /> {ready ? watchlist.length : 0}
-        </Link>
-        <Link href="/watchlist#saved" className="hidden items-center gap-1 rounded-lg px-2 py-1.5 text-xs text-muted hover:bg-panel-2 hover:text-fg sm:flex" title="Saved">
-          <IBookmark className="h-4 w-4 text-sky-400" filled /> {ready ? saved.length : 0}
-        </Link>
-        <span className="ml-1 flex h-8 w-8 items-center justify-center rounded-full bg-panel-2 text-xs font-semibold text-muted" title="Accounts coming soon">G</span>
-      </div>
-    </header>
-  );
-}
-
