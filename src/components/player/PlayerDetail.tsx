@@ -101,7 +101,7 @@ export default function PlayerDetail() {
   const lean = (s: Side) => (e.market.binary ? (s === "over" ? "Yes" : "No") : s === "over" ? "Over" : "Under");
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-4">
+    <div className="max-w-[1400px] space-y-4">
       {/* ---------- header ---------- */}
       <section className="rounded-xl border border-line bg-panel">
         <div className="flex flex-wrap items-center gap-4 px-5 py-4">

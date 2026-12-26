@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useMemo } from "react";
 import { useApp } from "@/store/app";
 import { useEvaluated } from "@/lib/useEvaluated";
@@ -13,7 +14,12 @@ export default function WatchlistPage() {
   return (
     <div className="space-y-3">
       <h1 className="page-title text-xl font-bold">Watchlist <span className="text-sm font-normal text-muted">{sport}</span></h1>
-      {rows.length ? <PropTable rows={rows} dvpTeams={slate.dvpTeams} /> : <p className="text-muted">Star a prop to add it here.</p>}
+      {rows.length ? <PropTable rows={rows} dvpTeams={slate.dvpTeams} /> : (
+        <div className="rounded-xl border border-dashed border-line-2 bg-panel p-8 text-center">
+          <p className="mb-1 font-medium">No {sport} props on your watchlist</p>
+          <p className="text-sm text-muted">Click the ☆ beside a prop on <Link href="/props" className="font-semibold text-pos hover:underline">Props</Link> to follow it here.</p>
+        </div>
+      )}
     </div>
   );
 }

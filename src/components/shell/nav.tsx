@@ -72,6 +72,7 @@ export function SportSwitch() {
     // leave pages the new sport doesn't have
     if (path.startsWith("/player/") || (path === "/td" && s === "NBA")) router.push("/");
     else if (path.startsWith("/model") && s !== "NFL") router.push("/projections");
+    else if (path === "/simulator") router.push("/simulator"); // drop the old sport from the address
   };
   return (
     <div className="flex rounded-lg border border-line bg-panel-2/60 p-0.5" role="radiogroup" aria-label="Sport">
@@ -159,9 +160,9 @@ export function AppearanceMenu() {
   }, [open]);
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} className={cx("flex h-8 items-center gap-1.5 rounded-lg border border-line px-2.5 text-xs font-medium", open ? "bg-panel-2 text-fg" : "text-muted hover:text-fg")} title="Look">
+      <button onClick={() => setOpen((o) => !o)} className={cx("flex h-8 items-center gap-1.5 rounded-lg border border-line px-2.5 text-xs font-medium", open ? "bg-panel-2 text-fg" : "text-muted hover:text-fg")} title="Appearance" aria-label="Appearance">
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden><circle cx="12" cy="12" r="9" /><circle cx="8" cy="10" r="1.3" fill="currentColor" /><circle cx="12" cy="7.5" r="1.3" fill="currentColor" /><circle cx="16" cy="10" r="1.3" fill="currentColor" /><path d="M12 21a3 3 0 0 1 0-6h1.5a2 2 0 0 0 0-4" /></svg>
-        <span className="hidden md:inline">Appearance</span>
+        <span className="hidden 2xl:inline">Appearance</span>
       </button>
       {open && (
         <div className="absolute right-0 top-10 z-50 w-80 space-y-3 rounded-xl border border-line bg-panel p-3 shadow-2xl">

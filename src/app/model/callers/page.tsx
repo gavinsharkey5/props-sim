@@ -19,7 +19,7 @@ export default function ModelCallers() {
   }, ["name", "team"]);
   const dcs = useSort(Object.values(model?.teams ?? {}).filter((t: MTeam) => t.dc), { name: (t) => t.dc?.name, team: (t) => t.abbr, rank: (t) => t.dc?.rank }, ["name", "team"]);
   return (
-    <div className="mx-auto max-w-[1400px] space-y-5">
+    <div className="max-w-[1400px] space-y-5">
       <ModelHeader title="Play-Callers" sub="How each offensive play-caller has spread the ball across every team he's called plays for (2016–2025). Green = a share that tends to support overs." />
       {!model ? <NoModel /> : <>
         <div className="overflow-x-auto rounded-xl border border-line bg-panel">

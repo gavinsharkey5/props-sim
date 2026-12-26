@@ -60,7 +60,7 @@ export default function ModelTeams() {
     dc: (t) => t.dc?.rank, sos: (t) => t.sos?.rank,
   }, ["team", "oc_name"]);
   return (
-    <div className="mx-auto max-w-[1400px] space-y-5">
+    <div className="max-w-[1400px] space-y-5">
       <ModelHeader title="Teams" sub="Offense, line, play-caller and schedule context from your Mastersheet. Ranks: 1 = best (for SOS, 1 = hardest). Click a team for tendencies." />
       {!model ? <NoModel /> : (
         <div className="overflow-x-auto rounded-xl border border-line bg-panel">

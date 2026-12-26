@@ -91,6 +91,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [menu, setMenu] = useState(false);
   const cur = sections.find((s) => s.active);
+  const ownSearch = OWN_SEARCH.includes(path);
+  // phones: bring the current page's tab into view when the row is wider than the screen
+  const tabsRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const row = tabsRef.current, on = row?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (row && on) row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2;
+  }, [path]);
   return (
     <div className="flex min-h-screen">
       <aside className="sticky top-0 hidden h-screen w-[84px] shrink-0 flex-col items-center gap-2 border-r border-line bg-panel px-2 py-3 lg:flex">
@@ -104,30 +111,30 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       {menu && <MobileMenu sections={sections} onClose={() => setMenu(false)} />}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-40 border-b border-line bg-bg/95 backdrop-blur">
+          {/* one row on wide screens; the page tabs (and, on phones, search) drop to their own row when it gets tight */}
           <div className="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:gap-x-3 sm:px-5">
             <button className="rounded-lg p-2 text-muted hover:bg-panel-2 lg:hidden" onClick={() => setMenu(true)} aria-label="Menu"><IMenu className="h-5 w-5" /></button>
             <SportSwitch />
-            {!OWN_SEARCH.includes(path) && <SearchBox className="order-last w-full max-w-none flex-none sm:order-none sm:ml-auto sm:w-auto sm:max-w-md sm:flex-1" />}
-            <div className={cx("ml-auto flex items-center gap-1.5", !OWN_SEARCH.includes(path) && "sm:ml-0")}>
+            {cur && cur.tabs.length > 0 && (
+              <nav ref={tabsRef} className="no-scrollbar order-3 -mx-1 flex w-full gap-1 overflow-x-auto px-1 xl:order-none xl:mx-0 xl:w-auto xl:border-l xl:border-line xl:pl-3" aria-label={`${cur.label} pages`}>
+                {cur.tabs.map((t) => (
+                  <Link key={t.key} href={t.href} aria-current={t.active ? "page" : undefined}
+                    className={cx("flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold transition-colors",
+                      t.active ? "bg-pos/15 text-pos" : "text-muted hover:bg-panel-2 hover:text-fg")}>
+                    {t.label}
+                  </Link>
+                ))}
+              </nav>
+            )}
+            {!ownSearch && <SearchBox className="order-2 w-full max-w-none flex-none sm:order-none sm:ml-auto sm:w-auto sm:max-w-md sm:flex-1" />}
+            <div className={cx("ml-auto flex items-center gap-1.5", !ownSearch && "sm:ml-0")}>
               <SlipMenu />
               <WatchCount />
               <AppearanceMenu />
             </div>
           </div>
-          {cur && cur.tabs.length > 0 && (
-            <nav className="no-scrollbar flex gap-2 overflow-x-auto px-3 pb-3 pt-0.5 sm:px-5" aria-label={`${cur.label} pages`}>
-              {cur.tabs.map((t) => (
-                <Link key={t.key} href={t.href} aria-current={t.active ? "page" : undefined}
-                  className={cx("flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-3.5 text-[13px] font-semibold transition-colors",
-                    t.active ? "border-pos/50 bg-pos/15 text-pos" : "border-line bg-panel text-muted hover:border-line-2 hover:text-fg")}>
-                  <span className="flex [&>svg]:h-4 [&>svg]:w-4">{t.icon}</span>
-                  {t.label}
-                </Link>
-              ))}
-            </nav>
-          )}
         </header>
-        <main className="min-w-0 flex-1 px-3 pb-10 pt-4 sm:px-5"><NewsTicker />{children}</main>
+        <main className="min-w-0 flex-1 px-3 pb-6 pt-4 sm:px-5"><NewsTicker />{children}</main>
       </div>
     </div>
   );

@@ -91,7 +91,7 @@ export default function ArchiveDetail({ id }: { id: string }) {
   );
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
+    <div className="max-w-[1200px] space-y-4">
       <Link href="/projections/archive" className="text-[13px] text-muted hover:text-fg">← Archive</Link>
       <div className="flex flex-wrap items-start gap-3 rounded-xl border border-line bg-panel p-4">
         <div className="min-w-0 flex-1">

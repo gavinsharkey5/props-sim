@@ -350,7 +350,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
 
       {/* grid */}
       {layout === "plays" ? <PlaysList evals={playerEvals} fmt={fmt} priced={priced} /> : isPV ? <PlayerView evals={playerEvals} fmt={fmt} mode={layout as "player" | "ladders" | "td" | "parlays"} slots={{ main: mainSlot, more: more ? moreSlot : null, showMore: more }} /> : (
-      <div ref={parentRef} className="h-[calc(100vh-190px)] min-h-[400px] overflow-auto rounded-xl border border-line bg-panel">
+      <div ref={parentRef} className="h-[calc(100vh-268px)] min-h-[400px] overflow-auto rounded-xl border border-line bg-panel">
         <table className={cx("w-max min-w-full border-separate border-spacing-0", layout === "full" ? "text-[13px]" : "text-xs")}>
           <thead className="sticky top-0 z-20">
             <tr className="bg-panel-2 text-left text-[11px] uppercase tracking-wide text-muted">

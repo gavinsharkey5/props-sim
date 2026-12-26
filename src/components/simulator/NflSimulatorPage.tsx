@@ -19,7 +19,7 @@ const fmtP = (p: number) => (p <= 0 || p >= 1 ? "—" : `${(p * 100).toFixed(1)}
 const lineText = (l: number) => (Number.isInteger(l) ? l.toFixed(0) : l.toFixed(1));
 const num = (s: string) => { const v = Number(s); return s !== "" && Number.isFinite(v) && v > 0 ? v : null; };
 
-export default function NflSimulatorPage({ sportSwitch }: { sportSwitch: React.ReactNode }) {
+export default function NflSimulatorPage() {
   const q = useSearchParams();
   const router = useRouter();
   const [pos, setPos] = useState<NflPosition>(() => (NFL_POSITIONS.includes(q.get("pos") as NflPosition) ? (q.get("pos") as NflPosition) : "QB"));
@@ -73,12 +73,7 @@ export default function NflSimulatorPage({ sportSwitch }: { sportSwitch: React.R
   const choosePos = (p: NflPosition) => { setPos(p); setStat(NFL_POSITION_STATS[p][0]); };
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-[320px_1fr]">
-      <div className="flex items-center gap-3 lg:col-span-2">
-        <h1 className="page-title text-xl font-bold">NFL Props Simulator</h1>
-        {sportSwitch}
-      </div>
-
+    <div className="grid max-w-[1200px] gap-4 lg:grid-cols-[320px_1fr]">
       {/* ---------- inputs ---------- */}
       <section className="self-start rounded-xl border border-line bg-panel p-4">
         {player && <div className="mb-3 text-[15px] font-semibold text-strong">{player}</div>}

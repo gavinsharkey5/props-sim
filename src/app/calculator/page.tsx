@@ -75,7 +75,7 @@ export default function Calculator() {
   const win = o != null && s > 0 ? s * (americanToDecimal(o) - 1) : null;
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-5">
+    <div className="max-w-[1200px] space-y-5">
       <div>
         <h1 className="page-title text-xl font-bold">Calculator</h1>
         <p className="mt-0.5 text-[13px] text-muted">The same math the site uses for {sport} and every sport: edge = fair win % × book decimal odds − 1.</p>
