@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useApp } from "@/store/app";
 import NewsTicker from "../NewsTicker";
+import GamesList from "../GamesList";
 import SearchBox from "../SearchBox";
 import { Slip } from "../edges/common";
 import { cx } from "../ui";
-import { IMenu, IStar } from "../icons";
+import { IChevronDown, IMenu, IStar } from "../icons";
 import { AppearanceMenu, Logo, SignOutButton, SportSwitch, useSections, type Section } from "./nav";
 
 /** Pages whose toolbar already has a search that filters the list in place. */
@@ -59,27 +60,60 @@ function SectionButton({ s }: { s: Section }) {
   );
 }
 
-/** Phone menu: the same sections and pages as the desktop rail and tabs. */
+/** Phone menu groups. Any page not listed here lands in Model, so a new page can't go missing. */
+const MENU_GROUPS: { label: string; keys: string[] | null }[] = [
+  { label: "Today's Bets", keys: ["plays", "player", "ladders", "td", "parlays", "watchlist", "calculator"] },
+  { label: "Research", keys: ["props", "odds", "simulator"] },
+  { label: "Model", keys: null },
+];
+const MENU_LISTED = MENU_GROUPS.flatMap((g) => g.keys ?? []);
+
+/** Phone menu: every page from the shared list, grouped by what you're doing, plus today's games. */
 function MobileMenu({ sections, onClose }: { sections: Section[]; onClose: () => void }) {
+  const sport = useApp((s) => s.sport);
+  const active = useApp((s) => s.projectionSets.find((x) => x.id === s.activeSet[sport]));
+  const nSlip = useApp((s) => Object.keys(s.slip).length);
+  const nWatch = useApp((s) => s.watchlist.length);
+  const [gamesOpen, setGamesOpen] = useState(false);
+  const gamesRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (gamesOpen) gamesRef.current?.scrollIntoView({ block: "start" }); }, [gamesOpen]);
+  const pages = sections.flatMap((s): { key: string; label: string; icon: React.ReactNode; href: string; active: boolean }[] => (s.tabs.length ? s.tabs : [s]));
+  const hint: Record<string, React.ReactNode> = {
+    plays: nSlip ? <span className="text-pos">{nSlip} in slip</span> : null,
+    projections: active ? <span className="text-pos">{active.name}</span> : <span className="text-warn">None loaded</span>,
+  };
   return (
     <div className="fixed inset-0 z-50 lg:hidden" onClick={onClose}>
       <div className="absolute inset-0 bg-black/60" />
       <aside className="absolute left-0 top-0 flex h-full w-72 flex-col border-r border-line bg-panel" onClick={(e) => e.stopPropagation()}>
         <Link href="/" onClick={onClose} className="flex h-14 shrink-0 items-center border-b border-line px-4"><Logo /></Link>
-        <nav className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2 py-4" aria-label="All pages">
-          {sections.map((s) => (
-            <div key={s.key}>
-              {s.tabs.length > 0 && <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-dim">{s.label}</div>}
-              {(s.tabs.length ? s.tabs : [s]).map((t) => (
-                <Link key={t.key} href={t.href} onClick={onClose} aria-current={t.active ? "page" : undefined}
-                  className={cx("flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm", t.active ? "bg-panel-2 font-semibold text-fg" : "text-muted hover:bg-panel-2 hover:text-fg")}>
-                  <span className={cx("flex [&>svg]:h-4 [&>svg]:w-4", t.active && "text-pos")}>{t.icon}</span>{t.label}
-                </Link>
-              ))}
-            </div>
-          ))}
-        </nav>
-        <div className="border-t border-line p-2"><SignOutButton /></div>
+        <div className="shrink-0 px-3 pt-3"><SportSwitch logos /></div>
+        <div className="min-h-0 flex-1 overflow-y-auto pt-4">
+          <nav className="space-y-4 px-2" aria-label="All pages">
+            {MENU_GROUPS.map((g) => (
+              <div key={g.label}>
+                <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-dim">{g.label}</div>
+                {(g.keys ? g.keys.flatMap((k) => pages.filter((t) => t.key === k)) : pages.filter((t) => !MENU_LISTED.includes(t.key))).map((t) => (
+                  <Link key={t.key} href={t.href} onClick={onClose} aria-current={t.active ? "page" : undefined}
+                    className={cx("flex items-center gap-3 rounded-lg px-3 py-2 text-sm", t.active ? "bg-panel-2 font-semibold text-fg" : "text-muted hover:bg-panel-2 hover:text-fg")}>
+                    <span className={cx("flex [&>svg]:h-4 [&>svg]:w-4", t.active && "text-pos")}>{t.icon}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block">{t.label}</span>
+                      {hint[t.key] && <span className="block truncate text-[11px] font-normal">{hint[t.key]}</span>}
+                    </span>
+                    {t.key === "watchlist" && nWatch > 0 && <span className="rounded bg-line px-1.5 text-[10px]">{nWatch}</span>}
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </nav>
+          <div ref={gamesRef} className="mt-4 border-t border-line">
+            <button onClick={() => setGamesOpen((o) => !o)} aria-expanded={gamesOpen} className="flex w-full items-center justify-between px-5 py-3 text-[10px] font-semibold uppercase tracking-wider text-dim hover:text-fg">
+              Today&apos;s games <IChevronDown className={cx("h-3.5 w-3.5", gamesOpen && "rotate-180")} />
+            </button>
+            {gamesOpen && <GamesList />}
+          </div>
+        </div>
       </aside>
     </div>
   );

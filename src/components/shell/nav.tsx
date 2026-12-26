@@ -56,14 +56,15 @@ const SPORT_LOGO: Record<Sport, string> = {
   CFB: "https://a.espncdn.com/redesign/assets/img/icons/NCAASports_Football.png",
 };
 
-function SportLogo({ sport }: { sport: Sport }) {
+function SportLogo({ sport, always }: { sport: Sport; always?: boolean }) {
   const [bad, setBad] = useState(false);
   if (bad) return null;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={SPORT_LOGO[sport]} alt="" width={18} height={18} className="hidden h-[18px] w-[18px] shrink-0 object-contain sm:block" onError={() => setBad(true)} />;
+  return <img src={SPORT_LOGO[sport]} alt="" width={18} height={18} className={cx("h-[18px] w-[18px] shrink-0 object-contain", !always && "hidden sm:block")} onError={() => setBad(true)} />;
 }
 
-export function SportSwitch() {
+/** `logos`: show the league logos on phones too (the phone menu has room for them). */
+export function SportSwitch({ logos }: { logos?: boolean }) {
   const path = usePathname();
   const router = useRouter();
   const { sport, setSport } = useApp();
@@ -83,7 +84,7 @@ export function SportSwitch() {
           aria-checked={sport === s} role="radio"
           className={cx("flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-bold transition-colors", sport === s ? "bg-pos/15 text-pos ring-1 ring-pos/40" : "text-muted hover:bg-panel hover:text-fg")}
         >
-          <SportLogo sport={s} />{s}
+          <SportLogo sport={s} always={logos} />{s}
         </button>
       ))}
     </div>
