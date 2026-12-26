@@ -17,7 +17,7 @@ import AltLadder from "./plays/AltLadder";
 import BookLines, { BookLinesToggle } from "./plays/BookLines";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import AllLines from "./plays/AllLines";
-import { BooksFilter, CheckRow, Drawer, FiltersButton, NumberRow, SortRow, OptRow, PlayerPhoto, SideRail, money, useRail, when } from "./plays/common";
+import { BooksFilter, CheckRow, Drawer, FairOddsCheck, FiltersButton, NumberRow, SortRow, OptRow, PlayerPhoto, SideRail, money, useRail, when } from "./plays/common";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
 import Unverified from "./Unverified";
@@ -130,7 +130,7 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
         <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare /></div>
         {notice && <div className="mt-4">{notice}</div>}
 
-        <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-5 @[680px]:flex-nowrap">
+        <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-5 @[880px]:flex-nowrap">
           {search}
           <label className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
             Sort
@@ -151,9 +151,9 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
             <NumberRow label="Minimum Alt Line Hit Chance" unit="%" step={5} value={ap.minProb} onChange={(v) => setAltPrefs({ minProb: v })} />
             <CheckRow label="Projection Agrees with Alt Line" on={ap.requireAgree} onChange={(v) => setAltPrefs({ requireAgree: v })} />
             <NumberRow label="Minimum Edge for Stars" unit="%" step={1} value={starMin} title="On the Stars tab, also list main lines from this edge up" onChange={(v) => setGrid({ pvStarMin: Math.max(0, v) })} />
-            <CheckRow label="Show fair odds instead of edge" on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />
             <BooksFilter />
           </FiltersButton>
+          <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />
           <div className="ml-auto flex items-center gap-2">{tools}</div>
         </div>
 
