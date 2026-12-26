@@ -6,7 +6,7 @@ import type { EvalProp, Hit } from "@/lib/evaluate";
 import { formatPct } from "@/lib/odds";
 import MiniChart from "./MiniChart";
 import { PlayerPhoto } from "./plays/common";
-import { BookBadge, Odds, cx, fmtLine, fmtTime } from "./ui";
+import { BookBadge, Odds, TINTS, cx, fmtLine, fmtTime } from "./ui";
 import { IArrowDown, IArrowUp, IStar } from "./icons";
 
 type SortKey = "player" | "odds" | "season" | "h2h" | "l10" | "dvp" | "grade" | "proj" | "fair" | "edge";
@@ -183,8 +183,6 @@ export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTea
 /** Green when it usually hits; everything else stays neutral. */
 const tone = (rate: number | null | undefined) => (rate == null ? "text-dim" : rate >= 0.6 ? "font-semibold text-pos" : rate < 0.4 ? "text-muted" : "text-fg");
 
-/** Best to worst for the bet, shared by the Defense and Matchup columns. */
-const TINTS = ["bg-pos/30 text-pos", "bg-pos/12 text-pos", "bg-warn/12 text-warn", "bg-neg/12 text-neg", "bg-neg/28 text-neg"];
 const CHIP = "inline-block min-w-9 rounded-md px-1.5 py-0.5 text-center font-semibold";
 const gradeTint = (g: string) => TINTS["ABCDF".indexOf(g[0])] ?? "text-muted";
 /** Defense rank adjusted for the side: a soft defense is good for an over and bad for an under. */

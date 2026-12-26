@@ -155,3 +155,6 @@ export function BookBadge({ book, size = "sm", className, iconOnly }: { book: st
     </span>
   );
 }
+
+/** Background and text colors from best to worst for the bet: strong green, green, yellow, red, strong red. */
+export const TINTS = ["bg-pos/30 text-pos", "bg-pos/12 text-pos", "bg-warn/12 text-warn", "bg-neg/12 text-neg", "bg-neg/28 text-neg"];
