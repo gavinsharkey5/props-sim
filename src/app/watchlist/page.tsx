@@ -5,6 +5,7 @@ import { useApp } from "@/store/app";
 import { useEvaluated } from "@/lib/useEvaluated";
 import DataStatus from "@/components/DataStatus";
 import PropTable from "@/components/PropTable";
+import { SportTitleLogo } from "@/components/shell/nav";
 
 export default function WatchlistPage() {
   const sport = useApp((s) => s.sport);
@@ -16,8 +17,8 @@ export default function WatchlistPage() {
     <div className="mx-auto max-w-[1400px] space-y-5 pb-6 pt-2">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
-          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">Watchlist</h1>
-          <p className="mt-1 text-[14px] text-muted">{rows.length} starred {sport} {rows.length === 1 ? "prop" : "props"}</p>
+          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> Watchlist</h1>
+          <p className="mt-1 text-[14px] text-muted">{rows.length} starred {rows.length === 1 ? "prop" : "props"}</p>
         </div>
         <DataStatus sport={sport} />
       </div>

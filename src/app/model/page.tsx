@@ -72,7 +72,7 @@ export default function ModelTeams() {
   }, ["team", "oc_name", "oc", "pace", "ol", "rooms", "wr", "rb", "te", "dc", "sos"]); // ranks start with 1 on top
   return (
     <div className="mx-auto max-w-[1400px] space-y-5 pb-6 pt-2">
-      <ModelHeader title="NFL Teams" sub="Ranks from your Mastersheet. 1 is best, except Schedule, where 1 is hardest. Select a team for more." />
+      <ModelHeader title="Teams" sub="1 is best (Schedule: 1 is hardest) · Select a team for more" />
       {!model ? <NoModel /> : (
         <div className="overflow-auto rounded-xl bg-panel lg:max-h-[calc(100dvh-215px)]">
           <table className="w-full min-w-[980px] border-separate border-spacing-0 text-[13.5px]">

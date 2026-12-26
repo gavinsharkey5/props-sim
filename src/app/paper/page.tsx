@@ -8,6 +8,7 @@ import { nflTeam } from "@/components/model/common";
 import { useSportData } from "@/store/data";
 import { useApp } from "@/store/app";
 import type { Team } from "@/lib/types";
+import { SportTitleLogo } from "@/components/shell/nav";
 
 const PAGE = 50; // bets shown before "Show more"
 const FLOOR = Math.round(PAPER_FLOOR * 100);
@@ -145,10 +146,10 @@ export default function PaperPage() {
     <div className="@container mx-auto max-w-[1400px] space-y-6 pb-6 pt-2">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
-          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{sport} Paper Trades</h1>
-          <p className="mt-1 text-[14px] text-muted">
-            Practice bets, never placed. The site logs {kind === "doubles" ? "double-doubles and triple-doubles" : `alt lines up to +${ALT_MAX_ODDS}`} at {FLOOR}%+ edge, ${STAKE[sport]} each.
-            {appSport === "CFB" && " College football has no paper trades, so this shows NBA."}
+          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> Paper Trades</h1>
+          <p className="mt-1 text-[14px] text-muted" title="Practice bets the site logs by itself. Nothing is ever placed.">
+            Practice {kind === "doubles" ? "double-doubles and triple-doubles" : `alt lines up to +${ALT_MAX_ODDS}`} at {FLOOR}%+ edge · ${STAKE[sport]} each
+            {appSport === "CFB" && " · No CFB paper trades, showing NBA"}
           </p>
         </div>
         {kinds.length > 1 && <Tabs label="Bet type" value={kind} items={kinds.map(([k, l]) => [k, l, bets ? count(k) : undefined] as const)} onPick={pickKind} />}

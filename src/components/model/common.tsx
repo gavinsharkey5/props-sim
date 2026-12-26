@@ -4,6 +4,7 @@ import type { Team } from "@/lib/types";
 import { TINTS, cx } from "../ui";
 import ModelUpload from "./ModelUpload";
 import { useModel } from "@/lib/model/useModel";
+import { SportTitleLogo } from "@/components/shell/nav";
 
 const ESPN_CODE: Record<string, string> = { WAS: "wsh" };
 const NFL: Record<string, Team> = Object.fromEntries(TEAM_DATA.NFL.map(([abbr, name, color]) => [abbr, {
@@ -15,7 +16,7 @@ export function ModelHeader({ title, sub }: { title: string; sub: string }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{title}</h1>
+        <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport="NFL" /> {title}</h1>
         <p className="mt-1 text-[14px] text-muted">{sub}</p>
       </div>
       <ModelUpload />
