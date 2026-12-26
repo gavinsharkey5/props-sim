@@ -1,54 +1,94 @@
 "use client";
 import { SortTh, oddsKey, useSort, type SortVal } from "@/components/sortable";
 import { useEffect, useMemo, useState } from "react";
-import { clv, kindOf, summarizePaper, ALT_MAX_ODDS, PAPER_FLOOR, type PaperBet, type PaperSummary } from "@/lib/paper/types";
-import { BookBadge, cx } from "@/components/ui";
+import { clv, kindOf, summarizePaper, ALT_MAX_ODDS, PAPER_FLOOR, STAKE, type PaperBet, type PaperSummary } from "@/lib/paper/types";
+import { BookBadge, CHIP, Headshot, TINTS, TeamLogo, cx } from "@/components/ui";
+import { nflTeam } from "@/components/model/common";
+import { useSportData } from "@/store/data";
 import { useApp } from "@/store/app";
+import type { Team } from "@/lib/types";
 
+const PAGE = 50; // bets shown before "Show more"
+const FLOOR = Math.round(PAPER_FLOOR * 100);
 const am = (v: number) => (v > 0 ? `+${v}` : `${v}`);
-const pct = (x: number | null, d = 1) => (x == null ? "—" : `${x > 0 ? "+" : ""}${(x * 100).toFixed(d)}%`);
-const money = (x: number) => `${x < 0 ? "−" : x > 0 ? "+" : ""}$${Math.abs(x).toFixed(2)}`;
-const tone = (x: number | null) => (x == null || x === 0 ? "" : x > 0 ? "text-pos" : "text-neg");
+const zero = (x: number, d: number) => Number(x.toFixed(d)) === 0; // rounds to 0, so no sign and no color
+const pct = (x: number | null, d = 1) => (x == null ? "—" : zero(x * 100, d) ? `${(0).toFixed(d)}%` : `${x > 0 ? "+" : ""}${(x * 100).toFixed(d)}%`);
+const money = (x: number) => `${x < 0 ? "−" : x > 0 ? "+" : ""}$${Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const tone = (x: number | null) => (x == null ? "text-dim" : zero(x * 100, 1) ? "text-fg" : x > 0 ? "text-pos" : "text-neg");
+const day = (b: PaperBet) => new Date(`${b.date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const BUCKETS: [string, number, number][] = [["25–30%", 0.25, 0.3], ["30–40%", 0.3, 0.4], ["40–60%", 0.4, 0.6], ["60%+", 0.6, Infinity]];
+
+/* ---------- wording for one bet ---------- */
+const DOUBLES: Record<string, string> = { dd: "Double-double", td: "Triple-double" };
+const isDouble = (b: PaperBet) => kindOf(b) === "doubles";
+const pickText = (b: PaperBet) => (isDouble(b) ? DOUBLES[b.market] ?? b.market.toUpperCase() : `${b.side === "over" ? "Over" : "Under"} ${b.line}`);
+const marketText = (b: PaperBet) => (isDouble(b) ? (b.side === "over" ? "Yes" : "No") : b.label ?? b.market);
+const projText = (b: PaperBet) => (isDouble(b) ? [b.proj.pts, b.proj.reb, b.proj.ast].map((x) => (x == null ? "–" : x.toFixed(1))).join(" / ") : b.proj.mean != null ? b.proj.mean.toFixed(1) : "—");
+const actualText = (b: PaperBet) => (b.status === "open" ? "—" : b.status === "void" ? "Did not play" : isDouble(b) ? `${b.result?.pts ?? 0} / ${b.result?.reb ?? 0} / ${b.result?.ast ?? 0}` : `${b.actual ?? "—"}`);
+
+/** Profit or loss once graded; until then, where the bet stands. */
+function Result({ b }: { b: PaperBet }) {
+  if (b.status === "won" || b.status === "lost") return <span className={cx(CHIP, "min-w-[76px]", TINTS[b.status === "won" ? 1 : 3])}>{money(b.profit ?? 0)}</span>;
+  return <span className="text-[13px] text-muted">{b.status === "void" ? "Void" : b.status === "push" ? "Push" : new Date(b.start) > new Date() ? "Not started" : "In progress"}</span>;
+}
 
 function Stat({ label, value, cls, sub }: { label: string; value: string; cls?: string; sub?: string }) {
   return (
-    <div className="rounded-xl border border-line bg-panel px-4 py-3">
-      <div className="text-xs text-muted">{label}</div>
-      <div className={cx("mt-1 text-xl font-bold tabular-nums", cls)}>{value}</div>
-      {sub && <div className="text-xs text-dim">{sub}</div>}
+    <div>
+      <div className="text-[13px] text-muted">{label}</div>
+      <div className={cx("mt-0.5 text-[24px] font-bold leading-tight tracking-[-0.02em] tabular-nums", cls ?? "text-strong")}>{value}</div>
+      {sub && <div className="mt-0.5 text-[12.5px] text-dim">{sub}</div>}
     </div>
   );
 }
 
-const SPLIT_COLS: [string, string, (x: [string, PaperSummary]) => SortVal][] = [
-  ["k", "", (x) => x[0]], ["bets", "Bets", (x) => x[1].bets], ["rec", "Record", (x) => x[1].won - x[1].lost], ["staked", "Staked", (x) => x[1].staked],
-  ["profit", "Profit", (x) => x[1].profit], ["roi", "ROI", (x) => x[1].roi], ["edge", "Avg edge", (x) => x[1].avgEdge], ["clv", "Avg CLV", (x) => x[1].avgClv],
-];
-function SplitTable({ rows: raw }: { rows: [string, PaperSummary][] }) {
-  const { sorted: rows, props } = useSort(raw, Object.fromEntries(SPLIT_COLS.map(([k, , g]) => [k, g])), ["k"]);
+function Tabs<K extends string>({ label, value, items, onPick }: { label: string; value: K; items: readonly (readonly [K, string, number?])[]; onPick: (k: K) => void }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-line bg-panel">
-      <table className="w-full min-w-[640px] text-sm">
-        <thead className="bg-panel-2 text-xs text-muted">
-          <tr>{SPLIT_COLS.map(([k, h], i) => <SortTh key={k} label={h || "Split"} {...props(k)} align={i ? "center" : "left"} className={cx("px-3 py-2 font-medium", i ? "text-center" : "pl-4 text-left")} />)}</tr>
-        </thead>
-        <tbody>
-          {rows.map(([k, s]) => (
-            <tr key={k} className="border-t border-line">
-              <td className="px-4 py-2.5 font-medium">{k}</td>
-              <td className="px-3 py-2.5 text-center tabular-nums">{s.bets}</td>
-              <td className="px-3 py-2.5 text-center tabular-nums">{s.won}–{s.lost}{s.voided ? <span className="text-dim"> ({s.voided} void)</span> : null}</td>
-              <td className="px-3 py-2.5 text-center tabular-nums">${s.staked.toFixed(0)}</td>
-              <td className={cx("px-3 py-2.5 text-center font-semibold tabular-nums", tone(s.profit))}>{money(s.profit)}</td>
-              <td className={cx("px-3 py-2.5 text-center font-semibold tabular-nums", tone(s.roi))}>{pct(s.roi)}</td>
-              <td className="px-3 py-2.5 text-center tabular-nums">{pct(s.avgEdge)}</td>
-              <td className={cx("px-3 py-2.5 text-center tabular-nums", tone(s.avgClv))}>{pct(s.avgClv)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div role="tablist" aria-label={label} className="flex gap-1">
+      {items.map(([k, l, n]) => (
+        <button key={k} role="tab" aria-selected={value === k} onClick={() => onPick(k)} className={cx("h-9 whitespace-nowrap rounded-lg px-3 text-[14px] font-semibold", value === k ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>
+          {l}{n != null && <span className="ml-1.5 text-[12.5px] font-medium text-dim">{n}</span>}
+        </button>
+      ))}
     </div>
+  );
+}
+
+const TITLE = "text-[17px] font-bold tracking-[-0.01em] text-strong";
+const CLV_HELP = "Closing line value: how much better the logged price was than the last price before the start";
+const SPLIT_COLS: [string, string, (x: [string, PaperSummary]) => SortVal, string?][] = [
+  ["k", "", (x) => x[0]], ["bets", "Bets", (x) => x[1].bets], ["rec", "Record", (x) => x[1].won - x[1].lost], ["profit", "Profit", (x) => x[1].profit],
+  ["roi", "ROI", (x) => x[1].roi], ["clv", "CLV", (x) => x[1].avgClv, CLV_HELP], ["staked", "Staked", (x) => x[1].staked], ["edge", "Avg edge", (x) => x[1].avgEdge],
+];
+function SplitTable({ title, first, rows: raw }: { title: string; first: string; rows: [string, PaperSummary][] }) {
+  const { sorted: rows, props } = useSort(raw, Object.fromEntries(SPLIT_COLS.map(([k, , g]) => [k, g])), ["k"]);
+  const td = "border-t border-line/60 px-2 py-2.5 text-center";
+  const pin = "sticky left-0 bg-panel pl-4 !text-left"; // stays put when the table scrolls sideways
+  return (
+    <section className="min-w-0">
+      <h2 className={TITLE}>{title}</h2>
+      <div className="mt-2.5 overflow-x-auto rounded-xl bg-panel">
+        <table className="w-full min-w-[600px] border-separate border-spacing-0 text-[13.5px] tabular-nums">
+          <thead className="text-[12.5px] text-muted">
+            <tr>{SPLIT_COLS.map(([k, h, , help], i) => <SortTh key={k} quiet label={h || first} title={help} {...props(k)} align={i ? "center" : "left"} className={cx("whitespace-nowrap px-2 pb-2 pt-3 text-center font-medium", !i && pin)} />)}</tr>
+          </thead>
+          <tbody>
+            {rows.map(([k, s]) => (
+              <tr key={k}>
+                <td className={cx(td, pin, "whitespace-nowrap font-semibold text-strong")}>{k}</td>
+                <td className={td}>{s.bets}</td>
+                <td className={cx(td, "whitespace-nowrap")} title={s.voided ? `${s.voided} void or push` : undefined}>{s.won}–{s.lost}</td>
+                <td className={cx(td, "font-semibold", tone(s.profit))}>{money(s.profit)}</td>
+                <td className={cx(td, "font-semibold", tone(s.roi))}>{pct(s.roi)}</td>
+                <td className={cx(td, tone(s.avgClv))}>{pct(s.avgClv)}</td>
+                <td className={cx(td, "text-muted")}>${s.staked.toLocaleString("en-US", { maximumFractionDigits: 0 })}</td>
+                <td className={cx(td, "text-muted")}>{pct(s.avgEdge)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 
@@ -59,14 +99,12 @@ export default function PaperPage() {
   const [kind, setKind] = useState<"doubles" | "alt">("doubles");
   // Follows the sidebar's sport switch; CFB has no paper trades, so it shows NBA.
   const appSport = useApp((st) => st.sport);
-  const setAppSport = useApp((st) => st.setSport);
   const sport: "NBA" | "NFL" = appSport === "NFL" ? "NFL" : "NBA";
   useEffect(() => { try { if (localStorage.getItem("propsim-paper-kind") === "alt") setKind("alt"); } catch { /* storage blocked */ } }, []);
   useEffect(() => { if (sport === "NFL") setKind("alt"); }, [sport]); // NFL has no double-double market
   const pickKind = (k: "doubles" | "alt") => { setKind(k); try { localStorage.setItem("propsim-paper-kind", k); } catch { /* ignore */ } };
-  const pickSport = (sp: "NBA" | "NFL") => setAppSport(sp);
   const sportOf = (b: PaperBet) => b.sport ?? "NBA";
-  const kinds = sport === "NBA" ? ([["doubles", "Double-Doubles"], ["alt", "Alt Lines"]] as const) : ([["alt", "Alt Lines"]] as const);
+  const kinds = sport === "NBA" ? ([["doubles", "Double-doubles"], ["alt", "Alt lines"]] as const) : ([["alt", "Alt lines"]] as const);
   const load = () => fetch("/api/paper", { cache: "no-store" }).then((r) => r.json()).then((d) => { setEnabled(d.enabled !== false); setBets(d.bets ?? []); }).catch(() => setBets([]));
   useEffect(() => { void fetch("/api/paper/run", { cache: "no-store" }).catch(() => null).finally(load); }, []);
 
@@ -85,105 +123,164 @@ export default function PaperPage() {
     pl: (b) => (b.status === "won" || b.status === "lost" ? b.profit ?? 0 : null),
   }, ["player", "book"]);
   const shown = betSort.sorted;
+  const [limit, setLimit] = useState(PAGE);
+  useEffect(() => setLimit(PAGE), [sport, kind, filter]);
+
+  // photos and team colors for players in the current slate; anyone else shows initials
+  const { slate } = useSportData(sport);
+  const teams = useMemo(() => new Map(Object.values(slate?.teams ?? {}).map((t) => [t.abbr, t])), [slate]);
+  const teamOf = (b: PaperBet): Team | undefined => teams.get(b.team) ?? (sport === "NFL" ? nflTeam(b.team) : undefined);
+  const photo = (b: PaperBet, size: number) => {
+    const t = teamOf(b);
+    return (
+      <span className="relative flex shrink-0 rounded-full p-0.5" style={{ boxShadow: `0 0 0 2px ${t?.color ?? "var(--color-line-2)"}` }}>
+        <Headshot name={b.player} color={t?.color} size={size} src={slate?.players[b.playerId]?.headshot} />
+        {t && <span className="absolute -bottom-1 -right-1.5 flex rounded-full bg-bg p-0.5"><TeamLogo team={t} size={14} /></span>}
+      </span>
+    );
+  };
+  const main = (b: PaperBet) => b.main != null && <span className="text-dim"> · main line {b.main}</span>;
+  const settled = total.won + total.lost;
+  const count = (k: "doubles" | "alt") => (bets ?? []).filter((b) => kindOf(b) === k && sportOf(b) === sport).length;
+  const COLS: [string, string, string?][] = [
+    ["date", "Date"], ["player", "Player"], ["bet", "Bet"], ["edge", "Edge"], ["odds", "Odds", "Price when the bet was logged"], ["book", "Book"], ["prob", "Our %", "Our chance of this bet winning"],
+    ["close", "Close", "Last price before the start"], ["clv", "CLV", CLV_HELP], ["proj", "Projection"], ["actual", "Actual"], ["pl", "Result"],
+  ];
+  const left = (k: string) => k === "date" || k === "player" || k === "bet" || k === "book";
 
   return (
-    <div className="max-w-[1200px] space-y-6">
-      <div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-4">
-            <h1 className="page-title text-xl font-bold">Paper Trades</h1>
-            <div className="flex rounded-lg border border-line bg-panel p-0.5 text-sm">
-              {(["NBA", "NFL"] as const).map((sp) => (
-                <button key={sp} onClick={() => pickSport(sp)} className={cx("rounded-md px-4 py-1.5", sport === sp ? "bg-panel-2 font-semibold text-fg" : "text-muted hover:text-fg")}>
-                  {sp} <span className="text-xs text-dim">{(bets ?? []).filter((b) => sportOf(b) === sp).length}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="flex rounded-lg border border-line bg-panel p-0.5 text-sm">
-            {kinds.map(([k, l]) => (
-              <button key={k} onClick={() => pickKind(k)} className={cx("rounded-md px-4 py-1.5", kind === k ? "bg-panel-2 font-semibold text-fg" : "text-muted hover:text-fg")}>
-                {l} <span className="text-xs text-dim">{(bets ?? []).filter((b) => kindOf(b) === k && sportOf(b) === sport).length}</span>
-              </button>
-            ))}
-          </div>
+    <div className="@container mx-auto max-w-[1400px] space-y-6 pb-6 pt-2">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div>
+          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{sport} Paper Trades</h1>
+          <p className="mt-1 text-[14px] text-muted">
+            Practice bets, never placed. The site logs {kind === "doubles" ? "double-doubles and triple-doubles" : `alt lines up to +${ALT_MAX_ODDS}`} at {FLOOR}%+ edge, ${STAKE[sport]} each.
+            {appSport === "CFB" && " College football has no paper trades, so this shows NBA."}
+          </p>
         </div>
-        <p className="mt-2 text-sm text-muted">
-          {kind === "doubles"
-            ? <>NBA double-doubles and triple-doubles priced by our simulation (not the projection file&apos;s DD/TD numbers). Every play at {Math.round(PAPER_FLOOR * 100)}%+ edge is logged at the best book for $20.</>
-            : <>{sport} alt-ladder lines at {Math.round(PAPER_FLOOR * 100)}%+ edge up to +{ALT_MAX_ODDS}, picked like the Plays tab&apos;s Alt lines (best rung per player and bet), logged at the best book for {sport === "NBA" ? "$20" : "$30"}.</>}
-          {" "}The price is tracked until the start for closing line value, and each bet is graded from the ESPN box score. Checked every 15 minutes.
-        </p>
+        {kinds.length > 1 && <Tabs label="Bet type" value={kind} items={kinds.map(([k, l]) => [k, l, bets ? count(k) : undefined] as const)} onPick={pickKind} />}
       </div>
-      {!enabled && <div className="rounded-lg border border-neg/40 bg-neg/10 px-4 py-3 text-sm text-neg">Storage isn&apos;t configured, so nothing can be logged.</div>}
+      {!enabled && <div className="rounded-xl bg-neg/12 px-4 py-3 text-[14px] text-neg">Storage isn&apos;t configured, so nothing can be logged.</div>}
       {bets == null ? <div className="text-muted">Loading…</div> : (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-            <Stat label="Bets" value={`${total.bets}`} sub={`${total.open} open`} />
-            <Stat label="Record" value={`${total.won}–${total.lost}`} sub={total.voided ? `${total.voided} void (DNP)` : undefined} />
-            <Stat label="Profit" value={money(total.profit)} cls={tone(total.profit)} sub={`$${total.staked.toFixed(0)} staked`} />
-            <Stat label="ROI" value={pct(total.roi)} cls={tone(total.roi)} />
-            <Stat label="Avg CLV" value={pct(total.avgClv)} cls={tone(total.avgClv)} sub="vs last price before tip" />
+          <div className="rounded-xl bg-panel px-5 py-4">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-5 @[760px]:grid-cols-5">
+              <Stat label="Profit" value={money(total.profit)} cls={tone(total.profit)} sub={`$${total.staked.toLocaleString("en-US", { maximumFractionDigits: 0 })} staked`} />
+              <Stat label="ROI" value={pct(total.roi)} cls={tone(total.roi)} sub="profit ÷ staked" />
+              <Stat label="Average CLV" value={pct(total.avgClv)} cls={tone(total.avgClv)} sub="vs last price before start" />
+              <Stat label="Record" value={`${total.won}–${total.lost}`} sub={total.voided ? `${total.voided} void or push` : undefined} />
+              <Stat label="Bets" value={`${total.bets}`} sub={`${total.open} open`} />
+            </div>
+            {total.bets > 0 && settled < 200 && (
+              <p className="mt-4 border-t border-line/60 pt-3 text-[13px] text-muted">Only {settled} settled so far. ROI needs about 200 to mean much. CLV starts to tell you something after about 50.</p>
+            )}
           </div>
-          {total.bets > 0 && total.won + total.lost < 200 && (
-            <p className="text-xs text-dim">{total.won + total.lost} settled. ROI needs roughly 200+ settled bets to mean much; CLV starts telling you something after ~50.</p>
+
+          {total.bets > 0 && (
+            <div className="grid gap-6 @[1240px]:grid-cols-2 @[1240px]:gap-4">
+              <SplitTable title="By market" first="Market" rows={byMarket} />
+              <SplitTable title="By edge" first="Edge" rows={byEdge} />
+            </div>
           )}
 
-          <section className="space-y-2"><div className="font-semibold">By market</div><SplitTable rows={byMarket} /></section>
-          <section className="space-y-2"><div className="font-semibold">By edge</div><SplitTable rows={byEdge} /></section>
-
-          <section className="space-y-2">
+          <section>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="font-semibold">Bets</div>
-              <div className="flex rounded-lg border border-line bg-panel p-0.5 text-xs">
-                {(["all", "open", "settled"] as const).map((f) => (
-                  <button key={f} onClick={() => setFilter(f)} className={cx("rounded-md px-3 py-1 capitalize", filter === f ? "bg-panel-2 font-semibold text-fg" : "text-muted")}>{f}</button>
-                ))}
-              </div>
+              <h2 className={TITLE}>Bets</h2>
+              <Tabs label="Bets shown" value={filter} items={[["all", "All", total.bets], ["open", "Open", total.open], ["settled", "Settled", total.bets - total.open]]} onPick={setFilter} />
             </div>
             {shown.length === 0 ? (
-              <div className="rounded-xl border border-line bg-panel px-4 py-6 text-center text-sm text-muted">No bets logged yet. Plays appear once projections are uploaded and {kind === "doubles" ? "a DD or TD" : "an alt line"} edge reaches {Math.round(PAPER_FLOOR * 100)}%.</div>
-            ) : (
-              <div className="overflow-x-auto rounded-xl border border-line bg-panel">
-                <table className="w-full min-w-[980px] text-sm">
-                  <thead className="bg-panel-2 text-xs text-muted">
-                    <tr>{([["date", "Date"], ["player", "Player"], ["bet", "Bet"], ["book", "Book"], ["odds", "Odds"], ["prob", "Our %"], ["edge", "Edge"], ["close", "Close"], ["clv", "CLV"], ["proj", kind === "doubles" ? "Projection" : "Proj"], ["actual", kind === "doubles" ? "Result" : "Actual"], ["pl", "P/L"]] as const).map(([k, h], i) => <SortTh key={k} label={h} {...betSort.props(k)} align={i < 2 ? "left" : "center"} className={cx("px-3 py-2 font-medium", i < 2 ? "text-left" : "text-center", i === 0 && "pl-4")} />)}</tr>
+              <div className="mt-2.5 rounded-xl bg-panel px-6 py-10 text-center text-[14px] text-muted">
+                {all.length ? `No ${filter} bets right now.` : <>No bets logged yet. They appear once projections are uploaded and {kind === "doubles" ? "a double-double or triple-double" : "an alt line"} reaches {FLOOR}% edge.</>}
+              </div>
+            ) : <>
+              {/* wide: one row per bet */}
+              <div className="mt-2.5 hidden overflow-x-auto @[1000px]:block">
+                <table className="w-full text-[14px] tabular-nums">
+                  <thead className="text-[12.5px] text-dim">
+                    <tr>{COLS.map(([k, h, help]) => <SortTh key={k} quiet label={h} title={help} {...betSort.props(k)} align={left(k) ? "left" : "right"} className={cx("whitespace-nowrap px-2 pb-2.5 font-medium", left(k) ? "text-left" : "text-right")} />)}</tr>
                   </thead>
                   <tbody>
-                    {shown.map((b) => {
-                      const c = clv(b);
-                      return (
-                        <tr key={b.id} className="border-t border-line">
-                          <td className="whitespace-nowrap px-3 py-2 pl-4 text-xs text-muted tabular-nums">{b.date.slice(5)}</td>
-                          <td className="px-3 py-2"><span className="font-medium">{b.player}</span> <span className="text-xs text-dim">{b.team} vs {b.opp}</span></td>
-                          <td className="whitespace-nowrap px-3 py-2 text-center">
-                            {kindOf(b) === "doubles" ? `${b.market.toUpperCase()} ${b.side === "over" ? "Yes" : "No"}` : (
-                              <><span className="text-muted">{b.label}</span> <span className="font-semibold">{b.side === "over" ? "o" : "u"}{b.line}</span>{b.main != null && <span className="ml-1 text-[10px] text-warn">main {b.main}</span>}</>
-                            )}
-                          </td>
-                          <td className="px-3 py-2"><div className="flex justify-center"><BookBadge book={b.book} size="xs" /></div></td>
-                          <td className="px-3 py-2 text-center font-semibold tabular-nums">{am(b.odds)}</td>
-                          <td className="px-3 py-2 text-center tabular-nums">{(b.prob * 100).toFixed(1)}%</td>
-                          <td className="px-3 py-2 text-center font-semibold tabular-nums text-pos">{pct(b.edge)}</td>
-                          <td className="px-3 py-2 text-center tabular-nums text-muted">{b.close ? am(b.close.odds) : "—"}</td>
-                          <td className={cx("px-3 py-2 text-center tabular-nums", tone(c))}>{pct(c)}</td>
-                          <td className="px-3 py-2 text-center text-xs text-muted tabular-nums">{kindOf(b) === "doubles" ? [b.proj.pts, b.proj.reb, b.proj.ast].map((x) => (x == null ? "–" : x.toFixed(1))).join(" / ") : b.proj.mean != null ? b.proj.mean.toFixed(1) : "–"}</td>
-                          <td className="px-3 py-2 text-center text-xs tabular-nums">
-                            {b.status === "open" ? <span className="text-dim">{new Date(b.start) > new Date() ? "pregame" : "live"}</span>
-                              : b.status === "void" ? "DNP"
-                              : kindOf(b) === "doubles" ? `${b.result?.pts ?? 0} / ${b.result?.reb ?? 0} / ${b.result?.ast ?? 0}` : b.actual}
-                          </td>
-                          <td className={cx("px-3 py-2 text-center font-semibold tabular-nums", b.status === "won" ? "text-pos" : b.status === "lost" ? "text-neg" : "text-dim")}>
-                            {b.status === "open" || b.status === "void" || b.status === "push" ? b.status : money(b.profit ?? 0)}
-                          </td>
-                        </tr>
-                      );
-                    })}
+                    {shown.slice(0, limit).map((b) => (
+                      <tr key={b.id} className="border-t border-line hover:bg-panel/60">
+                        <td className="whitespace-nowrap px-2 text-[13px] text-muted">{day(b)}</td>
+                        <td className="px-2 py-2.5">
+                          <span className="flex items-center gap-3.5">
+                            {photo(b, 32)}
+                            <span className="min-w-0">
+                              <span className="block max-w-44 truncate font-semibold text-strong">{b.player}</span>
+                              <span className="block whitespace-nowrap text-[12px] text-dim">{b.team} vs {b.opp}</span>
+                            </span>
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-2">
+                          <span className="block font-semibold text-fg">{pickText(b)}</span>
+                          <span className="block text-[12.5px] text-muted">{marketText(b)}{main(b)}</span>
+                        </td>
+                        <td className="px-2 text-right text-[15px] font-bold text-pos">{pct(b.edge)}</td>
+                        <td className="px-2 text-right text-[15px] font-bold text-strong">{am(b.odds)}</td>
+                        <td className="px-2"><BookBadge book={b.book} size="sm" className="text-muted" /></td>
+                        <td className="px-2 text-right">{(b.prob * 100).toFixed(1)}%</td>
+                        <td className="px-2 text-right text-muted">{b.close ? am(b.close.odds) : "—"}</td>
+                        <td className={cx("px-2 text-right", tone(clv(b)))}>{pct(clv(b))}</td>
+                        <td className="whitespace-nowrap px-2 text-right text-muted">{projText(b)}</td>
+                        <td className="whitespace-nowrap px-2 text-right">{actualText(b)}</td>
+                        <td className="whitespace-nowrap px-2 text-right"><Result b={b} /></td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
-            )}
-            {kind === "doubles" && <p className="text-xs text-dim">Projection and result are points / rebounds / assists.</p>}
+
+              {/* narrow: stacked, with a sort menu in place of the headings */}
+              <div className="mt-2.5 @[1000px]:hidden">
+                <label className="mb-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted">
+                  Sort
+                  <select value={betSort.sort.key ?? ""} onChange={(ev) => betSort.pick(ev.target.value || null)} className="bg-transparent font-semibold text-fg outline-none">
+                    <option value="">Newest</option>
+                    {COLS.filter(([k]) => ["player", "edge", "odds", "clv", "pl"].includes(k)).map(([k, h]) => <option key={k} value={k}>{h}</option>)}
+                  </select>
+                </label>
+                <ul className="tabular-nums">
+                  {shown.slice(0, limit).map((b) => (
+                    <li key={b.id} className="border-t border-line py-3">
+                      <div className="flex items-center gap-3.5">
+                        {photo(b, 34)}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[15px] font-semibold text-strong">{b.player}</span>
+                          <span className="block text-[14px] font-medium leading-snug text-fg">{isDouble(b) ? `${pickText(b)}: ${marketText(b)}` : `${pickText(b)} ${marketText(b)}`}</span>
+                          <span className="block text-[12px] text-dim">{day(b)} · {b.team} vs {b.opp}{main(b)}</span>
+                        </span>
+                        <span className="shrink-0 text-right">
+                          <span className="block text-[16px] font-bold text-pos">{pct(b.edge)}</span>
+                          <span className="flex items-center justify-end gap-1.5 text-[14px] font-semibold text-strong">{am(b.odds)}<BookBadge book={b.book} size="sm" iconOnly /></span>
+                        </span>
+                      </div>
+                      <div className={cx("mt-2.5 items-end gap-3 text-[13px]", isDouble(b) ? "flex justify-between" : "grid grid-cols-[46px_46px_1fr_1fr_auto]")}>
+                        {([["Our %", `${(b.prob * 100).toFixed(1)}%`], ["CLV", pct(clv(b)), tone(clv(b))], ["Projection", projText(b)], ["Actual", actualText(b)]] as const).map(([l, v, cls]) => (
+                          <span key={l}><span className="block text-[11.5px] text-dim">{l}</span><span className={cls ?? "text-fg"}>{v}</span></span>
+                        ))}
+                        <span className="text-right"><Result b={b} /></span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              {shown.length > limit && (
+                <button onClick={() => setLimit((l) => l + PAGE)} className="mt-2 h-10 w-full rounded-lg bg-panel text-[13px] font-semibold text-muted hover:bg-panel-2 hover:text-fg">
+                  Show {Math.min(PAGE, shown.length - limit)} more · {shown.length - limit} left
+                </button>
+              )}
+            </>}
+          </section>
+
+          <section className="max-w-[760px] text-[13px] leading-relaxed text-muted">
+            <h2 className="text-[14px] font-semibold text-fg">How it works</h2>
+            <p className="mt-1">
+              {kind === "doubles"
+                ? "Bets are priced by our simulation, not the projection file's double-double numbers, and logged at the best book. Projection and Actual show points / rebounds / assists."
+                : "Bets are picked like the alt lines on Plays: the best line for each player and market, logged at the best book."}
+              {" "}The price is tracked until the start, then each bet is graded from the ESPN box score. The site checks every 15 minutes.
+            </p>
           </section>
         </>
       )}
