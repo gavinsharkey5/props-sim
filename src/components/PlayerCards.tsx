@@ -193,6 +193,10 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
   );
 }
 
+/** Bet, edge, best price, stake, buttons. Phones stack these on two lines instead. The edge has extra room on its right. */
+const COLS = "@[640px]:grid-cols-[minmax(0,1fr)_84px_176px_44px_96px] @[760px]:grid-cols-[minmax(0,1fr)_116px_176px_44px_96px] @[900px]:grid-cols-[minmax(0,1fr)_148px_192px_52px_98px]";
+const EDGE_GAP = "@[760px]:pr-8 @[900px]:pr-14";
+
 interface CardProps extends Pick<Props, "fmt" | "inEdge" | "floorOf" | "stakeOf" | "toOpp" | "altOpp" | "rungsFor"> {
   rows: MarketRow[]; shown: MarketRow[]; closedCount: number; open: boolean; onToggle: () => void; star: boolean; pinned: boolean; onStar: () => void;
   showFair: boolean; linesOf: (e: EvalProp, side: Side) => BookLine[]; selected: string | null; onSelect: (r: MarketRow) => void;
@@ -216,6 +220,9 @@ function Card({ rows, shown, closedCount, open, onToggle, star, pinned, onStar, 
         <button onClick={onStar} aria-pressed={pinned} aria-label={pinned ? `Remove ${e.player.name} from your stars` : `Star ${e.player.name}`} title={pinned ? "Remove from your stars" : star ? "Already a star. Click to keep it on your list" : "Mark as a star"}
           className={cx("shrink-0 rounded-lg px-2 py-1 text-[17px] leading-none", pinned ? "text-warn" : star ? "text-warn/50" : "text-dim hover:text-warn")}>{star ? "★" : "☆"}</button>
       </header>
+      {shown.length > 0 && <div aria-hidden className={cx("-mx-2 hidden gap-x-3.5 px-2 pb-1 text-[11px] font-medium leading-none text-dim @[640px]:grid", COLS)}>
+        <span>Bet</span><span className={cx("text-right", EDGE_GAP)}>{row.showFair ? "Fair Odds" : "Edge"}</span><span>Best Price</span><span className="text-right">Stake</span>
+      </div>}
       <ul>{shown.map((r) => <MarketLine star={star} key={r.e.prop.id} r={r} {...row} selected={selected === rowKey(r)} onSelect={() => onSelect(r)} />)}</ul>
       {more > 0 && <button onClick={onToggle} aria-expanded={open} className="w-full border-t border-line py-2.5 text-left text-[13px] font-medium text-muted hover:text-fg">{open ? "Show Fewer" : closedCount ? `${more} More ${more === 1 ? "Market" : "Markets"}` : `No Plays. Show ${more} ${more === 1 ? "Market" : "Markets"}`}</button>}
     </section>
@@ -262,7 +269,7 @@ function MarketLine({ r, star, fmt, showFair, linesOf, rungsFor, altOpp, inEdge,
   const bet = betText(pl, true), betFull = betText(pl); // "o26.5 …" on screen, "Over 26.5 …" on hover and for screen readers
   return (
     <li onClick={o ? onSelect : undefined}
-      className={cx("-mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1 border-t border-line px-2 py-2.5 @[640px]:grid-cols-[minmax(0,1fr)_84px_176px_44px_96px] @[900px]:grid-cols-[minmax(0,1fr)_92px_192px_52px_98px]",
+      className={cx("-mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1 border-t border-line px-2 py-2.5", COLS,
         o && "cursor-pointer", selected ? "rounded-lg bg-panel-2" : o && "hover:bg-panel-2/50")}>
       <div className="min-w-0">
         {o ? <button aria-label={betFull} title={betFull} className={cx("text-left text-[15px] font-semibold leading-snug", good ? "text-strong" : "text-fg")}>{bet}</button> : <span title={betFull} className="text-[15px] font-semibold text-fg">{bet}</span>}
@@ -275,7 +282,7 @@ function MarketLine({ r, star, fmt, showFair, linesOf, rungsFor, altOpp, inEdge,
           </button></>}
         </div>
       </div>
-      <div className={cx("text-right text-[18px] font-bold tabular-nums tracking-[-0.02em]", showFair ? "text-strong" : good ? "text-pos" : "text-muted")} style={fade ? { color: fade } : undefined} title={showFair ? `${formatPct(r.edge)} edge` : `Fair ${fair}`}>
+      <div className={cx("text-right text-[18px] font-bold tabular-nums tracking-[-0.02em]", EDGE_GAP, showFair ? "text-strong" : good ? "text-pos" : "text-muted")} style={fade ? { color: fade } : undefined} title={showFair ? `${formatPct(r.edge)} edge` : `Fair ${fair}`}>
         {showFair ? fair : r.edge != null ? formatPct(r.edge, 1) : "—"}
       </div>
       <div className="flex min-w-0 items-center gap-2">
