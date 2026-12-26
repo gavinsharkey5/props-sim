@@ -1,0 +1,61 @@
+/**
+ * NFL offensive snap counts from nflverse (ESPN's game log has none). Snap counts name players by
+ * their Pro Football Reference id; the nflverse player list maps that to ESPN's.
+ */
+import Papa from "papaparse";
+import { unstable_cache } from "next/cache";
+import type { GameLog } from "../types";
+
+const RELEASES = "https://github.com/nflverse/nflverse-data/releases/download";
+
+async function csv(path: string): Promise<Record<string, string>[]> {
+  const r = await fetch(`${RELEASES}/${path}`, { cache: "no-store" });
+  if (!r.ok) throw new Error(`nflverse ${r.status} for ${path}`);
+  return Papa.parse<Record<string, string>>(await r.text(), { header: true, skipEmptyLines: true }).data;
+}
+
+/** snaps[ESPN athlete id][US Eastern date] = offensive snaps */
+export type Snaps = Record<string, Record<string, number>>;
+
+const SKILL = new Set(["QB", "RB", "FB", "WR", "TE"]);
+
+export function parseSnaps(rows: Record<string, string>[], espnId: Record<string, string>): Snaps {
+  const out: Snaps = {};
+  for (const r of rows) {
+    if (!SKILL.has(r.position)) continue; // a kicker's 0 offensive snaps doesn't mean he sat out
+    const id = espnId[r.pfr_player_id], n = Number(r.offense_snaps);
+    const d = r.pfr_game_id?.match(/^(\d{4})(\d{2})(\d{2})/); // starts with the game's date
+    if (!id || !d || !r.offense_snaps || !isFinite(n)) continue;
+    (out[id] ??= {})[`${d[1]}-${d[2]}-${d[3]}`] = n;
+  }
+  return out;
+}
+
+const playerIds = unstable_cache(async () => {
+  const ids: Record<string, string> = {};
+  for (const p of await csv("players/players.csv")) if (p.pfr_id && p.espn_id) ids[p.pfr_id] = p.espn_id;
+  return ids;
+}, ["nfl-pfr-espn-v1"], { revalidate: 86400, tags: ["nflverse"] });
+
+const seasonSnaps = (season: number, hours: number) =>
+  unstable_cache(async () => {
+    const [rows, ids] = await Promise.all([csv(`snap_counts/snap_counts_${season}.csv`), playerIds()]);
+    return parseSnaps(rows, ids);
+  }, ["nfl-snaps-v1", String(season)], { revalidate: hours * 3600, tags: ["nflverse"] })()
+    .catch((e) => { console.warn(`snap counts ${season} failed`, e); return {} as Snaps; });
+
+/** This season's and last season's snaps (the chart covers both). */
+export async function nflSnaps(season: number): Promise<Snaps> {
+  const [cur, prev] = await Promise.all([seasonSnaps(season, 6), seasonSnaps(season - 1, 24 * 7)]);
+  const out: Snaps = { ...prev };
+  for (const [id, days] of Object.entries(cur)) out[id] = { ...out[id], ...days };
+  return out;
+}
+
+/** Puts snaps on each NFL game log; a game without a count is left blank, not 0. */
+export function addSnaps(logs: Record<string, GameLog[]>, snaps: Snaps): Record<string, GameLog[]> {
+  return Object.fromEntries(Object.entries(logs).map(([pid, l]) => {
+    const mine = snaps[pid.replace("NFL-", "")];
+    return [pid, l.map((g) => ({ ...g, minutes: mine?.[g.date] }))];
+  }));
+}

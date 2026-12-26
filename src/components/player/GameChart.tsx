@@ -4,7 +4,7 @@ import { fmtLine } from "../ui";
 import { useWidth } from "@/lib/useWidth";
 
 /** One bar per game; fits the card width (labels thin out when there are many games). */
-export default function GameChart({ games, values, line, teams, side }: { games: GameLog[]; values: number[]; line: number; teams: Record<string, Team>; side: "over" | "under" }) {
+export default function GameChart({ games, values, line, teams, side, unit }: { games: GameLog[]; values: number[]; line: number; teams: Record<string, Team>; side: "over" | "under"; unit: "min" | "snaps" }) {
   const [ref, cw] = useWidth<HTMLDivElement>();
   const n = values.length;
   const H = 260, padB = 42, padT = 20;
@@ -32,7 +32,7 @@ export default function GameChart({ games, values, line, teams, side }: { games:
             <g key={i}>
               {newSeason && <line x1={i * per} x2={i * per} y1={padT - 6} y2={H - padB} style={{ stroke: "var(--color-dim)" }} strokeDasharray="2 3" />}
               <rect x={cx - bw / 2} y={y(v)} width={bw} height={Math.max(2, y(0) - y(v))} rx={per >= 14 ? 3 : 1.5} className={hit ? "fill-pos" : "fill-neg"} opacity={0.88}>
-                <title>{`${g.date} ${g.home ? "vs" : "@"} ${opp?.abbr ?? "?"}: ${fmtLine(v)} (${g.minutes} min)`}</title>
+                <title>{`${g.date} ${g.home ? "vs" : "@"} ${opp?.abbr ?? "?"}: ${fmtLine(v)}${g.minutes != null ? ` (${g.minutes} ${unit})` : ""}`}</title>
               </rect>
               {showVals && <text x={cx} y={y(v) - 4} textAnchor="middle" className="fill-fg text-[12px] font-medium">{fmtLine(v)}</text>}
               {i % labelEvery === 0 && (

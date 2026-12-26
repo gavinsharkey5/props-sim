@@ -14,6 +14,12 @@ export const POS_GROUP_LABEL: Record<PosGroup, string> = {
 const FOOTBALL: Record<string, PosGroup> = { QB: "QB", RB: "RB", FB: "RB", HB: "RB", WR: "WR", TE: "TE" };
 
 /**
+ * Position used for pricing. A player we can't match to a roster has no position, and is priced as a
+ * forward (NBA) or receiver (football).
+ */
+export const pricingPos = (sport: Sport, pos: string): string => pos || (sport === "NBA" ? "SF" : "WR");
+
+/**
  * NBA: PG/SG -> G, SF/PF -> F, C -> C (anything else -> F).
  * NFL: QB, RB (with FB), WR, TE; null for kickers, linemen and unknown positions. CFB: always null (no data yet).
  * Not the same as `posGroup` in sim.ts, which drives NBA pricing.

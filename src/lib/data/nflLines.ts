@@ -8,8 +8,8 @@ import { listPaths, readJson, writeJson } from "../archive/server";
 import { matchPlayer, normName } from "../projections";
 import type { Player } from "../types";
 import type { DefenseGameRow } from "./defense";
-import { completedNflEvents, easternDate, parseNflBox, type NflSummary } from "./nflDefense";
-import { espnTeams, pool } from "./espn";
+import { completedNflEvents, parseNflBox, type NflSummary } from "./nflDefense";
+import { easternDate, espnTeams, pool } from "./espn";
 
 /** Odds API market -> our market key. */
 export const LINE_MARKETS: Record<string, string> = {

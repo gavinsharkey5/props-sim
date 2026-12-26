@@ -9,6 +9,7 @@
  */
 import type { EvalProp } from "./evaluate";
 import { normCdf, normInv } from "./dist";
+import { pricingPos } from "./positions";
 import { NFL_SGP_CORR } from "./sgpCorrData";
 
 export interface CorrLeg { e: EvalProp; label: string; p: number }
@@ -24,7 +25,7 @@ const POS: Record<string, string> = { QB: "QB", RB: "RB", FB: "RB", HB: "RB", WR
 export const legSign = (l: { label: string }) => (/^u\d/.test(l.label) || / No$/.test(l.label) ? -1 : 1);
 
 function slot(l: CorrLeg): string | null {
-  const stat = STAT[l.e.market.key], pos = POS[l.e.player.pos];
+  const stat = STAT[l.e.market.key], pos = POS[pricingPos(l.e.player.sport, l.e.player.pos)];
   return stat && pos ? `${pos}:${stat}` : null;
 }
 

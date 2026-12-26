@@ -155,7 +155,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
               <tbody key={f.id} className="border-t border-line/60">
                 <tr onClick={() => (single ? toggle(f.rows[0].id) : flip(f.id))} aria-expanded={single ? undefined : isOpen} className={cx("cursor-pointer", isOpen ? "bg-panel-2/70" : "hover:bg-panel-2/50", picked && "bg-pos/5")}>
                   <td className="px-4 py-2.5">
-                    <span className="flex min-w-0 items-center gap-2" title={`${l.e.player.name} · ${l.e.player.pos} · ${l.e.team.abbr} ${l.e.game.homeId === l.e.team.id ? "vs" : "@"} ${l.e.opp.abbr}`}>
+                    <span className="flex min-w-0 items-center gap-2" title={`${l.e.player.name} · ${l.e.player.pos ? `${l.e.player.pos} · ` : ""}${l.e.team.abbr} ${l.e.game.homeId === l.e.team.id ? "vs" : "@"} ${l.e.opp.abbr}`}>
                       <span className={cx("w-3 shrink-0 text-[11px] text-dim transition-transform", isOpen && "rotate-90")}>{single ? "" : "›"}</span>
                       <PlayerPhoto e={l.e} size={28} />
                       <span className="ml-1.5 truncate text-[14px] font-semibold text-strong">{l.e.player.name}</span>

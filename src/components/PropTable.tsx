@@ -66,7 +66,7 @@ export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTea
   const href = (e: EvalProp) => `/player/${e.player.id}?market=${e.market.key}&line=${e.line}`;
   const best = (e: EvalProp) => (e.side === "over" ? e.best.over : e.best.under);
   const bet = (e: EvalProp) => (e.market.binary ? `${e.market.label}${e.side === "over" ? "" : ": No"}` : `${e.side === "over" ? "Over" : "Under"} ${fmtLine(e.line)} ${e.market.label}`);
-  const matchup = (e: EvalProp) => `${e.player.pos} · ${e.team.abbr} ${e.game.homeId === e.team.id ? "vs" : "at"} ${e.opp.abbr} · ${fmtTime(e.game.start)}`;
+  const matchup = (e: EvalProp) => `${e.player.pos ? `${e.player.pos} · ` : ""}${e.team.abbr} ${e.game.homeId === e.team.id ? "vs" : "at"} ${e.opp.abbr} · ${fmtTime(e.game.start)}`;
   const proj = (e: EvalProp) => (e.projection == null ? "—" : e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(1));
   const defense = (e: EvalProp) => `Defense ranks ${e.dvpRank} of ${dvpTeams} against the position (1 = toughest, ${dvpTeams} = softest)`;
 

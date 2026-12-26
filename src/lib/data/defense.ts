@@ -5,7 +5,7 @@
  */
 import { unstable_cache } from "next/cache";
 import type { Sport } from "../types";
-import { espnTeams, fixAbbr, pool } from "./espn";
+import { easternDate, espnTeams, fixAbbr, pool } from "./espn";
 import { posGroup, posGroupsFor, type PosGroup } from "../positions";
 import { withLines } from "./nflLines";
 import { nflBoxScores, nflDefenseRows, nflDefenseTables } from "./nflDefense";
@@ -29,7 +29,7 @@ async function fetchBox(eventId: string): Promise<BoxGame | null> {
     const d = (await r.json()) as R;
     const teams = d.boxscore?.players ?? [];
     if (teams.length !== 2) return null;
-    const out: BoxGame = { id: eventId, date: (d.header?.competitions?.[0]?.date ?? "").slice(0, 10), t: [] };
+    const out: BoxGame = { id: eventId, date: easternDate(d.header?.competitions?.[0]?.date ?? ""), t: [] };
     for (const t of teams) {
       const s = t.statistics[0];
       const names = (s?.names ?? s?.labels ?? []).map((x) => x.toUpperCase());
@@ -59,7 +59,7 @@ async function fetchBox(eventId: string): Promise<BoxGame | null> {
   }
 }
 
-const cachedBox = (eventId: string) => unstable_cache(() => fetchBox(eventId), ["nba-box-v1", eventId], { revalidate: 30 * 86400, tags: ["espn-box"] })();
+const cachedBox = (eventId: string) => unstable_cache(() => fetchBox(eventId), ["nba-box-v2", eventId], { revalidate: 30 * 86400, tags: ["espn-box"] })();
 
 async function completedEventIds(): Promise<string[]> {
   const teams = await espnTeams("NBA");
@@ -83,7 +83,7 @@ async function buildLeague(): Promise<BoxGame[]> {
 }
 
 /** Every completed box score this season (compact). */
-export const leagueBoxScores = unstable_cache(buildLeague, ["nba-league-box-v1"], { revalidate: 3 * 3600, tags: ["espn-box"] });
+export const leagueBoxScores = unstable_cache(buildLeague, ["nba-league-box-v2"], { revalidate: 3 * 3600, tags: ["espn-box"] });
 
 const MIN_MINUTES = 20; // "allowed" counts rotation players only, so it compares to a starter's average
 

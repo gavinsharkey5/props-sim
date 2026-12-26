@@ -39,7 +39,7 @@ export interface GameLog {
   season: number;
   oppId: string;
   home: boolean;
-  minutes: number; // minutes (NBA) or snaps (NFL/CFB)
+  minutes?: number; // minutes (NBA) or offensive snaps (NFL); blank when unknown
   stats: Record<string, number>;
   without?: string[]; // teammate player ids who did not play
 }
