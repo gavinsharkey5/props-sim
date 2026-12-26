@@ -187,10 +187,10 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
             {GROUPS.filter(([g]) => g !== "other" || counts.other > 0).map(([g, l]) => {
               const Icon = GROUP_ICON[g];
               return (
-              <button key={g} role="tab" aria-selected={group === g} aria-label={`${l} ${counts[g]}`} title={l} onClick={() => setGrid({ playsGroup: g })}
+              <button key={g} role="tab" aria-selected={group === g} onClick={() => setGrid({ playsGroup: g })}
                 className={cx("flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[14px] font-semibold sm:px-3", group === g ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>
                 {Icon && <Icon className="h-4 w-4 shrink-0" />}
-                <span className={cx(Icon && group !== g && "hidden @[560px]:inline")}>{l}</span>
+                {l}
                 <span className={cx("font-normal tabular-nums", group === g ? "text-muted" : "text-dim")}>{counts[g]}</span>
               </button>
               );
