@@ -64,6 +64,14 @@ function SportLogo({ sport, always }: { sport: Sport; always?: boolean }) {
   return <img src={SPORT_LOGO[sport]} alt="" width={18} height={18} className={cx("h-[18px] w-[18px] shrink-0 object-contain", !always && "hidden sm:block")} onError={() => setBad(true)} />;
 }
 
+/** The league logo in place of its name inside a heading. Falls back to the name if the image fails. */
+export function SportTitleLogo({ sport }: { sport: Sport }) {
+  const [bad, setBad] = useState<Sport | null>(null);
+  if (bad === sport) return <>{sport}</>;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={SPORT_LOGO[sport]} alt={sport} title={sport} className="inline-block h-[1.1em] w-[1.1em] object-contain align-[-0.2em]" onError={() => setBad(sport)} />;
+}
+
 /** `logos`: show the league logos on phones too (the phone menu has room for them). */
 export function SportSwitch({ logos }: { logos?: boolean }) {
   const path = usePathname();
