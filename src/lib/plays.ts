@@ -85,6 +85,25 @@ export function mainPrices(e: Pick<EvalProp, "books" | "line">, side: Side, o: {
   return (main.length ? main : all).sort((a, b) => (b.edge ?? -9) - (a.edge ?? -9) || b.odds - a.odds);
 }
 
+export interface BookLine { book: string; line: number; over: number | null; under: number | null; edge: number | null; p: number | null }
+
+/**
+ * Each of your books' own main line for a market, for the dropdown on Plays and Player Cards. `e` is the main prop; `edge` and `p` are
+ * for `side` at that book's own line. A book posting several lines counts at the one closest to the main line. Books on the main line
+ * come first, best edge first, so the top row matches the row's own price; books on another number follow, nearest first.
+ */
+export function bookLines(e: Pick<EvalProp, "books" | "line">, side: Side, o: { myBooks: string[]; minLiquidity: number }): BookLine[] {
+  const gap = (l: { line: number }) => Math.abs(l.line - e.line);
+  const by = new Map<string, BookLine>();
+  for (const b of e.books) {
+    if ((b.over == null && b.under == null) || !o.myBooks.includes(b.book) || (b.liquidity != null && b.liquidity < o.minLiquidity)) continue;
+    const cur = by.get(b.book);
+    if (cur && gap(cur) <= gap(b)) continue;
+    by.set(b.book, { book: b.book, line: b.line, over: b.over, under: b.under, edge: (side === "over" ? b.edgeOver : b.edgeUnder) ?? null, p: (side === "over" ? b.pOver : b.pUnder) ?? null });
+  }
+  return [...by.values()].sort((a, b) => gap(a) - gap(b) || (b.edge ?? -9) - (a.edge ?? -9) || (b[side] ?? -1e9) - (a[side] ?? -1e9));
+}
+
 /**
  * Keep one bet per player per overlapping group (Rush Yards vs Rush Attempts, Points vs PRA, ...), the highest edge.
  * Works on any list of rows that carry the prop and its edge; the order of the list is kept.

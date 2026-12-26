@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { collectPlays, groupOf } from "@/components/PlaysList";
 import { MARKET_BY_KEY } from "@/lib/markets";
-import type { EvalProp } from "@/lib/evaluate";
+import { bookLines } from "@/lib/plays";
+import type { EvalBook, EvalProp } from "@/lib/evaluate";
 
 const ev = (player: string, market: string, line: number, books: [string, number, number][], alt = false) =>
   ({
@@ -88,5 +89,23 @@ describe("plays market groups", () => {
     expect(["rec", "rec_yds", "rec_long"].map(groupOf)).toEqual(["rec", "rec", "rec"]);
     expect(groupOf("anytime_td")).toBe("td");
     expect(["first_td", "two_td", "kick_pts"].map(groupOf)).toEqual(["other", "other", "other"]);
+  });
+});
+
+describe("bookLines", () => {
+  const book = (b: Partial<EvalBook>): EvalBook => ({ book: "fanduel", line: 24.5, over: -110, under: -110, edgeOver: 0.5, edgeUnder: -0.5, pOver: 0.8, pUnder: 0.2, ...b }) as EvalBook;
+  const o = { myBooks: ["fanduel", "novig", "kalshi", "draftkings"], minLiquidity: 10 };
+  it("lists main-line books first, best edge first, then books on another number", () => {
+    const e = { line: 24.5, books: [book({ book: "novig", line: 39.5, edgeOver: 1.1 }), book({ edgeOver: 0.5 }), book({ book: "draftkings", over: -106, edgeOver: 0.6 })] };
+    expect(bookLines(e, "over", o).map((b) => [b.book, b.line, b.edge])).toEqual([["draftkings", 24.5, 0.6], ["fanduel", 24.5, 0.5], ["novig", 39.5, 1.1]]);
+    expect(bookLines(e, "under", o)[0].edge).toBe(-0.5);
+  });
+  it("shows a book once, at its line closest to the main one", () => {
+    const e = { line: 24.5, books: [book({ line: 39.5 }), book({ line: 25.5 }), book({ line: 30.5 })] };
+    expect(bookLines(e, "over", o).map((b) => b.line)).toEqual([25.5]);
+  });
+  it("skips thin prices, hidden books and empty quotes, and keeps one-sided ones", () => {
+    const e = { line: 24.5, books: [book({ book: "kalshi", liquidity: 3 }), book({ book: "bet365" }), book({ book: "novig", over: null, under: null }), book({ under: null })] };
+    expect(bookLines(e, "under", o)).toMatchObject([{ book: "fanduel", over: -110, under: null }]);
   });
 });
