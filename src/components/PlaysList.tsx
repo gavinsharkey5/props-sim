@@ -137,7 +137,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   const booksOf = (pl: Play) => bookLines(pl.e, pl.side, { myBooks, minLiquidity });
   const rungsOf = (pl: Play) => ladderRungs(byMarket.get(`${pl.e.player.id}|${pl.e.market.key}`) ?? [], pl.side, pl.line, { myBooks, minLiquidity });
   const row = { fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected: sel ? playKey(sel) : null, onSelect: (pl: Play) => setSelKey(playKey(pl)) };
-  const details = sel && <PlayDetails key={playKey(sel)} pl={sel} fmt={fmt} action={<PickButton o={toOpp(sel)} />} />;
+  const details = sel && <PlayDetails key={playKey(sel)} short pl={sel} fmt={fmt} action={<PickButton o={toOpp(sel)} />} />;
 
   const nFilters = filterCount + (minOdds != null || maxOdds != null ? 1 : 0) + (maxEdgePct != null ? 1 : 0);
   const box = "rounded-xl bg-panel px-6 py-10 text-center text-sm text-muted";
@@ -241,6 +241,9 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
 interface Section { key: string; label: string | null; plays: Play[] }
 interface RowProps { fmt: OddsFormat; showFair: boolean; booksOf: (pl: Play) => BookLine[]; rungsOf: (pl: Play) => Rung[]; stakeOf: (pl: Play) => { amt: number; atd: boolean }; toOpp: (pl: Play) => EdgeOpp; selected: string | null; onSelect: (pl: Play) => void }
 
+/** Photo, bet, edge, best price, stake, buttons. Phones stack these on two lines instead. */
+const COLS = "@[640px]:grid-cols-[46px_minmax(0,1fr)_84px_176px_44px_96px] @[900px]:grid-cols-[46px_minmax(0,1fr)_92px_192px_52px_98px]";
+
 function PlaySection({ s, ...row }: { s: Section } & RowProps) {
   return (
     <section className="mb-6" aria-label={s.label ?? "Plays"}>
@@ -249,6 +252,9 @@ function PlaySection({ s, ...row }: { s: Section } & RowProps) {
           {s.label}<span className="text-[13px] font-normal tracking-normal text-dim">{plural(s.plays.length, "play")} · {money(s.plays.reduce((t, pl) => t + row.stakeOf(pl).amt, 0))}</span>
         </h2>
       )}
+      <div aria-hidden className={cx("-mx-3 hidden gap-x-3.5 px-3 pb-1.5 pt-1 text-[11px] font-medium leading-none text-dim @[640px]:grid", COLS)}>
+        <span className="col-span-2">Bet</span><span className="text-right">{row.showFair ? "Fair Odds" : "Edge"}</span><span>Best Price</span><span className="text-right">Stake</span>
+      </div>
       <ul>{s.plays.map((pl) => <PlayRow key={playKey(pl)} pl={pl} {...row} />)}</ul>
     </section>
   );
@@ -266,12 +272,12 @@ function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected
   const fair = formatOdds(probToAmerican(pl.p), fmt);
   return (
     <li onClick={() => onSelect(pl)}
-      className={cx("-mx-3 grid cursor-pointer grid-cols-[46px_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1.5 border-t border-line px-3 py-3 @[640px]:grid-cols-[46px_minmax(0,1fr)_84px_176px_44px_96px] @[900px]:grid-cols-[46px_minmax(0,1fr)_92px_192px_52px_98px]",
+      className={cx("-mx-3 grid cursor-pointer grid-cols-[46px_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1.5 border-t border-line px-3 py-3", COLS,
         selected === playKey(pl) ? "rounded-xl bg-panel" : "hover:bg-panel/60")}>
       <PlayerPhoto e={e} />
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2">
-          <button className="text-left text-[16px] font-semibold leading-snug tracking-[-0.01em] text-strong">{betText(pl)}</button>
+          <button aria-label={betText(pl)} title={betText(pl)} className="text-left text-[16px] font-semibold leading-snug tracking-[-0.01em] text-strong">{betText(pl, true)}</button>
           {alt && <span className="whitespace-nowrap text-[12px] font-medium text-warn" title="Alt line">Alt{pl.main != null ? `, Main ${pl.main}` : ""}</span>}
           <Unverified e={e} line={pl.line} className="text-[12px]" />
         </div>
