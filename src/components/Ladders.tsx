@@ -17,6 +17,7 @@ import InjuryTag from "./InjuryTag";
 import Unverified from "./Unverified";
 import { BookBadge, cx, fmtLine } from "./ui";
 import { SportTitleLogo } from "./shell/nav";
+import { IStar } from "./icons";
 
 /** A player's market with two or more overs above the main line at the rung floor. */
 export interface Ladder { r: MarketRow; rungs: AltStep[]; score: number }
@@ -110,7 +111,7 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
           {TABS.map(([k, l, n, t]) => (
             <button key={l} role="tab" aria-selected={starsOnly === k} title={t} onClick={() => setGrid({ pvLadStarsOnly: k })}
               className={cx("h-9 whitespace-nowrap rounded-lg px-3 text-[14px] font-semibold", starsOnly === k ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>
-              {l} <span className={cx("ml-0.5 font-normal tabular-nums", starsOnly === k ? "text-muted" : "text-dim")}>{n}</span>
+              {k && <IStar className="-mt-0.5 mr-1.5 inline h-3.5 w-3.5 text-warn" filled />}{l} <span className={cx("ml-0.5 font-normal tabular-nums", starsOnly === k ? "text-muted" : "text-dim")}>{n}</span>
             </button>
           ))}
         </div>
