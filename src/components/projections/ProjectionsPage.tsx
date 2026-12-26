@@ -5,11 +5,18 @@ import { useSportData } from "@/store/data";
 import { autoMap, buildRows, normName, parseCsvText, parseFile, targetFields, type ParsedFile } from "@/lib/projections";
 import type { Sport } from "@/lib/types";
 import { cx } from "../ui";
-import { IDownload, IUpload } from "../icons";
+import { IUpload } from "../icons";
+import { MARKET_BY_KEY } from "@/lib/markets";
 import Link from "next/link";
 import { archiveNow } from "@/lib/archive/client";
 
 type Step = "idle" | "map" | "review";
+
+const PRIMARY = "h-9 shrink-0 rounded-lg bg-fg px-4 text-[13.5px] font-semibold text-bg hover:opacity-90";
+const QUIET = "h-9 shrink-0 rounded-lg bg-panel-2 px-3.5 text-[13.5px] font-semibold text-fg ring-1 ring-line-2 hover:bg-line";
+const FIELD = "h-9 min-w-0 rounded-lg border border-line bg-bg px-2.5 text-[13.5px] text-fg outline-none placeholder:text-dim focus:border-muted";
+const H2 = "text-[17px] font-semibold tracking-[-0.01em] text-strong";
+const added = (iso: string) => new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 export default function ProjectionsPage() {
   const app = useApp();
@@ -23,6 +30,7 @@ export default function ProjectionsPage() {
   const [setName, setSetName] = useState("");
   const [tplName, setTplName] = useState("");
   const [err, setErr] = useState("");
+  const [over, setOver] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const players = useMemo(() => (slate ? Object.values(slate.players) : []), [slate]);
@@ -76,144 +84,167 @@ export default function ProjectionsPage() {
   const matched = rows.filter((r) => r.playerId).length;
   const unmatched = rows.filter((r) => !r.playerId);
 
+  const current = sets.find((s) => s.id === activeSet[sport]);
+  const sdFields = fields.filter((f) => f.kind === "sd");
+  const mainFields = fields.filter((f) => f.kind !== "sd");
+  const found = mainFields.filter((f) => mapping[f.key]).length;
+  const sorted = useMemo(() => players.slice().sort((a, b) => a.name.localeCompare(b.name)), [players]);
+  const columnPicker = (f: (typeof fields)[number]) => (
+    <label key={f.key} className="flex items-center gap-3 text-[13.5px]">
+      <span className={cx("w-36 shrink-0 leading-tight sm:w-44", mapping[f.key] ? "text-fg" : "text-muted")}>{f.label}{f.required && <span className="text-dim"> (required)</span>}</span>
+      <select value={mapping[f.key] ?? ""} onChange={(e) => setMapping({ ...mapping, [f.key]: e.target.value })} className={cx(FIELD, "flex-1", !mapping[f.key] && "text-dim")}>
+        <option value="">Not in file</option>
+        {parsed?.columns.map((c) => <option key={c} value={c}>{c}</option>)}
+      </select>
+    </label>
+  );
+
   return (
-    <div className="max-w-[1200px] space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="page-title text-xl font-bold">Projections</h1>
-        <Link href="/projections/archive" className="ml-auto order-last rounded-lg border border-line px-3 py-1.5 text-[13px] font-semibold text-muted hover:text-fg sm:order-none">Archive →</Link>
+    <div className="mx-auto max-w-[1400px] pb-6 pt-2">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">Projections</h1>
+          <p className="mt-1 text-[14px] text-muted">{current ? <>Using <b className="font-semibold text-fg">{current.name}</b> for {sport}</> : `No ${sport} projections in use. Upload a file to get started.`}</p>
+        </div>
+        <Link href="/projections/archive" className={cx(QUIET, "inline-flex items-center")}>Archive</Link>
       </div>
 
       {step === "idle" && (
         <section
-          className="rounded-xl border border-dashed border-line-2 bg-panel p-8 text-center"
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) onFile(f); }}
+          className={cx("mt-5 flex flex-wrap items-center gap-x-5 gap-y-4 rounded-xl border border-dashed p-5", over ? "border-fg bg-panel-2" : "border-line-2 bg-panel")}
+          onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) onFile(f); }}
         >
-          <IUpload className="mx-auto mb-3 h-8 w-8 text-muted" />
-          <p className="mb-1 font-medium">Drop a CSV or XLSX of {sport} projections</p>
-          <p className="mb-4 text-sm text-muted">One row per player: name, team, and a column per stat (mean). Optional std-dev and minutes/snaps columns.</p>
-          <div className="flex flex-wrap justify-center gap-2">
-            <button onClick={() => fileRef.current?.click()} className="h-10 rounded-lg bg-pos px-4 text-sm font-semibold text-on-accent">Choose file</button>
-            <button onClick={loadSample} className="h-10 rounded-lg border border-line px-4 text-sm text-muted hover:text-fg">Try sample projections</button>
-            <a href={`/api/sample-projections/${sport}`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line px-4 text-sm text-muted hover:text-fg"><IDownload /> Sample CSV</a>
+          <IUpload className="hidden h-7 w-7 shrink-0 text-muted sm:block" />
+          <div className="min-w-0 flex-1 basis-64">
+            <p className="text-[15px] font-semibold text-strong">Drop a CSV or Excel file of {sport} projections</p>
+            <p className="mt-0.5 text-[13px] text-muted">One row per player: name, team, and a column for each stat</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={() => fileRef.current?.click()} className={PRIMARY}>Choose file</button>
+            <button onClick={loadSample} className={QUIET}>Try a sample</button>
+            <a href={`/api/sample-projections/${sport}`} className="px-2 text-[13px] text-muted underline-offset-2 hover:text-fg hover:underline">Download sample CSV</a>
           </div>
           <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ""; }} />
-          {err && <p className="mt-3 text-sm text-neg">{err}</p>}
+          {err && <p className="w-full text-[13.5px] text-neg">{err}</p>}
         </section>
       )}
 
       {step === "map" && parsed && (
-        <section className="rounded-xl border border-line bg-panel p-4">
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <h2 className="font-semibold">Map Columns · <span className="text-muted">{fileName} ({parsed.rows.length} rows)</span></h2>
-            <div className="ml-auto flex items-center gap-2 text-xs">
+        <section className="mt-5 rounded-xl bg-panel p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className={H2}>Step 1 of 2: Check columns</h2>
+              <p className="mt-0.5 text-[13.5px] text-muted">{fileName} · {parsed.rows.length} rows · {found} of {mainFields.length} columns found</p>
+            </div>
+            <div className="flex gap-2">
+              <button onClick={() => { setStep("idle"); setErr(""); }} className={QUIET}>Cancel</button>
+              <button onClick={toReview} className={PRIMARY}>Match players</button>
+            </div>
+          </div>
+          {err && <p className="mt-3 text-[13.5px] text-neg">{err}</p>}
+          <div className="mt-5 grid gap-x-8 gap-y-2 md:grid-cols-2 2xl:grid-cols-3">{mainFields.map(columnPicker)}</div>
+
+          <details key={fileName} open={sdFields.some((f) => mapping[f.key])} className="mt-5 border-t border-line pt-3">
+            <summary className="cursor-pointer py-1 text-[13.5px] font-semibold text-muted hover:text-fg">Standard deviation columns (optional)</summary>
+            <div className="mt-3 grid gap-x-8 gap-y-2 md:grid-cols-2 2xl:grid-cols-3">{sdFields.map(columnPicker)}</div>
+          </details>
+          <details className="mt-3 border-t border-line pt-3">
+            <summary className="cursor-pointer py-1 text-[13.5px] font-semibold text-muted hover:text-fg">Column templates</summary>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
               {templates.length > 0 && (
-                <select className="h-8 rounded-md border border-line bg-panel-2 px-2" defaultValue="" onChange={(e) => { const t = templates.find((x) => x.name === e.target.value); if (t) setMapping(Object.fromEntries(Object.entries(t.mapping).filter(([, c]) => parsed.columns.includes(c)))); }}>
-                  <option value="">Apply template…</option>
+                <select aria-label="Use a saved template" className={FIELD} defaultValue="" onChange={(e) => { const t = templates.find((x) => x.name === e.target.value); if (t) setMapping(Object.fromEntries(Object.entries(t.mapping).filter(([, c]) => parsed.columns.includes(c)))); }}>
+                  <option value="">Use a saved template</option>
                   {templates.map((t) => <option key={t.name}>{t.name}</option>)}
                 </select>
               )}
-              <input value={tplName} onChange={(e) => setTplName(e.target.value)} placeholder="Template name" className="h-8 w-36 rounded-md border border-line bg-panel-2 px-2" />
-              <button onClick={() => { if (!tplName) return; app.set({ templates: [...templates.filter((t) => t.name !== tplName), { name: tplName, mapping }] }); }} className="h-8 rounded-md border border-line px-2 text-muted hover:text-fg">Save template</button>
+              <input value={tplName} onChange={(e) => setTplName(e.target.value)} placeholder="New template name" className={cx(FIELD, "w-48")} />
+              <button disabled={!tplName} onClick={() => app.set({ templates: [...templates.filter((t) => t.name !== tplName), { name: tplName, mapping }] })} className={cx(QUIET, "disabled:opacity-50")}>Save template</button>
             </div>
-          </div>
-          <div className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
-            {fields.map((f) => (
-              <label key={f.key} className={cx("flex items-center gap-2 text-sm", f.kind === "sd" && !mapping[f.key] && "opacity-60")}>
-                <span className="w-48 shrink-0 truncate text-muted">{f.label}{f.required && <span className="text-neg"> *</span>}</span>
-                <select value={mapping[f.key] ?? ""} onChange={(e) => setMapping({ ...mapping, [f.key]: e.target.value })} className={cx("h-8 min-w-0 flex-1 rounded-md border bg-panel-2 px-2 text-sm", mapping[f.key] ? "border-pos/40" : "border-line")}>
-                  <option value="">—</option>
-                  {parsed.columns.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </label>
-            ))}
-          </div>
-          <div className="mt-4 overflow-x-auto rounded-lg border border-line">
-            <table className="text-xs">
-              <thead><tr>{parsed.columns.map((c) => <th key={c} className="whitespace-nowrap border-b border-line px-2 py-1 text-left text-muted">{c}</th>)}</tr></thead>
-              <tbody>{parsed.rows.slice(0, 4).map((r, i) => <tr key={i}>{parsed.columns.map((c) => <td key={c} className="whitespace-nowrap px-2 py-1">{r[c]}</td>)}</tr>)}</tbody>
+          </details>
+
+          <h3 className="mt-5 border-t border-line pt-4 text-[13.5px] font-semibold text-muted">First rows of your file</h3>
+          <div className="mt-2 overflow-x-auto">
+            <table className="text-[12.5px] tabular-nums">
+              <thead><tr>{parsed.columns.map((c) => <th key={c} className="whitespace-nowrap py-1.5 pr-5 text-left font-medium text-dim">{c}</th>)}</tr></thead>
+              <tbody>{parsed.rows.slice(0, 4).map((r, i) => <tr key={i} className="border-t border-line">{parsed.columns.map((c) => <td key={c} className="whitespace-nowrap py-1.5 pr-5">{r[c]}</td>)}</tr>)}</tbody>
             </table>
-          </div>
-          {err && <p className="mt-3 text-sm text-neg">{err}</p>}
-          <div className="mt-4 flex justify-end gap-2">
-            <button onClick={() => setStep("idle")} className="h-9 rounded-lg border border-line px-4 text-sm text-muted">Cancel</button>
-            <button onClick={toReview} className="h-9 rounded-lg bg-pos px-4 text-sm font-semibold text-on-accent">Match players →</button>
           </div>
         </section>
       )}
 
       {step === "review" && (
-        <section className="rounded-xl border border-line bg-panel p-4">
-          <div className="mb-3 flex flex-wrap items-center gap-3">
-            <h2 className="font-semibold">Review Matches</h2>
-            <span className="text-sm text-pos">{matched} matched</span>
-            {unmatched.length > 0 && <span className="text-sm text-warn">{unmatched.length} unmatched</span>}
-            <input value={setName} onChange={(e) => setSetName(e.target.value)} placeholder="Set name, e.g. My NFL Wk 9" className="ml-auto h-9 w-56 rounded-lg border border-line bg-panel-2 px-3 text-sm" />
-            <button onClick={() => setStep("map")} className="h-9 rounded-lg border border-line px-3 text-sm text-muted">Back</button>
-            <button onClick={save} className="h-9 rounded-lg bg-pos px-4 text-sm font-semibold text-on-accent">Save & activate</button>
+        <section className="mt-5 rounded-xl bg-panel p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className={H2}>Step 2 of 2: Check players</h2>
+              <p className="mt-0.5 text-[13.5px] text-muted">{matched} of {rows.length} matched{unmatched.length > 0 && <span className="font-semibold text-warn"> · {unmatched.length} not matched</span>}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <input aria-label="Name for this file" value={setName} onChange={(e) => setSetName(e.target.value)} placeholder="Name, e.g. My NFL Wk 9" className={cx(FIELD, "w-full sm:w-56")} />
+              <button onClick={() => setStep("map")} className={QUIET}>Back</button>
+              <button onClick={save} className={PRIMARY}>Save and use</button>
+            </div>
           </div>
-          {unmatched.length > 0 && <p className="mb-2 text-xs text-muted">Pick the right player for anything unmatched (players not on today&apos;s slate can be left as-is). Manual matches are remembered for next time.</p>}
-          <div className="max-h-[60vh] overflow-y-auto rounded-lg border border-line">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-panel-2 text-[11px] uppercase text-muted">
-                <tr><th className="px-3 py-2 text-left">Uploaded</th><th className="px-3 text-left">Team</th><th className="px-3 text-left">Matched to</th><th className="px-3 text-left">Stats</th></tr>
-              </thead>
-              <tbody>
-                {[...rows].sort((a, b) => (a.playerId ? 1 : 0) - (b.playerId ? 1 : 0)).map((r) => {
-                  const i = rows.indexOf(r);
-                  return (
-                    <tr key={i} className="border-t border-line/60">
-                      <td className="px-3 py-1.5">{r.name}</td>
-                      <td className="px-3 text-muted">{r.team}</td>
-                      <td className="px-3">
-                        <select value={r.playerId ?? ""} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, playerId: e.target.value || null, matchScore: 0.5 } : x)))} className={cx("h-8 w-56 rounded-md border bg-panel-2 px-2 text-sm", r.playerId ? "border-line" : "border-warn/60")}>
-                          <option value="">— not on slate —</option>
-                          {players.slice().sort((a, b) => a.name.localeCompare(b.name)).map((p) => <option key={p.id} value={p.id}>{p.name} ({slate?.teams[p.teamId].abbr})</option>)}
-                        </select>
-                      </td>
-                      <td className="px-3 text-xs text-muted">{Object.keys(r.values).length} stats{Object.keys(r.sds).length ? ` · ${Object.keys(r.sds).length} sd` : ""}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          {unmatched.length > 0 && <p className="mt-3 text-[13px] text-muted">Players without a match are listed first. Pick the right player, or leave anyone who isn&apos;t on today&apos;s slate. Your picks are remembered next time.</p>}
+          <ul className="mt-4 max-h-[62vh] overflow-y-auto xl:grid xl:grid-cols-2 xl:gap-x-10">
+            {rows.map((r, i) => ({ r, i })).sort((a, b) => (a.r.playerId ? 1 : 0) - (b.r.playerId ? 1 : 0)).map(({ r, i }) => (
+              <li key={i} className="flex items-center gap-4 border-t border-line py-2 pr-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14px] font-semibold text-strong">{r.name}</span>
+                  <span className="block text-[12px] text-dim">{[r.team, `${Object.keys(r.values).length} stats`, Object.keys(r.sds).length ? `${Object.keys(r.sds).length} std dev` : ""].filter(Boolean).join(" · ")}</span>
+                </span>
+                <select aria-label={`Match for ${r.name}`} value={r.playerId ?? ""} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, playerId: e.target.value || null, matchScore: 0.5 } : x)))} className={cx(FIELD, "w-40 shrink-0 sm:w-64", !r.playerId && "border-warn/60 text-warn")}>
+                  <option value="">Not on slate</option>
+                  {sorted.map((p) => <option key={p.id} value={p.id}>{p.name} ({slate?.teams[p.teamId].abbr})</option>)}
+                </select>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
-      {/* saved sets */}
-      <section className="rounded-xl border border-line bg-panel p-4">
-        <h2 className="mb-3 font-semibold">Saved {sport} projection sets</h2>
-        {!sets.length ? <p className="text-sm text-muted">None yet.</p> : (
-          <div className="space-y-2">
+      <section className="mt-8">
+        <h2 className={H2}>Your {sport} files</h2>
+        {!sets.length ? <p className="mt-2 text-[14px] text-muted">None yet. Files you upload show up here.</p> : (
+          <ul className="mt-3 border-b border-line">
             {sets.map((s) => {
               const on = activeSet[sport] === s.id;
               return (
-                <div key={s.id} className={cx("flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2", on ? "border-pos/50 bg-pos/5" : "border-line")}>
-                  <input defaultValue={s.name} onBlur={(e) => app.upsertSet({ ...s, name: e.target.value || s.name })} className="min-w-0 flex-1 bg-transparent font-medium outline-none" />
-                  <span className="text-xs text-muted">
-                    {s.blend ? `Blend: ${s.blend.map((b) => `${sets.find((x) => x.id === b.setId)?.name ?? "?"} ${Math.round(b.weight * 100)}%`).join(" + ")}` : `${s.rows.filter((r) => r.playerId).length}/${s.rows.length} matched`} · {new Date(s.createdAt).toLocaleDateString()}
+                <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line py-3">
+                  <span className="min-w-0 flex-1 basis-60">
+                    <span className="flex">
+                      <input aria-label="File name" title="Click to rename" defaultValue={s.name} onBlur={(e) => app.upsertSet({ ...s, name: e.target.value || s.name })} className="-ml-1.5 min-w-0 max-w-md flex-1 truncate rounded-md bg-transparent px-1.5 py-0.5 text-[15px] font-semibold text-strong outline-none hover:bg-panel focus:bg-panel" />
+                    </span>
+                    <span className="mt-0.5 block text-[12.5px] text-muted">
+                      {s.blend ? `Blend of ${s.blend.map((b) => `${sets.find((x) => x.id === b.setId)?.name ?? "a deleted file"} ${Math.round(b.weight * 100)}%`).join(" + ")}` : `${s.rows.filter((r) => r.playerId).length} of ${s.rows.length} players matched`} · Added {added(s.createdAt)}
+                    </span>
                   </span>
-                  <button onClick={() => app.set({ activeSet: { ...activeSet, [sport]: on ? null : s.id } })} className={cx("h-8 rounded-md px-3 text-xs font-medium", on ? "bg-pos text-on-accent" : "border border-line text-muted hover:text-fg")}>{on ? "Active" : "Activate"}</button>
-                  <button onClick={() => { if (confirm(`Delete "${s.name}"?`)) app.deleteSet(s.id); }} className="h-8 rounded-md px-2 text-xs text-neg/80 hover:text-neg">Delete</button>
-                </div>
+                  <span className="flex items-center gap-1">
+                    {on && <span className="mr-3 flex items-center gap-1.5 text-[13px] font-semibold text-strong"><span className="h-2 w-2 rounded-full bg-pos" />In use</span>}
+                    <button onClick={() => app.set({ activeSet: { ...activeSet, [sport]: on ? null : s.id } })} className={QUIET}>{on ? "Stop using" : "Use"}</button>
+                    <button onClick={() => { if (confirm(`Delete "${s.name}"?`)) app.deleteSet(s.id); }} className="h-9 rounded-lg px-3 text-[13px] text-muted hover:text-neg">Delete</button>
+                  </span>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
         {sets.filter((s) => !s.blend).length >= 2 && <BlendBuilder sets={sets.filter((s) => !s.blend)} sport={sport} />}
       </section>
 
       {Object.keys(app.overrides).length > 0 && (
-        <section className="rounded-xl border border-line bg-panel p-4">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-semibold">Manual Overrides</h2>
-            <button onClick={() => app.set({ overrides: {} })} className="text-xs text-neg">Clear all</button>
+        <section className="mt-8">
+          <div className="flex items-center justify-between">
+            <h2 className={H2}>Your manual changes</h2>
+            <button onClick={() => app.set({ overrides: {} })} className="text-[13px] text-muted hover:text-neg">Clear all</button>
           </div>
-          <div className="flex flex-wrap gap-2 text-xs">
+          <div className="mt-3 flex flex-wrap gap-2 text-[13px]">
             {Object.entries(app.overrides).map(([k, v]) => {
               const [pid, mk] = [k.slice(0, k.lastIndexOf(":")), k.slice(k.lastIndexOf(":") + 1)];
-              return <span key={k} className="rounded-md bg-panel-2 px-2 py-1">{slate?.players[pid]?.name ?? pid} · {mk}: <b>{v}</b> <button onClick={() => app.setOverride(k, null)} className="ml-1 text-neg">×</button></span>;
+              const name = slate?.players[pid]?.name ?? pid;
+              return <span key={k} className="flex items-center gap-1.5 rounded-lg bg-panel py-1.5 pl-3 pr-1.5"><span className="text-fg">{name}</span><span className="text-muted">{MARKET_BY_KEY[mk]?.label ?? mk}</span><b className="text-strong">{v}</b><button aria-label={`Remove change for ${name}`} onClick={() => app.setOverride(k, null)} className="px-1.5 text-muted hover:text-neg">×</button></span>;
             })}
           </div>
         </section>
@@ -224,35 +255,37 @@ export default function ProjectionsPage() {
 
 function BlendBuilder({ sets, sport }: { sets: ProjectionSet[]; sport: Sport }) {
   const app = useApp();
-  const [w, setW] = useState<Record<string, number>>(Object.fromEntries(sets.map((s) => [s.id, 50])));
+  const [w, setW] = useState<Record<string, number>>({});
   const [name, setName] = useState("Blend");
+  const weight = (id: string) => w[id] ?? 50;
+  const total = sets.reduce((a, s) => a + weight(s.id), 0);
   return (
-    <div className="mt-4 rounded-lg border border-line bg-panel-2/40 p-3">
-      <h3 className="mb-2 text-sm font-semibold">Create a Blend</h3>
-      <div className="space-y-1.5">
+    <details className="mt-4 rounded-xl bg-panel p-5">
+      <summary className="cursor-pointer text-[15px] font-semibold text-strong">Blend your files</summary>
+      <p className="mt-1 text-[13px] text-muted">Average two or more files. A player missing from one file uses the others.</p>
+      <div className="mt-4 space-y-2">
         {sets.map((s) => (
-          <label key={s.id} className="flex items-center gap-3 text-sm">
-            <span className="w-40 truncate">{s.name}</span>
-            <input type="range" min={0} max={100} value={w[s.id] ?? 0} onChange={(e) => setW({ ...w, [s.id]: +e.target.value })} className="flex-1 accent-green-500" />
-            <span className="w-10 text-right text-xs text-muted">{w[s.id] ?? 0}</span>
+          <label key={s.id} className="flex items-center gap-4 text-[13.5px]">
+            <span className="w-28 shrink-0 truncate sm:w-56">{s.name}</span>
+            <input type="range" min={0} max={100} value={weight(s.id)} onChange={(e) => setW({ ...w, [s.id]: +e.target.value })} className="min-w-0 flex-1 accent-[var(--color-fg)]" />
+            <span className="w-11 text-right font-semibold tabular-nums">{total ? Math.round((weight(s.id) / total) * 100) : 0}%</span>
           </label>
         ))}
       </div>
-      <div className="mt-2 flex gap-2">
-        <input value={name} onChange={(e) => setName(e.target.value)} className="h-8 flex-1 rounded-md border border-line bg-panel-2 px-2 text-sm" />
+      <div className="mt-4 flex gap-2">
+        <input aria-label="Blend name" value={name} onChange={(e) => setName(e.target.value)} className={cx(FIELD, "w-56")} />
         <button
+          disabled={!total}
           onClick={() => {
-            const total = Object.values(w).reduce((a, b) => a + b, 0) || 1;
             const id = `blend-${Date.now().toString(36)}`;
-            app.upsertSet({ id, name, sport, createdAt: new Date().toISOString(), rows: [], blend: sets.map((s) => ({ setId: s.id, weight: (w[s.id] ?? 0) / total })).filter((b) => b.weight > 0) });
+            app.upsertSet({ id, name: name || "Blend", sport, createdAt: new Date().toISOString(), rows: [], blend: sets.map((s) => ({ setId: s.id, weight: weight(s.id) / total })).filter((b) => b.weight > 0) });
             app.set({ activeSet: { ...app.activeSet, [sport]: id } });
           }}
-          className="h-8 rounded-md bg-pos px-3 text-xs font-semibold text-on-accent"
+          className={cx(PRIMARY, "disabled:opacity-50")}
         >
-          Save blend
+          Save and use
         </button>
       </div>
-      <p className="mt-1.5 text-[11px] text-dim">Weights are normalized. A player missing from one set uses the other sets&apos; values.</p>
-    </div>
+    </details>
   );
 }

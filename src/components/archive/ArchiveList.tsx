@@ -42,29 +42,31 @@ export default function ArchiveList() {
   }, [shown]);
 
   return (
-    <div className="max-w-[1200px] space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="page-title text-xl font-bold">Projection Archive</h1>
-        <div className="flex rounded-lg border border-line bg-panel p-0.5 text-[13px]">
+    <div className="mx-auto max-w-[1400px] space-y-4 pb-6 pt-2">
+      <div>
+        <Link href="/projections" className="text-[13px] text-muted hover:text-fg">← Projections</Link>
+        <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">Projection archive</h1>
+        <p className="mt-1 max-w-3xl text-[14px] text-muted">Every file you upload is saved here. Each new day, yesterday&apos;s projections come off the site but stay in this list.</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex h-9 rounded-lg bg-panel p-0.5 text-[13px]">
           {(["All", "NBA", "NFL", "CFB"] as const).map((s) => (
-            <button key={s} onClick={() => setSport(s)} className={cx("rounded-md px-3 py-1.5", sport === s ? "bg-panel-2 text-fg" : "text-muted hover:text-fg")}>{s}</button>
+            <button key={s} aria-pressed={sport === s} onClick={() => setSport(s)} className={cx("rounded-md px-3", sport === s ? "bg-panel-2 font-semibold text-strong" : "text-muted hover:text-fg")}>{s}</button>
           ))}
         </div>
-        <button onClick={() => fileRef.current?.click()} disabled={!!busy} className="ml-auto rounded-lg bg-pos px-3 py-1.5 text-[13px] font-semibold text-on-accent disabled:opacity-60">{busy || "Add past files"}</button>
+        <button onClick={() => fileRef.current?.click()} disabled={!!busy} title="CSV, Excel, or a .zip of them" className="ml-auto h-9 rounded-lg bg-panel-2 px-3.5 text-[13.5px] font-semibold text-fg ring-1 ring-line-2 hover:bg-line disabled:opacity-60">{busy || "Add past files"}</button>
         <input ref={fileRef} type="file" multiple accept=".csv,.xlsx,.xls,.zip" hidden onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ""; void onFiles(f); }} />
-        <Link href="/projections" className="rounded-lg border border-line px-3 py-1.5 text-[13px] font-semibold text-muted hover:text-fg">← Projections</Link>
       </div>
-      {report && <p className="rounded-lg border border-line bg-panel px-3 py-2 text-[13px]">{report}</p>}
-      <p className="text-[13px] text-muted">Every projection file you upload is saved here, named by the date and time it was uploaded. At the start of each new day, yesterday&apos;s projections are unloaded from the site and kept here. Add older files (CSV or a .zip of them) with <b>Add past files</b>.</p>
+      {report && <p className="rounded-lg bg-panel px-3 py-2 text-[13px]">{report}</p>}
       {err && <p className="text-[13px] text-neg">{err}</p>}
 
       {entries == null ? <div className="p-8 text-muted">Loading…</div> : !shown.length ? (
-        <div className="rounded-xl border border-dashed border-line p-10 text-center text-muted">No archived projections yet. Upload a file on Projections and it will appear here.</div>
+        <div className="rounded-xl bg-panel p-10 text-center text-[14px] text-muted">No archived projections yet. Upload a file on Projections and it will appear here.</div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-line bg-panel">
+        <div className="overflow-x-auto">
           <table className="w-full text-[14px]">
-            <thead className="bg-panel-2 text-left text-[11px] uppercase tracking-wide text-muted">
-              <tr><th className="px-4 py-2.5">Uploaded</th><th className="px-3">Sport</th><th className="px-3">Source</th><th className="px-3 text-right">Players</th><th className="hidden px-3 text-right sm:table-cell">Matched</th><th className="px-4" /></tr>
+            <thead className="text-left text-[12.5px] text-dim">
+              <tr><th className="pb-2 pr-3 font-medium">Uploaded</th><th className="px-3 pb-2 font-medium">Sport</th><th className="px-3 pb-2 font-medium">File</th><th className="px-3 pb-2 text-right font-medium">Players</th><th className="hidden px-3 pb-2 text-right font-medium sm:table-cell">Matched</th></tr>
             </thead>
             <tbody>
               {groups.map(([day, list]) => (
@@ -81,18 +83,17 @@ export default function ArchiveList() {
 function GroupRows({ day, list }: { day: string; list: ArchiveEntry[] }) {
   return (
     <>
-      <tr className="border-t border-line bg-panel-2/40"><td colSpan={6} className="px-4 py-1.5 text-[12px] font-semibold text-muted">{day}</td></tr>
+      <tr className="border-t border-line"><td colSpan={5} className="pb-1.5 pt-5 text-[14px] font-semibold text-strong">{day}</td></tr>
       {list.map((e) => (
-        <tr key={e.id} className="border-t border-line/60 hover:bg-panel-2/40">
-          <td className="whitespace-nowrap px-4 py-2.5 tabular-nums">{fmtTime(e.uploadedAt)}</td>
-          <td className="px-3"><span className="rounded-md bg-panel-2 px-1.5 py-0.5 text-[11px] font-bold">{e.sport}</span></td>
-          <td className="max-w-[340px] px-3">
-            <Link href={`/projections/archive/${e.id}`} className="block truncate font-semibold text-pos hover:underline">{e.fileName ?? e.name}</Link>
+        <tr key={e.id} className="border-t border-line hover:bg-panel/60">
+          <td className="whitespace-nowrap py-2.5 pr-3 tabular-nums text-muted">{fmtTime(e.uploadedAt)}</td>
+          <td className="px-3">{e.sport}</td>
+          <td className="max-w-[180px] px-3 sm:max-w-[520px]">
+            <Link href={`/projections/archive/${e.id}`} className="block truncate font-semibold text-strong hover:underline">{e.fileName ?? e.name}</Link>
             {e.sourceFile && <div className="truncate text-[12px] text-muted">Uploaded as {e.sourceFile}</div>}
           </td>
           <td className="px-3 text-right tabular-nums">{e.players}</td>
           <td className="hidden px-3 text-right tabular-nums text-muted sm:table-cell">{e.matched}</td>
-          <td className="px-4 text-right"><Link href={`/projections/archive/${e.id}`} className="text-[13px] font-semibold text-muted hover:text-fg">View →</Link></td>
         </tr>
       ))}
     </>
