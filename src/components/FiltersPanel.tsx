@@ -2,116 +2,85 @@
 import { useApp, type HitWindow } from "@/store/app";
 import { BOOKS } from "@/lib/types";
 import type { SlateBase } from "@/lib/data/provider";
-import { IX } from "./icons";
+import { CheckRow, ROW } from "./plays/common";
 import { BookBadge, cx } from "./ui";
 
 const NBA_POS = ["PG", "SG", "SF", "PF", "C"];
 const FB_POS = ["QB", "RB", "WR", "TE", "K", "LB", "DL", "DB"];
+const WINDOWS: [HitWindow, string][] = [["l5", "Last 5"], ["l10", "Last 10"], ["l20", "Last 20"], ["season", "Season"], ["h2h", "Vs opponent"]];
+const box = "h-8 rounded-lg border border-line bg-bg px-2.5 font-semibold text-fg outline-none placeholder:font-normal placeholder:text-dim";
 
-export default function FiltersPanel({ slate, onClose }: { slate: SlateBase; onClose: () => void }) {
-  const { filters: f, setFilters, resetFilters, sport, market, set } = useApp();
-  const teamsOnSlate = Array.from(new Set(slate.games.flatMap((g) => [g.awayId, g.homeId]))).map((id) => slate.teams[id]).sort((a, b) => a.abbr.localeCompare(b.abbr));
-  const input = "h-9 w-full rounded-lg border border-line bg-panel-2 px-2.5 text-sm outline-none focus:border-line-2";
-  const label = "mb-1 block text-[11px] font-medium uppercase tracking-wide text-muted";
+/** Lowest and highest allowed value on one row; blank means no limit. */
+function RangeRow({ label, title, min, max, onMin, onMax }: { label: string; title?: string; min: string; max: string; onMin: (v: string) => void; onMax: (v: string) => void }) {
   return (
-    <div className="fixed inset-0 z-50" onClick={onClose}>
-      <div className="absolute inset-0 bg-black/50" />
-      <div className="absolute right-0 top-0 flex h-full w-full max-w-sm flex-col border-l border-line bg-panel" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-line px-4 py-3">
-          <h2 className="font-semibold">Filters</h2>
-          <div className="flex items-center gap-2">
-            <button onClick={resetFilters} className="text-xs text-muted hover:text-fg">Reset</button>
-            <button onClick={onClose} className="rounded p-1 text-muted hover:bg-panel-2"><IX /></button>
-          </div>
-        </div>
-        <div className="flex-1 space-y-4 overflow-y-auto p-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <span className={label}>Sport</span>
-              <div className={cx(input, "flex items-center text-muted")}>{sport}</div>
-            </div>
-            <div>
-              <span className={label}>Market</span>
-              <div className={cx(input, "flex items-center truncate text-muted")}>{market === "all" ? "All" : market}</div>
-            </div>
-            <label>
-              <span className={label}>Team</span>
-              <select className={input} value={f.team} onChange={(e) => setFilters({ team: e.target.value })}>
-                <option value="">All teams</option>
-                {teamsOnSlate.map((t) => <option key={t.id} value={t.id}>{t.abbr} — {t.name}</option>)}
-              </select>
-            </label>
-            <label>
-              <span className={label}>Position</span>
-              <select className={input} value={f.position} onChange={(e) => setFilters({ position: e.target.value })}>
-                <option value="">All</option>
-                {(sport === "NBA" ? NBA_POS : FB_POS).map((p) => <option key={p}>{p}</option>)}
-              </select>
-            </label>
-          </div>
-          <div>
-            <span className={label}>Game</span>
-            <div className="flex flex-wrap gap-1.5">
-              {slate.games.map((g) => {
-                const on = useApp.getState().selectedGames.includes(g.id);
-                return (
-                  <button key={g.id} onClick={() => useApp.getState().toggleGame(g.id)} className={cx("rounded-md border px-2 py-1 text-xs", on ? "border-pos/50 bg-pos/10 text-pos" : "border-line text-muted")}>
-                    {slate.teams[g.awayId].abbr} @ {slate.teams[g.homeId].abbr}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <label><span className={label}>Line min</span><input className={input} inputMode="decimal" value={f.lineMin} onChange={(e) => setFilters({ lineMin: e.target.value })} /></label>
-            <label><span className={label}>Line max</span><input className={input} inputMode="decimal" value={f.lineMax} onChange={(e) => setFilters({ lineMax: e.target.value })} /></label>
-            <label><span className={label}>Odds min</span><input className={input} placeholder="-200" value={f.oddsMin} onChange={(e) => setFilters({ oddsMin: e.target.value })} /></label>
-            <label><span className={label}>Odds max</span><input className={input} placeholder="+300" value={f.oddsMax} onChange={(e) => setFilters({ oddsMax: e.target.value.replace("+", "") })} /></label>
-          </div>
-          <div>
-            <span className={label}>Minimum hit rate</span>
-            <div className="flex items-center gap-2">
-              <select className={cx(input, "w-28")} value={f.hitWindow} onChange={(e) => setFilters({ hitWindow: e.target.value as HitWindow })}>
-                {(["l5", "l10", "l20", "season", "h2h"] as HitWindow[]).map((w) => <option key={w} value={w}>{w.toUpperCase()}</option>)}
-              </select>
-              <input type="range" min={0} max={100} step={10} value={f.minHit} onChange={(e) => setFilters({ minHit: +e.target.value })} className="flex-1 accent-green-500" />
-              <span className="w-10 text-right text-sm">{f.minHit}%</span>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <label><span className={label}>DVP rank min</span><input className={input} inputMode="numeric" value={f.dvpMin} onChange={(e) => setFilters({ dvpMin: e.target.value })} /></label>
-            <label><span className={label}>DVP rank max</span><input className={input} inputMode="numeric" value={f.dvpMax} onChange={(e) => setFilters({ dvpMax: e.target.value })} /></label>
-          </div>
-          <p className="-mt-2 text-[11px] text-dim">DVP rank: 1 = toughest defense vs. the position, {slate.dvpTeams} = softest.</p>
-          <label className="block"><span className={label}>Minimum edge %</span><input className={input} inputMode="decimal" placeholder="e.g. 3" value={f.minEdge} onChange={(e) => setFilters({ minEdge: e.target.value })} /></label>
-          <div>
-            <span className={label}>Side</span>
-            <div className="flex gap-1.5">
-              {(["auto", "over", "under"] as const).map((s) => (
-                <button key={s} onClick={() => setFilters({ side: s })} className={cx("flex-1 rounded-md border py-1.5 text-xs capitalize", f.side === s ? "border-pos/50 bg-pos/10 text-pos" : "border-line text-muted")}>{s === "auto" ? "Best side" : s}</button>
-              ))}
-            </div>
-          </div>
-          <div>
-            <span className={label}>Books (empty = all)</span>
-            <div className="flex flex-wrap gap-1.5">
-              {BOOKS.map((b) => {
-                const on = f.books.includes(b.key);
-                return (
-                  <button key={b.key} onClick={() => setFilters({ books: on ? f.books.filter((x) => x !== b.key) : [...f.books, b.key] })} className={cx("rounded-md border px-2 py-1 text-xs", on ? "border-pos/50 bg-pos/10 text-pos" : "border-line text-muted")}>
-                    <BookBadge book={b.key} size="xs" />
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.includeAlts} onChange={(e) => setFilters({ includeAlts: e.target.checked })} className="accent-green-500" /> Include alternate lines</label>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.onlyProjected} onChange={(e) => setFilters({ onlyProjected: e.target.checked })} className="accent-green-500" /> Only props with a projection</label>
-        </div>
-        <div className="border-t border-line p-3">
-          <button onClick={() => { onClose(); set({}); }} className="h-10 w-full rounded-lg bg-pos text-sm font-semibold text-on-accent">Show results</button>
-        </div>
-      </div>
+    <div className={ROW} title={title}>
+      {label}
+      <span className="flex items-center gap-1.5">
+        <input aria-label={`${label}, lowest`} inputMode="text" placeholder="Min" value={min} onChange={(ev) => onMin(ev.target.value)} className={cx(box, "w-16 text-right")} />
+        <span className="text-dim">to</span>
+        <input aria-label={`${label}, highest`} inputMode="text" placeholder="Max" value={max} onChange={(ev) => onMax(ev.target.value)} className={cx(box, "w-16 text-right")} />
+      </span>
     </div>
+  );
+}
+
+/** The Props filters, shown inside the shared Filters button. */
+export default function PropFilters({ slate }: { slate: SlateBase }) {
+  const { filters: f, setFilters, resetFilters, sport } = useApp();
+  const teams = Array.from(new Set(slate.games.flatMap((g) => [g.awayId, g.homeId]))).map((id) => slate.teams[id]).sort((a, b) => a.abbr.localeCompare(b.abbr));
+  return (
+    <>
+      <label className={ROW}>Team
+        <select className={cx(box, "max-w-44")} value={f.team} onChange={(ev) => setFilters({ team: ev.target.value })}>
+          <option value="">All teams</option>
+          {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
+      </label>
+      <label className={ROW}>Position
+        <select className={box} value={f.position} onChange={(ev) => setFilters({ position: ev.target.value })}>
+          <option value="">All</option>
+          {(sport === "NBA" ? NBA_POS : FB_POS).map((p) => <option key={p}>{p}</option>)}
+        </select>
+      </label>
+      <div className={ROW}>Side
+        <span className="flex h-8 rounded-lg border border-line bg-bg p-0.5">
+          {(["auto", "over", "under"] as const).map((s) => (
+            <button key={s} aria-pressed={f.side === s} onClick={() => setFilters({ side: s })} className={cx("rounded-md px-2.5 text-[13px] capitalize", f.side === s ? "bg-panel-2 font-semibold text-strong" : "hover:text-fg")}>{s === "auto" ? "Best" : s}</button>
+          ))}
+        </span>
+      </div>
+      <label className={ROW}>Minimum edge
+        <span className="flex h-8 items-center gap-1 rounded-lg border border-line bg-bg px-2.5">
+          <input inputMode="decimal" placeholder="Any" value={f.minEdge} onChange={(ev) => setFilters({ minEdge: ev.target.value })} className="w-12 bg-transparent text-right font-semibold text-fg outline-none placeholder:font-normal placeholder:text-dim" />%
+        </span>
+      </label>
+      <div className={ROW}>Minimum hit rate
+        <span className="flex items-center gap-1.5">
+          <select aria-label="Hit rate over" className={cx(box, "px-1.5")} value={f.hitWindow} onChange={(ev) => setFilters({ hitWindow: ev.target.value as HitWindow })}>
+            {WINDOWS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+          <span className="flex h-8 items-center gap-1 rounded-lg border border-line bg-bg px-2">
+            <input aria-label="Minimum hit rate" type="number" min={0} max={100} step={10} value={f.minHit} onChange={(ev) => setFilters({ minHit: Math.min(100, Math.max(0, +ev.target.value || 0)) })} className="w-9 bg-transparent text-right font-semibold text-fg outline-none" />%
+          </span>
+        </span>
+      </div>
+      <RangeRow label="Defense rank" title={`1 = toughest defense against the position, ${slate.dvpTeams} = softest`} min={f.dvpMin} max={f.dvpMax} onMin={(v) => setFilters({ dvpMin: v })} onMax={(v) => setFilters({ dvpMax: v })} />
+      <RangeRow label="Line" min={f.lineMin} max={f.lineMax} onMin={(v) => setFilters({ lineMin: v })} onMax={(v) => setFilters({ lineMax: v })} />
+      <RangeRow label="Odds" title="For example -200 to +300" min={f.oddsMin} max={f.oddsMax} onMin={(v) => setFilters({ oddsMin: v.replace("+", "") })} onMax={(v) => setFilters({ oddsMax: v.replace("+", "") })} />
+      <CheckRow label="Include alternate lines" on={f.includeAlts} onChange={(v) => setFilters({ includeAlts: v })} />
+      <CheckRow label="Only props with a projection" on={f.onlyProjected} onChange={(v) => setFilters({ onlyProjected: v })} />
+      <details className="text-[13.5px] text-muted">
+        <summary className="flex min-h-9 cursor-pointer items-center justify-between">Priced at <b className="font-semibold text-fg">{f.books.length ? `${f.books.length} ${f.books.length === 1 ? "book" : "books"}` : "Any book"}</b></summary>
+        <div className="rounded-lg border border-line bg-bg p-1.5">
+          {BOOKS.map((b) => (
+            <label key={b.key} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-panel-2">
+              <input type="checkbox" checked={f.books.includes(b.key)} onChange={(ev) => setFilters({ books: ev.target.checked ? [...f.books, b.key] : f.books.filter((x) => x !== b.key) })} className="accent-[var(--color-fg)]" />
+              <BookBadge book={b.key} size="sm" className="text-fg" />
+            </label>
+          ))}
+        </div>
+      </details>
+      <button onClick={resetFilters} className="h-9 w-full rounded-lg border border-line text-[13px] font-semibold text-muted hover:text-fg">Reset filters</button>
+    </>
   );
 }
