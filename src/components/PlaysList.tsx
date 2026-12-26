@@ -8,7 +8,8 @@ import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/co
 import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { BookBadge, cx } from "./ui";
-import { CheckRow, Drawer, FiltersButton, NumberRow, SortRow, PlayerPhoto, money, useWide, when } from "./plays/common";
+import { CheckRow, Drawer, FiltersButton, NumberRow, SortRow, PlayerPhoto, ToggleButton, money, useWide, when } from "./plays/common";
+import { IFootball, IGoal, IHand, ILadder, IRun, IScale, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
 import BookLines, { BookLinesToggle } from "./plays/BookLines";
@@ -37,6 +38,7 @@ export function groupOf(key: string): Exclude<PlayGroup, "all"> {
   return "other";
 }
 const GROUPS: [PlayGroup, string][] = [["all", "All"], ["pass", "Passing"], ["rush", "Rushing"], ["rec", "Receiving"], ["td", "Anytime TD"], ["other", "Other"]];
+const GROUP_ICON: Partial<Record<PlayGroup, typeof IRun>> = { pass: IFootball, rush: IRun, rec: IHand, td: IGoal };
 const GROUP_LABEL = Object.fromEntries(GROUPS) as Record<PlayGroup, string>;
 const SECTION_ORDER: Exclude<PlayGroup, "all">[] = ["pass", "rush", "rec", "td", "other"];
 
@@ -134,7 +136,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   const row = { fmt, showFair, booksOf, stakeOf, toOpp, selected: sel ? playKey(sel) : null, onSelect: (pl: Play) => setSelKey(playKey(pl)) };
   const details = sel && <PlayDetails key={playKey(sel)} pl={sel} fmt={fmt} action={<PickButton o={toOpp(sel)} />} />;
 
-  const nFilters = filterCount + (agree ? 1 : 0) + (alts ? 0 : 1) + (minOdds != null || maxOdds != null ? 1 : 0) + (maxEdgePct != null ? 1 : 0);
+  const nFilters = filterCount + (minOdds != null || maxOdds != null ? 1 : 0) + (maxEdgePct != null ? 1 : 0);
   const box = "rounded-xl bg-panel px-6 py-10 text-center text-sm text-muted";
 
   return (
@@ -161,36 +163,48 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
               {SORTS.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
             </select>
           </label>
-          <FiltersButton count={nFilters}>
+          <FiltersButton count={nFilters} phoneCount={nFilters + (agree ? 1 : 0) + (alts ? 0 : 1)}>
             <SortRow value={sortBy} options={SORTS} onChange={setSortBy} />
             {filters}
             <NumberRow label="Minimum edge" unit="%" step={0.5} value={floorPct} onChange={(v) => setEdgePrefs({ threshold: Math.max(0, v) })} />
             {football && <NumberRow label="Minimum Anytime TD edge" unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}
             <NumberRow label={`1 unit for ${sport}`} unit="$" before step={5} value={unit} onChange={(v) => setSettings({ flatStakes: { ...flatStakes, [sport]: Math.max(1, v || 1) } })} />
             <NumberRow label="Minimum liquidity" unit="$" before step={10} value={minLiquidity} title="Kalshi, Polymarket and exchange prices with less money available than this are ignored" onChange={(v) => setEdgePrefs({ minLiquidity: Math.max(0, v) })} />
-            <CheckRow label="Projection agrees" title="Only bets where your projection is on the bet's side of the line" on={agree} onChange={(v) => setGrid({ playsAgree: v })} />
-            <CheckRow label="Show alt lines" on={alts} onChange={(v) => setGrid({ playsAlts: v })} />
+            <CheckRow phone label="Projection agrees" title="Only bets where your projection is on the bet's side of the line" on={agree} onChange={(v) => setGrid({ playsAgree: v })} />
+            <CheckRow phone label="Show alt lines" on={alts} onChange={(v) => setGrid({ playsAlts: v })} />
             {alts && <NumberRow label="Longest alt odds" unit="+" before step={50} value={altMax} title="Leave out long ladder rungs priced above this" onChange={(v) => setGrid({ playsAltMax: Math.max(100, v || 100) })} />}
-            <CheckRow label="Show fair odds instead of edge" on={showFair} onChange={(v) => setGrid({ playsFair: v })} />
+            <CheckRow phone label="Show fair odds instead of edge" on={showFair} onChange={(v) => setGrid({ playsFair: v })} />
           </FiltersButton>
           <div className="ml-auto flex items-center gap-2">{tools}</div>
         </div>
 
+        <div className={cx("mt-4 items-center justify-between gap-3", football ? "flex" : "hidden sm:flex")}>
         {football && (
-          <div role="tablist" aria-label="Market group" className="no-scrollbar mt-4 flex gap-1 overflow-x-auto">
-            {GROUPS.filter(([g]) => g !== "other" || counts.other > 0).map(([g, l]) => (
-              <button key={g} role="tab" aria-selected={group === g} onClick={() => setGrid({ playsGroup: g })}
-                className={cx("h-9 shrink-0 whitespace-nowrap rounded-lg px-3 text-[14px] font-semibold", group === g ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>
-                {l} <span className={cx("ml-0.5 font-normal tabular-nums", group === g ? "text-muted" : "text-dim")}>{counts[g]}</span>
+          <div role="tablist" aria-label="Market group" className="no-scrollbar flex min-w-0 gap-1 overflow-x-auto">
+            {GROUPS.filter(([g]) => g !== "other" || counts.other > 0).map(([g, l]) => {
+              const Icon = GROUP_ICON[g];
+              return (
+              <button key={g} role="tab" aria-selected={group === g} aria-label={`${l} ${counts[g]}`} title={l} onClick={() => setGrid({ playsGroup: g })}
+                className={cx("flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[14px] font-semibold sm:px-3", group === g ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>
+                {Icon && <Icon className="h-4 w-4 shrink-0" />}
+                <span className={cx(Icon && group !== g && "hidden @[560px]:inline")}>{l}</span>
+                <span className={cx("font-normal tabular-nums", group === g ? "text-muted" : "text-dim")}>{counts[g]}</span>
               </button>
-            ))}
+              );
+            })}
           </div>
         )}
+          <div role="group" aria-label="Quick switches" className="hidden shrink-0 gap-1 sm:flex">
+            <ToggleButton compact={football} icon={<ILadder />} label="Alt lines" title="Show alt lines" on={alts} onChange={(v) => setGrid({ playsAlts: v })} />
+            <ToggleButton compact={football} icon={<IThumb />} label="Agrees" title="Only bets your projection agrees with" on={agree} onChange={(v) => setGrid({ playsAgree: v })} />
+            <ToggleButton compact={football} icon={<IScale />} label="Fair odds" title="Show fair odds instead of edge" on={showFair} onChange={(v) => setGrid({ playsFair: v })} />
+          </div>
+        </div>
 
         <div className="mt-4">
           {!priced ? <LoadProjections /> : every.length === 0 ? (
             <div className={box}>
-              No {football && group !== "all" ? `${groupLabel} ` : ""}plays at {floorPct}%+ edge{football ? ` (${atdPct}%+ on Anytime TD)` : ""} right now. Try a lower edge{agree ? ", or turn off Projection agrees" : ""} under Filters.
+              No {football && group !== "all" ? `${groupLabel} ` : ""}plays at {floorPct}%+ edge{football ? ` (${atdPct}%+ on Anytime TD)` : ""} right now. Try a lower edge under Filters{agree ? ", or turn off Projection agrees" : ""}.
             </div>
           ) : (
             <>

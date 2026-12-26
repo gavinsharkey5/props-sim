@@ -21,6 +21,7 @@ import InjuryTag from "./InjuryTag";
 import Unverified from "./Unverified";
 import { BookBadge, cx } from "./ui";
 import { SportTitleLogo } from "./shell/nav";
+import { IStar } from "./icons";
 
 /** The parts of the page GridView owns: search, projections, menu and the shared filters. */
 export interface CardsChrome { priced: boolean; slate: SlateBase; notice?: React.ReactNode; search: React.ReactNode; tools: React.ReactNode; filters: React.ReactNode; filterCount: number; clearSearch: () => void }
@@ -153,7 +154,7 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
             {TABS.map(([k, l, n, t]) => (
               <button key={k} role="tab" aria-selected={tab === k} title={t} onClick={() => setGrid({ pvCardTab: k })}
                 className={cx("h-9 shrink-0 whitespace-nowrap rounded-lg px-3 text-[14px] font-semibold", tab === k ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>
-                {l} <span className={cx("ml-0.5 font-normal tabular-nums", tab === k ? "text-muted" : "text-dim")}>{n}</span>
+                {k === "stars" && <IStar className="-mt-0.5 mr-1.5 inline h-3.5 w-3.5 text-warn" filled />}{l} <span className={cx("ml-0.5 font-normal tabular-nums", tab === k ? "text-muted" : "text-dim")}>{n}</span>
               </button>
             ))}
           </div>
