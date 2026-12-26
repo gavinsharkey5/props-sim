@@ -15,7 +15,7 @@ export default function GameChart({ games, values, line, teams, side, unit }: { 
   const bw = Math.min(30, per * 0.7);
   const showVals = per >= 20;
   const labelEvery = Math.max(1, Math.ceil(36 / per));
-  if (!n) return <div ref={ref} className="flex h-56 items-center justify-center text-sm text-muted">No games match these filters.</div>;
+  if (!n) return <div ref={ref} className="flex h-[260px] items-center justify-center text-sm text-muted">No games match these filters.</div>;
   return (
     <div ref={ref} className="overflow-x-auto">
       <svg width={W} height={H}>
@@ -31,14 +31,14 @@ export default function GameChart({ games, values, line, teams, side, unit }: { 
           return (
             <g key={i}>
               {newSeason && <line x1={i * per} x2={i * per} y1={padT - 6} y2={H - padB} style={{ stroke: "var(--color-dim)" }} strokeDasharray="2 3" />}
-              <rect x={cx - bw / 2} y={y(v)} width={bw} height={Math.max(2, y(0) - y(v))} rx={per >= 14 ? 3 : 1.5} className={hit ? "fill-pos" : "fill-neg"} opacity={0.88}>
+              <rect x={cx - bw / 2} y={y(v)} width={bw} height={Math.max(2, y(0) - y(v))} rx={per >= 14 ? 3 : 1.5} className={hit ? "fill-pos" : "fill-line-2"}>
                 <title>{`${g.date} ${g.home ? "vs" : "@"} ${opp?.abbr ?? "?"}: ${fmtLine(v)}${g.minutes != null ? ` (${g.minutes} ${unit})` : ""}`}</title>
               </rect>
               {showVals && <text x={cx} y={y(v) - 4} textAnchor="middle" className="fill-fg text-[12px] font-medium">{fmtLine(v)}</text>}
               {i % labelEvery === 0 && (
                 <>
                   <text x={cx} y={H - padB + 16} textAnchor="middle" className="fill-muted text-[11px] font-medium">{g.home ? "" : "@"}{opp?.abbr ?? "?"}</text>
-                  <text x={cx} y={H - padB + 31} textAnchor="middle" className="fill-dim text-[10px]">{g.date.slice(5).replace("-", "/")}</text>
+                  <text x={cx} y={H - padB + 31} textAnchor="middle" className="fill-dim text-[11px]">{g.date.slice(5).replace("-", "/")}</text>
                 </>
               )}
             </g>

@@ -11,20 +11,20 @@ export default function ModelPanel({ name, team, pos, opp }: { name: string; tea
   if (!pm) return null;
   const { p, team: t, opp: o, role, usual } = pm;
   const Row = ({ k, v, cls, title }: { k: string; v: React.ReactNode; cls?: string; title?: string }) => (
-    <div title={title} className="flex items-baseline justify-between gap-3 py-[3px] text-[13px]"><span className="text-dim">{k}</span><span className={cx("tabular-nums", cls ?? "text-fg")}>{v}</span></div>
+    <div title={title} className="flex items-baseline justify-between gap-3 py-1 text-[13.5px]"><span className="text-muted">{k}</span><span className={cx("tabular-nums", cls ?? "text-fg")}>{v}</span></div>
   );
   return (
-    <section className="rounded-xl border border-line bg-panel p-4">
+    <section className="rounded-xl bg-panel p-5">
       <div className="mb-2 flex items-center justify-between">
-        <div className="font-semibold">Model</div>
-        <Link href="/model" className="text-[12px] text-dim hover:text-fg">All teams →</Link>
+        <h2 className="text-[16px] font-semibold text-strong">Your Mastersheet</h2>
+        <Link href="/model" className="text-[13px] text-muted hover:text-fg hover:underline">All teams</Link>
       </div>
       <div className="mb-3 flex items-center gap-4">
         <div>
           <div className={cx("text-3xl font-bold tabular-nums", (p.talent ?? 0) >= 75 ? "text-pos" : "text-strong")}>{p.talent?.toFixed(0) ?? "—"}</div>
-          <div className="text-[11px] uppercase tracking-wide text-dim">Talent</div>
+          <div className="text-[12px] text-muted">Talent</div>
         </div>
-        <div className="text-[12.5px] leading-relaxed text-muted">
+        <div className="text-[13px] leading-relaxed text-muted">
           {p.pos} #{p.posRank} · {role} on {team}{p.rookie ? " · Rookie" : ""}<br />
           Madden {p.madden ?? "—"} · Age {p.age?.toFixed(1) ?? "—"}
         </div>

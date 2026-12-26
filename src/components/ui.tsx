@@ -89,11 +89,6 @@ export function Edge({ e }: { e: number | null | undefined }) {
   return <span className={cx("tabular-nums", edgeColor(e))}>{formatPct(e)}</span>;
 }
 
-export function GradeBadge({ g, size = "sm" }: { g: string; size?: "sm" | "lg" }) {
-  const c = g.startsWith("A") ? "bg-pos/20 text-pos border-pos/40" : g.startsWith("B") ? "bg-lime-500/15 text-lime-400 border-lime-500/30" : g.startsWith("C") ? "bg-yellow-500/15 text-yellow-400 border-yellow-500/30" : "bg-neg/15 text-neg border-neg/30";
-  return <span className={cx("inline-flex items-center justify-center rounded-md border font-bold", c, size === "lg" ? "h-10 w-10 text-lg" : "h-7 w-8 text-xs")}>{g}</span>;
-}
-
 export function DvpCell({ rank, favor, total }: { rank: number | null; favor: number | null; total: number }) {
   if (rank == null || favor == null) return <span className="text-dim">—</span>;
   const c = favor >= 0.67 ? "text-pos bg-pos-soft" : favor < 0.33 ? "text-neg bg-neg-soft" : "text-fg bg-panel-2";
@@ -164,3 +159,8 @@ export function edgeTint(edge: number | null, floor: number) {
   if (edge == null) return "text-dim";
   return TINTS[edge > 0 && edge >= floor / 100 ? 0 : edge > 0 && edge >= floor / 200 ? 1 : edge >= 0 ? 2 : edge > -0.1 ? 3 : 4];
 }
+
+export const CHIP = "inline-block min-w-9 rounded-md px-1.5 py-0.5 text-center font-semibold";
+export const gradeTint = (g: string) => TINTS["ABCDF".indexOf(g[0])] ?? "text-muted";
+/** Defense colors. favor: 0 = worst for the bet, 1 = best. */
+export const favorTint = (favor: number | null) => (favor == null ? "text-muted" : TINTS[favor >= 0.8 ? 0 : favor >= 0.6 ? 1 : favor >= 0.4 ? 2 : favor >= 0.2 ? 3 : 4]);

@@ -6,7 +6,7 @@ import type { EvalProp, Hit } from "@/lib/evaluate";
 import { formatPct } from "@/lib/odds";
 import MiniChart from "./MiniChart";
 import { PlayerPhoto } from "./plays/common";
-import { BookBadge, Odds, TINTS, cx, fmtLine, fmtTime } from "./ui";
+import { BookBadge, CHIP, Odds, cx, favorTint, fmtLine, fmtTime, gradeTint } from "./ui";
 import { IArrowDown, IArrowUp, IStar } from "./icons";
 
 type SortKey = "player" | "odds" | "season" | "h2h" | "l10" | "dvp" | "grade" | "proj" | "fair" | "edge";
@@ -183,10 +183,7 @@ export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTea
 /** Green when it usually hits; everything else stays neutral. */
 const tone = (rate: number | null | undefined) => (rate == null ? "text-dim" : rate >= 0.6 ? "font-semibold text-pos" : rate < 0.4 ? "text-muted" : "text-fg");
 
-const CHIP = "inline-block min-w-9 rounded-md px-1.5 py-0.5 text-center font-semibold";
-const gradeTint = (g: string) => TINTS["ABCDF".indexOf(g[0])] ?? "text-muted";
 /** Defense rank adjusted for the side: a soft defense is good for an over and bad for an under. */
-const favorTint = (favor: number | null) => (favor == null ? "text-muted" : TINTS[favor >= 0.8 ? 0 : favor >= 0.6 ? 1 : favor >= 0.4 ? 2 : favor >= 0.2 ? 3 : 4]);
 
 function Rate({ h }: { h: Hit }) {
   if (h.rate == null) return <span className="text-dim">—</span>;
