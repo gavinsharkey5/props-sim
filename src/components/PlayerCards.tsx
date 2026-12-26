@@ -214,7 +214,7 @@ function Card({ rows, shown, closedCount, open, onToggle, star, pinned, onStar, 
         <button onClick={onStar} aria-pressed={pinned} aria-label={pinned ? `Remove ${e.player.name} from your stars` : `Star ${e.player.name}`} title={pinned ? "Remove from your stars" : star ? "Already a star. Click to keep it on your list" : "Mark as a star"}
           className={cx("shrink-0 rounded-lg px-2 py-1 text-[17px] leading-none", pinned ? "text-warn" : star ? "text-warn/50" : "text-dim hover:text-warn")}>{star ? "★" : "☆"}</button>
       </header>
-      <ul>{shown.map((r) => <MarketLine key={r.e.prop.id} r={r} {...row} selected={selected === rowKey(r)} onSelect={() => onSelect(r)} />)}</ul>
+      <ul>{shown.map((r) => <MarketLine star={star} key={r.e.prop.id} r={r} {...row} selected={selected === rowKey(r)} onSelect={() => onSelect(r)} />)}</ul>
       {more > 0 && <button onClick={onToggle} aria-expanded={open} className="w-full border-t border-line py-2.5 text-left text-[13px] font-medium text-muted hover:text-fg">{open ? "Show Fewer" : closedCount ? `${more} More ${more === 1 ? "Market" : "Markets"}` : `No Plays. Show ${more} ${more === 1 ? "Market" : "Markets"}`}</button>}
     </section>
   );
@@ -245,7 +245,7 @@ function CardLadder({ id, r, fmt, showFair, rungsFor, altOpp }: { id: string; r:
 }
 
 /** One market on a card, laid out like a row on Plays. */
-function MarketLine({ r, fmt, showFair, linesOf, rungsFor, altOpp, inEdge, stakeOf, toOpp, selected, onSelect }: { r: MarketRow; selected: boolean; onSelect: () => void } & Pick<CardProps, "fmt" | "showFair" | "linesOf" | "rungsFor" | "altOpp" | "inEdge" | "stakeOf" | "toOpp">) {
+function MarketLine({ r, star, fmt, showFair, linesOf, rungsFor, altOpp, inEdge, stakeOf, toOpp, selected, onSelect }: { r: MarketRow; selected: boolean; onSelect: () => void } & Pick<CardProps, "star" | "fmt" | "showFair" | "linesOf" | "rungsFor" | "altOpp" | "inEdge" | "stakeOf" | "toOpp">) {
   const o = toOpp(r), st = stakeOf(r), good = inEdge(r);
   const isPlaced = usePlaced();
   const key = o && placedKey(r.e.prop.id, o.side, o.line);
@@ -267,7 +267,7 @@ function MarketLine({ r, fmt, showFair, linesOf, rungsFor, altOpp, inEdge, stake
           {r.e.projection != null && <>Proj {r.e.market.binary ? `${(r.e.projection * 100).toFixed(0)}%` : r.e.projection.toFixed(1)}</>}
           {r.alts.length > 0 && <>{r.e.projection != null && " · "}<button aria-expanded={open === "ladder"} aria-controls={open === "ladder" ? id : undefined} aria-label={`${open === "ladder" ? "Hide" : "Show"} the alt line ladder for ${r.e.player.name} ${r.e.market.label}: ${r.alts.length} at your minimum, best edge ${formatPct(bestAlt, 1)}`} title={`${r.alts.length} Alt ${r.alts.length === 1 ? "Line" : "Lines"}, best edge ${formatPct(bestAlt, 1)}. Click to ${open === "ladder" ? "hide" : "see"} the ladder`}
             onClick={(ev) => { ev.stopPropagation(); setOpen(open === "ladder" ? null : "ladder"); }} className="ml-0.5 inline-flex items-center gap-1 whitespace-nowrap rounded-md py-0.5 align-middle font-semibold text-muted hover:text-fg">
-            <ILadder className="h-3.5 w-3.5" />{r.alts.length}<span className={cx("rounded-md px-1.5 tabular-nums", altTint(bestAlt))}>{formatPct(bestAlt, 1)}</span><IChevronDown className={cx("h-3.5 w-3.5 transition-transform", open === "ladder" && "rotate-180")} />
+            <ILadder className={cx("h-5 w-5", star && "text-warn drop-shadow-[0_0_4px_var(--color-warn)]")} />{r.alts.length}<span className={cx("rounded-md px-1.5 tabular-nums", altTint(bestAlt))}>{formatPct(bestAlt, 1)}</span><IChevronDown className={cx("h-3.5 w-3.5 transition-transform", open === "ladder" && "rotate-180")} />
           </button></>}
         </div>
       </div>
