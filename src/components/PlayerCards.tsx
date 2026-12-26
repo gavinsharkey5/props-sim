@@ -21,7 +21,7 @@ import InjuryTag from "./InjuryTag";
 import Unverified from "./Unverified";
 import { BookBadge, cx } from "./ui";
 import { SportTitleLogo } from "./shell/nav";
-import { IStar } from "./icons";
+import { ICollapseAll, IExpandAll, IFlask, IStar } from "./icons";
 
 /** The parts of the page GridView owns: search, projections, menu and the shared filters. */
 export interface CardsChrome { priced: boolean; slate: SlateBase; notice?: React.ReactNode; search: React.ReactNode; tools: React.ReactNode; filters: React.ReactNode; filterCount: number; clearSearch: () => void }
@@ -97,7 +97,7 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
     <PlayDetails key={rowKey(sel)} fmt={fmt} action={<PickButton o={selOpp} />}
       pl={{ e: sel.e, side: selOpp.side, line: selOpp.line, edge: selOpp.edge, p: selOpp.p, books: [{ book: selOpp.book, odds: selOpp.odds, edge: selOpp.edge }] }}
       lines={sel.e.market.binary ? undefined : <AllLines rows={ladderFor(sel.e.player.id, sel.e.market.key).filter((l) => l.line >= sel.e.line || sel.alts.some((a) => a.line === l.line))} main={sel.e.line} side0={selOpp.side} fmt={fmt} showFair={showFair} altOpp={altOpp} />}
-      link={sim ? <Link href={sim} className="hover:text-fg hover:underline">Simulate</Link> : undefined} />
+      link={sim ? <Link href={sim} className="flex items-center gap-1.5 hover:text-fg hover:underline"><IFlask className="h-3.5 w-3.5" />Simulate</Link> : undefined} />
   );
 
   const nFilters = filterCount + (maxEdge != null ? 1 : 0) + (minOdds != null || maxOdds != null ? 1 : 0) + (hidden.length ? 1 : 0) + (ap.requireAgree ? 1 : 0);
@@ -158,7 +158,7 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
               </button>
             ))}
           </div>
-          {list.length > 0 && <button onClick={() => setOpen(allOpen ? new Set() : new Set(list.map((rows) => rows[0].e.player.id)))} className="hidden shrink-0 text-[13px] font-medium text-muted hover:text-fg @[520px]:block">{allOpen ? "Collapse all" : "Expand all"}</button>}
+          {list.length > 0 && <button onClick={() => setOpen(allOpen ? new Set() : new Set(list.map((rows) => rows[0].e.player.id)))} aria-label={allOpen ? "Collapse all" : "Expand all"} title={allOpen ? "Collapse all" : "Expand all"} className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-panel hover:text-fg @[520px]:flex">{allOpen ? <ICollapseAll /> : <IExpandAll />}</button>}
         </div>
 
         <div className="mt-4 space-y-3">

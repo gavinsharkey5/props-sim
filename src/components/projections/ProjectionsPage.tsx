@@ -5,7 +5,7 @@ import { useSportData } from "@/store/data";
 import { autoMap, buildRows, normName, parseCsvText, parseFile, targetFields, type ParsedFile } from "@/lib/projections";
 import type { Sport } from "@/lib/types";
 import { cx } from "../ui";
-import { IUpload } from "../icons";
+import { IArchive, ITrash, IUpload } from "../icons";
 import { MARKET_BY_KEY } from "@/lib/markets";
 import Link from "next/link";
 import { archiveNow } from "@/lib/archive/client";
@@ -107,7 +107,7 @@ export default function ProjectionsPage() {
           <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> Projections</h1>
           <p className="mt-1 text-[14px] text-muted">{current ? <>Using <b className="font-semibold text-fg">{current.name}</b></> : "None in use"}</p>
         </div>
-        <Link href="/projections/archive" className={cx(QUIET, "inline-flex items-center")}>Archive</Link>
+        <Link href="/projections/archive" className={cx(QUIET, "inline-flex items-center gap-1.5")}><IArchive />Archive</Link>
       </div>
 
       {step === "idle" && (
@@ -225,7 +225,7 @@ export default function ProjectionsPage() {
                   <span className="flex items-center gap-1">
                     {on && <span className="mr-3 flex items-center gap-1.5 text-[13px] font-semibold text-strong"><span className="h-2 w-2 rounded-full bg-pos" />In use</span>}
                     <button onClick={() => app.set({ activeSet: { ...activeSet, [sport]: on ? null : s.id } })} className={QUIET}>{on ? "Stop using" : "Use"}</button>
-                    <button onClick={() => { if (confirm(`Delete "${s.name}"?`)) app.deleteSet(s.id); }} className="h-9 rounded-lg px-3 text-[13px] text-muted hover:text-neg">Delete</button>
+                    <button onClick={() => { if (confirm(`Delete "${s.name}"?`)) app.deleteSet(s.id); }} className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] text-muted hover:text-neg"><ITrash className="h-3.5 w-3.5" />Delete</button>
                   </span>
                 </li>
               );

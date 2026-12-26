@@ -45,3 +45,10 @@ export const IRun = (p: P) => base(<><circle cx="15.5" cy="4" r="1.8" /><path d=
 export const IHand = (p: P) => base(<path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.9L7 15" />, p);
 export const IGoal = (p: P) => base(<path d="M5 3v9h14V3M12 12v9M9 21h6" />, p);
 export const IThumb = (p: P) => base(<path d="M7 10v12M15 5.9 14 10h5.8a2 2 0 0 1 2 2.6l-2.4 8a2 2 0 0 1-1.9 1.4H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.8a2 2 0 0 0 1.8-1.1L12 2a3.1 3.1 0 0 1 3 3.9z" />, p);
+// Small actions
+export const ICopy = (p: P) => base(<><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></>, p);
+export const ITrash = (p: P) => base(<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />, p);
+export const IArchive = (p: P) => base(<><rect x="3" y="4" width="18" height="5" rx="1.5" /><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4" /></>, p);
+export const IUser = (p: P) => base(<><circle cx="12" cy="8" r="4" /><path d="M5 20a7 7 0 0 1 14 0" /></>, p);
+export const IExpandAll = (p: P) => base(<path d="m8 8 4-4 4 4M12 4v16M8 16l4 4 4-4" />, p);
+export const ICollapseAll = (p: P) => base(<path d="m8 5 4 4 4-4M12 2v7M12 22v-7M8 19l4-4 4 4M4 12h16" />, p);
