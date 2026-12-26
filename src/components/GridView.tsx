@@ -5,7 +5,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useApp } from "@/store/app";
 import { useData } from "@/store/data";
 import { activeFilterCount, applyFilters } from "@/lib/filter";
-import { marketsFor, MARKET_BY_KEY, MARKET_GROUPS } from "@/lib/markets";
+import { isCardMarket, marketsFor, MARKET_BY_KEY, MARKET_GROUPS } from "@/lib/markets";
 import { BOOKS, BOOK_BY_KEY } from "@/lib/types";
 import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
 import type { EvalBook, EvalProp } from "@/lib/evaluate";
@@ -42,7 +42,8 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   const [menu, setMenu] = useState<null | "books" | "more">(null);
   const fmt = settings.oddsFormat;
 
-  const allMarkets = useMemo(() => marketsFor(sport).filter((m) => evals.some((e) => e.market.key === m.key)), [sport, evals]);
+  const cardsOnly = page === "player" && !grid.pvUnverified; // Player Cards starts with the main NFL markets
+  const allMarkets = useMemo(() => marketsFor(sport).filter((m) => (!cardsOnly || isCardMarket(sport, m.key)) && evals.some((e) => e.market.key === m.key)), [sport, evals, cardsOnly]);
   // default: one market at a time (Points first), like Unabated's market sections
   const betTypes = useMemo(() => {
     const avail = new Set(allMarkets.map((m) => m.key));
@@ -162,7 +163,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((k) => b.includes(k));
   const curGroup = groups.find((g) => g.keys.length > 1 && sameSet(g.keys, curTypes));
   const curSingle = curTypes.length === allMarkets.length ? "all" : curGroup ? `g:${curGroup.label}` : curTypes.length === 1 ? curTypes[0] : "custom";
-  const setTypes = (list: string[]) => { setGrid(isPV ? { pvBetTypes: list } : { betTypes: list }); app.set({ market: "all" }); };
+  const setTypes = (list: string[]) => { setGrid(isPV ? { pvBetTypes: list.length === allMarkets.length ? [] : list } : { betTypes: list }); /* empty = all, so "all" on Player Cards doesn't narrow Plays */ app.set({ market: "all" }); };
   const colCount = layout === "best" ? 8 : layout === "compact" ? 7 + bookCols.length : 5 + bookCols.length;
 
   const [now, setNow] = useState(Date.now());

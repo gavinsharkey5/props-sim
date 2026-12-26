@@ -158,6 +158,12 @@ export const HIDDEN_MARKETS: Partial<Record<Sport, string[]>> = {
 
 export const isHiddenMarket = (sport: Sport, key: string): boolean => HIDDEN_MARKETS[sport]?.includes(key) ?? false;
 
+/** The NFL markets Player Cards lists on its own. The rest wait behind "Include Unverified Markets". */
+const CARD_MARKETS = ["pass_cmp", "pass_yds", "rush_att", "rush_yds", "rec", "rec_yds", "anytime_td"];
+
+/** Whether Player Cards lists a market without "Include Unverified Markets". Every CFB and NBA market is. */
+export const isCardMarket = (sport: Sport, key: string): boolean => sport !== "NFL" || CARD_MARKETS.includes(key);
+
 export function marketsFor(sport: Sport): MarketDef[] {
   return MARKETS.filter((m) => m.sport.includes(sport) && !isHiddenMarket(sport, m.key));
 }

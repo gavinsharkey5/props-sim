@@ -126,6 +126,7 @@ export interface GridPrefs {
   pvStarMin?: number; // Star Plays: lowest main-line edge shown, %
   pvStars?: string[]; // players you've starred as stars
   pvCardTab?: "plays" | "stars" | "all"; // Player Cards: which players are listed
+  pvUnverified?: boolean; // Player Cards (NFL): also list the markets outside isCardMarket
   pvShowFair?: boolean;
   pvAllBooks?: boolean; // ladder panel: every book under each line
   pvMode?: "cards" | "atd" | "parlays";
