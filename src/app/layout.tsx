@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans, Inter, Manrope } from "next/font/google";
 import "./globals.css";
 import AppShell from "@/components/AppShell";
+import { inter, interExt, manrope, manropeExt, plex, plexExt } from "./fonts";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const plex = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-plex" });
-const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope" });
+// on <html>, not <body>: --font-sans is set there and can only use font variables from the same element
+const fonts = [inter, interExt, plex, plexExt, manrope, manropeExt].map((f) => f.variable).join(" ");
 // apply the saved look before first paint (no flash)
 const themeScript = `try{var st=JSON.parse(localStorage.getItem("propsim-v1")||"{}").state?.settings||{};if(st.theme)document.documentElement.dataset.theme=st.theme}catch(e){}`;
 
@@ -16,9 +15,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html lang="en" className={`dark ${fonts}`} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
-      <body className={`${inter.variable} ${plex.variable} ${manrope.variable} font-sans antialiased`}>
+      <body className="font-sans antialiased">
         <AppShell>{children}</AppShell>
       </body>
     </html>
