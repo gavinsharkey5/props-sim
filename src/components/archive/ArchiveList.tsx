@@ -45,7 +45,7 @@ export default function ArchiveList() {
     <div className="mx-auto max-w-[1400px] space-y-4 pb-6 pt-2">
       <div>
         <Link href="/projections" className="text-[13px] text-muted hover:text-fg">← Projections</Link>
-        <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">Projection archive</h1>
+        <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">Projection Archive</h1>
         <p className="mt-1 max-w-3xl text-[14px] text-muted">Every file you upload is saved here. Each new day, yesterday&apos;s projections come off the site but stay in this list.</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
