@@ -47,6 +47,7 @@ type Tab = "plays" | "stars" | "all";
 const SORTS = [["edge", "Best Edge"], ["count", "Most Plays"], ["time", "Game Time"], ["player", "Player"], ["team", "Team"]] as const;
 type SortKey = (typeof SORTS)[number][0];
 const NONE: string[] = [];
+const UNVERIFIED_HELP = "Also list passing TDs, interceptions, longest plays, 2+ TDs, kicking and other markets";
 const rowKey = (r: MarketRow) => `${r.e.player.id}|${r.e.market.key}`;
 
 /** Player Cards: each player's plays together, with every other market one click away. */
@@ -63,6 +64,7 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
   const minOdds = useApp((s) => s.grid.pvMinOdds ?? null);
   const maxOdds = useApp((s) => s.grid.pvMaxOdds ?? null);
   const showFair = useApp((s) => !!s.grid.pvShowFair);
+  const unverified = useApp((s) => !!s.grid.pvUnverified);
   const starMin = useApp((s) => s.grid.pvStarMin ?? 2);
   const myStars = useApp((s) => s.grid.pvStars) ?? NONE;
   const hidden = useApp((s) => s.grid.pvHiddenBooksBy?.[s.sport] ?? s.grid.pvHiddenBooks) ?? NONE; // per sport, shared with Plays
@@ -136,9 +138,10 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
               {SORTS.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
             </select>
           </label>
-          <FiltersButton count={nFilters}>
+          <FiltersButton count={nFilters} phoneCount={nFilters + (sport === "NFL" && unverified ? 1 : 0)}>
             <SortRow value={sortBy} options={SORTS} onChange={setSortBy} />
             {filters}
+            {sport === "NFL" && <CheckRow phone label="Include Unverified Markets" title={UNVERIFIED_HELP} on={unverified} onChange={(v) => setGrid({ pvUnverified: v })} />}
             <NumberRow label="Minimum Edge" unit="%" step={0.5} value={floorPct} onChange={(v) => setEdgePrefs({ threshold: Math.max(0, v) })} />
             <OptRow label="Maximum Edge" unit="%" step={5} value={maxEdge} onChange={(v) => setGrid({ pvMaxEdge: v == null ? null : Math.max(0, v) })} />
             {football && <NumberRow label="Minimum Anytime TD Edge" unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}
@@ -163,7 +166,15 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
               </button>
             ))}
           </div>
+          <div className="flex shrink-0 items-center gap-1">
+          {sport === "NFL" && (
+            <label title={UNVERIFIED_HELP} className="hidden h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-semibold text-muted hover:text-fg sm:flex">
+              <input type="checkbox" checked={unverified} onChange={(ev) => setGrid({ pvUnverified: ev.target.checked })} className="h-4 w-4 accent-[var(--color-fg)]" />
+              Include Unverified Markets
+            </label>
+          )}
           {list.length > 0 && <button onClick={() => setOpen(allOpen ? new Set() : new Set(list.map((rows) => rows[0].e.player.id)))} aria-label={allOpen ? "Collapse All" : "Expand All"} title={allOpen ? "Collapse All" : "Expand All"} className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-panel hover:text-fg @[520px]:flex">{allOpen ? <ICollapseAll /> : <IExpandAll />}</button>}
+          </div>
         </div>
 
         <div className="mt-4 space-y-3">
