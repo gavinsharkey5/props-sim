@@ -7,6 +7,7 @@ import { unstable_cache } from "next/cache";
 import type { Sport } from "../types";
 import { espnTeams, fixAbbr, pool } from "./espn";
 import { posGroup, posGroupsFor, type PosGroup } from "../positions";
+import { withLines } from "./nflLines";
 import { nflBoxScores, nflDefenseRows, nflDefenseTables } from "./nflDefense";
 
 export const DEF_STATS = ["pts", "reb", "ast", "fg3m", "stl", "blk", "tov", "fga", "fg3a", "ftm"] as const;
@@ -135,6 +136,9 @@ export interface DefenseGameRow {
   stats: Record<string, number>;
   /** that player's season average per stat (all games) */
   avg: Record<string, number>;
+  eventId?: string; // NFL only
+  /** NFL: line and over price before kickoff, by market */
+  lines?: Record<string, { line: number; odds: number | null }>;
 }
 
 /** Recent games by players of `group` against `defTeamId`, newest first. */
@@ -175,5 +179,5 @@ export async function leagueDefense(sport: Sport): Promise<DefenseTables> {
 
 /** Games by one position group against one team, newest first. */
 export async function defenseRows(sport: Sport, team: string, group: PosGroup): Promise<DefenseGameRow[]> {
-  return sport === "NFL" ? nflDefenseRows(await nflBoxScores(), team, group) : teamDefenseRows(await leagueBoxScores(), team, group);
+  return sport === "NFL" ? withLines(nflDefenseRows(await nflBoxScores(), team, group)) : teamDefenseRows(await leagueBoxScores(), team, group);
 }

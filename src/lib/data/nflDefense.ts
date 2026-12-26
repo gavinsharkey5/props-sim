@@ -142,7 +142,7 @@ export function nflDefenseRows(games: NflBoxGame[], defTeamId: string, group: Po
       return off.p.filter((r) => r.group === group).sort((a, b) => work(b) - work(a)).map((r) => {
         const c = tot.get(r.id)!;
         return {
-          date: g.date, athleteId: r.id, name: r.name, teamId: off.tid, group, stats: r.stats,
+          eventId: g.id, date: g.date, athleteId: r.id, name: r.name, teamId: off.tid, group, stats: r.stats,
           avg: Object.fromEntries(NFL_DEF_STATS.map((k) => [k, c.s[k] / c.n])),
         };
       });
@@ -169,7 +169,7 @@ async function fetchPosition(athleteId: string): Promise<string> {
 }
 const cachedPosition = (id: string) => unstable_cache(() => fetchPosition(id), ["nfl-pos-v1", id], { revalidate: 90 * 86400, tags: ["espn-box"] })().catch(() => "");
 
-async function completedNflEvents(teamIds: string[]): Promise<string[]> {
+export async function completedNflEvents(teamIds: string[]): Promise<string[]> {
   type R = { events?: { id: string; competitions?: { status?: { type?: { completed?: boolean } } }[] }[] };
   const ids = new Set<string>();
   await pool(teamIds, 8, async (id) => {

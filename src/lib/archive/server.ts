@@ -1,4 +1,4 @@
-import { del, get, put } from "@vercel/blob";
+import { del, get, list, put } from "@vercel/blob";
 import type { ArchiveEntry, ArchivedSet } from "./types";
 
 /** Projection archive in the site's private Vercel Blob store (props-sim-archive). Server only. */
@@ -26,6 +26,23 @@ export async function writeJson(p: string, data: unknown) {
     return;
   }
   await put(p, JSON.stringify(data), { access: "private", contentType: "application/json", addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 60 });
+}
+
+/** File paths under a folder. */
+export async function listPaths(prefix: string): Promise<string[]> {
+  if (LOCAL) {
+    const fs = await import("node:fs/promises");
+    const files = await fs.readdir(LOCAL).catch(() => [] as string[]);
+    return files.map((f) => f.replace(/__/g, "/")).filter((f) => f.startsWith(prefix));
+  }
+  const out: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const r = await list({ prefix, limit: 1000, cursor });
+    out.push(...r.blobs.map((b) => b.pathname));
+    cursor = r.hasMore ? r.cursor : undefined;
+  } while (cursor);
+  return out;
 }
 
 export async function listArchive(): Promise<ArchiveEntry[]> {
