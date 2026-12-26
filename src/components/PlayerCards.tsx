@@ -5,13 +5,14 @@ import { useApp } from "@/store/app";
 import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
 import type { EdgeOpp } from "@/lib/edges";
 import type { EvalProp, Side } from "@/lib/evaluate";
-import { bookLines, type BookLine } from "@/lib/plays";
+import { bookLines, type BookLine, type Rung } from "@/lib/plays";
 import type { SlateBase } from "@/lib/data/provider";
 import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/common";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
 import LoadProjections from "./LoadProjections";
 import ModelChips from "./model/ModelChips";
+import AltLadder from "./plays/AltLadder";
 import BookLines, { BookLinesToggle } from "./plays/BookLines";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import AllLines from "./plays/AllLines";
@@ -19,6 +20,7 @@ import { BooksFilter, CheckRow, Drawer, FiltersButton, NumberRow, SortRow, OptRo
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
 import Unverified from "./Unverified";
+import { IChevronDown } from "./icons";
 import { BookBadge, cx } from "./ui";
 import { SportTitleLogo } from "./shell/nav";
 import { IStar } from "./icons";
@@ -33,6 +35,7 @@ interface Props extends CardsChrome {
   stakeOf: (r: MarketRow) => { amt: number; atd: boolean } | null;
   toOpp: (r: MarketRow) => EdgeOpp | null;
   altOpp: (a: AltStep) => EdgeOpp;
+  rungsFor: (e: EvalProp, side: Side, line: number) => Rung[];
   ladderFor: (playerId: string, marketKey: string) => LadderRow[];
   starIds: Set<string>;
   simulate: (r: MarketRow) => string | null | undefined;
@@ -45,7 +48,7 @@ const NONE: string[] = [];
 const rowKey = (r: MarketRow) => `${r.e.player.id}|${r.e.market.key}`;
 
 /** Player Cards: each player's plays together, with every other market one click away. */
-export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altOpp, ladderFor, starIds, simulate, priced, slate, notice, search, tools, filters, filterCount }: Props) {
+export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altOpp, ladderFor, rungsFor, starIds, simulate, priced, slate, notice, search, tools, filters, filterCount }: Props) {
   const sport = useApp((s) => s.sport);
   const football = sport !== "NBA";
   const setGrid = useApp((s) => s.setGrid);
@@ -167,7 +170,7 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
             const id = rows[0].e.player.id;
             return <Card key={id} rows={rows} shown={shownOf(rows)} closedCount={top(rows).length} open={open.has(id)} onToggle={() => toggle(id)} star={starIds.has(id)} pinned={myStars.includes(id)}
               onStar={() => setGrid({ pvStars: myStars.includes(id) ? myStars.filter((x) => x !== id) : [...myStars, id] })}
-              fmt={fmt} showFair={showFair} linesOf={linesOf} inEdge={inEdge} stakeOf={stakeOf} toOpp={toOpp} selected={sel ? rowKey(sel) : null} onSelect={(r) => setSelKey(rowKey(r))} />;
+              fmt={fmt} showFair={showFair} linesOf={linesOf} rungsFor={rungsFor} altOpp={altOpp} inEdge={inEdge} stakeOf={stakeOf} toOpp={toOpp} selected={sel ? rowKey(sel) : null} onSelect={(r) => setSelKey(rowKey(r))} />;
           })}
           {!list.length && (
             <div className="rounded-xl bg-panel px-6 py-10 text-center text-sm text-muted">
@@ -188,7 +191,7 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
   );
 }
 
-interface CardProps extends Pick<Props, "fmt" | "inEdge" | "stakeOf" | "toOpp"> {
+interface CardProps extends Pick<Props, "fmt" | "inEdge" | "stakeOf" | "toOpp" | "altOpp" | "rungsFor"> {
   rows: MarketRow[]; shown: MarketRow[]; closedCount: number; open: boolean; onToggle: () => void; star: boolean; pinned: boolean; onStar: () => void;
   showFair: boolean; linesOf: (e: EvalProp, side: Side) => BookLine[]; selected: string | null; onSelect: (r: MarketRow) => void;
 }
@@ -217,13 +220,34 @@ function Card({ rows, shown, closedCount, open, onToggle, star, pinned, onStar, 
   );
 }
 
+/** The ladder under a card row. It opens on the side with the best alt line; Over and Under show only when both have one. */
+function CardLadder({ id, r, fmt, showFair, rungsFor, altOpp }: { id: string; r: MarketRow } & Pick<CardProps, "fmt" | "showFair" | "rungsFor" | "altOpp">) {
+  const best = (alts: AltStep[]) => alts.reduce((a, b) => (b.edge > a.edge ? b : a));
+  const [side, setSide] = useState<Side>(() => best(r.alts).side);
+  const both = r.alts.some((a) => a.side === "over") && r.alts.some((a) => a.side === "under");
+  const at = both ? side : r.alts[0].side; // a refresh can drop one side's alt lines
+  const alts = r.alts.filter((a) => a.side === at);
+  const shortest = at === "over" ? Math.min(...alts.map((a) => a.line)) : Math.max(...alts.map((a) => a.line)); // so every counted alt line is on the ladder
+  return (
+    <div className="col-span-full">
+      {both && (
+        <div role="tablist" aria-label="Side" className="flex gap-1 pt-1" onClick={(ev) => ev.stopPropagation()}>
+          {(["over", "under"] as Side[]).map((s) => <button key={s} role="tab" aria-selected={at === s} onClick={() => setSide(s)} className={cx("h-7 rounded-md px-2.5 text-[13px] font-semibold capitalize", at === s ? "bg-line text-strong" : "text-muted hover:text-fg")}>{s}</button>)}
+        </div>
+      )}
+      <AltLadder key={at} id={id} rungs={rungsFor(r.e, at, shortest)} side={at} line={best(alts).line} main={r.e.line} fmt={fmt} showFair={showFair}
+        toOpp={(pl) => altOpp({ e: pl.e, side: pl.side, line: pl.line, book: pl.books[0].book, odds: pl.books[0].odds, edge: pl.edge, p: pl.p, books: 1 })} />
+    </div>
+  );
+}
+
 /** One market on a card, laid out like a row on Plays. */
-function MarketLine({ r, fmt, showFair, linesOf, inEdge, stakeOf, toOpp, selected, onSelect }: { r: MarketRow; selected: boolean; onSelect: () => void } & Pick<CardProps, "fmt" | "showFair" | "linesOf" | "inEdge" | "stakeOf" | "toOpp">) {
+function MarketLine({ r, fmt, showFair, linesOf, rungsFor, altOpp, inEdge, stakeOf, toOpp, selected, onSelect }: { r: MarketRow; selected: boolean; onSelect: () => void } & Pick<CardProps, "fmt" | "showFair" | "linesOf" | "rungsFor" | "altOpp" | "inEdge" | "stakeOf" | "toOpp">) {
   const o = toOpp(r), st = stakeOf(r), good = inEdge(r);
   const isPlaced = usePlaced();
   const key = o && placedKey(r.e.prop.id, o.side, o.line);
   const side: Side = r.over ? "over" : "under";
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<"books" | "ladder" | null>(null); // one at a time
   const id = useId();
   const lines = linesOf(r.e, side);
   const fair = r.fair != null ? formatOdds(r.fair, fmt) : "—";
@@ -237,7 +261,10 @@ function MarketLine({ r, fmt, showFair, linesOf, inEdge, stakeOf, toOpp, selecte
         <Unverified e={r.e} line={r.best?.line} className="ml-2 text-[12px]" />
         <div className="text-[12.5px] leading-snug text-dim">
           {r.e.projection != null && <>Proj {r.e.market.binary ? `${(r.e.projection * 100).toFixed(0)}%` : r.e.projection.toFixed(1)}</>}
-          {r.alts.length > 0 && <span className="whitespace-nowrap font-medium text-warn">{r.e.projection != null && " · "}{r.alts.length} alt {r.alts.length === 1 ? "line" : "lines"}, best {formatPct(Math.max(...r.alts.map((a) => a.edge)), 1)}</span>}
+          {r.alts.length > 0 && <>{r.e.projection != null && " · "}<button aria-expanded={open === "ladder"} aria-controls={open === "ladder" ? id : undefined} aria-label={`${open === "ladder" ? "Hide" : "Show"} the alt line ladder for ${r.e.player.name} ${r.e.market.label}`} title={open === "ladder" ? "Hide ladder" : "Every alt line"}
+            onClick={(ev) => { ev.stopPropagation(); setOpen(open === "ladder" ? null : "ladder"); }} className="inline-flex items-center gap-1 whitespace-nowrap py-0.5 font-medium text-warn hover:underline">
+            {r.alts.length} alt {r.alts.length === 1 ? "line" : "lines"}, best {formatPct(Math.max(...r.alts.map((a) => a.edge)), 1)}<IChevronDown className={cx("h-3.5 w-3.5 transition-transform", open === "ladder" && "rotate-180")} />
+          </button></>}
         </div>
       </div>
       <div className={cx("text-right text-[18px] font-bold tabular-nums tracking-[-0.02em]", showFair ? "text-strong" : good ? "text-pos" : "text-muted")} title={showFair ? `${formatPct(r.edge)} edge` : `Fair ${fair}`}>
@@ -245,13 +272,14 @@ function MarketLine({ r, fmt, showFair, linesOf, inEdge, stakeOf, toOpp, selecte
       </div>
       <div className="flex min-w-0 items-center gap-2">
         {r.best ? <><b className="text-[16px] font-bold tabular-nums text-strong">{formatOdds(r.best.odds, fmt)}</b><BookBadge book={r.best.book} size="sm" className="text-[13px]! text-fg" /></> : <span className="text-dim">No price</span>}
-        {lines.length > 0 && <BookLinesToggle open={open} id={id} label={`${r.e.player.name} ${r.e.market.label}`} onToggle={() => setOpen(!open)} />}
+        {lines.length > 0 && <BookLinesToggle open={open === "books"} id={id} label={`${r.e.player.name} ${r.e.market.label}`} onToggle={() => setOpen(open === "books" ? null : "books")} />}
       </div>
       <div className="hidden text-right text-[14px] font-semibold tabular-nums text-muted @[640px]:block" title={st ? (st.atd ? "From your Anytime TD stake table" : "1 unit") : "Below your minimum edge, so no stake is suggested"}>{st ? money(st.amt) : ""}</div>
       <div className="flex items-center justify-end gap-1.5" onClick={(ev) => ev.stopPropagation()}>
         {o && key && <>{((r.edge ?? 0) > 0 || isPlaced(key)) && <PickButton o={o} compact />}<PlacedToggle k={key} /></>}
       </div>
-      {open && lines.length > 0 && <BookLines id={id} e={r.e} side={side} lines={lines} fmt={fmt} showFair={showFair} />}
+      {open === "ladder" && r.alts.length > 0 && <CardLadder id={id} r={r} fmt={fmt} showFair={showFair} rungsFor={rungsFor} altOpp={altOpp} />}
+      {open === "books" && lines.length > 0 && <BookLines id={id} e={r.e} side={side} lines={lines} fmt={fmt} showFair={showFair} />}
     </li>
   );
 }
