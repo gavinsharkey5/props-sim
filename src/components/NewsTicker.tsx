@@ -102,7 +102,7 @@ export default function NewsTicker() {
     );
   });
   return (
-    <div className="-mx-3 -mt-3 mb-3 flex h-9 items-center gap-6 border-b border-line bg-panel/60 px-3 sm:-mx-5 sm:px-5">
+    <div className="-mx-3 -mt-4 mb-3 flex h-9 items-center gap-6 border-b border-line bg-panel/60 px-3 sm:-mx-5 sm:px-5">
       <span className="shrink-0 text-[12px] font-bold uppercase tracking-wider text-warn">Injuries{label && <span className="ml-2 normal-case tracking-normal text-fg">· {label}</span>}</span>
       {!items.length ? <span className="text-[12px] text-muted">No injury updates for {label} in the last 4 days.</span> :
       <div ref={box} onMouseEnter={() => { hover.current = true; }} onMouseLeave={() => { hover.current = false; }}

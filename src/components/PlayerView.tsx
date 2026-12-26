@@ -770,7 +770,7 @@ export default function PlayerView({ evals, fmt, mode = "player", slots }: { eva
     );
 
   return (
-    <div className="flex h-[calc(100vh-230px)] min-h-[400px] gap-4">
+    <div className="flex h-[calc(100vh-268px)] min-h-[400px] gap-4">
     <div className="min-w-0 flex-1 overflow-auto pr-1">
     {mode === "ladders" ? LaddersTab() : mode === "td" ? (sport === "NBA" ? (
       <div className="rounded-xl border border-line bg-panel p-10 text-center text-muted">TD Allocation is for NFL and CFB. Switch sport to see Anytime TD plays.</div>

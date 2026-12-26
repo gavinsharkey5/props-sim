@@ -148,7 +148,7 @@ export default function AuditPage() {
   const green = priced.filter((l) => Math.abs(l.diff!) <= 1).length;
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-6">
+    <div className="max-w-[1200px] space-y-6">
       <div>
         <h1 className="page-title text-xl font-bold">Audit</h1>
         <p className="mt-1 text-sm text-muted">Check that our fair odds match Unabated. Upload the same projections to both, run the Chrome prompt on Unabated, then drop its CSV here.</p>

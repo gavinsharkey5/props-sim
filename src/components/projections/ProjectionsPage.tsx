@@ -1,9 +1,9 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp, type ProjectionRow, type ProjectionSet } from "@/store/app";
 import { useSportData } from "@/store/data";
 import { autoMap, buildRows, normName, parseCsvText, parseFile, targetFields, type ParsedFile } from "@/lib/projections";
-import { SPORTS, type Sport } from "@/lib/types";
+import type { Sport } from "@/lib/types";
 import { cx } from "../ui";
 import { IDownload, IUpload } from "../icons";
 import Link from "next/link";
@@ -13,7 +13,7 @@ type Step = "idle" | "map" | "review";
 
 export default function ProjectionsPage() {
   const app = useApp();
-  const { sport, setSport, projectionSets, activeSet, templates, aliases } = app;
+  const { sport, projectionSets, activeSet, templates, aliases } = app;
   const { slate } = useSportData(sport);
   const [step, setStep] = useState<Step>("idle");
   const [parsed, setParsed] = useState<ParsedFile | null>(null);
@@ -70,17 +70,17 @@ export default function ProjectionsPage() {
     setParsed(null);
   };
 
+  // switching sport drops a half-finished import, so its rows can't be saved under the wrong sport
+  useEffect(() => { setStep("idle"); setParsed(null); }, [sport]);
+
   const matched = rows.filter((r) => r.playerId).length;
   const unmatched = rows.filter((r) => !r.playerId);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
+    <div className="max-w-[1200px] space-y-5">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="page-title text-xl font-bold">Projections</h1>
         <Link href="/projections/archive" className="ml-auto order-last rounded-lg border border-line px-3 py-1.5 text-[13px] font-semibold text-muted hover:text-fg sm:order-none">Archive →</Link>
-        <div className="flex rounded-lg border border-line bg-panel p-0.5 text-xs">
-          {SPORTS.map((s) => <button key={s} onClick={() => { setSport(s as Sport); setStep("idle"); }} className={cx("rounded-md px-3 py-1.5", sport === s ? "bg-panel-2 text-fg" : "text-muted")}>{s}</button>)}
-        </div>
       </div>
 
       {step === "idle" && (

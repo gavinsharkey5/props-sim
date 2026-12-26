@@ -18,7 +18,7 @@ export default function SettingsPage() {
     setSettings({ sim: { ...sim, custom: true, stats: { ...sim.stats, [key]: { ...sim.stats[key], ...p } } } });
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div className="max-w-5xl space-y-4">
       <h1 className="page-title text-xl font-bold">Settings</h1>
 
       <section className={card}>

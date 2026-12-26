@@ -42,7 +42,7 @@ export default function ArchiveList() {
   }, [shown]);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
+    <div className="max-w-[1200px] space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="page-title text-xl font-bold">Projection Archive</h1>
         <div className="flex rounded-lg border border-line bg-panel p-0.5 text-[13px]">

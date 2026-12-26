@@ -84,10 +84,17 @@ export default function PlaysList({ evals, fmt, priced }: { evals: EvalProp[]; f
     edge: pl.edge, p: pl.p, kelly: kellyFraction(pl.books[0].odds, pl.p) * kellyMult, altCount: 0, label: oppLabel(pl.e, pl.side, pl.line), bookCount: pl.books.length,
   });
 
+  const summary = (
+    <div className="text-[15px] font-semibold text-strong">
+          {football && group !== "all" ? `${groupLabel} · ` : ""}{shownPlays.length} play{shownPlays.length === 1 ? "" : "s"} <span className="font-normal text-muted">· {players} player{players === 1 ? "" : "s"}</span>
+        </div>
+  );
+
   return (
-    <div className="max-w-[1280px]">
+    <div className="max-w-[1600px]">
       {football && (
-        <div role="tablist" aria-label="Market group" className="mb-3 flex w-fit flex-wrap items-center gap-1 rounded-xl border border-line bg-panel p-1">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div role="tablist" aria-label="Market group" className="flex w-fit flex-wrap items-center gap-1 rounded-xl border border-line bg-panel p-1">
           {GROUPS.filter(([g]) => g !== "other" || counts.other > 0).map(([g, l]) => (
             <button key={g} role="tab" aria-selected={group === g} title="Main-line and alt-line plays" onClick={() => setGrid({ playsGroup: g })}
               className={cx("flex h-9 items-center gap-2 rounded-lg px-4 text-[13.5px] font-semibold transition", group === g ? "bg-panel-2 text-strong ring-1 ring-line-2" : "text-muted hover:bg-panel-2/60 hover:text-fg")}>
@@ -96,11 +103,11 @@ export default function PlaysList({ evals, fmt, priced }: { evals: EvalProp[]; f
             </button>
           ))}
         </div>
-      )}
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        <div className="text-[15px] font-semibold text-strong">
-          {football && group !== "all" ? `${groupLabel} · ` : ""}{shownPlays.length} play{shownPlays.length === 1 ? "" : "s"} <span className="font-normal text-muted">· {players} player{players === 1 ? "" : "s"}</span>
+        {summary}
         </div>
+      )}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        {!football && summary}
         <label className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-panel px-3 text-[13px] text-muted">
           Edge ≥
           <input type="number" step={0.5} min={0} value={floorPct} onChange={(e) => setEdgePrefs({ threshold: Math.max(0, +e.target.value || 0) })} className="w-8 bg-transparent text-right font-semibold text-fg outline-none" /><span>%</span>
@@ -132,7 +139,6 @@ export default function PlaysList({ evals, fmt, priced }: { evals: EvalProp[]; f
           Liquidity ≥ $
           <input type="number" step={10} min={0} value={minLiquidity} onChange={(e) => setEdgePrefs({ minLiquidity: Math.max(0, +e.target.value || 0) })} className="w-10 bg-transparent text-right font-semibold text-fg outline-none" />
         </label>
-        <span className="text-[12px] text-dim">One play per bet: overlapping markets (Points vs PRA) show only the best edge. Double/triple-doubles are left out.{football ? " Anytime TD uses its own floor." : ""}</span>
       </div>
 
       {!priced ? <LoadProjections /> : shownPlays.length === 0 && allPlays.length > 0 ? (
@@ -166,6 +172,7 @@ export default function PlaysList({ evals, fmt, priced }: { evals: EvalProp[]; f
           )}
         </div>
       )}
+      <p className="mt-4 text-[12px] text-dim">One play per bet: overlapping markets (Points vs PRA) show only the best edge. Double/triple-doubles are left out.{football ? " Anytime TD uses its own floor." : ""}</p>
     </div>
   );
 }
