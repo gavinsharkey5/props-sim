@@ -19,7 +19,7 @@
   --color-down: #f87171;
   --color-strong: #ffffff;
   --color-on-accent: #000000;
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter-ext), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
 html, body { background: var(--color-bg); color: var(--color-fg); }
@@ -31,7 +31,7 @@ html, body { background: var(--color-bg); color: var(--color-fg); }
 /* Slate: dense trader screen — blue-grey, square corners, tighter spacing, IBM Plex */
 html[data-theme="slate"] {
   font-size: 15px;
-  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-plex-ext), var(--font-plex), ui-sans-serif, system-ui, sans-serif;
   --color-bg: #0a0e15;
   --color-panel: #0f1520;
   --color-panel-2: #162031;
@@ -51,7 +51,7 @@ html[data-theme="slate"] {
 /* Daylight: light, airy, soft shadows, Manrope */
 html[data-theme="daylight"] {
   color-scheme: light;
-  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-manrope-ext), var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
   --color-bg: #f3f5f8;
   --color-panel: #ffffff;
   --color-panel-2: #eef1f5;
