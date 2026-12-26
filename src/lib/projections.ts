@@ -244,7 +244,7 @@ export function buildRows(
 }
 
 // ---------- resolution (incl. blends) ----------
-export interface ResolvedProj { values: Record<string, number>; sds: Record<string, number>; minutes?: number }
+export interface ResolvedProj { values: Record<string, number>; sds: Record<string, number>; minutes?: number; pos?: string }
 
 export function resolveSet(setId: string | null | undefined, sets: ProjectionSet[], depth = 0): Record<string, ResolvedProj> {
   const set = sets.find((s) => s.id === setId);
@@ -271,11 +271,11 @@ export function resolveSet(setId: string | null | undefined, sets: ProjectionSet
       }
       let mw = 0, mv = 0;
       for (const p of parts) { const m = p.data[id]?.minutes; if (m != null) { mw += p.w; mv += p.w * m; } }
-      out[id] = { values, sds, minutes: mw > 0 ? mv / mw : undefined };
+      out[id] = { values, sds, minutes: mw > 0 ? mv / mw : undefined, pos: parts.map((p) => p.data[id]?.pos).find(Boolean) };
     }
     return out;
   }
   const out: Record<string, ResolvedProj> = {};
-  for (const r of set.rows) if (r.playerId) out[r.playerId] = { values: r.values, sds: r.sds, minutes: r.minutes };
+  for (const r of set.rows) if (r.playerId) out[r.playerId] = { values: r.values, sds: r.sds, minutes: r.minutes, pos: r.pos };
   return out;
 }

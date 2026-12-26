@@ -4,6 +4,8 @@ import type { DistKind } from "./dist";
 /**
  * Base stat keys. Projections are uploaded against these; markets are built from them.
  */
+export interface DispSlope { G: number; F: number; C: number; cap: number }
+
 export interface StatDef {
   key: string;
   label: string;
@@ -15,17 +17,19 @@ export interface StatDef {
   sdPow?: number;
   /** NBA: variance = disp x mean by position group (guard / forward / center); overrides disp */
   dispByPos?: { G: number; F: number; C: number; centerHybrids?: boolean }; // centerHybrids: C-F / F-C priced as C instead of the average
+  /** NBA: added to dispByPos for each 1.0 of projection, up to a projection of `cap` */
+  dispSlope?: DispSlope;
   /** added to the projection before pricing (Unabated prices points as if the mean were ~0.2 higher); the shown projection is unchanged */
   shift?: number;
 }
 
 const NBA_STATS: StatDef[] = [
   { key: "pts", label: "Points", dist: "negbin", cv: 0.38, minSd: 3, disp: 2.51, shift: 0.2 }, // Unabated audit Dec 16: 31 lines within 0.4%
-  { key: "reb", label: "Rebounds", dist: "negbin", cv: 0.45, minSd: 1.5, disp: 1.7, dispByPos: { G: 1.45, F: 1.76, C: 2.04 } }, // by position, fitted to Unabated (Dec 16, within ~0.5%)
+  { key: "reb", label: "Rebounds", dist: "negbin", cv: 0.45, minSd: 1.5, disp: 1.7, dispByPos: { G: 1.47, F: 1.76, C: 2.05 } }, // by position, fitted to Unabated (Dec 16 and Dec 26)
   { key: "ast", label: "Assists", dist: "negbin", cv: 0.5, minSd: 1.2, disp: 1.13 }, // audit Dec 16: 20 lines within 0.3%
-  { key: "fg3m", label: "3-Pointers Made", dist: "negbin", cv: 0, minSd: 0, disp: 1.2 },
-  { key: "stl", label: "Steals", dist: "negbin", cv: 0, minSd: 0, disp: 1.12, dispByPos: { G: 1.13, F: 1.12, C: 1, centerHybrids: true } }, // audit Dec 16-17: centers (and C-F / F-C) are plain Poisson
-  { key: "blk", label: "Blocks", dist: "negbin", cv: 0, minSd: 0, disp: 1.15 },
+  { key: "fg3m", label: "3-Pointers Made", dist: "negbin", cv: 0, minSd: 0, disp: 1.2, dispByPos: { G: 1.291, F: 1.262, C: 1.211 }, dispSlope: { G: -0.046, F: -0.046, C: -0.046, cap: 2.5 } }, // Dec 26: 79 lines; spread narrows as the projection rises
+  { key: "stl", label: "Steals", dist: "negbin", cv: 0, minSd: 0, disp: 1.12, dispByPos: { G: 1.12, F: 1.12, C: 1, centerHybrids: true } }, // audit Dec 16-17: centers (and C-F / F-C) are plain Poisson
+  { key: "blk", label: "Blocks", dist: "negbin", cv: 0, minSd: 0, disp: 1.15, dispByPos: { G: 1.046, F: 1.071, C: 1.258 }, dispSlope: { G: 0.069, F: 0.117, C: -0.035, cap: 1.6 } }, // Dec 26: 54 lines
   { key: "tov", label: "Turnovers", dist: "poisson", cv: 0, minSd: 0 },
   { key: "fga", label: "Field Goal Attempts", dist: "normal", cv: 0.3, minSd: 2 },
   { key: "fg3a", label: "3-Point Attempts", dist: "negbin", cv: 0.38, minSd: 1 },
@@ -68,9 +72,9 @@ export const COMBOS: Record<Sport, { key: string; label: string; disp: number; s
   NBA: [
     // fitted to Unabated's fair odds (Dec 15-16 audit screenshots); combos with points carry a small projection shift
     { key: "pa", label: "Pts+Ast", disp: 2.33, shift: 0.14 }, // 23 lines within 0.3%
-    { key: "pr", label: "Pts+Reb", disp: 2.73, shift: 0.16 }, // 19 lines within 0.5%
+    { key: "pr", label: "Pts+Reb", disp: 2.73, shift: 0.16, dispByPos: { G: 2.63, F: 2.69, C: 2.93 } }, // by position, fitted to Unabated (Dec 16 and Dec 26)
     { key: "pra", label: "Pts+Reb+Ast", disp: 2.55, shift: 0.12, dispByPos: { G: 2.44, F: 2.54, C: 2.78 } }, // 43 lines within 0.6%
-    { key: "ra", label: "Reb+Ast", disp: 1.7, dispByPos: { G: 1.64, F: 1.78, C: 2.12 } }, // 21 lines within 0.5%
+    { key: "ra", label: "Reb+Ast", disp: 1.7, dispByPos: { G: 1.61, F: 1.78, C: 2.12 } }, // Dec 16 and Dec 26
     { key: "sb", label: "Stl+Blk", disp: 1.15 },
   ],
   NFL: [],

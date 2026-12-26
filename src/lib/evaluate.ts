@@ -134,7 +134,7 @@ export function evaluateProp(slate: SlateBase, prop: Prop, opts: EvalOptions): E
   const model: PropModel | null =
     ddtd != null
       ? { mean: ddtd, at: () => ({ over: ddtd, under: 1 - ddtd, push: 0 }), hist: () => [{ x: 0, p: 1 - ddtd }, { x: 1, p: ddtd }] }
-      : mm ? buildModel(sport, market, mm.means, mm.sds, opts.sim, player.id, pricingPos(sport, player.pos)) : null;
+      : mm ? buildModel(sport, market, mm.means, mm.sds, opts.sim, player.id, pricingPos(sport, player.pos, pr?.pos, player.name)) : null;
   const projection = model ? (market.binary ? model.at(0.5).over : model.mean) : undefined;
 
   // ---- per-book fair probs & edges ----
