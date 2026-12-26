@@ -8,8 +8,8 @@ import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/co
 import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { BookBadge, cx } from "./ui";
-import { CheckRow, Drawer, FiltersButton, NumberRow, SortRow, PlayerPhoto, SideRail, ToggleButton, money, useRail, when } from "./plays/common";
-import { IFootball, IGoal, IHand, ILadder, IRun, IScale, IThumb } from "./icons";
+import { CheckRow, Drawer, FairOddsCheck, FiltersButton, NumberRow, SortRow, PlayerPhoto, SideRail, ToggleButton, money, useRail, when } from "./plays/common";
+import { IFootball, IGoal, IHand, ILadder, IRun, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
 import AltLadder from "./plays/AltLadder";
@@ -158,7 +158,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
         <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare /></div>
         {notice && <div className="mt-4">{notice}</div>}
 
-        <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-5 @[680px]:flex-nowrap">
+        <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-5 @[880px]:flex-nowrap">
           {search}
           <label className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
             Sort
@@ -176,8 +176,8 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
             <CheckRow phone label="Projection Agrees" title="Only bets where your projection is on the bet's side of the line" on={agree} onChange={(v) => setGrid({ playsAgree: v })} />
             <CheckRow phone label="Show Alt Lines" on={alts} onChange={(v) => setGrid({ playsAlts: v })} />
             {alts && <NumberRow label="Longest Alt Odds" unit="+" before step={50} value={altMax} title="Leave out long ladder rungs priced above this" onChange={(v) => setGrid({ playsAltMax: Math.max(100, v || 100) })} />}
-            <CheckRow phone label="Show fair odds instead of edge" on={showFair} onChange={(v) => setGrid({ playsFair: v })} />
           </FiltersButton>
+          <FairOddsCheck on={showFair} onChange={(v) => setGrid({ playsFair: v })} />
           <div className="ml-auto flex items-center gap-2">{tools}</div>
         </div>
 
@@ -200,7 +200,6 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
           <div role="group" aria-label="Quick switches" className="hidden shrink-0 gap-1 sm:flex">
             <ToggleButton compact={football} icon={<ILadder />} label="Alt Lines" title="Show alt lines" on={alts} onChange={(v) => setGrid({ playsAlts: v })} />
             <ToggleButton compact={football} icon={<IThumb />} label="Agrees" title="Only bets your projection agrees with" on={agree} onChange={(v) => setGrid({ playsAgree: v })} />
-            <ToggleButton compact={football} icon={<IScale />} label="Fair Odds" title="Show fair odds instead of edge" on={showFair} onChange={(v) => setGrid({ playsFair: v })} />
           </div>
         </div>
 

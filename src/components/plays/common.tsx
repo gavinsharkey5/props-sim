@@ -118,6 +118,16 @@ export function CheckRow({ label, on, title, phone, onChange }: { label: string;
   );
 }
 
+/** "Fair Odds" checkbox beside the Filters button: shows each bet's fair odds in place of its edge. */
+export function FairOddsCheck({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label title="Show fair odds instead of edge" className="flex h-9 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-1.5 text-[13px] font-semibold text-muted hover:text-fg sm:px-2.5">
+      <input type="checkbox" aria-label="Show fair odds instead of edge" checked={on} onChange={(ev) => onChange(ev.target.checked)} className="h-4 w-4 accent-[var(--color-fg)]" />
+      <span>Fair<span className="hidden sm:inline"> Odds</span></span>
+    </label>
+  );
+}
+
 /** A one-click on/off button. `compact` hides the word until the page is wide enough for it. */
 export function ToggleButton({ icon, label, title, on, compact, onChange }: { icon: React.ReactNode; label: string; title: string; on: boolean; compact?: boolean; onChange: (v: boolean) => void }) {
   return (

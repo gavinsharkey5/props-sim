@@ -10,7 +10,7 @@ import GameStrip from "./GameStrip";
 import LoadProjections from "./LoadProjections";
 import AllLines from "./plays/AllLines";
 import PlayDetails from "./plays/PlayDetails";
-import { BooksFilter, CheckRow, Drawer, FiltersButton, NumberRow, SortRow, OptRow, PlayerPhoto, SideRail, useRail, when } from "./plays/common";
+import { BooksFilter, Drawer, FairOddsCheck, FiltersButton, NumberRow, SortRow, OptRow, PlayerPhoto, SideRail, useRail, when } from "./plays/common";
 import type { CardsChrome } from "./PlayerCards";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
@@ -87,7 +87,7 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
         <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare /></div>
         {notice && <div className="mt-4">{notice}</div>}
 
-        <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-5 @[680px]:flex-nowrap">
+        <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-5 @[880px]:flex-nowrap">
           {search}
           <label className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
             Sort
@@ -101,9 +101,9 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
             <NumberRow label="Minimum Rung Edge" unit="%" step={2.5} value={min} title="Rungs also need at least an 8% chance to hit" onChange={(v) => setGrid({ pvLadderMin: Math.max(0, v) })} />
             <OptRow label="Shortest Odds" step={25} value={minOdds} title="Leave out prices below this" onChange={(v) => setGrid({ pvMinOdds: v })} />
             <OptRow label="Longest Odds" step={25} value={maxOdds} title="Leave out prices above this" onChange={(v) => setGrid({ pvMaxOdds: v })} />
-            <CheckRow label="Show fair odds instead of edge" on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />
             <BooksFilter />
           </FiltersButton>
+          <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />
           <div className="ml-auto flex items-center gap-2">{tools}</div>
         </div>
 

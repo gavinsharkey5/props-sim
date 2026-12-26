@@ -5,7 +5,7 @@ import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat }
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import { BetLink, PickButton, PlacedToggle, placedKey, toPick, usePlaced } from "./edges/common";
 import ParlayBoard, { atdLegs, mainLegs, type Leg, type ParlayKind } from "./ParlayBoard";
-import { collectPlays, ladderRungs, mainPrices } from "@/lib/plays";
+import { cardSide, collectPlays, ladderRungs, mainPrices } from "@/lib/plays";
 import { isNflStar } from "@/lib/stars";
 import type { EvalProp, Side } from "@/lib/evaluate";
 import { ATD_EDGE_BANDS, ATD_TABLE, atdCell, atdStake, isAtdYes } from "@/lib/atd";
@@ -109,8 +109,10 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
     const by = new Map<string, MarketRow[]>();
     for (const e of evals) {
       if (e.prop.alt) continue;
-      const over = e.side === "over";
-      const bks = mainPrices(e, e.side, { myBooks, minLiquidity }).filter((b) => inRange(b.odds));
+      const side = mode === "player" && sport === "NFL" ? cardSide(e, { myBooks, minLiquidity, atdFloor, maxEdge: maxEdgePct == null ? null : maxEdgePct / 100, inRange }) : e.side;
+      if (!side) continue;
+      const over = side === "over";
+      const bks = mainPrices(e, side, { myBooks, minLiquidity }).filter((b) => inRange(b.odds));
       if (!bks.length && (minOdds != null || maxOdds != null) && !altsBy.get(`${e.player.id}|${e.market.key}`)?.length) continue; // nothing inside the odds range
       const row: MarketRow = {
         e, over,
@@ -130,7 +132,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
       .map((rows) => rows.sort((a, b) => (b.edge ?? -9) - (a.edge ?? -9)))
       .sort((a, b) => (b[0].edge ?? -9) - (a[0].edge ?? -9));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [evals, minOdds, maxOdds, altsBy, myBooks, minLiquidity]);
+  }, [evals, minOdds, maxOdds, altsBy, myBooks, minLiquidity, mode, sport, atdFloor, maxEdgePct]);
 
   const kellyMult = useApp((st) => st.settings.kellyFraction);
   const toOpp = (r: MarketRow): EdgeOpp | null => {
