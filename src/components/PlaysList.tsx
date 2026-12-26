@@ -16,6 +16,7 @@ import type { SlateBase } from "@/lib/data/provider";
 import LoadProjections from "./LoadProjections";
 import ModelChips from "./model/ModelChips";
 import InjuryTag from "./InjuryTag";
+import { SportTitleLogo } from "./shell/nav";
 import Unverified from "./Unverified";
 
 const NONE: string[] = [];
@@ -134,7 +135,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
       <div className="@container mx-auto min-w-0 max-w-[1180px] flex-1 pt-2">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>
-            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{mainPlays.length} {sport} {mainPlays.length === 1 ? "play" : "plays"}</h1>
+            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {mainPlays.length} {mainPlays.length === 1 ? "play" : "plays"}</h1>
             <p className="mt-1 text-[14px] text-muted">
               {mainPlays.length > 0 && <>{money(total)} <span className="hidden sm:inline">total </span>stake<span className={nAlts ? "" : "hidden sm:inline"}> · </span></>}{nAlts > 0 && <>{nAlts} alt {nAlts === 1 ? "line" : "lines"} <span className="hidden sm:inline">listed below · </span></>}<span className="hidden sm:inline">{floorPct}%+ edge{football ? `, ${atdPct}%+ on Anytime TD` : ""}</span>
             </p>
