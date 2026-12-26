@@ -136,7 +136,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
             <tr className="border-b border-line">
               <SortTh label="Player" {...famSort.props("player")} align="left" className="px-4 py-2 text-left font-semibold" />
               <SortTh label="Market" {...famSort.props("market")} align="left" className="px-2 py-2 text-left font-semibold" />
-              <SortTh label="Best rung" {...famSort.props("best")} align="right" className="px-2 py-2 text-right font-semibold" title="The rung with the best chance × edge (or the one you picked)" />
+              <SortTh label="Best Rung" {...famSort.props("best")} align="right" className="px-2 py-2 text-right font-semibold" title="The rung with the best chance × edge (or the one you picked)" />
               <SortTh label={legHitLabel} {...famSort.props("hit")} className="px-2 py-2 text-center font-semibold" />
               <SortTh label="Lines" {...famSort.props("lines")} className="px-2 py-2 text-center font-semibold" />
               <SortTh label="Added" {...famSort.props("added")} align="right" className="w-16 px-3 py-2 text-right font-semibold" />
@@ -193,7 +193,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
                         )}
                         <table className="w-full text-[13px]">
                           <thead className="text-[10px] text-dim">
-                            <tr><th className="py-1 text-left font-semibold">Line</th><th className="py-1 text-left font-semibold">{legHitLabel}</th><th className="py-1 text-center font-semibold">Best price</th><th className="py-1 text-center font-semibold">Books</th><th className="py-1 text-center font-semibold">Edge</th><th className="w-12 py-1" /></tr>
+                            <tr><th className="py-1 text-left font-semibold">Line</th><th className="py-1 text-left font-semibold">{legHitLabel}</th><th className="py-1 text-center font-semibold">Best Price</th><th className="py-1 text-center font-semibold">Books</th><th className="py-1 text-center font-semibold">Edge</th><th className="w-12 py-1" /></tr>
                           </thead>
                           <tbody>
                             {rungs.map((g) => {
@@ -241,7 +241,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
       {/* your parlay */}
       <div className="self-start rounded-xl bg-panel @[960px]:sticky @[960px]:top-[72px]">
         <div className="flex items-center gap-3 border-b border-line px-4 py-3">
-          <div className="text-[14px] font-semibold text-strong">Your parlay <span className="font-normal text-muted">· {chosen.length} leg{chosen.length === 1 ? "" : "s"}</span></div>
+          <div className="text-[14px] font-semibold text-strong">Your Parlay <span className="font-normal text-muted">· {chosen.length} leg{chosen.length === 1 ? "" : "s"}</span></div>
           {picks.length > 0 && <button onClick={() => setPicks([])} className="ml-auto text-[12px] text-muted hover:text-fg">Clear</button>}
         </div>
         {chosen.length === 0 ? (

@@ -105,7 +105,7 @@ export default function ArchiveDetail({ id }: { id: string }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <button onClick={csv} className="flex h-9 items-center gap-1.5 rounded-lg bg-panel-2 px-3.5 text-[13.5px] font-semibold text-fg ring-1 ring-line-2 hover:bg-line"><IDownload />Download CSV</button>
-          <button onClick={loadToday} className="h-9 rounded-lg bg-panel-2 px-3.5 text-[13.5px] font-semibold text-fg ring-1 ring-line-2 hover:bg-line" title="Use these projections against today's lines">Load for today</button>
+          <button onClick={loadToday} className="h-9 rounded-lg bg-panel-2 px-3.5 text-[13.5px] font-semibold text-fg ring-1 ring-line-2 hover:bg-line" title="Use these projections against today's lines">Load for Today</button>
           <button onClick={remove} className="flex h-9 items-center gap-1.5 rounded-lg px-2 text-[13px] text-muted hover:text-neg"><ITrash className="h-3.5 w-3.5" />Delete</button>
         </div>
       </div>

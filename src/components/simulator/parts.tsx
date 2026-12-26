@@ -94,7 +94,7 @@ export function PriceCheck({ market, rows, line, setLine, overPx, setOverPx, und
           <span className="text-[13px] text-muted">Fair <b className="ml-1 text-[15px] font-semibold tabular-nums text-fg">{p == null ? "—" : fmtFair(p, fmt)}</b></span>
         </div>
         <div className="mt-3 flex items-end gap-4">
-          <div className="w-[120px] shrink-0 sm:w-36"><OddsField compact label="Book odds" name={`${label} book odds`} value={px} onChange={setPx} /></div>
+          <div className="w-[120px] shrink-0 sm:w-36"><OddsField compact label="Book Odds" name={`${label} book odds`} value={px} onChange={setPx} /></div>
           <div className="min-w-0 flex-1 text-right">
             <div className="text-[13px] text-muted">Edge</div>
             <div className={cx("mt-1.5 inline-block rounded-lg text-[22px] font-bold leading-10 sm:text-[24px] tracking-[-0.02em] tabular-nums", edge != null && "px-2", edgeTint(edge, floor))}>
@@ -110,7 +110,7 @@ export function PriceCheck({ market, rows, line, setLine, overPx, setOverPx, und
       <div className="flex flex-wrap items-end justify-between gap-3">
         {market}
         <div className="flex min-w-0 items-end gap-3 sm:flex-row-reverse">
-          <div className="w-28 shrink-0"><NumberField label="Book line" value={line} onChange={setLine} placeholder={placeholder} /></div>
+          <div className="w-28 shrink-0"><NumberField label="Book Line" value={line} onChange={setLine} placeholder={placeholder} /></div>
           <p className="max-w-[230px] text-[12.5px] leading-snug text-dim sm:text-right">
             {L == null ? "Type a line, or select one in the table below." : !row ? "That line is outside the simulated range." : row.push > 0 ? `Pushes ${(row.push * 100).toFixed(1)}% of the time. Fair odds leave pushes out.` : ""}
           </p>
@@ -131,7 +131,7 @@ export function ResultsCard<T extends string>({ tab, tabs, setTab, fmt, setFmt, 
     <section className="rounded-xl bg-panel p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <Seg label="View" value={tab} options={tabs.map((t) => ({ ...t, icon: VIEW_ICON[t.key] }))} onChange={setTab} />
-        <Seg label="Show fair odds as" value={fmt} options={[{ key: "american", label: "Odds" }, { key: "prob", label: "Win %" }]} onChange={setFmt} />
+        <Seg label="Show Fair Odds As" value={fmt} options={[{ key: "american", label: "Odds" }, { key: "prob", label: "Win %" }]} onChange={setFmt} />
       </div>
       {children}
     </section>

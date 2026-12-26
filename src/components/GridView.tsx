@@ -209,7 +209,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
             onChange={(e) => { const v = e.target.value; setTypes(v === "all" ? allMarkets.map((m) => m.key) : v.startsWith("g:") ? groups.find((g) => `g:${g.label}` === v)?.keys ?? [] : [v]); }}
             className="max-w-[11rem] truncate bg-transparent pr-1 font-semibold text-fg outline-none"
           >
-            <option value="all">All markets</option>
+            <option value="all">All Markets</option>
             {groups.map((g) => (
               <optgroup key={g.label} label={g.label}>
                 {g.keys.length > 1 && <option value={`g:${g.label}`}>All {g.label}</option>}
@@ -236,13 +236,13 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
                     <ProjectionPicker toolbar />
                   </div>
                 )}
-                <div className="px-2 pb-1 pt-1 text-[10px] font-bold uppercase tracking-wider text-dim">Odds format</div>
+                <div className="px-2 pb-1 pt-1 text-[10px] font-bold uppercase tracking-wider text-dim">Odds Format</div>
                 <div className="mb-1 flex gap-1 px-2">
                   {(["american", "decimal", "implied"] as OddsFormat[]).map((f) => (
                     <button key={f} onClick={() => setSettings({ oddsFormat: f })} className={cx("flex-1 rounded-md border px-2 py-1 text-xs", fmt === f ? "border-pos/50 bg-pos/10 font-semibold text-pos" : "border-line text-muted hover:text-fg")}>{f === "american" ? "US" : f === "decimal" ? "Dec" : "%"}</button>
                   ))}
                 </div>
-                <button onClick={() => setGrid({ showEdge: !grid.showEdge })} className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2">Show Edge % in cells <span className={grid.showEdge ? "text-pos" : "text-dim"}>{grid.showEdge ? "On" : "Off"}</span></button>
+                <button onClick={() => setGrid({ showEdge: !grid.showEdge })} className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2">Show Edge % in Cells <span className={grid.showEdge ? "text-pos" : "text-dim"}>{grid.showEdge ? "On" : "Off"}</span></button>
                 <button onClick={() => { clearUpdates(); setMenu(null); }} className="block w-full rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2">Clear updates{nChanged ? ` (${nChanged})` : ""}</button>
                 <div className="my-1 border-t border-line" />
                 <button onClick={() => { exportGrid("csv"); setMenu(null); }} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2"><IDownload className="h-3.5 w-3.5 text-dim" /> Export CSV</button>
@@ -374,7 +374,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
                   <th className={cx(th, "text-left")}>Bet</th>
                   <th className={cx(th, "text-center")}><button onClick={() => toggleSort("edge")} className="mx-auto flex items-center gap-1">Edge <SortIcon col="edge" /></button></th>
                   <th className={cx(th, "text-right")}>Fair</th>
-                  <th className={cx(th, "text-left", layout === "compact" && "border-r")}>Best price</th>
+                  <th className={cx(th, "text-left", layout === "compact" && "border-r")}>Best Price</th>
                   {layout === "best" && <th className={cx(th, "text-left")}>Other books (best → worst)</th>}
                 </>
               ) : (
@@ -424,7 +424,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
                             <span className="truncate">{e.player.pos && <span className="hidden sm:inline">{e.player.pos} · </span>}{e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "at"} {e.opp.abbr}</span>
                             {r.kind === "prop" && r.alts.length > 0 && (
                               <button aria-expanded={expanded.has(e.prop.id)} title="Show this player's other lines" onClick={() => setExpanded((s) => { const n = new Set(s); if (n.has(e.prop.id)) n.delete(e.prop.id); else n.add(e.prop.id); return n; })} className="shrink-0 font-semibold text-muted underline decoration-dim underline-offset-2 hover:text-fg">
-                                {expanded.has(e.prop.id) ? "Hide alts" : `${r.alts.length} ${r.alts.length === 1 ? "alt" : "alts"}`}
+                                {expanded.has(e.prop.id) ? "Hide Alts" : `${r.alts.length} ${r.alts.length === 1 ? "Alt" : "Alts"}`}
                               </button>
                             )}
                           </div>

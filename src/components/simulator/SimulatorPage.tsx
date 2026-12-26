@@ -81,7 +81,7 @@ export default function SimulatorPage() {
       inputs={
         <>
           <Seg fill label="Position" value={pos} options={NBA_POSITIONS.map((p) => ({ key: p, label: p, title: POS_LABEL[p] }))} onChange={setPos} />
-          <h2 className="mb-3 mt-5 text-[15px] font-semibold text-strong">Your projection</h2>
+          <h2 className="mb-3 mt-5 text-[15px] font-semibold text-strong">Your Projection</h2>
           <div className="grid grid-cols-2 gap-3">
             {NBA_STATS.map((s) => <NumberField key={s} label={STAT_LABEL[s]} value={vals[s]} onChange={(v) => setVals((p) => ({ ...p, [s]: v }))} />)}
           </div>
@@ -127,7 +127,7 @@ function Summary({ result, market, fmt }: { result: ReturnType<typeof simulateNb
       <div className="overflow-x-auto">
         <table className="w-full text-[14px] tabular-nums">
           <thead className="text-[12px] text-muted">
-            <tr><th className={cx(th, "!text-left")}>Market</th><th className={th}>Average</th><th className={th}>Median</th><th className={th}>Std dev</th><th className={th}>Line</th><th className={th}>Over</th><th className={th}>Under</th></tr>
+            <tr><th className={cx(th, "!text-left")}>Market</th><th className={th}>Average</th><th className={th}>Median</th><th className={th}>Std Dev</th><th className={th}>Line</th><th className={th}>Over</th><th className={th}>Under</th></tr>
           </thead>
           <tbody>
             {NBA_MARKETS.map((m) => {

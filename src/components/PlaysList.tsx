@@ -43,7 +43,7 @@ const GROUP_ICON: Partial<Record<PlayGroup, typeof IRun>> = { pass: IFootball, r
 const GROUP_LABEL = Object.fromEntries(GROUPS) as Record<PlayGroup, string>;
 const SECTION_ORDER: Exclude<PlayGroup, "all">[] = ["pass", "rush", "rec", "td", "other"];
 
-const SORTS = [["edge", "Best edge"], ["price", "Longest odds"], ["stake", "Biggest stake"], ["time", "Game time"], ["player", "Player"], ["team", "Team"], ["market", "Market"], ["placed", "Not placed first"]] as const;
+const SORTS = [["edge", "Best Edge"], ["price", "Longest Odds"], ["stake", "Biggest Stake"], ["time", "Game Time"], ["player", "Player"], ["team", "Team"], ["market", "Market"], ["placed", "Not Placed First"]] as const;
 type SortKey = (typeof SORTS)[number][0];
 const ASC: SortKey[] = ["time", "player", "team", "market", "placed"];
 
@@ -149,7 +149,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
           <div>
             <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {mainPlays.length} {mainPlays.length === 1 ? "Play" : "Plays"}</h1>
             <p className="mt-1 text-[14px] text-muted" title={`Plays at ${floorPct}%+ edge${football ? `, ${atdPct}%+ on Anytime TD` : ""}. Change it in Filters.`}>
-              {mainPlays.length > 0 && <>{money(total)} stake{nAlts > 0 && " · "}</>}{nAlts > 0 && <>{nAlts} alt {nAlts === 1 ? "line" : "lines"}</>}
+              {mainPlays.length > 0 && <>{money(total)} Stake{nAlts > 0 && " · "}</>}{nAlts > 0 && <>{nAlts} Alt {nAlts === 1 ? "Line" : "Lines"}</>}
             </p>
           </div>
           <DataStatus sport={sport} />
@@ -169,13 +169,13 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
           <FiltersButton count={nFilters} phoneCount={nFilters + (agree ? 1 : 0) + (alts ? 0 : 1)}>
             <SortRow value={sortBy} options={SORTS} onChange={setSortBy} />
             {filters}
-            <NumberRow label="Minimum edge" unit="%" step={0.5} value={floorPct} onChange={(v) => setEdgePrefs({ threshold: Math.max(0, v) })} />
-            {football && <NumberRow label="Minimum Anytime TD edge" unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}
+            <NumberRow label="Minimum Edge" unit="%" step={0.5} value={floorPct} onChange={(v) => setEdgePrefs({ threshold: Math.max(0, v) })} />
+            {football && <NumberRow label="Minimum Anytime TD Edge" unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}
             <NumberRow label={`1 unit for ${sport}`} unit="$" before step={5} value={unit} onChange={(v) => setSettings({ flatStakes: { ...flatStakes, [sport]: Math.max(1, v || 1) } })} />
-            <NumberRow label="Minimum liquidity" unit="$" before step={10} value={minLiquidity} title="Kalshi, Polymarket and exchange prices with less money available than this are ignored" onChange={(v) => setEdgePrefs({ minLiquidity: Math.max(0, v) })} />
-            <CheckRow phone label="Projection agrees" title="Only bets where your projection is on the bet's side of the line" on={agree} onChange={(v) => setGrid({ playsAgree: v })} />
-            <CheckRow phone label="Show alt lines" on={alts} onChange={(v) => setGrid({ playsAlts: v })} />
-            {alts && <NumberRow label="Longest alt odds" unit="+" before step={50} value={altMax} title="Leave out long ladder rungs priced above this" onChange={(v) => setGrid({ playsAltMax: Math.max(100, v || 100) })} />}
+            <NumberRow label="Minimum Liquidity" unit="$" before step={10} value={minLiquidity} title="Kalshi, Polymarket and exchange prices with less money available than this are ignored" onChange={(v) => setEdgePrefs({ minLiquidity: Math.max(0, v) })} />
+            <CheckRow phone label="Projection Agrees" title="Only bets where your projection is on the bet's side of the line" on={agree} onChange={(v) => setGrid({ playsAgree: v })} />
+            <CheckRow phone label="Show Alt Lines" on={alts} onChange={(v) => setGrid({ playsAlts: v })} />
+            {alts && <NumberRow label="Longest Alt Odds" unit="+" before step={50} value={altMax} title="Leave out long ladder rungs priced above this" onChange={(v) => setGrid({ playsAltMax: Math.max(100, v || 100) })} />}
             <CheckRow phone label="Show fair odds instead of edge" on={showFair} onChange={(v) => setGrid({ playsFair: v })} />
           </FiltersButton>
           <div className="ml-auto flex items-center gap-2">{tools}</div>
@@ -198,9 +198,9 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
           </div>
         )}
           <div role="group" aria-label="Quick switches" className="hidden shrink-0 gap-1 sm:flex">
-            <ToggleButton compact={football} icon={<ILadder />} label="Alt lines" title="Show alt lines" on={alts} onChange={(v) => setGrid({ playsAlts: v })} />
+            <ToggleButton compact={football} icon={<ILadder />} label="Alt Lines" title="Show alt lines" on={alts} onChange={(v) => setGrid({ playsAlts: v })} />
             <ToggleButton compact={football} icon={<IThumb />} label="Agrees" title="Only bets your projection agrees with" on={agree} onChange={(v) => setGrid({ playsAgree: v })} />
-            <ToggleButton compact={football} icon={<IScale />} label="Fair odds" title="Show fair odds instead of edge" on={showFair} onChange={(v) => setGrid({ playsFair: v })} />
+            <ToggleButton compact={football} icon={<IScale />} label="Fair Odds" title="Show fair odds instead of edge" on={showFair} onChange={(v) => setGrid({ playsFair: v })} />
           </div>
         </div>
 
@@ -215,7 +215,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
               {altSections.length > 0 && (
                 <>
                   <div className="mt-10 border-t border-line pt-6">
-                    <h2 className="text-[22px] font-bold tracking-[-0.02em] text-strong">Alt lines</h2>
+                    <h2 className="text-[22px] font-bold tracking-[-0.02em] text-strong">Alt Lines</h2>
                     <p className="mt-0.5 text-[13px] text-muted">{plural(shownAlts.length, "play")} priced up to +{altMax}, the best one per player and bet.</p>
                   </div>
                   {altSections.map((x) => <PlaySection key={x.key} s={x} {...row} />)}
@@ -272,7 +272,7 @@ function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2">
           <button className="text-left text-[16px] font-semibold leading-snug tracking-[-0.01em] text-strong">{betText(pl)}</button>
-          {alt && <span className="whitespace-nowrap text-[12px] font-medium text-warn" title="Alt line">Alt{pl.main != null ? `, main ${pl.main}` : ""}</span>}
+          {alt && <span className="whitespace-nowrap text-[12px] font-medium text-warn" title="Alt line">Alt{pl.main != null ? `, Main ${pl.main}` : ""}</span>}
           <Unverified e={e} line={pl.line} className="text-[12px]" />
         </div>
         <div className="text-[13px] leading-snug text-muted">

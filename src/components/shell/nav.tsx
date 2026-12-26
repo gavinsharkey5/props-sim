@@ -158,7 +158,7 @@ function SignedIn() {
     <div className="flex items-center justify-between gap-2 border-t border-line pt-3 text-[12px]">
       <span className="truncate text-muted">Signed in as <b className="text-fg">{email}</b></span>
       <button onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); window.location.href = "/login"; }}
-        className="shrink-0 rounded-md border border-line px-2 py-1 font-semibold text-fg hover:border-neg hover:text-neg">Sign out</button>
+        className="shrink-0 rounded-md border border-line px-2 py-1 font-semibold text-fg hover:border-neg hover:text-neg">Sign Out</button>
     </div>
   );
 }

@@ -21,9 +21,9 @@ import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
 import Unverified from "./Unverified";
 import { IChevronDown } from "./icons";
-import { BookBadge, cx } from "./ui";
+import { BookBadge, cx, TINTS } from "./ui";
 import { SportTitleLogo } from "./shell/nav";
-import { ICollapseAll, IExpandAll, IFlask, IStar } from "./icons";
+import { ICollapseAll, IExpandAll, IFlask, ILadder, IStar } from "./icons";
 
 /** The parts of the page GridView owns: search, projections, menu and the shared filters. */
 export interface CardsChrome { priced: boolean; slate: SlateBase; notice?: React.ReactNode; search: React.ReactNode; tools: React.ReactNode; filters: React.ReactNode; filterCount: number; clearSearch: () => void }
@@ -42,7 +42,7 @@ interface Props extends CardsChrome {
 }
 
 type Tab = "plays" | "stars" | "all";
-const SORTS = [["edge", "Best edge"], ["count", "Most plays"], ["time", "Game time"], ["player", "Player"], ["team", "Team"]] as const;
+const SORTS = [["edge", "Best Edge"], ["count", "Most Plays"], ["time", "Game Time"], ["player", "Player"], ["team", "Team"]] as const;
 type SortKey = (typeof SORTS)[number][0];
 const NONE: string[] = [];
 const rowKey = (r: MarketRow) => `${r.e.player.id}|${r.e.market.key}`;
@@ -107,9 +107,9 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
   const nPlays = withPlays.reduce((n, rows) => n + rows.filter(inEdge).length, 0);
   const allOpen = list.length > 0 && list.every((rows) => open.has(rows[0].e.player.id));
   const TABS: [Tab, string, number, string][] = [
-    ["plays", "With plays", withPlays.length, "Players with a main or alt line at your minimum edge"],
+    ["plays", "With Plays", withPlays.length, "Players with a main or alt line at your minimum edge"],
     ["stars", "Stars", stars.length, `${sport === "NFL" ? "Your NFL star list" : "Top 20% at each position by projection"}, plus players you star. Also lists edges from ${starMin}%.`],
-    ["all", "All players", players.length, "Everyone with a posted line"],
+    ["all", "All Players", players.length, "Everyone with a posted line"],
   ];
 
   return (
@@ -118,7 +118,7 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>
             <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {withPlays.length} {withPlays.length === 1 ? "Player" : "Players"}</h1>
-            <p className="mt-1 text-[14px] text-muted" title={`${floorPct}%+ edge${football ? `, ${atdPct}%+ on Anytime TD` : ""}, ${ap.threshold}%+ on alt lines. Change it in Filters.`}>{nPlays} main-line {nPlays === 1 ? "edge" : "edges"}</p>
+            <p className="mt-1 text-[14px] text-muted" title={`${floorPct}%+ edge${football ? `, ${atdPct}%+ on Anytime TD` : ""}, ${ap.threshold}%+ on alt lines. Change it in Filters.`}>{nPlays} Main-Line {nPlays === 1 ? "Edge" : "Edges"}</p>
           </div>
           <DataStatus sport={sport} />
         </div>
@@ -137,15 +137,15 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
           <FiltersButton count={nFilters}>
             <SortRow value={sortBy} options={SORTS} onChange={setSortBy} />
             {filters}
-            <NumberRow label="Minimum edge" unit="%" step={0.5} value={floorPct} onChange={(v) => setEdgePrefs({ threshold: Math.max(0, v) })} />
-            <OptRow label="Maximum edge" unit="%" step={5} value={maxEdge} onChange={(v) => setGrid({ pvMaxEdge: v == null ? null : Math.max(0, v) })} />
-            {football && <NumberRow label="Minimum Anytime TD edge" unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}
-            <OptRow label="Shortest odds" step={25} value={minOdds} title="Leave out prices below this" onChange={(v) => setGrid({ pvMinOdds: v })} />
-            <OptRow label="Longest odds" step={25} value={maxOdds} title="Leave out prices above this" onChange={(v) => setGrid({ pvMaxOdds: v })} />
-            <NumberRow label="Minimum alt line edge" unit="%" step={2.5} value={ap.threshold} onChange={(v) => setAltPrefs({ threshold: v })} />
-            <NumberRow label="Minimum alt line hit chance" unit="%" step={5} value={ap.minProb} onChange={(v) => setAltPrefs({ minProb: v })} />
-            <CheckRow label="Projection agrees with alt line" on={ap.requireAgree} onChange={(v) => setAltPrefs({ requireAgree: v })} />
-            <NumberRow label="Minimum edge for stars" unit="%" step={1} value={starMin} title="On the Stars tab, also list main lines from this edge up" onChange={(v) => setGrid({ pvStarMin: Math.max(0, v) })} />
+            <NumberRow label="Minimum Edge" unit="%" step={0.5} value={floorPct} onChange={(v) => setEdgePrefs({ threshold: Math.max(0, v) })} />
+            <OptRow label="Maximum Edge" unit="%" step={5} value={maxEdge} onChange={(v) => setGrid({ pvMaxEdge: v == null ? null : Math.max(0, v) })} />
+            {football && <NumberRow label="Minimum Anytime TD Edge" unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}
+            <OptRow label="Shortest Odds" step={25} value={minOdds} title="Leave out prices below this" onChange={(v) => setGrid({ pvMinOdds: v })} />
+            <OptRow label="Longest Odds" step={25} value={maxOdds} title="Leave out prices above this" onChange={(v) => setGrid({ pvMaxOdds: v })} />
+            <NumberRow label="Minimum Alt Line Edge" unit="%" step={2.5} value={ap.threshold} onChange={(v) => setAltPrefs({ threshold: v })} />
+            <NumberRow label="Minimum Alt Line Hit Chance" unit="%" step={5} value={ap.minProb} onChange={(v) => setAltPrefs({ minProb: v })} />
+            <CheckRow label="Projection Agrees with Alt Line" on={ap.requireAgree} onChange={(v) => setAltPrefs({ requireAgree: v })} />
+            <NumberRow label="Minimum Edge for Stars" unit="%" step={1} value={starMin} title="On the Stars tab, also list main lines from this edge up" onChange={(v) => setGrid({ pvStarMin: Math.max(0, v) })} />
             <CheckRow label="Show fair odds instead of edge" on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />
             <BooksFilter />
           </FiltersButton>
@@ -161,7 +161,7 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
               </button>
             ))}
           </div>
-          {list.length > 0 && <button onClick={() => setOpen(allOpen ? new Set() : new Set(list.map((rows) => rows[0].e.player.id)))} aria-label={allOpen ? "Collapse all" : "Expand all"} title={allOpen ? "Collapse all" : "Expand all"} className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-panel hover:text-fg @[520px]:flex">{allOpen ? <ICollapseAll /> : <IExpandAll />}</button>}
+          {list.length > 0 && <button onClick={() => setOpen(allOpen ? new Set() : new Set(list.map((rows) => rows[0].e.player.id)))} aria-label={allOpen ? "Collapse All" : "Expand All"} title={allOpen ? "Collapse All" : "Expand All"} className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-panel hover:text-fg @[520px]:flex">{allOpen ? <ICollapseAll /> : <IExpandAll />}</button>}
         </div>
 
         <div className="mt-4 space-y-3">
@@ -215,10 +215,13 @@ function Card({ rows, shown, closedCount, open, onToggle, star, pinned, onStar, 
           className={cx("shrink-0 rounded-lg px-2 py-1 text-[17px] leading-none", pinned ? "text-warn" : star ? "text-warn/50" : "text-dim hover:text-warn")}>{star ? "★" : "☆"}</button>
       </header>
       <ul>{shown.map((r) => <MarketLine key={r.e.prop.id} r={r} {...row} selected={selected === rowKey(r)} onSelect={() => onSelect(r)} />)}</ul>
-      {more > 0 && <button onClick={onToggle} aria-expanded={open} className="w-full border-t border-line py-2.5 text-left text-[13px] font-medium text-muted hover:text-fg">{open ? "Show fewer" : closedCount ? `${more} more ${more === 1 ? "market" : "markets"}` : `No plays. Show ${more} ${more === 1 ? "market" : "markets"}`}</button>}
+      {more > 0 && <button onClick={onToggle} aria-expanded={open} className="w-full border-t border-line py-2.5 text-left text-[13px] font-medium text-muted hover:text-fg">{open ? "Show Fewer" : closedCount ? `${more} More ${more === 1 ? "Market" : "Markets"}` : `No Plays. Show ${more} ${more === 1 ? "Market" : "Markets"}`}</button>}
     </section>
   );
 }
+
+/** Color of the best alt edge: strong green from 50%, light green from 35%, yellow below that. */
+const altTint = (edge: number) => TINTS[edge >= 0.5 ? 0 : edge >= 0.35 ? 1 : 2];
 
 /** The ladder under a card row. It opens on the side with the best alt line; Over and Under show only when both have one. */
 function CardLadder({ id, r, fmt, showFair, rungsFor, altOpp }: { id: string; r: MarketRow } & Pick<CardProps, "fmt" | "showFair" | "rungsFor" | "altOpp">) {
@@ -251,6 +254,7 @@ function MarketLine({ r, fmt, showFair, linesOf, rungsFor, altOpp, inEdge, stake
   const id = useId();
   const lines = linesOf(r.e, side);
   const fair = r.fair != null ? formatOdds(r.fair, fmt) : "—";
+  const bestAlt = Math.max(...r.alts.map((a) => a.edge));
   const bet = betText({ e: r.e, side, line: r.best?.line ?? r.e.line, edge: 0, p: 0, books: [] });
   return (
     <li onClick={o ? onSelect : undefined}
@@ -261,9 +265,9 @@ function MarketLine({ r, fmt, showFair, linesOf, rungsFor, altOpp, inEdge, stake
         <Unverified e={r.e} line={r.best?.line} className="ml-2 text-[12px]" />
         <div className="text-[12.5px] leading-snug text-dim">
           {r.e.projection != null && <>Proj {r.e.market.binary ? `${(r.e.projection * 100).toFixed(0)}%` : r.e.projection.toFixed(1)}</>}
-          {r.alts.length > 0 && <>{r.e.projection != null && " · "}<button aria-expanded={open === "ladder"} aria-controls={open === "ladder" ? id : undefined} aria-label={`${open === "ladder" ? "Hide" : "Show"} the alt line ladder for ${r.e.player.name} ${r.e.market.label}`} title={open === "ladder" ? "Hide ladder" : "Every alt line"}
-            onClick={(ev) => { ev.stopPropagation(); setOpen(open === "ladder" ? null : "ladder"); }} className="inline-flex items-center gap-1 whitespace-nowrap py-0.5 font-medium text-warn hover:underline">
-            {r.alts.length} alt {r.alts.length === 1 ? "line" : "lines"}, best {formatPct(Math.max(...r.alts.map((a) => a.edge)), 1)}<IChevronDown className={cx("h-3.5 w-3.5 transition-transform", open === "ladder" && "rotate-180")} />
+          {r.alts.length > 0 && <>{r.e.projection != null && " · "}<button aria-expanded={open === "ladder"} aria-controls={open === "ladder" ? id : undefined} aria-label={`${open === "ladder" ? "Hide" : "Show"} the alt line ladder for ${r.e.player.name} ${r.e.market.label}: ${r.alts.length} at your minimum, best edge ${formatPct(bestAlt, 1)}`} title={`${r.alts.length} Alt ${r.alts.length === 1 ? "Line" : "Lines"}, best edge ${formatPct(bestAlt, 1)}. Click to ${open === "ladder" ? "hide" : "see"} the ladder`}
+            onClick={(ev) => { ev.stopPropagation(); setOpen(open === "ladder" ? null : "ladder"); }} className="ml-0.5 inline-flex items-center gap-1 whitespace-nowrap rounded-md py-0.5 align-middle font-semibold text-muted hover:text-fg">
+            <ILadder className="h-3.5 w-3.5" />{r.alts.length}<span className={cx("rounded-md px-1.5 tabular-nums", altTint(bestAlt))}>{formatPct(bestAlt, 1)}</span><IChevronDown className={cx("h-3.5 w-3.5 transition-transform", open === "ladder" && "rotate-180")} />
           </button></>}
         </div>
       </div>

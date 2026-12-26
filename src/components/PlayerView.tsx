@@ -319,7 +319,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
 
         {!c.priced ? <div className="mt-4"><LoadProjections /></div> : (<div className="mt-4 flex flex-col gap-4">
         <div className="overflow-x-auto rounded-xl bg-panel">
-          <div className="border-b border-line px-4 py-3 text-[15px] font-semibold text-strong">Your stake table <span className="ml-1 text-[13px] font-normal text-muted">players and $ in each cell today</span></div>
+          <div className="border-b border-line px-4 py-3 text-[15px] font-semibold text-strong">Your Stake Table <span className="ml-1 text-[13px] font-normal text-muted">players and $ in each cell today</span></div>
           <table className="w-full text-center text-[13px]">
             <thead className="text-[12px] text-muted">
               <tr><th className="px-4 py-2 text-left font-semibold">Odds</th>{ATD_EDGE_BANDS.map((b) => <th key={b} className="px-4 py-2 font-semibold">Edge {b}</th>)}</tr>
@@ -409,8 +409,8 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
       label: pl.e.market.binary ? `${pl.e.market.label} ${pl.side === "over" ? "Yes" : "No"}` : `${pl.side === "over" ? "o" : "u"}${fmtLine(pl.line)} ${pl.e.market.short}`,
     }))), [evals, myBooks, floor, minOdds, maxOdds, maxEdgePct, sport, atdFloor]);
   const SOURCES: [ParlayKind, string, string][] = [
-    ["main", "Main lines", "Every main line with a positive edge, either side, at each book's own line."],
-    ["ladder", "Alt lines", "Overs above the main line from the Ladders list."],
+    ["main", "Main Lines", "Every main line with a positive edge, either side, at each book's own line."],
+    ["ladder", "Alt Lines", "Overs above the main line from the Ladders list."],
     ...(sport === "NBA" ? [] : [["atd", "Anytime TD", "Anytime TD Yes at each book."] as [ParlayKind, string, string]]),
   ];
   /** Build mode: main lines, alt lines and Anytime TDs in one list, so a parlay can mix them. */
