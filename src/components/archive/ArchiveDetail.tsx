@@ -81,54 +81,53 @@ export default function ArchiveDetail({ id }: { id: string }) {
     router.push("/projections/archive");
   };
 
-  if (err) return <div className="mx-auto max-w-5xl p-8"><p className="text-neg">{err}</p><Link href="/projections/archive" className="text-pos">← Archive</Link></div>;
+  if (err) return <div className="mx-auto max-w-[1400px] pt-2"><Link href="/projections/archive" className="text-[13px] text-muted hover:text-fg">← Archive</Link><p className="mt-3 text-neg">{err}</p></div>;
   if (!set) return <div className="p-8 text-muted">Loading…</div>;
   const up = new Date(set.uploadedAt);
   const th = (k: string, label: string, right = true) => (
-    <th className={cx("cursor-pointer select-none whitespace-nowrap px-3 py-2 hover:text-fg", right ? "text-right" : "text-left")} onClick={() => setSort((s) => ({ k, dir: s.k === k ? (s.dir === 1 ? -1 : 1) : k === "name" || k === "team" ? 1 : -1 }))}>
+    <th className={cx("cursor-pointer select-none whitespace-nowrap px-3 py-2 font-medium hover:text-fg", right ? "text-right" : "text-left")} onClick={() => setSort((s) => ({ k, dir: s.k === k ? (s.dir === 1 ? -1 : 1) : k === "name" || k === "team" ? 1 : -1 }))}>
       {label}{sort.k === k ? (sort.dir === 1 ? " ▲" : " ▼") : ""}
     </th>
   );
 
   return (
-    <div className="max-w-[1200px] space-y-4">
+    <div className="mx-auto max-w-[1400px] space-y-4 pb-6 pt-2">
       <Link href="/projections/archive" className="text-[13px] text-muted hover:text-fg">← Archive</Link>
-      <div className="flex flex-wrap items-start gap-3 rounded-xl border border-line bg-panel p-4">
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-lg font-bold text-strong">{set.fileName ?? set.name}</h1>
+      <div className="!mt-1 flex flex-wrap items-end gap-3">
+        <div className="min-w-0 flex-1 basis-72">
+          <h1 className="break-words text-[22px] font-bold leading-tight tracking-[-0.02em] text-strong sm:text-[26px]">{set.fileName ?? set.name}</h1>
           <div className="mt-1 text-[13px] text-muted">
-            <span className="mr-2 rounded-md bg-panel-2 px-1.5 py-0.5 text-[11px] font-bold text-fg">{set.sport}</span>
-            Uploaded {up.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" })} at {up.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+            {set.sport} · Uploaded {up.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" })} at {up.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
             {" · "}{set.rows.length} players
             {set.sourceFile && <> · uploaded as {set.sourceFile}</>}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button onClick={csv} className="h-9 rounded-lg border border-line px-3 text-[13px] font-semibold text-muted hover:text-fg">Download CSV</button>
-          <button onClick={loadToday} className="h-9 rounded-lg border border-line px-3 text-[13px] font-semibold text-muted hover:text-fg" title="Use these projections against today's lines">Load for today</button>
-          <button onClick={remove} className="h-9 rounded-lg px-2 text-[13px] text-neg/80 hover:text-neg">Delete</button>
+          <button onClick={csv} className="h-9 rounded-lg bg-panel-2 px-3.5 text-[13.5px] font-semibold text-fg ring-1 ring-line-2 hover:bg-line">Download CSV</button>
+          <button onClick={loadToday} className="h-9 rounded-lg bg-panel-2 px-3.5 text-[13.5px] font-semibold text-fg ring-1 ring-line-2 hover:bg-line" title="Use these projections against today's lines">Load for today</button>
+          <button onClick={remove} className="h-9 rounded-lg px-2 text-[13px] text-muted hover:text-neg">Delete</button>
         </div>
       </div>
 
       <div className="flex items-center gap-3">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search player or team" className="h-9 w-64 rounded-lg border border-line bg-panel px-3 text-[14px] outline-none focus:border-pos" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search player or team" className="h-9 w-64 rounded-lg bg-panel px-3 text-[14px] outline-none focus:ring-1 focus:ring-line-2" />
         <span className="text-[13px] text-muted">{rows.length} shown</span>
       </div>
 
-      <div className="max-h-[70vh] overflow-auto rounded-xl border border-line bg-panel">
+      <div className="max-h-[70vh] overflow-auto">
         <table className="w-full text-[13px] tabular-nums">
-          <thead className="sticky top-0 z-10 bg-panel-2 text-[11px] uppercase tracking-wide text-muted">
+          <thead className="sticky top-0 z-10 bg-bg text-[12.5px] text-dim">
             <tr>
               {th("name", "Player", false)}{th("team", "Team", false)}
-              <th className="px-3 text-left">Pos</th><th className="px-3 text-left">Opp</th>
+              <th className="px-3 text-left font-medium">Pos</th><th className="px-3 text-left font-medium">Opp</th>
               {hasMin && th("min", set.sport === "NBA" ? "Min" : "Snaps")}
               {cols.map((c) => <Fragment key={c.key}>{th(c.key, c.label)}</Fragment>)}
             </tr>
           </thead>
           <tbody>
             {rows.map((r, i) => (
-              <tr key={`${r.name}-${r.team}-${i}`} className="border-t border-line/60 hover:bg-panel-2/40">
-                <td className="whitespace-nowrap px-3 py-1.5 font-medium">{r.name}</td>
+              <tr key={`${r.name}-${r.team}-${i}`} className="border-t border-line hover:bg-panel/60">
+                <td className="whitespace-nowrap px-3 py-2 font-semibold text-strong">{r.name}</td>
                 <td className="px-3">{r.team}</td>
                 <td className="whitespace-nowrap px-3 text-muted">{set.sport === "NBA" ? unabatedPosition(r.pos) || r.pos : r.pos ?? ""}</td>
                 <td className="px-3 text-muted">{r.opp ?? ""}</td>
