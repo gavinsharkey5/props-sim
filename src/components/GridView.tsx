@@ -197,7 +197,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   const priced = useMemo(() => evals.some((e) => e.fair), [evals]);
   const nFilters = activeFilterCount(filters);
   const nChanged = Object.keys(changed).length;
-  const moreCount = (grid.phase !== "pregame" ? 1 : 0) + (selectedGames.length ? 1 : 0) + (!atdMode && curTypes.length !== allMarkets.length ? 1 : 0);
+  const moreCount = (grid.phase !== "pregame" ? 1 : 0) + (selectedGames.length ? 1 : 0) + (curTypes.length !== allMarkets.length ? 1 : 0);
 
   const marketSelect = (
           <select
@@ -281,14 +281,15 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
           </div>
   );
 
-  if (layout === "plays" || layout === "player" || layout === "ladders") {
+  if (layout === "plays" || layout === "player" || layout === "ladders" || layout === "td") {
     const chrome = {
       priced, slate, notice, search,
       tools: <><ProjectionPicker toolbar />{pageMenu}</>,
-      filterCount: (grid.phase !== "pregame" ? 1 : 0) + (curTypes.length !== allMarkets.length ? 1 : 0),
-      filters: <>
+      filterCount: (grid.phase !== "pregame" ? 1 : 0) + (!atdMode && curTypes.length !== allMarkets.length ? 1 : 0),
+      filters: <>{!atdMode && <>
           <label className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted">Market <span className="flex h-8 items-center rounded-lg border border-line bg-bg px-2">{marketSelect}</span></label>
           <details className="text-[13.5px] text-muted"><summary className="flex min-h-9 cursor-pointer items-center justify-between">Choose several markets <b className="font-semibold text-fg">{curTypes.length} of {allMarkets.length}</b></summary><div className="max-h-56 overflow-y-auto rounded-lg border border-line bg-bg p-1.5">{typeList}</div></details>
+          </>}
           <div className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted">Games {phase}</div>
         </>,
     };
@@ -312,12 +313,10 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
             ))}
           </div>
         )}
-        {!atdMode && (
         <label className="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-line bg-panel px-3 text-[13px]">
           <span className="text-muted">Market</span>
           {marketSelect}
         </label>
-        )}
         {(layout === "compact" || layout === "full") && (
           <div className="relative">
             <button className={ctl} onClick={() => setMenu(menu === "books" ? null : "books")}>Books <b className="text-fg">{bookCols.length}</b> <IChevronDown className="h-3 w-3 text-dim" /></button>
@@ -349,14 +348,14 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
 
       {more && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-panel/60 px-3 py-2.5">
-          {!atdMode && <div className="relative">
+          <div className="relative">
             <button className={ctl} onClick={() => setMenu(menu === "bets" ? null : "bets")}>Bet types <b className="text-fg">{curTypes.length} of {allMarkets.length}</b> <IChevronDown className="h-3 w-3 text-dim" /></button>
           {menu === "bets" && (
             <Menu onClose={() => setMenu(null)}>
               {typeList}
             </Menu>
           )}
-          </div>}
+          </div>
           <div className="relative">
             <button className={ctl} onClick={() => setMenu(menu === "events" ? null : "events")}>Games <b className="text-fg">{selectedGames.length || slate.games.length} of {slate.games.length}</b> <IChevronDown className="h-3 w-3 text-dim" /></button>
           {menu === "events" && (
@@ -376,7 +375,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
       )}
 
       {/* grid */}
-      {isPV ? <PlayerView evals={playerEvals} fmt={fmt} mode={layout as "td" | "parlays"} /> : (
+      {isPV ? <PlayerView evals={playerEvals} fmt={fmt} mode="parlays" /> : (
       <div ref={parentRef} className="h-[calc(100vh-268px)] min-h-[400px] overflow-auto rounded-xl border border-line bg-panel">
         <table className={cx("w-max min-w-full border-separate border-spacing-0", layout === "full" ? "text-[13px]" : "text-xs")}>
           <thead className="sticky top-0 z-20">

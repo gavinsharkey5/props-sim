@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useApp } from "@/store/app";
 import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
@@ -12,7 +12,11 @@ import { ATD_EDGE_BANDS, ATD_TABLE, atdCell, atdStake, isAtdYes } from "@/lib/at
 import { resolveSet } from "@/lib/projections";
 import { nflSimulatorHref } from "@/lib/nflSim/link";
 import { simulatorHref } from "@/lib/nbaSim/link";
-import { BookBadge, Headshot, TeamLogo, cx, fmtLine, fmtTime } from "./ui";
+import { BookBadge, TeamLogo, cx, fmtLine } from "./ui";
+import DataStatus from "./DataStatus";
+import GameStrip from "./GameStrip";
+import LoadProjections from "./LoadProjections";
+import { FiltersButton, PlayerPhoto, money, when } from "./plays/common";
 import Ladders from "./Ladders";
 import PlayerCards, { type CardsChrome } from "./PlayerCards";
 import { SortTh, oddsKey, sortControl, sortRows, type SortState } from "./sortable";
@@ -265,44 +269,52 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
   // ---------- Anytime TD allocation: every ATD Yes above the ATD floor, staked from the user's table ----------
   const slip = useApp((st) => st.slip);
   const pick = useApp((st) => st.pick);
-  const atdView = "singles" as "singles" | "parlays"; // TD parlays live on the Parlays page
   const atdPool = useMemo(() => atdLegs(evals.filter((e) => e.market.key === "anytime_td" && !e.prop.alt)), [evals]);
   const [atdSort, setAtdSort] = useState<SortState>({ key: null, dir: -1 });
   const atdSp = sortControl(atdSort, setAtdSort, ["player", "cell"]);
-  const AtdTable = () => {
+  const AtdTable = (c: CardsChrome) => {
     const rows = atdRows;
     const total = rows.reduce((n, r) => n + atdStake(r.best!.odds, r.edge!), 0);
     const ev = rows.reduce((n, r) => n + atdStake(r.best!.odds, r.edge!) * r.edge!, 0);
     const cells = new Map<string, { n: number; usd: number }>();
     for (const r of rows) {
       const k = atdCell(r.best!.odds, r.edge!).join("|");
-      const c = cells.get(k) ?? { n: 0, usd: 0 };
-      c.n++; c.usd += atdStake(r.best!.odds, r.edge!);
-      cells.set(k, c);
+      const cell = cells.get(k) ?? { n: 0, usd: 0 };
+      cell.n++; cell.usd += atdStake(r.best!.odds, r.edge!);
+      cells.set(k, cell);
     }
     const open = rows.filter((r) => !slip[r.e.player.id]);
-    const usd = (x: number) => `$${x % 1 ? x.toFixed(2) : x}`;
     return (
-      <div className="flex flex-col gap-4 pb-6">
-        <div className="flex flex-wrap items-center gap-3 text-[13px]">
-          <h2 className="text-lg font-bold text-strong">Anytime TD Allocation</h2>
-          <label className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1 text-[12px] text-muted" title="Only ATD Yes plays at or above this edge">
-            <span>ATD floor</span>
-            <input type="number" step={0.5} min={0} value={atdFloor * 100} onChange={(e) => setEdgePrefs({ atdThreshold: Math.max(0, +e.target.value || 0) })} className="w-10 bg-transparent font-semibold text-fg outline-none" />%
+      <div className="@container mx-auto max-w-[1400px] pb-6 pt-2">
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+          <div>
+            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{rows.length} Anytime TD {rows.length === 1 ? "play" : "plays"}</h1>
+            <p className="mt-1 text-[14px] text-muted"><b className="text-strong">{money(total)}</b> to allocate · <b className="text-pos">+{money(Math.round(ev * 100) / 100)}</b> expected profit</p>
+          </div>
+          <DataStatus sport={sport} />
+        </div>
+
+        <div className="mt-5"><GameStrip slate={c.slate} bare /></div>
+        {c.notice && <div className="mt-4">{c.notice}</div>}
+
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          {c.search}
+          <label className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted" title="Only ATD Yes plays at or above this edge">
+            ATD floor
+            <input type="number" step={0.5} min={0} value={atdFloor * 100} onChange={(e) => setEdgePrefs({ atdThreshold: Math.max(0, +e.target.value || 0) })} className="w-10 bg-transparent text-right font-semibold text-fg outline-none" />%
           </label>
-          <span className={cx("ml-auto flex items-center gap-5 text-muted", atdView === "parlays" && "hidden")}>
-            <span>Players <b className="text-strong">{rows.length}</b></span>
-            <span>Total to allocate <b className="text-lg text-strong">{usd(total)}</b></span>
-            <span>Exp. profit <b className="text-pos">+{usd(Math.round(ev * 100) / 100)}</b></span>
-            <button disabled={!open.length} onClick={() => open.forEach((r) => { const o = toOpp(r); if (o) pick(toPick(o, settings)); })} className="rounded-md border border-pos/60 px-3 py-1.5 font-semibold text-pos hover:bg-pos/10 disabled:opacity-40" title="Adds every ATD play to the slip for players who don't already have a pick">
+          <FiltersButton count={c.filterCount}>{c.filters}</FiltersButton>
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {c.tools}
+            <button disabled={!open.length} onClick={() => open.forEach((r) => { const o = toOpp(r); if (o) pick(toPick(o, settings)); })} className="h-9 rounded-lg border border-pos/60 px-3 text-[13px] font-semibold text-pos hover:bg-pos/10 disabled:opacity-40" title="Adds every ATD play to the slip for players who don't already have a pick">
               Pick all {open.length ? `(${open.length})` : ""}
             </button>
-          </span>
+          </div>
         </div>
-        {atdView === "parlays" ? <ParlayBoard kind="atd" pool={atdPool} books={myBooks} fmt={fmt} /> : (<>
 
-        <div className="overflow-hidden rounded-xl border border-line bg-panel">
-          <div className="border-b border-line px-4 py-2.5 text-[12px] font-semibold uppercase tracking-wide text-dim">Your stake table · players and $ in each cell today</div>
+        {!c.priced ? <div className="mt-4"><LoadProjections /></div> : (<div className="mt-4 flex flex-col gap-4">
+        <div className="overflow-x-auto rounded-xl bg-panel">
+          <div className="border-b border-line px-4 py-3 text-[15px] font-semibold text-strong">Your stake table <span className="ml-1 text-[13px] font-normal text-muted">players and $ in each cell today</span></div>
           <table className="w-full text-center text-[13px]">
             <thead className="text-[12px] text-muted">
               <tr><th className="px-4 py-2 text-left font-semibold">Odds</th>{ATD_EDGE_BANDS.map((b) => <th key={b} className="px-4 py-2 font-semibold">Edge {b}</th>)}</tr>
@@ -316,7 +328,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
                     return (
                       <td key={j} className={cx("px-4 py-2.5", c && "bg-pos/10")}>
                         <div className="font-bold tabular-nums text-strong">{st}</div>
-                        <div className={cx("text-[11px]", c ? "text-pos" : "text-dim")}>{c ? `${c.n} player${c.n === 1 ? "" : "s"} · ${usd(c.usd)}` : "—"}</div>
+                        <div className={cx("text-[11px]", c ? "text-pos" : "text-dim")}>{c ? `${c.n} player${c.n === 1 ? "" : "s"} · ${money(c.usd)}` : "—"}</div>
                       </td>
                     );
                   })}
@@ -326,7 +338,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
           </table>
         </div>
 
-        <div className="overflow-hidden rounded-xl border border-line bg-panel">
+        <div className="overflow-x-auto rounded-xl bg-panel">
           <table className="w-full text-[13px]">
             <thead className="border-b border-line text-[12px] text-muted">
               <tr>
@@ -355,23 +367,20 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
                 return (
                   <tr key={r.e.prop.id} className="border-t border-line hover:bg-panel-2/40">
                     <td className="px-4 py-2.5">
-                      <div className="flex items-center gap-2.5">
-                        <div className="relative shrink-0">
-                          <Headshot name={r.e.player.name} color={r.e.team.color} size={32} src={r.e.player.headshot} />
-                          <span className="absolute -bottom-1 -right-1"><TeamLogo team={r.e.team} size={14} /></span>
-                        </div>
+                      <div className="flex min-w-[210px] items-center gap-3.5">
+                        <PlayerPhoto e={r.e} />
                         <div className="min-w-0">
-                          <div className="truncate font-semibold text-strong">{r.e.player.name} <span className="text-[11px] font-normal text-dim">{r.e.player.pos}</span></div>
-                          <div className="text-[11px] text-muted"><Matchup e={r.e} size={12} /> · {fmtTime(r.e.game.start)}</div>
+                          <div className="truncate text-[15px] font-semibold text-strong">{r.e.player.name} <span className="text-[11px] font-normal text-dim">{r.e.player.pos}</span></div>
+                          <div className="text-[12.5px] text-muted"><Matchup e={r.e} size={12} /> · {when(r.e.game.start)}</div>
                         </div>
                       </div>
                     </td>
                     <td className="px-3 text-center tabular-nums text-fg">{r.e.fair ? `${(r.e.fair.pOver * 100).toFixed(1)}%` : "—"}</td>
                     <td className="px-3 text-center tabular-nums text-muted">{r.fair != null ? formatOdds(r.fair, fmt) : "—"}</td>
                     <td className="px-3"><span className="mx-auto block w-fit min-w-[150px]"><Price odds={r.best!.odds} book={r.best!.book} /></span></td>
-                    <td className={cx("px-3 text-center font-bold tabular-nums", edgeCls(r.edge))}>{formatPct(r.edge!)}</td>
-                    <td className="px-3 text-center text-[11px] text-muted">{ATD_TABLE[ri].odds}<br />Edge {ATD_EDGE_BANDS[ci]}</td>
-                    <td className="px-3 text-center text-[15px] font-bold tabular-nums text-strong">{usd(atdStake(r.best!.odds, r.edge!))}</td>
+                    <td className={cx("px-3 text-center text-[15px] font-bold tabular-nums", edgeCls(r.edge))}>{formatPct(r.edge!)}</td>
+                    <td className="px-3 text-center whitespace-nowrap text-[12px] text-muted">{ATD_TABLE[ri].odds}<br />Edge {ATD_EDGE_BANDS[ci]}</td>
+                    <td className="px-3 text-center text-[15px] font-bold tabular-nums text-strong">{money(atdStake(r.best!.odds, r.edge!))}</td>
                     <td className="px-2 text-center">{o && <PickButton o={o} compact />}</td>
                     <td className="px-2 text-center">{o && <BetLink p={toPick(o, settings)} />}</td>
                     <td className="px-2 text-center"><PlacedToggle k={placedKey(r.e.prop.id, "over", r.e.line)} /></td>
@@ -381,7 +390,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
             </tbody>
           </table>
         </div>
-        </>)}
+        </div>)}
       </div>
     );
   };
@@ -447,6 +456,11 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
   if (mode === "player" && chrome)
     return <PlayerCards {...chrome} players={players} fmt={fmt} inEdge={inEdge} stakeOf={stakeOf} toOpp={toOpp} altOpp={altOpp} ladderFor={ladderFor} starIds={starIds} simulate={simulate} />;
 
+  if (mode === "td" && chrome)
+    return sport !== "NBA" ? AtdTable(chrome) : (
+      <div className="rounded-xl bg-panel p-10 text-center text-muted">TD Allocation is for NFL and CFB. Switch sport to see Anytime TD plays.</div>
+    );
+
   if (!players.length)
     return (
       <div className="rounded-xl border border-line bg-panel p-10 text-center text-muted">
@@ -458,9 +472,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
   return (
     <div className="flex h-[calc(100vh-268px)] min-h-[400px] gap-4">
     <div className="min-w-0 flex-1 overflow-auto pr-1">
-    {mode === "td" ? (sport === "NBA" ? (
-      <div className="rounded-xl border border-line bg-panel p-10 text-center text-muted">TD Allocation is for NFL and CFB. Switch sport to see Anytime TD plays.</div>
-    ) : AtdTable()) : ParlaysTab()}
+    {ParlaysTab()}
     </div>
     </div>
   );

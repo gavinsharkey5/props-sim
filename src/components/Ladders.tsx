@@ -21,7 +21,7 @@ export interface Ladder { r: MarketRow; rungs: AltStep[]; score: number }
 const SORTS = [["rungs", "Most rungs"], ["edge", "Best edge"], ["time", "Game time"], ["player", "Player"], ["market", "Market"]] as const;
 type SortKey = (typeof SORTS)[number][0];
 const NONE: string[] = [];
-const SHOWN = 5; // rungs listed on a card; the rest are under All lines
+const SHOWN = 5; // rungs listed on a card; the rest open with "more rungs"
 const ladderKey = (l: Ladder) => `${l.r.e.player.id}|${l.r.e.market.key}`;
 const bestOf = (l: Ladder) => l.rungs.reduce((a, b) => (b.edge > a.edge ? b : a));
 
@@ -137,9 +137,10 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
 }
 
 /** One ladder: the player, then each rung with its chance, best price, edge and Pick. */
-function LadderCard({ l, star, fmt, showFair, altOpp, selected, onSelect }: { l: Ladder; star: boolean; fmt: OddsFormat; showFair: boolean; altOpp: (a: AltStep) => EdgeOpp; selected: number | null; onSelect: (line?: number) => void }) {
+function LadderCard({ l, star, fmt, showFair, altOpp, selected, onSelect }: { l: Ladder; star: boolean; fmt: OddsFormat; showFair: boolean; altOpp: (a: AltStep) => EdgeOpp; selected: number | null; onSelect: (line: number) => void }) {
   const { e } = l.r;
   const more = l.rungs.length - SHOWN;
+  const [open, setOpen] = useState(false);
   return (
     <section aria-label={`${e.player.name} ${e.market.label}`} className={cx("@container rounded-xl bg-panel px-4 pb-1.5 pt-3.5", selected != null && "outline outline-1 outline-line-2")}>
       <header className="flex items-center gap-3 pb-3">
@@ -151,9 +152,9 @@ function LadderCard({ l, star, fmt, showFair, altOpp, selected, onSelect }: { l:
         </div>
       </header>
       <ul>
-        {l.rungs.slice(0, SHOWN).map((x) => (
+        {(open ? l.rungs : l.rungs.slice(0, SHOWN)).map((x) => (
           <li key={x.line} onClick={() => onSelect(x.line)} className={cx("-mx-2 grid cursor-pointer grid-cols-[80px_30px_minmax(0,1fr)_56px_62px] items-center gap-x-2 @[430px]:grid-cols-[90px_34px_minmax(0,1fr)_60px_62px] border-t border-line px-2 py-1.5 tabular-nums", selected === x.line ? "rounded-lg bg-panel-2" : "hover:bg-panel-2/50")}>
-            <button aria-label={`Over ${fmtLine(x.line)} ${e.market.label} details`} className="text-left text-[15px] font-semibold text-strong">Over {fmtLine(x.line)}</button>
+            <button aria-label={`Over ${fmtLine(x.line)} ${e.market.label} details`} className="whitespace-nowrap text-left text-[14px] font-semibold text-strong @[430px]:text-[15px]">Over {fmtLine(x.line)}</button>
             <span className="text-right text-[13px] text-muted" title="Chance to hit">{(x.p * 100).toFixed(0)}%</span>
             <span className="flex min-w-0 items-center gap-1.5 @[430px]:pl-2"><b className="text-[15px] font-bold text-strong">{formatOdds(x.odds, fmt)}</b><BookBadge book={x.book} size="sm" className="text-[12.5px]! text-fg [&>span:last-child]:hidden @[430px]:[&>span:last-child]:inline" /></span>
             <span className={cx("text-right text-[15px] font-bold", showFair ? "text-strong" : "text-pos")}>{showFair ? formatOdds(probToAmerican(x.p), fmt) : formatPct(x.edge, 1)}</span>
@@ -161,7 +162,7 @@ function LadderCard({ l, star, fmt, showFair, altOpp, selected, onSelect }: { l:
           </li>
         ))}
       </ul>
-      {more > 0 && <button onClick={() => onSelect()} className="w-full border-t border-line py-2 text-left text-[13px] font-medium text-muted hover:text-fg">{more} more {more === 1 ? "rung" : "rungs"}</button>}
+      {more > 0 && <button aria-expanded={open} onClick={() => setOpen(!open)} className="w-full border-t border-line py-2 text-left text-[13px] font-medium text-muted hover:text-fg">{open ? "Show fewer" : `${more} more ${more === 1 ? "rung" : "rungs"}`}</button>}
     </section>
   );
 }
