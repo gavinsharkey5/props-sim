@@ -105,6 +105,33 @@ export function bookLines(e: Pick<EvalProp, "books" | "line">, side: Side, o: { 
   return [...by.values()].sort((a, b) => gap(a) - gap(b) || (b.edge ?? -9) - (a.edge ?? -9) || (b[side] ?? -1e9) - (a[side] ?? -1e9));
 }
 
+export interface Rung { line: number; p: number; prices: (BookPx & { e: EvalProp })[] /* best price first */ }
+
+/**
+ * The ladder behind an alt line row: every line posted for one player, market and side, with each of your books' prices. It runs from the
+ * main line toward longer odds (up for overs, down for unders), starting sooner when the row's own line is on the short side.
+ * `evals` is every prop for that player and market, main and alt. Each price keeps the prop it came from, so it can be picked.
+ */
+export function ladderRungs(evals: EvalProp[], side: Side, line: number, o: { myBooks: string[]; minLiquidity: number }): Rung[] {
+  const dir = side === "over" ? 1 : -1;
+  const main = evals.find((e) => !e.prop.alt)?.line ?? line;
+  const from = Math.min(main * dir, line * dir);
+  const by = new Map<number, Rung>();
+  for (const e of evals) for (const b of e.books) {
+    if (b.line * dir < from || !o.myBooks.includes(b.book) || (b.liquidity != null && b.liquidity < o.minLiquidity)) continue;
+    const odds = b[side], edge = side === "over" ? b.edgeOver : b.edgeUnder, p = side === "over" ? b.pOver : b.pUnder;
+    if (odds == null || edge == null || p == null) continue;
+    const r = by.get(b.line) ?? { line: b.line, p, prices: [] };
+    by.set(b.line, r);
+    const cur = r.prices.findIndex((x) => x.book === b.book); // a book can post the same line twice (main + alt feed)
+    if (cur < 0) r.prices.push({ book: b.book, odds, edge, e });
+    else if (odds > r.prices[cur].odds) r.prices[cur] = { book: b.book, odds, edge, e };
+  }
+  const out = [...by.values()].sort((a, b) => (a.line - b.line) * dir);
+  for (const r of out) r.prices.sort((a, b) => b.odds - a.odds);
+  return out;
+}
+
 /**
  * Keep one bet per player per overlapping group (Rush Yards vs Rush Attempts, Points vs PRA, ...), the highest edge.
  * Works on any list of rows that carry the prop and its edge; the order of the list is kept.
