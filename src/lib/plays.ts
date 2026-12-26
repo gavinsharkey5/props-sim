@@ -85,6 +85,16 @@ export function mainPrices(e: Pick<EvalProp, "books" | "line">, side: Side, o: {
   return (main.length ? main : all).sort((a, b) => (b.edge ?? -9) - (a.edge ?? -9) || b.odds - a.odds);
 }
 
+/**
+ * Which side of a market NFL Player Cards lists, or null to leave it off. "No Anytime TD" is never listed: a market that leans No
+ * shows Yes when Yes clears its own minimum edge at your books (the No price can carry the bigger edge), and nothing otherwise.
+ */
+export function cardSide(e: Pick<EvalProp, "books" | "line" | "side" | "market">, o: { myBooks: string[]; minLiquidity: number; atdFloor: number; maxEdge?: number | null; inRange?: (odds: number) => boolean }): Side | null {
+  if (e.market.key !== "anytime_td" || e.side === "over") return e.side;
+  const yes = mainPrices(e, "over", o).filter((b) => b.line === e.line && (!o.inRange || o.inRange(b.odds)))[0];
+  return yes?.edge != null && yes.edge >= o.atdFloor && (o.maxEdge == null || yes.edge <= o.maxEdge) ? "over" : null;
+}
+
 export interface BookLine { book: string; line: number; over: number | null; under: number | null; edge: number | null; p: number | null }
 
 /**
