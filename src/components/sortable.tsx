@@ -38,14 +38,16 @@ export function SortArrow({ active, dir }: { active: boolean; dir: 1 | -1 }) {
 }
 
 /** A sortable header cell: the label is a button; the arrow shows the current direction. */
-export function SortTh({ label, active, dir, onSort, className, title, align = "center" }: {
+export function SortTh({ label, active, dir, onSort, className, title, align = "center", quiet }: {
   label: React.ReactNode; active: boolean; dir: 1 | -1; onSort: () => void; className?: string; title?: string; align?: "left" | "center" | "right";
+  /** show the arrow only on the sorted column, for tables with many columns */
+  quiet?: boolean;
 }) {
   return (
     <th className={className} aria-sort={active ? (dir === 1 ? "ascending" : "descending") : undefined} title={title}>
       <button type="button" onClick={onSort}
         className={cx("inline-flex items-center gap-1 [font:inherit] [letter-spacing:inherit] [text-transform:inherit] hover:text-fg", active && "text-fg", align === "left" ? "" : align === "right" ? "flex-row-reverse" : "")}>
-        {label}<SortArrow active={active} dir={dir} />
+        {label}{(active || !quiet) && <SortArrow active={active} dir={dir} />}
       </button>
     </th>
   );
