@@ -15,7 +15,7 @@ import ModelChips from "./model/ModelChips";
 import BookLines, { BookLinesToggle } from "./plays/BookLines";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import AllLines from "./plays/AllLines";
-import { BooksFilter, CheckRow, Drawer, FiltersButton, NumberRow, SortRow, OptRow, PlayerPhoto, money, useWide, when } from "./plays/common";
+import { BooksFilter, CheckRow, Drawer, FiltersButton, NumberRow, SortRow, OptRow, PlayerPhoto, SideRail, money, useRail, when } from "./plays/common";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
 import Unverified from "./Unverified";
@@ -87,7 +87,7 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
   const top = (rows: MarketRow[]) => rows.filter((r) => hot(r) || (tab === "stars" && !r.e.market.binary && r.edge != null && r.edge * 100 >= starMin && (maxEdge == null || r.edge * 100 <= maxEdge)));
   const shownOf = (rows: MarketRow[]) => (open.has(rows[0].e.player.id) ? rows : top(rows));
 
-  const wide = useWide();
+  const { rail, wide } = useRail();
   const [selKey, setSelKey] = useState<string | null>(null);
   const visible = list.flatMap(shownOf);
   const sel = visible.find((r) => rowKey(r) === selKey && toOpp(r)) ?? (wide ? visible.find((r) => toOpp(r)) : undefined);
@@ -111,7 +111,7 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
 
   return (
     <div className="flex items-start gap-8">
-      <div className="@container mx-auto min-w-0 max-w-[1180px] flex-1 pt-2">
+      <div className={cx("@container mx-auto min-w-0 flex-1 pt-2", rail && !wide ? "max-w-[1400px]" : "max-w-[1180px]")}>
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>
             <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {withPlays.length} {withPlays.length === 1 ? "Player" : "Players"}</h1>
@@ -177,11 +177,11 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
         </div>
       </div>
 
-      {wide && (
-        <aside aria-label="Player details and bet slip" className="sticky top-14 -my-6 -mr-5 h-[calc(100vh-56px)] w-[372px] shrink-0 overflow-y-auto border-l border-line px-5 py-6">
+      {rail && (
+        <SideRail open={wide} onClose={() => setSelKey(null)}>
           {details && <div className="mb-6">{details}</div>}
           <Slip />
-        </aside>
+        </SideRail>
       )}
       {!wide && details && <Drawer onClose={() => setSelKey(null)}>{details}</Drawer>}
     </div>

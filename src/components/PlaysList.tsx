@@ -8,7 +8,7 @@ import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/co
 import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { BookBadge, cx } from "./ui";
-import { CheckRow, Drawer, FiltersButton, NumberRow, SortRow, PlayerPhoto, ToggleButton, money, useWide, when } from "./plays/common";
+import { CheckRow, Drawer, FiltersButton, NumberRow, SortRow, PlayerPhoto, SideRail, ToggleButton, money, useRail, when } from "./plays/common";
 import { IFootball, IGoal, IHand, ILadder, IRun, IScale, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
@@ -124,7 +124,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   const mainPlays = mainSections.flatMap((x) => x.plays), nAlts = every.length - mainPlays.length; // alt lines are extra ways to bet the same players, so they stay out of the headline
   const total = mainPlays.reduce((t, pl) => t + stakeOf(pl).amt, 0);
 
-  const wide = useWide();
+  const { rail, wide } = useRail();
   const [selKey, setSelKey] = useState<string | null>(null);
   // wide screens always show a play in the panel; smaller ones open it on a click
   const sel = every.find((pl) => playKey(pl) === selKey) ?? (wide ? every[0] : undefined);
@@ -144,7 +144,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
 
   return (
     <div className="flex items-start gap-8">
-      <div className="@container mx-auto min-w-0 max-w-[1180px] flex-1 pt-2">
+      <div className={cx("@container mx-auto min-w-0 flex-1 pt-2", rail && !wide ? "max-w-[1400px]" : "max-w-[1180px]")}>
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>
             <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {mainPlays.length} {mainPlays.length === 1 ? "Play" : "Plays"}</h1>
@@ -227,11 +227,11 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
         </div>
       </div>
 
-      {wide && (
-        <aside aria-label="Player details and bet slip" className="sticky top-14 -my-6 -mr-5 h-[calc(100vh-56px)] w-[372px] shrink-0 overflow-y-auto border-l border-line px-5 py-6">
+      {rail && (
+        <SideRail open={wide} onClose={() => setSelKey(null)}>
           {details && <div className="mb-6">{details}</div>}
           <Slip />
-        </aside>
+        </SideRail>
       )}
       {!wide && sel && <Drawer onClose={() => setSelKey(null)}>{details}</Drawer>}
     </div>

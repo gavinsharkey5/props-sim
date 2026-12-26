@@ -3,6 +3,7 @@ import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
 import { BOOK_BY_KEY, type Team } from "@/lib/types";
 import { useState } from "react";
 import type { Hit } from "@/lib/evaluate";
+import { IChevron } from "./icons";
 
 export function cx(...a: (string | false | null | undefined | 0)[]) {
   return a.filter(Boolean).join(" ");
@@ -164,3 +165,13 @@ export const CHIP = "inline-block min-w-9 rounded-md px-1.5 py-0.5 text-center f
 export const gradeTint = (g: string) => TINTS["ABCDF".indexOf(g[0])] ?? "text-muted";
 /** Defense colors. favor: 0 = worst for the bet, 1 = best. */
 export const favorTint = (favor: number | null) => (favor == null ? "text-muted" : TINTS[favor >= 0.8 ? 0 : favor >= 0.6 ? 1 : favor >= 0.4 ? 2 : favor >= 0.2 ? 3 : 4]);
+
+/** Round arrow on the edge of a side panel that collapses or reopens it. `points`: the way the arrow faces. */
+export function EdgeHandle({ label, expanded, points, className, onClick }: { label: string; expanded: boolean; points: "left" | "right"; className?: string; onClick: () => void }) {
+  return (
+    <button onClick={onClick} aria-expanded={expanded} aria-label={label} title={label}
+      className={cx("absolute z-10 flex h-7 w-7 items-center justify-center rounded-full border border-line-2 bg-panel text-muted shadow hover:bg-panel-2 hover:text-strong", className)}>
+      <IChevron className={cx("h-3.5 w-3.5", points === "left" && "rotate-180")} />
+    </button>
+  );
+}

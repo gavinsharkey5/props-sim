@@ -100,7 +100,7 @@ export function SportSwitch({ logos }: { logos?: boolean }) {
   );
 }
 
-export function Logo({ small }: { small?: boolean }) {
+export function Logo({ small, mark }: { small?: boolean; mark?: boolean }) {
   return (
     <span className="flex items-center gap-2">
       <svg viewBox="0 0 64 64" className="h-8 w-8 shrink-0" aria-hidden="true">
@@ -108,7 +108,7 @@ export function Logo({ small }: { small?: boolean }) {
         <path className="fill-accent" d="M34.5 2.6A30 30 0 0 1 61.1 27.6H55.9A24.9 24.9 0 0 0 34.5 7.8Z" />
         <circle className="fill-accent" cx="30.8" cy="33.1" r="2.8" />
       </svg>
-      <span className={cx("font-bold tracking-tight text-strong", small ? "text-base" : "text-lg")}>BetPropsRight</span>
+      {!mark && <span className={cx("font-bold tracking-tight text-strong", small ? "text-base" : "text-lg")}>BetPropsRight</span>}
     </span>
   );
 }
@@ -136,16 +136,16 @@ export function LookOptions() {
 
 /** "Signed in as … · Sign out" (hidden when login isn't on) */
 /** Side-menu Sign out (shown only when the login is on and you're signed in). */
-export function SignOutButton() {
+export function SignOutButton({ small }: { small?: boolean }) {
   const [email, setEmail] = useState<string | null>(null);
   useEffect(() => { fetch("/api/auth/me").then((r) => r.json()).then((d: { email: string | null }) => setEmail(d.email)).catch(() => {}); }, []);
   if (!email) return null;
   return (
-    <button title={`Signed in as ${email}. Click to sign out`}
+    <button title={`Signed in as ${email}. Click to sign out`} aria-label="Sign out"
       onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); window.location.href = "/login"; }}
-      className="flex h-9 w-full items-center gap-3 rounded-lg px-3 text-[13.5px] font-medium text-muted hover:bg-neg/10 hover:text-neg">
+      className={cx("flex h-9 w-full items-center gap-3 rounded-lg text-[13.5px] font-medium text-muted hover:bg-neg/10 hover:text-neg", small ? "justify-center" : "px-3")}>
       <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="M10 17l-5-5 5-5" /><path d="M5 12h11" /></svg>
-      Sign out
+      {!small && "Sign out"}
     </button>
   );
 }

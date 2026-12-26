@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/store/app";
 import type { EvalProp } from "@/lib/evaluate";
 import type { Team } from "@/lib/types";
-import { BookBadge, Headshot, TeamLogo, cx, fmtTime } from "../ui";
+import { BookBadge, EdgeHandle, Headshot, TeamLogo, cx, fmtTime } from "../ui";
 import { IFilter, IX } from "../icons";
 
 /** Headshot ringed in the team color, with the team logo at the bottom right. */
@@ -30,6 +30,24 @@ export function useWide() {
     return () => m.removeEventListener("change", on);
   }, []);
   return wide;
+}
+
+/** The right-hand panel: `rail` when the screen has room for it, `wide` when it is also open. */
+export function useRail() {
+  const rail = useWide();
+  const closed = useApp((s) => !!s.grid.railClosed);
+  return { rail, wide: rail && !closed };
+}
+
+/** Right-hand panel with player details and the bet slip. Closed, only its edge and the button to reopen it stay. `onClose` clears the selected bet, which would otherwise reopen in the drawer. */
+export function SideRail({ open, onClose, children }: { open: boolean; onClose: () => void; children: React.ReactNode }) {
+  const setGrid = useApp((s) => s.setGrid);
+  return (
+    <aside aria-label="Player details and bet slip" className={cx("sticky top-14 -my-6 -mr-5 h-[calc(100vh-56px)] shrink-0 border-l border-line", open ? "w-[372px]" : "w-5")}>
+      <EdgeHandle label={open ? "Hide player details and bet slip" : "Show player details and bet slip"} expanded={open} points={open ? "right" : "left"} className="-left-3.5 top-5" onClick={() => { if (open) onClose(); setGrid({ railClosed: open }); }} />
+      {open && <div className="h-full overflow-y-auto px-5 py-6">{children}</div>}
+    </aside>
+  );
 }
 
 /** Player details on screens too narrow for the side panel. */
