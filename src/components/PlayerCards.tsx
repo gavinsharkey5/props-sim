@@ -13,7 +13,7 @@ import LoadProjections from "./LoadProjections";
 import ModelChips from "./model/ModelChips";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import AllLines from "./plays/AllLines";
-import { BooksFilter, CheckRow, Drawer, FiltersButton, NumberRow, OptRow, PlayerPhoto, money, useWide, when } from "./plays/common";
+import { BooksFilter, CheckRow, Drawer, FiltersButton, NumberRow, SortRow, OptRow, PlayerPhoto, money, useWide, when } from "./plays/common";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
 import Unverified from "./Unverified";
@@ -107,23 +107,24 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>
             <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{withPlays.length} {sport} {withPlays.length === 1 ? "player" : "players"} with plays</h1>
-            <p className="mt-1 text-[14px] text-muted">{nPlays} main-line {nPlays === 1 ? "edge" : "edges"} · {floorPct}%+ edge{football ? `, ${atdPct}%+ on Anytime TD` : ""}, {ap.threshold}%+ on alt lines</p>
+            <p className="mt-1 text-[14px] text-muted">{nPlays} main-line {nPlays === 1 ? "edge" : "edges"}<span className="hidden sm:inline"> · {floorPct}%+ edge{football ? `, ${atdPct}%+ on Anytime TD` : ""}, {ap.threshold}%+ on alt lines</span></p>
           </div>
           <DataStatus sport={sport} />
         </div>
 
-        <div className="mt-5"><GameStrip slate={slate} bare /></div>
+        <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare /></div>
         {notice && <div className="mt-4">{notice}</div>}
 
-        <div className="mt-5 flex flex-wrap items-center gap-2 @[680px]:flex-nowrap">
+        <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-5 @[680px]:flex-nowrap">
           {search}
-          <label className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted">
+          <label className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
             Sort
             <select value={sortBy} onChange={(ev) => setSortBy(ev.target.value as SortKey)} className="bg-transparent font-semibold text-fg outline-none">
               {SORTS.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
             </select>
           </label>
           <FiltersButton count={nFilters}>
+            <SortRow value={sortBy} options={SORTS} onChange={setSortBy} />
             {filters}
             <NumberRow label="Minimum edge" unit="%" step={0.5} value={floorPct} onChange={(v) => setEdgePrefs({ threshold: Math.max(0, v) })} />
             <OptRow label="Maximum edge" unit="%" step={5} value={maxEdge} onChange={(v) => setGrid({ pvMaxEdge: v == null ? null : Math.max(0, v) })} />

@@ -98,6 +98,18 @@ export function CheckRow({ label, on, title, onChange }: { label: string; on: bo
   );
 }
 
+/** Sort order inside the Filters panel, for phones, where the toolbar has no room for it. */
+export function SortRow<K extends string>({ value, options, onChange }: { value: K; options: readonly (readonly [K, string])[]; onChange: (k: K) => void }) {
+  return (
+    <label className={cx(ROW, "sm:hidden!")}>
+      Sort
+      <select value={value} onChange={(ev) => onChange(ev.target.value as K)} className="h-8 rounded-lg border border-line bg-bg px-2 font-semibold text-fg outline-none">
+        {options.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+      </select>
+    </label>
+  );
+}
+
 /** A number that can be left blank for "no limit". */
 export function OptRow({ label, unit, value, step, title, onChange }: { label: string; unit?: string; value: number | null; step: number; title?: string; onChange: (v: number | null) => void }) {
   return (
