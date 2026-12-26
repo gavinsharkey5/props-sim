@@ -10,10 +10,11 @@ import Unverified from "../Unverified";
 import { BookBadge, Headshot, TeamLogo, cx, fmtDay, fmtLine, fmtTime } from "../ui";
 import { IUser } from "../icons";
 
-/** "Over 31.5 Completions", "Anytime TD", "No Anytime TD". */
-export function betText(pl: Play): string {
+/** "Over 31.5 Completions" ("o31.5 Completions" when short), "Anytime TD", "No Anytime TD". */
+export function betText(pl: Play, short = false): string {
   if (pl.e.market.binary) return pl.side === "over" ? pl.e.market.label : `No ${pl.e.market.label}`;
-  return `${pl.side === "over" ? "Over" : "Under"} ${fmtLine(pl.line)} ${pl.e.market.label}`;
+  const side = pl.side === "over" ? (short ? "o" : "Over ") : short ? "u" : "Under ";
+  return `${side}${fmtLine(pl.line)} ${pl.e.market.label}`;
 }
 
 const ordinal = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
@@ -43,7 +44,7 @@ function Last10({ pl }: { pl: Play }) {
 const PRICES = 5;
 
 /** One play up close: recent games, our numbers, and every book's price at this line. */
-export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "bet" }: { pl: Play; fmt: OddsFormat; action: React.ReactNode; lines?: React.ReactNode /* adds an "All lines" tab */; link?: React.ReactNode; firstTab?: "bet" | "lines" }) {
+export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "bet", short }: { pl: Play; fmt: OddsFormat; action: React.ReactNode; lines?: React.ReactNode /* adds an "All lines" tab */; link?: React.ReactNode; firstTab?: "bet" | "lines"; short?: boolean /* "o31.5" title */ }) {
   const [tab, setTab] = useState<"bet" | "lines">(firstTab);
   const [all, setAll] = useState(false);
   const { e, side, line } = pl;
@@ -73,7 +74,7 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
         </div>
       </div>
       <div className="mt-4 flex items-center justify-between gap-3">
-        <div className="text-[16px] font-semibold text-strong">{betText(pl)}<Unverified e={e} line={line} className="block text-[12px]" /></div>
+        <div className="text-[16px] font-semibold text-strong"><span title={short ? betText(pl) : undefined}>{betText(pl, short)}</span><Unverified e={e} line={line} className="block text-[12px]" /></div>
         {action}
       </div>
       {lines && (
