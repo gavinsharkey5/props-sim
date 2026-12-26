@@ -18,10 +18,14 @@ export interface AuditLine {
   theirs: number; // Unabated fair over / yes, American
   ours: number | null; // ours, American
   diff: number | null; // our probability minus theirs, in percentage points
+  sameWhole?: boolean; // yardage and completions: equal to Unabated once ours is rounded to a whole percent, as theirs are
   note?: string; // why we could not price it
 }
 
-export interface MarketSummary { market: string; n: number; avg: number; worst: number; skipped: number }
+export interface MarketSummary { market: string; n: number; avg: number; worst: number; skipped: number; same: number | null /* lines equal at a whole percent; null where Unabated does not round */ }
+
+/** Unabated shows these markets' fair odds rounded to a whole percent, which alone can put us up to 0.5 points apart. */
+const WHOLE_PCT = ["pass_yds", "rush_yds", "rec_yds", "pass_cmp"];
 
 /** Green within 1 point, yellow 1-2, red over 2. */
 export const band = (d: number | null) => (d == null ? "none" : Math.abs(d) <= 1 ? "ok" : Math.abs(d) <= 2 ? "warn" : "bad");
@@ -137,7 +141,8 @@ export function runAudit(text: string, sim: SimSettings): { lines: AuditLine[]; 
     const model = buildModel(sp, def, mapped[1], {}, sim, `audit:${player}`, pos);
     if (!model) { lines.push({ ...base, marketKey: def.key, ours: null, diff: null, note: "missing projection inputs" }); continue; }
     const p = def.binary ? model.at(line).over : noPushProbs(model.at(line)).over;
-    lines.push({ ...base, marketKey: def.key, ours: Math.round(probToAmerican(p)), diff: (p - americanToProb(theirs)) * 100 });
+    lines.push({ ...base, marketKey: def.key, ours: Math.round(probToAmerican(p)), diff: (p - americanToProb(theirs)) * 100,
+      ...(WHOLE_PCT.includes(def.key) ? { sameWhole: Math.round(p * 100) === Math.round(americanToProb(theirs) * 100) } : {}) });
   }
   return { lines, sport };
 }
@@ -147,6 +152,7 @@ export function summarize(lines: AuditLine[]): MarketSummary[] {
   for (const l of lines) by.set(l.market, [...(by.get(l.market) ?? []), l]);
   return [...by.entries()].map(([market, ls]) => {
     const d = ls.filter((l) => l.diff != null).map((l) => Math.abs(l.diff!));
-    return { market, n: d.length, avg: d.length ? d.reduce((a, x) => a + x, 0) / d.length : 0, worst: d.length ? Math.max(...d) : 0, skipped: ls.length - d.length };
+    const whole = ls.filter((l) => l.sameWhole != null);
+    return { market, same: whole.length ? whole.filter((l) => l.sameWhole).length : null, n: d.length, avg: d.length ? d.reduce((a, x) => a + x, 0) / d.length : 0, worst: d.length ? Math.max(...d) : 0, skipped: ls.length - d.length };
   }).sort((a, b) => b.worst - a.worst);
 }

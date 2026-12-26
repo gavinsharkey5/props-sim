@@ -16,6 +16,7 @@ import DataStatus from "./DataStatus";
 import PlaysList from "./PlaysList";
 import PlayerView from "./PlayerView";
 import { FiltersButton, PlayerPhoto } from "./plays/common";
+import Unverified from "./Unverified";
 import { BookBadge, cx, edgeBg, fmtDay, fmtLine, fmtTime } from "./ui";
 import { IChevron, IChevronDown, IDownload, ISearch, IArrowDown, IArrowUp } from "./icons";
 
@@ -437,6 +438,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
                       <div className="space-y-1 leading-tight">
                         <div>o {formatOdds(e.fair.over, fmt)}</div>
                         <div className="text-muted">u {formatOdds(e.fair.under, fmt)}</div>
+                        <Unverified e={e} className="block text-[11px]" />
                       </div>
                     ) : <span className="text-dim">—</span>}
                   </td>
@@ -524,6 +526,7 @@ function LeanCells({ e, fmt, layout, bookCols, changed, now }: { e: EvalProp; fm
     </td>,
     <td key="bet" className="whitespace-nowrap border-b border-line px-2">
       <span className="text-[13px] font-medium text-fg">{leanLabel}</span>
+      <Unverified e={e} className="block text-[11px] leading-tight" />
       {e.projection != null && <div className="text-[11.5px] tabular-nums text-dim sm:hidden">Proj {e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(1)}</div>}
     </td>,
     <td key="edge" className="whitespace-nowrap border-b border-line px-2 text-center">

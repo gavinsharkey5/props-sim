@@ -14,6 +14,7 @@ import DefensePanel from "./DefensePanel";
 import ModelPanel from "../model/ModelPanel";
 import { simulatorHref } from "@/lib/nbaSim/link";
 import { nflSimulatorHref } from "@/lib/nflSim/link";
+import Unverified from "../Unverified";
 import { BookBadge, CHIP, Headshot, TeamLogo, cx, edgeTint, fmtDay, fmtLine, fmtTime, gradeTint } from "../ui";
 import { IChart, IShare, IStar } from "../icons";
 import { SortTh, oddsKey, sortControl, sortRows, type SortState } from "../sortable";
@@ -183,7 +184,7 @@ export default function PlayerDetail() {
             </select>
           )}
         </div>
-        <Stat label="Edge"><span className={cx("inline-block rounded-lg text-[26px] font-bold leading-9 tracking-[-0.02em]", edge != null && "px-2", edgeTint(edge, floor))}>{edge != null ? formatPct(edge) : "—"}</span></Stat>
+        <Stat label={<>Edge<Unverified e={e} className="ml-1.5" /></>}><span className={cx("inline-block rounded-lg text-[26px] font-bold leading-9 tracking-[-0.02em]", edge != null && "px-2", edgeTint(edge, floor))}>{edge != null ? formatPct(edge) : "—"}</span></Stat>
         <Stat label="Best price">{best ? <span className="flex items-center gap-2 text-[22px]">{formatOdds(best.odds, fmt)}<BookBadge book={best.book} size="sm" className="text-[13px]! font-medium text-muted" /></span> : "—"}</Stat>
         <Stat label="Fair odds">{fair != null ? formatOdds(fair, fmt) : "—"}</Stat>
         <Stat label="Projection">{e.projection != null ? showNum(e.projection) : "—"}</Stat>
@@ -307,7 +308,7 @@ export default function PlayerDetail() {
 
 const FIELD = "h-9 rounded-lg bg-panel-2 px-2.5 text-[13px] font-medium text-fg outline-none";
 
-function Stat({ label, children }: { label: string; children: React.ReactNode }) {
+function Stat({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
       <div className="text-[13px] text-muted">{label}</div>

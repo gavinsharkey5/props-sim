@@ -6,6 +6,7 @@ import type { EdgeOpp } from "@/lib/edges";
 import type { Side } from "@/lib/evaluate";
 import type { AltStep, LadderRow } from "../PlayerView";
 import { PickButton } from "../edges/common";
+import Unverified from "../Unverified";
 import { BookBadge, cx, fmtLine } from "../ui";
 
 /** Every posted line for one market, from the main line up. Click a line for each book's price. */
@@ -30,7 +31,7 @@ export default function AllLines({ rows, main, side0, fmt, showFair, altOpp }: {
           return (
             <li key={l.line} className="border-t border-line">
               <div className="grid grid-cols-[52px_34px_minmax(0,1fr)_54px_62px] items-center gap-x-2 py-1.5">
-                <button onClick={() => setOpenLine(on ? null : l.line)} aria-expanded={on} title={l.line === main ? "Main line. Click for every book" : "Click for every book"} className={cx("text-left font-semibold hover:underline", l.line === main ? "text-strong" : "text-fg")}>{fmtLine(l.line)}{l.line === main && <span className="block text-[10.5px] font-medium leading-none text-dim">main</span>}</button>
+                <button onClick={() => setOpenLine(on ? null : l.line)} aria-expanded={on} title={l.line === main ? "Main line. Click for every book" : "Click for every book"} className={cx("text-left font-semibold hover:underline", l.line === main ? "text-strong" : "text-fg")}>{fmtLine(l.line)}{l.line === main && <span className="block text-[10.5px] font-medium leading-none text-dim">main</span>}<Unverified e={s.e} line={l.line} className="block text-[10.5px] leading-none" /></button>
                 <span className="text-right text-muted">{(s.p * 100).toFixed(0)}%</span>
                 <span className="flex min-w-0 items-center justify-end gap-1.5 font-bold text-strong">{formatOdds(s.odds, fmt)}<BookBadge book={s.book} size="sm" iconOnly /></span>
                 <span className={cx("text-right font-semibold", cls(s))}>{value(s)}</span>
