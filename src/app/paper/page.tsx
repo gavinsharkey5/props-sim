@@ -2,7 +2,8 @@
 import { SortTh, oddsKey, useSort, type SortVal } from "@/components/sortable";
 import { useEffect, useMemo, useState } from "react";
 import { clv, kindOf, summarizePaper, ALT_MAX_ODDS, PAPER_FLOOR, STAKE, type PaperBet, type PaperSummary } from "@/lib/paper/types";
-import { BookBadge, CHIP, Headshot, TINTS, TeamLogo, cx } from "@/components/ui";
+import { BookBadge, CHIP, TINTS, cx } from "@/components/ui";
+import { PlayerPic } from "@/components/plays/common";
 import { nflTeam } from "@/components/model/common";
 import { useSportData } from "@/store/data";
 import { useApp } from "@/store/app";
@@ -130,15 +131,7 @@ export default function PaperPage() {
   const { slate } = useSportData(sport);
   const teams = useMemo(() => new Map(Object.values(slate?.teams ?? {}).map((t) => [t.abbr, t])), [slate]);
   const teamOf = (b: PaperBet): Team | undefined => teams.get(b.team) ?? (sport === "NFL" ? nflTeam(b.team) : undefined);
-  const photo = (b: PaperBet, size: number) => {
-    const t = teamOf(b);
-    return (
-      <span className="relative flex shrink-0 rounded-full p-0.5" style={{ boxShadow: `0 0 0 2px ${t?.color ?? "var(--color-line-2)"}` }}>
-        <Headshot name={b.player} color={t?.color} size={size} src={slate?.players[b.playerId]?.headshot} />
-        {t && <span className="absolute -bottom-1 -right-1.5 flex rounded-full bg-bg p-0.5"><TeamLogo team={t} size={14} /></span>}
-      </span>
-    );
-  };
+  const photo = (b: PaperBet, size: number) => <PlayerPic name={b.player} team={teamOf(b)} src={slate?.players[b.playerId]?.headshot} size={size} />;
   const main = (b: PaperBet) => b.main != null && <span className="text-dim"> · main line {b.main}</span>;
   const settled = total.won + total.lost;
   const count = (k: "doubles" | "alt") => (bets ?? []).filter((b) => kindOf(b) === k && sportOf(b) === sport).length;
