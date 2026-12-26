@@ -2,18 +2,20 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/store/app";
 import type { EvalProp } from "@/lib/evaluate";
+import type { Team } from "@/lib/types";
 import { BookBadge, Headshot, TeamLogo, cx, fmtTime } from "../ui";
 import { IFilter, IX } from "../icons";
 
 /** Headshot ringed in the team color, with the team logo at the bottom right. */
-export function PlayerPhoto({ e, size = 42 }: { e: EvalProp; size?: number }) {
+export function PlayerPic({ name, team, src, size = 42 }: { name: string; team?: Team; src?: string; size?: number }) {
   return (
-    <span className="relative flex shrink-0 rounded-full p-0.5" style={{ boxShadow: `0 0 0 2px ${e.team.color}` }}>
-      <Headshot name={e.player.name} color={e.team.color} size={size} src={e.player.headshot} />
-      <span className="absolute -bottom-1 -right-1.5 flex rounded-full bg-bg p-0.5"><TeamLogo team={e.team} size={size < 36 ? 14 : 18} /></span>
+    <span className="relative flex shrink-0 rounded-full p-0.5" style={{ boxShadow: `0 0 0 2px ${team?.color ?? "var(--color-line-2)"}` }}>
+      <Headshot name={name} color={team?.color} size={size} src={src} />
+      {team && <span className="absolute -bottom-1 -right-1.5 flex rounded-full bg-bg p-0.5"><TeamLogo team={team} size={size < 36 ? 14 : 18} /></span>}
     </span>
   );
 }
+export const PlayerPhoto = ({ e, size }: { e: EvalProp; size?: number }) => <PlayerPic name={e.player.name} team={e.team} src={e.player.headshot} size={size} />;
 
 export const money = (x: number) => `$${x.toLocaleString("en-US", { minimumFractionDigits: x % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 export const when = (iso: string) => `${new Date(iso).toLocaleDateString([], { weekday: "short" })} ${fmtTime(iso)}`;

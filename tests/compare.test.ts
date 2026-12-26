@@ -40,6 +40,15 @@ describe("compare", () => {
     expect(bestOver(rec, "a")).toEqual({ book: "betmgm", line: 5.5, over: 105 });
     expect(bestOver(rec, "b")).toBeNull();
   });
+  it("hides a price far from every other book, and keeps the good ones next to it", () => {
+    const shown = (p: Prop) => comparePlayers(mainProps([p]), p.market === "pass_cmp" ? "QB" : "REC", "a", undefined).find((r) => r.market.key === p.market)!.books.map((r) => r.book);
+    // live prices, Dec 26 2026
+    expect(shown(prop("a", "pass_cmp", 23.5, [["draftkings", 23.5, 101], ["betmgm", 23.5, 110], ["prophetx", 23.5, -9750], ["thescore", 22.5, -130]]))).toEqual(["draftkings", "betmgm", "thescore"]);
+    expect(shown(prop("a", "anytime_td", 0.5, [["fanduel", 0.5, 750], ["novig", 0.5, -3233], ["prophetx", 0.5, 740]]))).toEqual(["fanduel", "prophetx"]);
+    // sharp but believable, and only one other book: both stay
+    expect(shown(prop("a", "rec", 5.5, [["draftkings", 5.5, -110], ["betmgm", 5.5, -115], ["prophetx", 5.5, -205]]))).toHaveLength(3);
+    expect(shown(prop("a", "rec", 5.5, [["draftkings", 5.5, -110], ["prophetx", 5.5, -9750]]))).toHaveLength(2);
+  });
   it("uses a book's line closest to the main line", () => {
     const main = mainProps([prop("a", "rec", 5.5, [["novig", 3.5, -300], ["novig", 5.5, -115]])]);
     expect(comparePlayers(main, "REC", "a", undefined)[0].books[0].a).toEqual({ line: 5.5, over: -115 });
