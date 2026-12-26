@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useApp } from "@/store/app";
 import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
@@ -11,6 +11,7 @@ import { BookBadge, cx } from "./ui";
 import { CheckRow, Drawer, FiltersButton, NumberRow, SortRow, PlayerPhoto, money, useWide, when } from "./plays/common";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
+import BookLines, { BookLinesToggle } from "./plays/BookLines";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import type { SlateBase } from "@/lib/data/provider";
 import LoadProjections from "./LoadProjections";
@@ -21,7 +22,7 @@ import Unverified from "./Unverified";
 
 const NONE: string[] = [];
 
-import { collectPlays, type Play } from "@/lib/plays";
+import { bookLines, collectPlays, type BookLine, type Play } from "@/lib/plays";
 export { collectPlays, type Play } from "@/lib/plays";
 
 const edgeCls = (x: number) => (x >= 0.5 ? "text-up" : "text-pos");
@@ -124,7 +125,13 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   const [selKey, setSelKey] = useState<string | null>(null);
   // wide screens always show a play in the panel; smaller ones open it on a click
   const sel = every.find((pl) => playKey(pl) === selKey) ?? (wide ? every[0] : undefined);
-  const row = { fmt, showFair, stakeOf, toOpp, selected: sel ? playKey(sel) : null, onSelect: (pl: Play) => setSelKey(playKey(pl)) };
+  const mains = useMemo(() => new Map(evals.filter((e) => !e.prop.alt).map((e) => [`${e.player.id}|${e.market.key}`, e])), [evals]);
+  /** The main prop behind a play (an alt line has its own prop) and each book's line on it. */
+  const booksOf = (pl: Play) => {
+    const e = mains.get(`${pl.e.player.id}|${pl.e.market.key}`);
+    return e ? { e, lines: bookLines(e, pl.side, { myBooks, minLiquidity }) } : null;
+  };
+  const row = { fmt, showFair, booksOf, stakeOf, toOpp, selected: sel ? playKey(sel) : null, onSelect: (pl: Play) => setSelKey(playKey(pl)) };
   const details = sel && <PlayDetails key={playKey(sel)} pl={sel} fmt={fmt} action={<PickButton o={toOpp(sel)} />} />;
 
   const nFilters = filterCount + (agree ? 1 : 0) + (alts ? 0 : 1) + (minOdds != null || maxOdds != null ? 1 : 0) + (maxEdgePct != null ? 1 : 0);
@@ -215,7 +222,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
 }
 
 interface Section { key: string; label: string | null; plays: Play[] }
-interface RowProps { fmt: OddsFormat; showFair: boolean; stakeOf: (pl: Play) => { amt: number; atd: boolean }; toOpp: (pl: Play) => EdgeOpp; selected: string | null; onSelect: (pl: Play) => void }
+interface RowProps { fmt: OddsFormat; showFair: boolean; booksOf: (pl: Play) => { e: EvalProp; lines: BookLine[] } | null; stakeOf: (pl: Play) => { amt: number; atd: boolean }; toOpp: (pl: Play) => EdgeOpp; selected: string | null; onSelect: (pl: Play) => void }
 
 function PlaySection({ s, ...row }: { s: Section } & RowProps) {
   return (
@@ -231,15 +238,18 @@ function PlaySection({ s, ...row }: { s: Section } & RowProps) {
 }
 
 /** One play: photo, bet, edge, best price, stake, Pick. Clicking the row shows the player's details. */
-function PlayRow({ pl, fmt, showFair, stakeOf, toOpp, selected, onSelect }: { pl: Play } & RowProps) {
+function PlayRow({ pl, fmt, showFair, booksOf, stakeOf, toOpp, selected, onSelect }: { pl: Play } & RowProps) {
   const { e } = pl;
   const [top, next] = pl.books;
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const books = booksOf(pl);
   const st = stakeOf(pl);
   const alt = e.prop.alt || pl.line !== e.line;
   const fair = formatOdds(probToAmerican(pl.p), fmt);
   return (
     <li onClick={() => onSelect(pl)}
-      className={cx("-mx-3 grid cursor-pointer grid-cols-[46px_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1.5 border-t border-line px-3 py-3 @[640px]:grid-cols-[46px_minmax(0,1fr)_84px_160px_44px_96px] @[900px]:grid-cols-[46px_minmax(0,1fr)_92px_170px_52px_98px]",
+      className={cx("-mx-3 grid cursor-pointer grid-cols-[46px_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1.5 border-t border-line px-3 py-3 @[640px]:grid-cols-[46px_minmax(0,1fr)_84px_176px_44px_96px] @[900px]:grid-cols-[46px_minmax(0,1fr)_92px_192px_52px_98px]",
         selected === playKey(pl) ? "rounded-xl bg-panel" : "hover:bg-panel/60")}>
       <PlayerPhoto e={e} />
       <div className="min-w-0">
@@ -262,6 +272,7 @@ function PlayRow({ pl, fmt, showFair, stakeOf, toOpp, selected, onSelect }: { pl
         <div className="flex items-center gap-2">
           <b className="text-[17px] font-bold tabular-nums text-strong">{formatOdds(top.odds, fmt)}</b>
           <BookBadge book={top.book} size="sm" className="text-[13px]! text-fg" />
+          {!!books?.lines.length && <BookLinesToggle open={open} id={id} label={`${e.player.name} ${e.market.label}`} onToggle={() => setOpen(!open)} />}
         </div>
         {next && <div className="truncate text-[12px] text-dim">next {formatOdds(next.odds, fmt)} <BookBadge book={next.book} size="xs" className="align-middle text-[12px]!" /></div>}
       </div>
@@ -269,6 +280,7 @@ function PlayRow({ pl, fmt, showFair, stakeOf, toOpp, selected, onSelect }: { pl
       <div className="flex items-center justify-end gap-1.5" onClick={(ev) => ev.stopPropagation()}>
         <PickButton o={toOpp(pl)} compact /><PlacedToggle k={placedKey(e.prop.id, pl.side, pl.line)} />
       </div>
+      {open && !!books?.lines.length && <BookLines id={id} e={books.e} side={pl.side} lines={books.lines} fmt={fmt} showFair={showFair} />}
     </li>
   );
 }

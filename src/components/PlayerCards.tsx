@@ -1,16 +1,18 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useApp } from "@/store/app";
 import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
 import type { EdgeOpp } from "@/lib/edges";
-import type { Side } from "@/lib/evaluate";
+import type { EvalProp, Side } from "@/lib/evaluate";
+import { bookLines, type BookLine } from "@/lib/plays";
 import type { SlateBase } from "@/lib/data/provider";
 import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/common";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
 import LoadProjections from "./LoadProjections";
 import ModelChips from "./model/ModelChips";
+import BookLines, { BookLinesToggle } from "./plays/BookLines";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import AllLines from "./plays/AllLines";
 import { BooksFilter, CheckRow, Drawer, FiltersButton, NumberRow, SortRow, OptRow, PlayerPhoto, money, useWide, when } from "./plays/common";
@@ -57,6 +59,10 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
   const starMin = useApp((s) => s.grid.pvStarMin ?? 2);
   const myStars = useApp((s) => s.grid.pvStars) ?? NONE;
   const hidden = useApp((s) => s.grid.pvHiddenBooksBy?.[s.sport] ?? s.grid.pvHiddenBooks) ?? NONE; // per sport, shared with Plays
+
+  const allMyBooks = useApp((s) => s.settings.myBooks);
+  const minLiquidity = useApp((s) => s.edgePrefs.minLiquidity ?? 10);
+  const linesOf = (e: EvalProp, side: Side) => bookLines(e, side, { myBooks: allMyBooks.filter((b) => !hidden.includes(b)), minLiquidity });
 
   const hot = (r: MarketRow) => inEdge(r) || r.alts.length > 0;
   const withPlays = players.filter((rows) => rows.some(hot));
@@ -159,7 +165,7 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
             const id = rows[0].e.player.id;
             return <Card key={id} rows={rows} shown={shownOf(rows)} closedCount={top(rows).length} open={open.has(id)} onToggle={() => toggle(id)} star={starIds.has(id)} pinned={myStars.includes(id)}
               onStar={() => setGrid({ pvStars: myStars.includes(id) ? myStars.filter((x) => x !== id) : [...myStars, id] })}
-              fmt={fmt} showFair={showFair} inEdge={inEdge} stakeOf={stakeOf} toOpp={toOpp} selected={sel ? rowKey(sel) : null} onSelect={(r) => setSelKey(rowKey(r))} />;
+              fmt={fmt} showFair={showFair} linesOf={linesOf} inEdge={inEdge} stakeOf={stakeOf} toOpp={toOpp} selected={sel ? rowKey(sel) : null} onSelect={(r) => setSelKey(rowKey(r))} />;
           })}
           {!list.length && (
             <div className="rounded-xl bg-panel px-6 py-10 text-center text-sm text-muted">
@@ -182,7 +188,7 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
 
 interface CardProps extends Pick<Props, "fmt" | "inEdge" | "stakeOf" | "toOpp"> {
   rows: MarketRow[]; shown: MarketRow[]; closedCount: number; open: boolean; onToggle: () => void; star: boolean; pinned: boolean; onStar: () => void;
-  showFair: boolean; selected: string | null; onSelect: (r: MarketRow) => void;
+  showFair: boolean; linesOf: (e: EvalProp, side: Side) => BookLine[]; selected: string | null; onSelect: (r: MarketRow) => void;
 }
 
 function Card({ rows, shown, closedCount, open, onToggle, star, pinned, onStar, selected, onSelect, ...row }: CardProps) {
@@ -210,16 +216,19 @@ function Card({ rows, shown, closedCount, open, onToggle, star, pinned, onStar, 
 }
 
 /** One market on a card, laid out like a row on Plays. */
-function MarketLine({ r, fmt, showFair, inEdge, stakeOf, toOpp, selected, onSelect }: { r: MarketRow; selected: boolean; onSelect: () => void } & Pick<CardProps, "fmt" | "showFair" | "inEdge" | "stakeOf" | "toOpp">) {
+function MarketLine({ r, fmt, showFair, linesOf, inEdge, stakeOf, toOpp, selected, onSelect }: { r: MarketRow; selected: boolean; onSelect: () => void } & Pick<CardProps, "fmt" | "showFair" | "linesOf" | "inEdge" | "stakeOf" | "toOpp">) {
   const o = toOpp(r), st = stakeOf(r), good = inEdge(r);
   const isPlaced = usePlaced();
   const key = o && placedKey(r.e.prop.id, o.side, o.line);
   const side: Side = r.over ? "over" : "under";
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const lines = linesOf(r.e, side);
   const fair = r.fair != null ? formatOdds(r.fair, fmt) : "—";
   const bet = betText({ e: r.e, side, line: r.best?.line ?? r.e.line, edge: 0, p: 0, books: [] });
   return (
     <li onClick={o ? onSelect : undefined}
-      className={cx("-mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1 border-t border-line px-2 py-2.5 @[640px]:grid-cols-[minmax(0,1fr)_84px_160px_44px_96px] @[900px]:grid-cols-[minmax(0,1fr)_92px_170px_52px_98px]",
+      className={cx("-mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1 border-t border-line px-2 py-2.5 @[640px]:grid-cols-[minmax(0,1fr)_84px_176px_44px_96px] @[900px]:grid-cols-[minmax(0,1fr)_92px_192px_52px_98px]",
         o && "cursor-pointer", selected ? "rounded-lg bg-panel-2" : o && "hover:bg-panel-2/50")}>
       <div className="min-w-0">
         {o ? <button className={cx("text-left text-[15px] font-semibold leading-snug", good ? "text-strong" : "text-fg")}>{bet}</button> : <span className="text-[15px] font-semibold text-fg">{bet}</span>}
@@ -234,11 +243,13 @@ function MarketLine({ r, fmt, showFair, inEdge, stakeOf, toOpp, selected, onSele
       </div>
       <div className="flex min-w-0 items-center gap-2">
         {r.best ? <><b className="text-[16px] font-bold tabular-nums text-strong">{formatOdds(r.best.odds, fmt)}</b><BookBadge book={r.best.book} size="sm" className="text-[13px]! text-fg" /></> : <span className="text-dim">No price</span>}
+        {lines.length > 0 && <BookLinesToggle open={open} id={id} label={`${r.e.player.name} ${r.e.market.label}`} onToggle={() => setOpen(!open)} />}
       </div>
       <div className="hidden text-right text-[14px] font-semibold tabular-nums text-muted @[640px]:block" title={st ? (st.atd ? "From your Anytime TD stake table" : "1 unit") : "Below your minimum edge, so no stake is suggested"}>{st ? money(st.amt) : ""}</div>
       <div className="flex items-center justify-end gap-1.5" onClick={(ev) => ev.stopPropagation()}>
         {o && key && <>{((r.edge ?? 0) > 0 || isPlaced(key)) && <PickButton o={o} compact />}<PlacedToggle k={key} /></>}
       </div>
+      {open && lines.length > 0 && <BookLines id={id} e={r.e} side={side} lines={lines} fmt={fmt} showFair={showFair} />}
     </li>
   );
 }
