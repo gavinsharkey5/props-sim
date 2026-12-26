@@ -28,7 +28,7 @@ export default function PlayerDetail() {
   const idSport = id.split("-")[0] as Sport;
   const sport: Sport = SPORTS.includes(idSport) ? idSport : app.sport;
   useEffect(() => { if (sport !== app.sport) app.setSport(sport); }, [sport]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { slate, evals, loading, projections } = useEvaluated(sport);
+  const { slate, odds, evals, loading, projections } = useEvaluated(sport);
   const [bookSort, setBookSort] = useState<SortState>({ key: null, dir: -1 });
 
   const [range, setRange] = useState<Range>("l10");
@@ -36,6 +36,7 @@ export default function PlayerDetail() {
   const [without, setWithout] = useState<string>("");
   const [minMin, setMinMin] = useState(0);
   const [sideOverride, setSideOverride] = useState<Side | null>(null);
+  const [showOther, setShowOther] = useState(false);
   const [history, setHistory] = useState<string | null>(null);
   const [overrideText, setOverrideText] = useState("");
   const fmt = app.settings.oddsFormat;
@@ -48,7 +49,7 @@ export default function PlayerDetail() {
   const lineParam = search.get("line");
   const e = lines.find((x) => String(x.line) === lineParam) ?? main;
 
-  useEffect(() => { setSideOverride(null); setOverrideText(""); }, [marketKey, e?.line]);
+  useEffect(() => { setSideOverride(null); setOverrideText(""); setShowOther(false); }, [marketKey, e?.line]);
 
   if (loading || !slate) return <div className="p-8 text-muted">Loading…</div>;
   const player = slate.players[id];
@@ -68,7 +69,8 @@ export default function PlayerDetail() {
   let base = logs.map((_, i) => i);
   if (venue !== "all") base = base.filter((i) => logs[i].home === (venue === "home"));
   if (without) base = base.filter((i) => logs[i].without?.includes(without));
-  if (minMin) base = base.filter((i) => logs[i].minutes >= minMin);
+  const hasMin = logs.some((g) => g.minutes != null); // snaps aren't known for every sport
+  if (minMin && hasMin) base = base.filter((i) => (logs[i].minutes ?? -1) >= minMin);
   const pick = (r: Range) => {
     const cur = base.filter((i) => logs[i].season === cs);
     switch (r) {
@@ -97,8 +99,36 @@ export default function PlayerDetail() {
   const watchOn = app.watchlist.includes(e.watchKey);
   const setQuery = (m: string, l?: number) => router.replace(`/player/${id}?market=${m}${l != null ? `&line=${l}` : ""}`, { scroll: false });
   const bookSp = sortControl(bookSort, setBookSort, ["book"]);
-  const sortedBooks = [...e.books].sort((a, b) => (a.line === e.line ? 0 : 1) - (b.line === e.line ? 0 : 1) || (isOver ? (b.over ?? -9999) - (a.over ?? -9999) : (b.under ?? -9999) - (a.under ?? -9999)));
+  const sortedBooks = [...e.books].sort((a, b) => Math.abs(a.line - e.line) - Math.abs(b.line - e.line) || (isOver ? (b.over ?? -9999) - (a.over ?? -9999) : (b.under ?? -9999) - (a.under ?? -9999)));
+  // one row per book, at its line closest to this one; its other lines go in a collapsed list
+  const mainRows: typeof sortedBooks = [], otherRows: typeof sortedBooks = [];
+  for (const b of sortedBooks) (mainRows.some((x) => x.book === b.book) ? otherRows : mainRows).push(b);
   const lean = (s: Side) => (e.market.binary ? (s === "over" ? "Yes" : "No") : s === "over" ? "Over" : "Under");
+
+  const sortBooks = (rows: typeof sortedBooks) => sortRows(rows, { book: (b) => b.book, line: (b) => b.line, over: (b) => oddsKey(b.over), under: (b) => oddsKey(b.under) }, bookSort);
+  const bookRow = (b: (typeof sortedBooks)[number]) => {
+    const offLine = b.line !== e.line;
+    const cell = (odds: number | null | undefined, edge: number | null | undefined, isBest: boolean, active: boolean) => (
+      <td className={cx("px-2 py-1.5 text-center", !active && "opacity-50")}>
+        <div className={cx("tabular-nums", isBest ? "font-bold text-up" : "font-semibold text-fg")}>{formatOdds(odds, fmt)}</div>
+        {edge != null && odds != null && <div className="mx-auto mt-0.5 w-fit rounded px-1.5 text-[11px] tabular-nums" style={{ background: edgeBg(edge) }}><span className={edge > 0 ? "text-fg" : "text-dim"}>{formatPct(edge)}</span></div>}
+      </td>
+    );
+    return (
+      <tr key={b.book + b.line} className="border-b border-line/60 last:border-0">
+        <td className="px-4 py-2">
+          <BookBadge book={b.book} size="md" />
+          {b.liquidity != null && <div className="text-[10px] text-dim">${b.liquidity.toLocaleString()} liquidity</div>}
+        </td>
+        <td className={cx("px-2 text-center tabular-nums", offLine ? "text-yellow-400" : "text-muted")}>{e.market.binary ? "—" : fmtLine(b.line)}</td>
+        {cell(b.over, b.edgeOver, !offLine && e.best.over?.odds === b.over, isOver)}
+        {cell(b.under, b.edgeUnder, !offLine && e.best.under?.odds === b.under, !isOver)}
+        <td className="pr-3 text-right">
+          {odds?.meta?.lineHistory && <button onClick={() => setHistory(b.book)} className="rounded p-1 text-muted hover:bg-panel-2 hover:text-fg" title="Line history"><IChart /></button>}
+        </td>
+      </tr>
+    );
+  };
 
   return (
     <div className="max-w-[1400px] space-y-4">
@@ -116,7 +146,7 @@ export default function PlayerDetail() {
               <button onClick={() => navigator.clipboard?.writeText(window.location.href)} className="rounded-md p-1.5 text-muted hover:bg-panel-2" aria-label="Copy link" title="Copy link"><IShare className="h-4 w-4" /></button>
             </div>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] text-muted">
-              <span>{team.name} · {player.pos}</span>
+              <span>{team.name}{player.pos && ` · ${player.pos}`}</span>
               <span className="text-dim">|</span>
               <span className="flex items-center gap-1.5 text-fg"><TeamLogo team={e.opp} size={16} />{e.game.homeId === team.id ? "vs" : "@"} {e.opp.abbr}</span>
               <span>{fmtDay(e.game.start)} {fmtTime(e.game.start)}</span>
@@ -174,14 +204,14 @@ export default function PlayerDetail() {
                     {teammates.map((t) => <option key={t.id} value={t.id}>Without {t.name}</option>)}
                   </select>
                 )}
-                <label className="flex h-8 items-center gap-1.5 rounded-md border border-line bg-panel-2 px-2 text-[12px] text-muted">
+                {hasMin && <label className="flex h-8 items-center gap-1.5 rounded-md border border-line bg-panel-2 px-2 text-[12px] text-muted">
                   {sport === "NBA" ? "Min" : "Snaps"} ≥
                   <input type="number" value={minMin || ""} onChange={(ev) => setMinMin(+ev.target.value || 0)} className="w-10 bg-transparent text-fg outline-none" />
-                </label>
+                </label>}
               </div>
             </div>
             <div className="px-2 pt-2">
-              <GameChart games={chartGames} values={chartVals} line={e.line} teams={slate.teams} side={side} />
+              <GameChart games={chartGames} values={chartVals} line={e.line} teams={slate.teams} side={side} unit={sport === "NBA" ? "min" : "snaps"} />
             </div>
             {/* range bar with hit rates */}
             <div className="grid grid-cols-4 gap-1 border-t border-line p-2 sm:grid-cols-7">
@@ -216,29 +246,15 @@ export default function PlayerDetail() {
                 </tr>
               </thead>
               <tbody>
-                {sortRows(sortedBooks, { book: (b) => b.book, line: (b) => b.line, over: (b) => oddsKey(b.over), under: (b) => oddsKey(b.under) }, bookSort).map((b) => {
-                  const offLine = b.line !== e.line;
-                  const cell = (odds: number | null | undefined, edge: number | null | undefined, isBest: boolean, active: boolean) => (
-                    <td className={cx("px-2 py-1.5 text-center", !active && "opacity-50")}>
-                      <div className={cx("tabular-nums", isBest ? "font-bold text-up" : "font-semibold text-fg")}>{formatOdds(odds, fmt)}</div>
-                      {edge != null && odds != null && <div className="mx-auto mt-0.5 w-fit rounded px-1.5 text-[11px] tabular-nums" style={{ background: edgeBg(edge) }}><span className={edge > 0 ? "text-fg" : "text-dim"}>{formatPct(edge)}</span></div>}
+                {sortBooks(mainRows).map(bookRow)}
+                {otherRows.length > 0 && (
+                  <tr>
+                    <td colSpan={5} className="p-0">
+                      <button onClick={() => setShowOther(!showOther)} aria-expanded={showOther} className="h-10 w-full text-[13px] font-semibold text-muted hover:bg-panel-2 hover:text-fg">{showOther ? "Hide other lines" : `Other lines (${otherRows.length})`}</button>
                     </td>
-                  );
-                  return (
-                    <tr key={b.book + b.line} className="border-b border-line/60 last:border-0">
-                      <td className="px-4 py-2">
-                        <BookBadge book={b.book} size="md" />
-                        {b.liquidity != null && <div className="text-[10px] text-dim">${b.liquidity.toLocaleString()} liquidity</div>}
-                      </td>
-                      <td className={cx("px-2 text-center tabular-nums", offLine ? "text-yellow-400" : "text-muted")}>{e.market.binary ? "—" : fmtLine(b.line)}</td>
-                      {cell(b.over, b.edgeOver, !offLine && e.best.over?.odds === b.over, isOver)}
-                      {cell(b.under, b.edgeUnder, !offLine && e.best.under?.odds === b.under, !isOver)}
-                      <td className="pr-3 text-right">
-                        <button onClick={() => setHistory(b.book)} className="rounded p-1 text-muted hover:bg-panel-2 hover:text-fg" title="Line history"><IChart /></button>
-                      </td>
-                    </tr>
-                  );
-                })}
+                  </tr>
+                )}
+                {showOther && sortBooks(otherRows).map(bookRow)}
               </tbody>
             </table>
           </section>

@@ -43,7 +43,7 @@ const ord = (n: number) => `${n}${["th", "st", "nd", "rd"][(n % 100 >= 11 && n %
 
 export default function DefensePanel({ sport, slate, opp, pos, market, line, fmt }: { sport: Sport; slate: Omit<Slate, "props">; opp: Team; pos: string; market: MarketDef; line: number; fmt: OddsFormat }) {
   const groups = posGroupsFor(sport);
-  const own = posGroup(sport, pos) ?? groups[0];
+  const own = pos ? posGroup(sport, pos) ?? groups[0] : undefined; // unknown position: let the user pick a tab
   const [group, setGroup] = useState<PosGroup | undefined>(own);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [err, setErr] = useState(false);
@@ -63,7 +63,7 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line, fmt
     return () => { live = false; };
   }, [sport, opp.id, group]);
 
-  if (!group) {
+  if (!groups.length) {
     return (
       <section className="rounded-xl border border-line bg-panel p-4 text-sm text-muted">
         Defense vs position isn&apos;t available for {sport} yet.
@@ -72,6 +72,24 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line, fmt
   }
 
   const nfl = sport === "NFL";
+  const head = (
+    <div className="flex items-center justify-between border-b border-line px-4 py-3">
+      <h2 className="text-[15px] font-semibold text-strong">{opp.abbr} Defense vs</h2>
+      <div className="flex rounded-lg border border-line bg-panel-2 p-0.5 text-xs">
+        {groups.map((g) => (
+          <button key={g} onClick={() => setGroup(g)} className={cx("rounded-md px-2.5 py-1", group === g ? "bg-bg font-semibold text-fg" : "text-muted hover:text-fg")}>{nfl ? g : POS_GROUP_LABEL[g]}</button>
+        ))}
+      </div>
+    </div>
+  );
+  if (!group) {
+    return (
+      <section className="overflow-hidden rounded-xl border border-line bg-panel">
+        {head}
+        <p className="p-4 text-[13px] text-muted">We don&apos;t know this player&apos;s position. Pick one to see how {opp.abbr} defends it.</p>
+      </section>
+    );
+  }
   const n = slate.dvpTeams;
   const ranks = slate.dvp[opp.id]?.[group];
   const allowed = slate.allowed[opp.id]?.[group];
@@ -101,14 +119,7 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line, fmt
 
   return (
     <section className="overflow-hidden rounded-xl border border-line bg-panel">
-      <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <h2 className="text-[15px] font-semibold text-strong">{opp.abbr} Defense vs</h2>
-        <div className="flex rounded-lg border border-line bg-panel-2 p-0.5 text-xs">
-          {groups.map((g) => (
-            <button key={g} onClick={() => setGroup(g)} className={cx("rounded-md px-2.5 py-1", group === g ? "bg-bg font-semibold text-fg" : "text-muted hover:text-fg")}>{nfl ? g : POS_GROUP_LABEL[g]}</button>
-          ))}
-        </div>
-      </div>
+      {head}
 
       {/* rank strip */}
       <div className="grid grid-cols-4 border-b border-line text-center">

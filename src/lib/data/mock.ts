@@ -24,7 +24,7 @@ export const mockProvider: DataProvider = {
   async getOdds(sport) {
     const { slate } = generateSlate(sport);
     const tick = Math.floor(Date.now() / 60000);
-    return { updatedAt: new Date(tick * 60000).toISOString(), props: tickProps(slate.props, tick) };
+    return { updatedAt: new Date(tick * 60000).toISOString(), props: tickProps(slate.props, tick), meta: { lineHistory: true } };
   },
   async getLineHistory(sport, propId, book) {
     const { slate } = generateSlate(sport);

@@ -2,7 +2,7 @@ import type { Prop, Slate, Sport } from "../types";
 import { mockProvider } from "./mock";
 import { oddsApiProvider } from "./oddsapi";
 
-export interface OddsMeta { provider?: string; creditsRemaining?: number; creditsUsed?: number; error?: string }
+export interface OddsMeta { provider?: string; lineHistory?: boolean /* getLineHistory has data */; creditsRemaining?: number; creditsUsed?: number; error?: string }
 
 export type SlateBase = Omit<Slate, "props">;
 

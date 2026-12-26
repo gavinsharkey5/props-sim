@@ -12,6 +12,7 @@ import { MARKET_BY_KEY, belowMinLine } from "../markets";
 import { americanToProb } from "../odds";
 import type { BookPrice, Game, GameLog, Player, Prop, Sport, Team } from "../types";
 import type { DataProvider, OddsMeta, SlateBase } from "./provider";
+import { addSnaps, nflSnaps } from "./snaps";
 import { defenseSupported, leagueDefense } from "./defense";
 import { espnGameLog, espnRoster, espnScoreboard, espnTeams, pool, type EspnTeam } from "./espn";
 
@@ -203,9 +204,9 @@ async function build(sport: Sport, only?: Set<string>): Promise<Built> {
       const m = matchPlayer(name, undefined, candidates, teams, {});
       let id = m.playerId;
       if (!id) {
-        // unknown to ESPN roster: keep the prop, attach to the home team
+        // unknown to ESPN roster: keep the prop, attach to the home team. No position: a guess would show a false defense rank
         id = `${sport}-x-${normName(name).replace(/ /g, "-")}`;
-        players[id] ??= { id, sport, name, teamId: ourTeamId(sport, home), pos: sport === "NBA" ? "SF" : "WR" };
+        players[id] ??= { id, sport, name, teamId: ourTeamId(sport, home), pos: "" };
       } else {
         players[id] ??= candidates.find((p) => p.id === id)!;
       }
@@ -452,6 +453,16 @@ export async function oddsBuiltAt(sport: Sport): Promise<number | null> {
 
 const DEFENSE_WAIT_MS = 20000;
 
+const SNAPS_WAIT_MS = 10000;
+
+/** Adds NFL snap counts when the slate is read. Without them the player page just hides its snaps filter. */
+async function withSnaps(sport: Sport, slate: Promise<SlateBase>): Promise<SlateBase> {
+  if (sport !== "NFL") return slate;
+  const season = lastSeasonEspn(sport) + 1;
+  const [s, snaps] = await Promise.all([slate, Promise.race([nflSnaps(season), new Promise<null>((r) => setTimeout(() => r(null), SNAPS_WAIT_MS))])]);
+  return { ...s, logs: addSnaps(s.logs, snaps ?? {}) };
+}
+
 /**
  * Adds defense vs position each time the slate is read, so odds never wait for it and a slow first
  * load isn't saved with the odds for an hour. Box scores already downloaded are kept for the next try.
@@ -471,7 +482,7 @@ async function withDefense(sport: Sport, slate: Promise<SlateBase>): Promise<Sla
 export const oddsApiProvider: DataProvider = {
   name: "oddsapi",
   async getSlate(sport) {
-    return withDefense(sport, getBuilt(sport).then((b) => b.slate));
+    return withDefense(sport, withSnaps(sport, getBuilt(sport).then((b) => b.slate)));
   },
   async getOdds(sport) {
     const b = await getBuilt(sport);
@@ -486,7 +497,8 @@ export const oddsApiProvider: DataProvider = {
       const l10 = (slate.logs[p.id] ?? []).slice(-10);
       const row: Record<string, string | number> = { Player: p.name, Team: slate.teams[p.teamId]?.abbr ?? "", Pos: p.pos };
       if (l10.length) {
-        row.Minutes = +(l10.reduce((a, g) => a + g.minutes, 0) / l10.length).toFixed(1);
+        const mins = l10.flatMap((g) => g.minutes ?? []);
+        if (mins.length) row.Minutes = +(mins.reduce((a, m) => a + m, 0) / mins.length).toFixed(1);
         for (const k of keys) row[k] = +(l10.reduce((a, g) => a + (g.stats[k] ?? 0), 0) / l10.length).toFixed(2);
       }
       return row;

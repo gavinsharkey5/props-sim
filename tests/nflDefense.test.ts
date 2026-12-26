@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import box from "./fixtures/nfl-box-car-cin.json";
 import positions from "./fixtures/nfl-positions-car-cin.json";
-import { easternDate, nflDefenseRows, nflDefenseTables, parseNflBox, withPositions, type NflBoxGame, type NflSummary } from "@/lib/data/nflDefense";
+import { easternDate } from "@/lib/data/espn";
+import { nflDefenseRows, nflDefenseTables, parseNflBox, withPositions, type NflBoxGame, type NflSummary } from "@/lib/data/nflDefense";
 import { dvpRankFor } from "@/lib/evaluate";
 import { MARKET_BY_KEY } from "@/lib/markets";
 import { posGroup, posGroupsFor } from "@/lib/positions";

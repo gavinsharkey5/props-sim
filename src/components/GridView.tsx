@@ -415,7 +415,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
                         <div className="min-w-0 flex-1">
                           <Link href={`/player/${e.player.id}?market=${e.market.key}&line=${e.line}`} className="block truncate text-[13.5px] font-semibold text-strong hover:underline">{e.player.name}</Link>
                           <div className="flex gap-1.5 whitespace-nowrap text-[11.5px] text-dim">
-                            <span className="truncate"><span className="hidden sm:inline">{e.player.pos} · </span>{e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "at"} {e.opp.abbr}</span>
+                            <span className="truncate">{e.player.pos && <span className="hidden sm:inline">{e.player.pos} · </span>}{e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "at"} {e.opp.abbr}</span>
                             {r.kind === "prop" && r.alts.length > 0 && (
                               <button aria-expanded={expanded.has(e.prop.id)} title="Show this player's other lines" onClick={() => setExpanded((s) => { const n = new Set(s); if (n.has(e.prop.id)) n.delete(e.prop.id); else n.add(e.prop.id); return n; })} className="shrink-0 font-semibold text-muted underline decoration-dim underline-offset-2 hover:text-fg">
                                 {expanded.has(e.prop.id) ? "Hide alts" : `${r.alts.length} ${r.alts.length === 1 ? "alt" : "alts"}`}

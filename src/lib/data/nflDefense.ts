@@ -7,7 +7,7 @@
  */
 import { unstable_cache } from "next/cache";
 import { posGroup, posGroupsFor, type PosGroup } from "../positions";
-import { espnRoster, espnTeams, fixAbbr, pool } from "./espn";
+import { easternDate, espnRoster, espnTeams, fixAbbr, pool } from "./espn";
 import type { DefenseGameRow, DefenseTables } from "./defense";
 
 /** Stats read from the box score. `pass_long` isn't in it. */
@@ -27,12 +27,6 @@ export interface NflBoxGame { id: string; date: string; t: { tid: string; p: Nfl
 const NFL = "football/nfl";
 const teamId = (abbr: string) => `NFL-${fixAbbr("NFL", abbr)}`;
 const num = (v: string | undefined) => { const x = parseFloat(v ?? ""); return isFinite(x) ? x : 0; };
-
-/** ESPN gives UTC; a night game belongs to the day it was played in the US. */
-export const easternDate = (iso: string) => {
-  const d = new Date(iso);
-  return isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-};
 
 /** Box score block -> its column key -> our stat. Blocks matter: "interceptions" is also a defensive block. */
 const COLUMNS: Record<string, Record<string, string>> = {
@@ -191,7 +185,7 @@ async function buildNflLeague(): Promise<{ games: NflRawGame[]; pos: Record<stri
   const pos: Record<string, string> = {};
   const played = [...new Set(games.flatMap((g) => g.t.flatMap((t) => t.p.map((r) => r[0]))))];
   // players no longer on a roster are looked up one by one
-  await pool(played, 8, async (id) => { pos[id] = roster.get(id) ?? (await cachedPosition(id)); });
+  await pool(played, 8, async (id) => { pos[id] = roster.get(id) || (await cachedPosition(id)); });
   return { games: games.sort((a, b) => a.date.localeCompare(b.date)), pos };
 }
 // cached in its compact form: Next won't cache an entry over 2 MB

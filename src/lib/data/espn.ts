@@ -24,6 +24,12 @@ const ABBR_FIX: Record<Sport, Record<string, string>> = {
 };
 export const fixAbbr = (sport: Sport, a: string) => ABBR_FIX[sport][a] ?? a;
 
+/** ESPN gives UTC; a night game belongs to the day it was played in the US. */
+export const easternDate = (iso: string) => {
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+};
+
 export interface EspnTeam { id: string; abbr: string; name: string; shortName: string; color: string; logo?: string }
 
 export async function espnTeams(sport: Sport): Promise<EspnTeam[]> {
@@ -50,13 +56,13 @@ function normPos(sport: Sport, p: string): string {
   if (sport === "NBA") {
     if (p === "G") return "SG";
     if (p === "F") return "SF";
-    return p || "SF";
+    return p;
   }
   if (["CB", "S", "FS", "SS", "DB"].includes(p)) return "DB";
   if (["DE", "DT", "NT", "DL", "EDGE"].includes(p)) return "DL";
   if (["LB", "OLB", "ILB", "MLB"].includes(p)) return "LB";
   if (["PK", "K"].includes(p)) return "K";
-  return p || "WR";
+  return p;
 }
 
 export interface ScoreboardGame { espnId: string; date: string; state: "pre" | "in" | "post"; teams: { teamId: string; abbr: string; home: boolean; record?: string }[] }
@@ -114,7 +120,7 @@ export async function espnGameLog(sport: Sport, athleteId: string, teamIdToOurs:
         const ev = d.events[g.eventId];
         if (!ev) continue;
         const stats: Record<string, number> = {};
-        let minutes = 0;
+        let minutes: number | undefined;
         g.stats.forEach((v, i) => {
           const n = names[i];
           if (n === "minutes") { minutes = num(v); return; }
@@ -129,7 +135,7 @@ export async function espnGameLog(sport: Sport, athleteId: string, teamIdToOurs:
         });
         const opp = teamIdToOurs(ev.opponent.id);
         if (!opp) continue;
-        out.push({ date: ev.gameDate.slice(0, 10), season: seasonYear, oppId: opp, home: ev.atVs !== "@", minutes, stats, without: [] });
+        out.push({ date: easternDate(ev.gameDate), season: seasonYear, oppId: opp, home: ev.atVs !== "@", minutes, stats, without: [] });
       }
     }
   }
