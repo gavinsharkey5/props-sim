@@ -29,7 +29,9 @@ export function sortRows<T>(rows: T[], getters: Getters<T>, s: SortState): T[] {
 export function useSort<T>(rows: T[], getters: Getters<T>, text: string[] = []) {
   const [s, setS] = useState<SortState>({ key: null, dir: -1 });
   const sorted = sortRows(rows, getters, s); // cheap: tables hold at most a few hundred rows
-  return { sorted, sort: s, props: sortControl(s, setS, text) };
+  /** For a sort menu: sorts by one column in its usual direction, or null for the table's own order. */
+  const pick = (key: string | null) => setS({ key, dir: key && text.includes(key) ? 1 : -1 });
+  return { sorted, sort: s, props: sortControl(s, setS, text), pick };
 }
 
 /** The ▲/▼ shown next to a sortable header. */
