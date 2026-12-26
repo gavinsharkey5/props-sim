@@ -16,6 +16,7 @@ import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
 import Unverified from "./Unverified";
 import { BookBadge, cx, fmtLine } from "./ui";
+import { SportTitleLogo } from "./shell/nav";
 
 /** A player's market with two or more overs above the main line at the rung floor. */
 export interface Ladder { r: MarketRow; rungs: AltStep[]; score: number }
@@ -76,8 +77,8 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
       <div className="@container mx-auto min-w-0 max-w-[1180px] flex-1 pt-2">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>
-            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{list.length} {sport} {list.length === 1 ? "Ladder" : "Ladders"}</h1>
-            <p className="mt-1 text-[14px] text-muted">Two or more overs above the main line at {min}%+ edge</p>
+            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {list.length} {list.length === 1 ? "Ladder" : "Ladders"}</h1>
+            <p className="mt-1 text-[14px] text-muted">2+ alt overs at {min}%+ edge</p>
           </div>
           <DataStatus sport={sport} />
         </div>

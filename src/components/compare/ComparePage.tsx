@@ -12,6 +12,7 @@ import { when } from "../plays/common";
 import { BookBadge, Headshot, TeamLogo, cx, fmtLine } from "../ui";
 import { IChevronDown } from "../icons";
 import PlayerPicker from "./PlayerPicker";
+import { SportTitleLogo } from "@/components/shell/nav";
 
 type Side = "a" | "b";
 const NONE: string[] = [];
@@ -75,8 +76,8 @@ function Compare() {
     <div className="mx-auto max-w-[1100px] pb-6 pt-2">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
-          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">Compare</h1>
-          <p className="mt-1 text-[14px] text-muted">Two players&apos; lines side by side. Same line? The price decides who is higher.</p>
+          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport="NFL" /> Compare</h1>
+          <p className="mt-1 text-[14px] text-muted">Two players&apos; lines, side by side</p>
         </div>
         <DataStatus sport="NFL" />
       </div>
@@ -85,7 +86,7 @@ function Compare() {
         : <>
             <div className="mt-5 grid grid-cols-2 items-start gap-2 sm:gap-4">{card("a")}{card("b")}</div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-[12px] text-dim">
-              <p>Top number: the line most books have, with its over price (FanDuel first, and the same book for both players when possible). Below: each book&apos;s line and over price. Collapsed: the best over price at that line.</p>
+              <p>The higher line wins; on the same line, the over price decides. Top number: the line most books have, with its over price (FanDuel first, and the same book for both players when possible). Below: each book&apos;s line and over price. Collapsed: the best over price at that line.</p>
               {(a || b) && <button onClick={clear} className="font-semibold text-muted hover:text-fg hover:underline">Clear both</button>}
             </div>
           </>}

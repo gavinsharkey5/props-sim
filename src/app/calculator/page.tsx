@@ -93,7 +93,7 @@ export default function Calculator() {
   return (
     <div className="mx-auto max-w-[1400px] pb-6 pt-2">
       <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">Calculator</h1>
-      <p className="mt-1 text-[14px] text-muted">The same math the site uses for every sport. Edge = fair win % × book decimal odds − 1.</p>
+      <p className="mt-1 text-[14px] text-muted">Edge = fair win % × book decimal odds − 1</p>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-3">
         <Card title="Edge" sub="A book's price against your fair odds">
