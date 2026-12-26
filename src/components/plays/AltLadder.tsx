@@ -10,9 +10,9 @@ import Unverified from "../Unverified";
 import { BookBadge, cx, fmtLine } from "../ui";
 
 const FIRST = 8; // rungs shown before "more lines"
-const GRID = "grid grid-cols-[52px_minmax(0,1fr)_58px_34px_62px] items-center gap-x-2 @[640px]:grid-cols-[64px_64px_minmax(0,1fr)_72px_84px_62px] @[640px]:gap-x-3";
+const GRID = "grid grid-cols-[40px_minmax(0,1fr)_52px_30px_62px] items-center gap-x-1.5 @[640px]:grid-cols-[64px_64px_minmax(0,1fr)_72px_84px_62px] @[640px]:gap-x-3";
 
-/** The ladder under an alt line row on Plays: the best price at every rung, and every other book's price one click away. */
+/** The ladder under an alt line row on Plays, or a Player Cards row with alt lines: the best price at every rung, and every other book's price one click away. */
 export default function AltLadder({ id, rungs, side, line, main, fmt, showFair, toOpp }: { id: string; rungs: Rung[]; side: Side; line: number /* the row's own line */; main?: number; fmt: OddsFormat; showFair: boolean; toOpp: (pl: Play) => EdgeOpp }) {
   const [open, setOpen] = useState<number | null>(null);
   const [all, setAll] = useState(false);
@@ -22,10 +22,10 @@ export default function AltLadder({ id, rungs, side, line, main, fmt, showFair, 
     return {
       // phones have no room for a name beside a rung's best price: logo only there, full names in the opened list
       odds: (
-        <span className={cx("flex min-w-0 items-center gap-2", i > 0 && "col-span-2 pl-3 @[640px]:col-span-1 @[640px]:pl-0")}>
+        <span className={cx("flex min-w-0 items-center gap-1.5 @[640px]:gap-2", i > 0 && "col-span-2 @[640px]:col-span-1")}>
           <b className="text-strong">{formatOdds(x.odds, fmt)}</b>
-          {i === 0 && <BookBadge book={x.book} size="md" iconOnly className="@[640px]:hidden!" />}
-          <BookBadge book={x.book} size="sm" className={cx("text-[13px]! text-fg", i === 0 && "hidden! @[640px]:inline-flex!")} />
+          {i === 0 && <BookBadge book={x.book} size="md" iconOnly className="shrink-0 @[640px]:hidden!" />}
+          <BookBadge book={x.book} size="sm" className={cx("text-[12px]! text-fg @[640px]:text-[13px]!", i === 0 && "hidden! @[640px]:inline-flex!")} />
         </span>
       ),
       edge: <span className={cx("text-right font-semibold", showFair ? "text-strong" : x.edge > 0 ? "text-pos" : "text-muted")}>{showFair ? formatOdds(probToAmerican(r.p), fmt) : formatPct(x.edge, 1)}</span>,
@@ -33,9 +33,9 @@ export default function AltLadder({ id, rungs, side, line, main, fmt, showFair, 
     };
   };
   return (
-    <div id={id} onClick={(ev) => ev.stopPropagation()} className="col-span-full mt-1 cursor-default rounded-lg border border-line bg-bg px-3 py-2 text-[13px] tabular-nums">
+    <div id={id} onClick={(ev) => ev.stopPropagation()} className="col-span-full mt-1 cursor-default rounded-lg border border-line bg-bg px-2 py-2 text-[13px] @[640px]:px-3 tabular-nums">
       <div className={cx(GRID, "pb-1 text-[12px] font-medium text-dim")}>
-        <span>{side === "over" ? "Over" : "Under"}</span><span className="hidden @[640px]:block">Chance</span><span>Best price</span><span className="text-right">{showFair ? "Fair" : "Edge"}</span><span className="text-right"><span className="hidden @[640px]:inline">Books</span></span><span />
+        <span>{side === "over" ? "Over" : "Under"}</span><span className="hidden @[640px]:block">Chance</span><span className="whitespace-nowrap">Best price</span><span className="text-right">{showFair ? "Fair" : "Edge"}</span><span className="text-right"><span className="hidden @[640px]:inline">Books</span></span><span />
       </div>
       <ul>
         {(all ? rungs : rungs.slice(0, n)).map((r) => {
@@ -44,7 +44,7 @@ export default function AltLadder({ id, rungs, side, line, main, fmt, showFair, 
           return (
             <li key={r.line} className="border-t border-line">
               <div onClick={more ? toggle : undefined} className={cx(GRID, "-mx-2 rounded-md px-2 py-1", more && "cursor-pointer hover:bg-panel-2/60", r.line === line && "bg-panel-2")}>
-                <span className="font-semibold text-strong">{fmtLine(r.line)}{r.line === main && <span className="block text-[10.5px] font-medium leading-none text-dim">main</span>}<Unverified e={r.prices[0].e} line={r.line} className="block text-[10.5px] leading-none" /></span>
+                <span className="font-semibold text-strong">{fmtLine(r.line)}{r.line === main && <span className="block text-[10.5px] font-medium leading-none text-dim">main</span>}<Unverified e={r.prices[0].e} line={r.line} className="block whitespace-normal! text-[10.5px] leading-none" /></span>
                 <span className="hidden text-muted @[640px]:block">{(r.p * 100).toFixed(0)}%</span>
                 {best.odds}{best.edge}
                 {more ? (

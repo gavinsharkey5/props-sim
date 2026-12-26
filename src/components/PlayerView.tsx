@@ -5,7 +5,7 @@ import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat }
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import { BetLink, PickButton, PlacedToggle, placedKey, toPick, usePlaced } from "./edges/common";
 import ParlayBoard, { atdLegs, mainLegs, type Leg, type ParlayKind } from "./ParlayBoard";
-import { collectPlays, mainPrices } from "@/lib/plays";
+import { collectPlays, ladderRungs, mainPrices } from "@/lib/plays";
 import { isNflStar } from "@/lib/stars";
 import type { EvalProp, Side } from "@/lib/evaluate";
 import { ATD_EDGE_BANDS, ATD_TABLE, atdCell, atdStake, isAtdYes } from "@/lib/atd";
@@ -148,6 +148,13 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
     key: `${a.e.prop.id}|${a.side}|${a.line}`, e: a.e, side: a.side, line: a.line, book: a.book, odds: a.odds, edge: a.edge, p: a.p,
     kelly: kellyFraction(a.odds, a.p) * kellyMult, altCount: 0, label: oppLabel(a.e, a.side, a.line), bookCount: a.books,
   });
+  const evalsByMarket = useMemo(() => {
+    const m = new Map<string, EvalProp[]>();
+    for (const e of evals) { const k = `${e.player.id}|${e.market.key}`; const l = m.get(k); if (l) l.push(e); else m.set(k, [e]); }
+    return m;
+  }, [evals]);
+  /** The ladder under a Player Cards row, the same one Plays shows under an alt line. */
+  const rungsFor = (e: EvalProp, side: Side, line: number) => ladderRungs(evalsByMarket.get(`${e.player.id}|${e.market.key}`) ?? [], side, line, { myBooks, minLiquidity });
   const atdRows = useMemo(
     () => players.flatMap((rows) => rows.filter((r) => r.e.market.key === "anytime_td" && r.over && r.best && r.edge != null && inEdge(r)))
       .sort((a, b) => atdStake(b.best!.odds, b.edge!) - atdStake(a.best!.odds, a.edge!) || b.edge! - a.edge!),
@@ -441,7 +448,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
   if (mode === "ladders")
     return <Ladders {...chrome} ladders={ladderTargets} fmt={fmt} altOpp={altOpp} ladderFor={ladderFor} starIds={starIds} simulate={simulate} />;
   if (mode === "player")
-    return <PlayerCards {...chrome} players={players} fmt={fmt} inEdge={inEdge} stakeOf={stakeOf} toOpp={toOpp} altOpp={altOpp} ladderFor={ladderFor} starIds={starIds} simulate={simulate} />;
+    return <PlayerCards {...chrome} players={players} fmt={fmt} inEdge={inEdge} stakeOf={stakeOf} toOpp={toOpp} altOpp={altOpp} ladderFor={ladderFor} rungsFor={rungsFor} starIds={starIds} simulate={simulate} />;
 
   if (mode === "td")
     return sport !== "NBA" ? AtdTable(chrome) : (
