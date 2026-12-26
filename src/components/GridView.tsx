@@ -15,7 +15,8 @@ import GameStrip from "./GameStrip";
 import DataStatus from "./DataStatus";
 import PlaysList from "./PlaysList";
 import PlayerView from "./PlayerView";
-import { BookBadge, Headshot, cx, edgeBg, fmtDay, fmtLine, fmtTime } from "./ui";
+import { FiltersButton, PlayerPhoto } from "./plays/common";
+import { BookBadge, cx, edgeBg, fmtDay, fmtLine, fmtTime } from "./ui";
 import { IChevron, IChevronDown, IDownload, ISearch, IArrowDown, IArrowUp } from "./icons";
 
 type Row =
@@ -36,8 +37,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   const [q, setQ] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [sort, setSort] = useState<{ col: SortCol; dir: 1 | -1 }>({ col: "edge", dir: -1 });
-  const [menu, setMenu] = useState<null | "bets" | "events" | "books" | "more">(null);
-  const [more, setMore] = useState(false);
+  const [menu, setMenu] = useState<null | "books" | "more">(null);
   const fmt = settings.oddsFormat;
 
   const allMarkets = useMemo(() => marketsFor(sport).filter((m) => evals.some((e) => e.market.key === m.key)), [sport, evals]);
@@ -105,7 +105,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
         case "player": return e.player.name;
         case "time": return e.game.start;
         case "proj": return e.projection ?? null;
-        case "edge": return e.bestEdge?.edge ?? null;
+        case "edge": return (grid.oddsFull ? e.bestEdge : e.sideEdge)?.edge ?? null; // Compact shows the leaning side's edge
         default: {
           const b = e.books.find((x) => x.book === sort.col && x.line === e.line);
           if (!b) return null;
@@ -126,8 +126,10 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
         if (typeof va === "string") return va.localeCompare(vb as string) * sort.dir;
         return ((va as number) - (vb as number)) * sort.dir;
       });
-      out.push({ kind: "group", market: mk, count: list.length });
-      if (grid.collapsed.includes(mk)) continue;
+      if (betTypes.length > 1) { // one market is already named in the heading
+        out.push({ kind: "group", market: mk, count: list.length });
+        if (grid.collapsed.includes(mk)) continue;
+      }
       for (const e of list) {
         const alts = (altsBy.get(e.watchKey) ?? []).sort((a, b) => a.line - b.line);
         out.push({ kind: "prop", e, alts });
@@ -135,7 +137,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
       }
     }
     return out;
-  }, [evals, filters, selectedGames, betTypes, grid.phase, grid.collapsed, q, sort, expanded]);
+  }, [evals, filters, selectedGames, betTypes, grid.phase, grid.collapsed, grid.oddsFull, q, sort, expanded]);
 
   const parentRef = useRef<HTMLDivElement>(null);
   const v = useVirtualizer({ count: rows.length, getScrollElement: () => parentRef.current, estimateSize: (i) => (rows[i].kind === "group" ? 34 : 50), overscan: 12 });
@@ -197,7 +199,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   const priced = useMemo(() => evals.some((e) => e.fair), [evals]);
   const nFilters = activeFilterCount(filters);
   const nChanged = Object.keys(changed).length;
-  const moreCount = (grid.phase !== "pregame" ? 1 : 0) + (selectedGames.length ? 1 : 0) + (curTypes.length !== allMarkets.length ? 1 : 0);
+
 
   const marketSelect = (
           <select
@@ -250,7 +252,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   const typeList = (
     <>
               <label className="flex items-center gap-2 rounded border-b border-line px-2 py-1.5 text-xs font-semibold text-fg hover:bg-panel-2">
-                <input type="checkbox" className="accent-green-500" checked={curTypes.length === allMarkets.length} onChange={() => setTypes(curTypes.length === allMarkets.length ? [allMarkets[0]?.key].filter(Boolean) as string[] : allMarkets.map((m) => m.key))} />
+                <input type="checkbox" className="accent-[var(--color-fg)]" checked={curTypes.length === allMarkets.length} onChange={() => setTypes(curTypes.length === allMarkets.length ? [allMarkets[0]?.key].filter(Boolean) as string[] : allMarkets.map((m) => m.key))} />
                 All markets
               </label>
               {groups.map((g) => {
@@ -258,13 +260,13 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
                 return (
                   <div key={g.label} className="py-0.5">
                     <label className="flex items-center gap-2 rounded px-2 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted hover:bg-panel-2">
-                      <input type="checkbox" className="accent-green-500" checked={on === g.keys.length} ref={(el) => { if (el) el.indeterminate = on > 0 && on < g.keys.length; }}
+                      <input type="checkbox" className="accent-[var(--color-fg)]" checked={on === g.keys.length} ref={(el) => { if (el) el.indeterminate = on > 0 && on < g.keys.length; }}
                         onChange={() => { const next = on === g.keys.length ? curTypes.filter((k) => !g.keys.includes(k)) : [...new Set([...curTypes, ...g.keys])]; if (next.length) setTypes(next); }} />
                       {g.label}
                     </label>
                     {g.keys.map((k) => (
                       <label key={k} className="flex items-center gap-2 rounded py-1 pl-6 pr-2 text-xs hover:bg-panel-2">
-                        <input type="checkbox" className="accent-green-500" checked={curTypes.includes(k)} onChange={() => { const next = curTypes.includes(k) ? curTypes.filter((x) => x !== k) : [...curTypes, k]; if (next.length) setTypes(next); }} />
+                        <input type="checkbox" className="accent-[var(--color-fg)]" checked={curTypes.includes(k)} onChange={() => { const next = curTypes.includes(k) ? curTypes.filter((x) => x !== k) : [...curTypes, k]; if (next.length) setTypes(next); }} />
                         {MARKET_BY_KEY[k].label}
                       </label>
                     ))}
@@ -296,33 +298,37 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
     return layout === "plays" ? <PlaysList evals={playerEvals} fmt={fmt} {...chrome} /> : <PlayerView evals={playerEvals} fmt={fmt} mode={layout} chrome={chrome} />;
   }
 
+  const nProps = evals.length ? new Set(rows.flatMap((x) => (x.kind === "prop" ? [x.e.prop.id] : []))).size : 0;
+  const hiddenGroups = rows.reduce((n, x) => n + (x.kind === "group" && grid.collapsed.includes(x.market) ? x.count : 0), 0);
+  const total = nProps + hiddenGroups;
+  const marketName = curSingle === "all" ? "All markets" : curGroup ? `All ${curGroup.label}` : curTypes.length === 1 ? MARKET_BY_KEY[curTypes[0]].label : `${curTypes.length} markets`;
+  const soft = "flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted";
+  const th = "border-b border-line bg-bg px-2.5 py-2.5 font-medium";
+
   return (
-    <div className="space-y-3">
-      {/* toolbar: sport + games + prices in one card, then view / key filters / search */}
-      <div className="flex items-center gap-4 rounded-xl border border-line bg-panel px-4 py-3">
-        <div className="min-w-0 flex-1"><GameStrip slate={slate} bare /></div>
-        <div className="shrink-0"><DataStatus sport={sport} /></div>
+    <div className="pt-2">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <div>
+          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{total.toLocaleString("en-US")} {sport} {total === 1 ? "prop" : "props"}</h1>
+          <p className="mt-1 text-[14px] text-muted">{marketName}{layout !== "best" && ` · ${bookCols.length} ${bookCols.length === 1 ? "book" : "books"}`}</p>
+        </div>
+        <DataStatus sport={sport} />
       </div>
 
-      {/* one toolbar row: density (odds grid), the filters you use most, search, then projections / menu */}
-      <div className="flex flex-wrap items-center gap-2 min-[1600px]:flex-nowrap">
-          <div className={seg} title="Grid density">
-            {([["compact", "Compact"], ["full", "Full"]] as const).map(([k, l]) => (
-              <button key={k} onClick={() => setGrid({ oddsFull: k === "full" })} className={segBtn(layout === k)}>{l}</button>
-            ))}
-          </div>
-        <label className="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-line bg-panel px-3 text-[13px]">
-          <span className="text-muted">Market</span>
-          {marketSelect}
-        </label>
-        {(layout === "compact" || layout === "full") && (
+      <div className="mt-4"><GameStrip slate={slate} bare /></div>
+      {notice && <div className="mt-4">{notice}</div>}
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {search}
+        <label className={soft}>Market {marketSelect}</label>
+        {layout !== "best" && (
           <div className="relative">
-            <button className={ctl} onClick={() => setMenu(menu === "books" ? null : "books")}>Books <b className="text-fg">{bookCols.length}</b> <IChevronDown className="h-3 w-3 text-dim" /></button>
+            <button aria-expanded={menu === "books"} title="Choose and reorder the book columns" className={cx(soft, "hover:bg-panel-2")} onClick={() => setMenu(menu === "books" ? null : "books")}>Books <b className="font-semibold text-fg">{bookCols.length}</b> <IChevronDown className="h-3 w-3 text-dim" /></button>
           {menu === "books" && (
             <Menu onClose={() => setMenu(null)}>
               {(grid.bookOrder.length ? [...grid.bookOrder, ...BOOKS.map((b) => b.key).filter((k) => !grid.bookOrder.includes(k))] : BOOKS.map((b) => b.key)).map((k, i, arr) => (
                 <div key={k} className="flex items-center gap-2 rounded px-2 py-1 text-xs hover:bg-panel-2">
-                  <input type="checkbox" className="accent-green-500" checked={!hiddenCols.includes(k)} onChange={() => setHiddenCols(hiddenCols.includes(k) ? hiddenCols.filter((x) => x !== k) : [...hiddenCols, k])} />
+                  <input type="checkbox" className="accent-[var(--color-fg)]" checked={!hiddenCols.includes(k)} onChange={() => setHiddenCols(hiddenCols.includes(k) ? hiddenCols.filter((x) => x !== k) : [...hiddenCols, k])} />
                   <BookBadge book={k} className="flex-1" />
                   <button disabled={i === 0} className="px-1 text-muted disabled:opacity-30" onClick={() => { const a = [...arr]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; setGrid({ bookOrder: a }); }}>↑</button>
                   <button disabled={i === arr.length - 1} className="px-1 text-muted disabled:opacity-30" onClick={() => { const a = [...arr]; [a[i + 1], a[i]] = [a[i], a[i + 1]]; setGrid({ bookOrder: a }); }}>↓</button>
@@ -332,72 +338,49 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
           )}
           </div>
         )}
-        {search}
-        <button onClick={() => setMore(!more)} className={cx("flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold transition-colors hover:bg-panel hover:text-fg", more ? "text-fg" : "text-muted")}>
-          {more ? "− Fewer filters" : "+ More filters"}{!more && moreCount > 0 && <span className="rounded-full bg-strong px-1.5 text-[11px] text-bg">{moreCount}</span>}
-        </button>
+        <FiltersButton count={(grid.phase !== "pregame" ? 1 : 0) + (curSingle === "custom" ? 1 : 0)}>
+          <details className="text-[13.5px] text-muted"><summary className="flex min-h-9 cursor-pointer items-center justify-between">Choose several markets <b className="font-semibold text-fg">{curTypes.length} of {allMarkets.length}</b></summary><div className="max-h-56 overflow-y-auto rounded-lg border border-line bg-bg p-1.5">{typeList}</div></details>
+          <div className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted">Games {phase}</div>
+        </FiltersButton>
+        {layout !== "best" && (
+          <div role="radiogroup" aria-label="Grid detail" className="flex gap-1">
+            {([["compact", "Compact", "The side your projection leans, one price per book"], ["full", "Full", "Over and under at every book"]] as const).map(([k, l, help]) => (
+              <button key={k} role="radio" aria-checked={layout === k} title={help} onClick={() => setGrid({ oddsFull: k === "full" })} className={cx("h-9 rounded-lg px-3 text-[13px] font-semibold", layout === k ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>{l}</button>
+            ))}
+          </div>
+        )}
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <ProjectionPicker toolbar />
           {pageMenu}
         </div>
       </div>
 
-      {notice}
-
-      {more && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-panel/60 px-3 py-2.5">
-          <div className="relative">
-            <button className={ctl} onClick={() => setMenu(menu === "bets" ? null : "bets")}>Bet types <b className="text-fg">{curTypes.length} of {allMarkets.length}</b> <IChevronDown className="h-3 w-3 text-dim" /></button>
-          {menu === "bets" && (
-            <Menu onClose={() => setMenu(null)}>
-              {typeList}
-            </Menu>
-          )}
-          </div>
-          <div className="relative">
-            <button className={ctl} onClick={() => setMenu(menu === "events" ? null : "events")}>Games <b className="text-fg">{selectedGames.length || slate.games.length} of {slate.games.length}</b> <IChevronDown className="h-3 w-3 text-dim" /></button>
-          {menu === "events" && (
-            <Menu onClose={() => setMenu(null)}>
-              <button className="mb-1 px-2 text-[11px] text-pos" onClick={() => app.set({ selectedGames: [] })}>All events</button>
-              {slate.games.map((g) => (
-                <label key={g.id} className="flex items-center gap-2 rounded px-2 py-1 text-xs hover:bg-panel-2">
-                  <input type="checkbox" className="accent-green-500" checked={selectedGames.includes(g.id)} onChange={() => app.toggleGame(g.id)} />
-                  {slate.teams[g.awayId].abbr} @ {slate.teams[g.homeId].abbr} <span className="text-dim">{fmtDay(g.start)} {fmtTime(g.start)}</span>
-                </label>
-              ))}
-            </Menu>
-          )}
-          </div>
-          {phase}
-        </div>
-      )}
-
       {/* grid */}
-      <div ref={parentRef} className="h-[calc(100vh-268px)] min-h-[400px] overflow-auto rounded-xl border border-line bg-panel">
+      <div ref={parentRef} className="mt-3 h-[calc(100vh-330px)] min-h-[440px] overflow-auto border-t border-line">
         <table className={cx("w-max min-w-full border-separate border-spacing-0", layout === "full" ? "text-[13px]" : "text-xs")}>
           <thead className="sticky top-0 z-20">
-            <tr className="bg-panel-2 text-left text-[11px] uppercase tracking-wide text-muted">
-              <th className="sticky left-0 z-30 w-56 min-w-56 border-b border-r border-line bg-panel-2 px-3 py-2"><button onClick={() => toggleSort("player")} className="flex items-center gap-1">Player <SortIcon col="player" /></button></th>
-              <th className="border-b border-line px-2 py-2"><button onClick={() => toggleSort("time")} className="flex items-center gap-1">Time <SortIcon col="time" /></button></th>
+            <tr className="text-left text-[12.5px] text-muted">
+              <th className="sticky left-0 z-30 w-44 min-w-44 border-b border-r border-line bg-bg px-2 py-2.5 font-medium sm:w-60 sm:min-w-60 sm:px-3"><button onClick={() => toggleSort("player")} className="flex items-center gap-1">Player <SortIcon col="player" /></button></th>
+              <th className={cx(th, "hidden sm:table-cell")}><button onClick={() => toggleSort("time")} className="flex items-center gap-1">Time <SortIcon col="time" /></button></th>
               {layout !== "full" ? (
                 <>
-                  <th className="border-b border-line px-2 py-2 text-right"><button onClick={() => toggleSort("proj")} className="ml-auto flex items-center gap-1">Proj <SortIcon col="proj" /></button></th>
-                  <th className="border-b border-line px-2 py-2 text-left">Bet</th>
-                  <th className="border-b border-line px-2 py-2 text-center"><button onClick={() => toggleSort("edge")} className="mx-auto flex items-center gap-1">Edge % <SortIcon col="edge" /></button></th>
-                  <th className="border-b border-line px-2 py-2 text-right">Fair</th>
-                  <th className={cx("border-b border-line px-2 py-2 text-left", layout === "compact" && "border-r")}>Best Price</th>
-                  {layout === "best" && <th className="border-b border-line px-2 py-2 text-left">Other books (best → worst)</th>}
+                  <th className={cx(th, "hidden text-right sm:table-cell")}><button onClick={() => toggleSort("proj")} className="ml-auto flex items-center gap-1">Proj <SortIcon col="proj" /></button></th>
+                  <th className={cx(th, "text-left")}>Bet</th>
+                  <th className={cx(th, "text-center")}><button onClick={() => toggleSort("edge")} className="mx-auto flex items-center gap-1">Edge <SortIcon col="edge" /></button></th>
+                  <th className={cx(th, "text-right")}>Fair</th>
+                  <th className={cx(th, "text-left", layout === "compact" && "border-r")}>Best price</th>
+                  {layout === "best" && <th className={cx(th, "text-left")}>Other books (best → worst)</th>}
                 </>
               ) : (
                 <>
-                  <th className="border-b border-line px-2 py-2 text-center"><button onClick={() => toggleSort("proj")} className="flex items-center gap-1">Proj <SortIcon col="proj" /></button></th>
-                  <th className="border-b border-line px-2 py-2 text-center"><button onClick={() => toggleSort("edge")} className="flex items-center gap-1">Fair <SortIcon col="edge" /></button></th>
-                  <th className="border-b border-r border-line px-2 py-2 text-center">Best</th>
+                  <th className={cx(th, "text-center")}><button onClick={() => toggleSort("proj")} className="flex items-center gap-1">Proj <SortIcon col="proj" /></button></th>
+                  <th className={cx(th, "text-center")}><button onClick={() => toggleSort("edge")} className="flex items-center gap-1">Fair <SortIcon col="edge" /></button></th>
+                  <th className={cx(th, "border-r text-center")}>Best</th>
                 </>
               )}
               {layout !== "best" && bookCols.map((k) => (
-                <th key={k} className={cx("border-b border-line px-2 py-2 text-center", layout === "compact" ? "min-w-[92px]" : "min-w-[196px] px-3")}>
-                  <button onClick={() => toggleSort(k)} className="inline-flex items-center gap-1 normal-case tracking-normal"><BookBadge book={k} size="sm" className="font-semibold text-fg" /> <SortIcon col={k} /></button>
+                <th key={k} className={cx(th, "text-center", layout === "compact" ? "min-w-[92px]" : "min-w-[196px] px-3")}>
+                  <button onClick={() => toggleSort(k)} className="inline-flex items-center gap-1"><BookBadge book={k} size="sm" className="font-semibold text-fg" /> <SortIcon col={k} /></button>
                 </th>
               ))}
             </tr>
@@ -422,26 +405,28 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
               const e = r.e;
               const isAlt = r.kind === "alt";
               return (
-                <tr key={e.prop.id} data-index={it.index} ref={v.measureElement} className={cx("group", isAlt && "bg-bg/40")}>
-                  <td className="sticky left-0 z-10 border-b border-r border-line bg-panel px-3 py-1.5 group-hover:bg-panel-2">
+                <tr key={e.prop.id} data-index={it.index} ref={v.measureElement} className={cx("group", isAlt && "bg-panel/40")}>
+                  <td className="sticky left-0 z-10 border-b border-r border-line bg-bg px-2 py-1.5 group-hover:bg-panel sm:px-3">
                     {isAlt ? (
-                      <div className="pl-9 text-[11px] text-muted">Alt {fmtLine(e.line)}</div>
+                      <div className="pl-11 text-[12px] text-muted">Alt {fmtLine(e.line)}</div>
                     ) : (
-                      <div className="flex items-center gap-2">
-                        <Headshot name={e.player.name} color={e.team.color} size={26} src={e.player.headshot} />
+                      <div className="flex items-center gap-3">
+                        <PlayerPhoto e={e} size={28} />
                         <div className="min-w-0 flex-1">
-                          <Link href={`/player/${e.player.id}?market=${e.market.key}&line=${e.line}`} className="block truncate font-semibold hover:text-pos">{e.player.name}</Link>
-                          <div className="truncate text-[10px] text-dim">{e.player.pos} · {e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "@"} {e.opp.abbr}</div>
+                          <Link href={`/player/${e.player.id}?market=${e.market.key}&line=${e.line}`} className="block truncate text-[13.5px] font-semibold text-strong hover:underline">{e.player.name}</Link>
+                          <div className="flex gap-1.5 whitespace-nowrap text-[11.5px] text-dim">
+                            <span className="truncate"><span className="hidden sm:inline">{e.player.pos} · </span>{e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "at"} {e.opp.abbr}</span>
+                            {r.kind === "prop" && r.alts.length > 0 && (
+                              <button aria-expanded={expanded.has(e.prop.id)} title="Show this player's other lines" onClick={() => setExpanded((s) => { const n = new Set(s); if (n.has(e.prop.id)) n.delete(e.prop.id); else n.add(e.prop.id); return n; })} className="shrink-0 font-semibold text-muted underline decoration-dim underline-offset-2 hover:text-fg">
+                                {expanded.has(e.prop.id) ? "Hide alts" : `${r.alts.length} ${r.alts.length === 1 ? "alt" : "alts"}`}
+                              </button>
+                            )}
+                          </div>
                         </div>
-                        {r.kind === "prop" && r.alts.length > 0 && (
-                          <button onClick={() => setExpanded((s) => { const n = new Set(s); if (n.has(e.prop.id)) n.delete(e.prop.id); else n.add(e.prop.id); return n; })} className="rounded border border-line px-1 text-[10px] text-muted hover:text-fg">
-                            Alts {expanded.has(e.prop.id) ? "−" : `+${r.alts.length}`}
-                          </button>
-                        )}
                       </div>
                     )}
                   </td>
-                  <td className="whitespace-nowrap border-b border-line px-2 text-[11px] text-muted">{isAlt ? "" : <>{fmtDay(e.game.start)}<br />{fmtTime(e.game.start)}</>}</td>
+                  <td className="hidden whitespace-nowrap border-b border-line px-2.5 text-[11.5px] text-muted sm:table-cell">{isAlt ? "" : <>{fmtDay(e.game.start)}<br />{fmtTime(e.game.start)}</>}</td>
                   {layout !== "full" && <LeanCells e={e} fmt={fmt} layout={layout} bookCols={bookCols} changed={changed} now={now} />}
                   {layout === "full" && <>
                   <td className="border-b border-line px-4 text-center font-semibold tabular-nums">
@@ -526,11 +511,11 @@ function LeanCells({ e, fmt, layout, bookCols, changed, now }: { e: EvalProp; fm
   const bestEdge = e.sideEdge?.edge ?? null;
   const priceOf = (b: EvalBook) => (isOver ? b.over : b.under);
   const edgeOf = (b: EvalBook) => (isOver ? b.edgeOver : b.edgeUnder);
-  const leanLabel = e.market.binary ? (isOver ? "Yes" : "No") : `${isOver ? "o" : "u"}${fmtLine(e.line)}`;
+  const leanLabel = e.market.binary ? (isOver ? "Yes" : "No") : `${isOver ? "Over" : "Under"} ${fmtLine(e.line)}`;
   const tint = (x: number | null | undefined) => (x == null || x < 0.03 ? undefined : x >= 0.2 ? "rgba(34,197,94,0.35)" : x >= 0.1 ? "rgba(34,197,94,0.2)" : "rgba(34,197,94,0.09)");
   // column order: Proj, Bet, Edge %, Fair, Best price (then books)
   const cells = [
-    <td key="proj" className="whitespace-nowrap border-b border-line px-2 text-right tabular-nums">
+    <td key="proj" className="hidden whitespace-nowrap sm:table-cell border-b border-line px-2 text-right tabular-nums">
       {e.projection == null ? <span className="text-dim">—</span> : (
         <>
           <div className="text-[13px] font-semibold text-fg">{e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(1)}</div>
@@ -538,16 +523,17 @@ function LeanCells({ e, fmt, layout, bookCols, changed, now }: { e: EvalProp; fm
       )}
     </td>,
     <td key="bet" className="whitespace-nowrap border-b border-line px-2">
-      <span className={cx("rounded px-1.5 py-0.5 text-[12px] font-semibold", isOver ? "bg-pos/15 text-pos" : "bg-neg/15 text-neg")}>{leanLabel}</span>
+      <span className="text-[13px] font-medium text-fg">{leanLabel}</span>
+      {e.projection != null && <div className="text-[11.5px] tabular-nums text-dim sm:hidden">Proj {e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(1)}</div>}
     </td>,
     <td key="edge" className="whitespace-nowrap border-b border-line px-2 text-center">
       {bestEdge == null ? <span className="text-dim">—</span> : (
-        <span className="inline-flex min-w-16 justify-center rounded-md px-1.5 py-0.5 text-[13px] font-bold tabular-nums" style={{ background: tint(bestEdge), color: bestEdge > 0 ? undefined : "var(--color-neg)" }}>{formatPct(bestEdge)}</span>
+        <span className={cx("text-[14px] font-bold tabular-nums", bestEdge > 0 ? "text-pos" : "text-muted")}>{formatPct(bestEdge)}</span>
       )}
     </td>,
     <td key="fair" className="whitespace-nowrap border-b border-line px-2 text-right tabular-nums text-muted">{formatOdds(fair, fmt)}</td>,
     <td key="best" className={cx("whitespace-nowrap border-b border-line px-2", layout === "compact" && "border-r")}>
-      {best ? <span className="flex items-center gap-1.5"><b className="tabular-nums">{formatOdds(best.odds, fmt)}</b><BookBadge book={best.book} size="xs" className="text-muted" /></span> : <span className="text-dim">—</span>}
+      {best ? <span className="flex items-center gap-1.5"><b className="text-[14px] tabular-nums text-strong">{formatOdds(best.odds, fmt)}</b><BookBadge book={best.book} size="xs" className="text-muted" /></span> : <span className="text-dim">—</span>}
     </td>,
   ];
   if (layout === "best") {
@@ -578,8 +564,8 @@ function LeanCells({ e, fmt, layout, bookCols, changed, now }: { e: EvalProp; fm
         {price == null ? <span className="text-dim">·</span> : (
           <div className="leading-tight">
             <span className={cx(best && b && best.book === b.book && b.line === e.line ? "font-bold text-pos" : "")}>{formatOdds(price, fmt)}</span>
-            {b && b.line !== e.line && <div className="text-[9px] text-warn">{isOver ? "o" : "u"}{fmtLine(b.line)}</div>}
-            {ed != null && ed >= 0.03 && <div className="text-[9px] text-pos">{formatPct(ed)}</div>}
+            {b && b.line !== e.line && <div className="text-[10.5px] text-warn">{isOver ? "o" : "u"}{fmtLine(b.line)}</div>}
+            {ed != null && ed >= 0.03 && <div className="text-[10.5px] text-pos">{formatPct(ed)}</div>}
           </div>
         )}
       </td>,
