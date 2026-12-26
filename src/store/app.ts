@@ -149,6 +149,7 @@ export interface GridPrefs {
   hiddenBooks: string[];
   bookOrder: string[];
   collapsed: string[]; // market keys
+  compareClosed?: string[]; // Compare: markets with their book list collapsed
   oddsFull?: boolean; // Odds Grid density: Full instead of Compact
   playsAgree?: boolean; // Plays: only bets your projection is on the same side of
   parlaySource?: "main" | "plays" | "ladder" | "atd"; // Parlays page: where the legs come from

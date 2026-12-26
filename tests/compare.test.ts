@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { bestOver, comparablePlayers, comparePlayers, compareType, higher, mainProps } from "@/lib/compare";
+import type { Player, Prop } from "@/lib/types";
+
+const pl = (id: string, pos: string): Player => ({ id, sport: "NFL", name: id, teamId: "t", pos });
+const prop = (playerId: string, market: string, line: number, books: [string, number, number | null][], alt = false): Prop =>
+  ({ id: `${playerId}:${market}:${line}`, playerId, gameId: "g", market, line, alt, books: books.map(([book, l, over]) => ({ book, line: l, over, under: null })) });
+
+describe("compare", () => {
+  it("groups positions: WR with TE, FB with RB, no kickers or unknowns", () => {
+    expect(["QB", "RB", "FB", "WR", "TE", "K", ""].map((p) => compareType(pl("x", p)))).toEqual(["QB", "RB", "RB", "REC", "REC", null, null]);
+  });
+  it("rates the bigger line higher, then the likelier over on the same line", () => {
+    expect(higher({ line: 5.5, over: 150 }, { line: 4.5, over: -200 })).toBe("a");
+    expect(higher({ line: 5.5, over: 105 }, { line: 5.5, over: -140 })).toBe("b");
+    expect(higher({ line: 5.5, over: 100 }, { line: 5.5, over: -100 })).toBeNull();
+    expect(higher({ line: 5.5, over: 100 }, null)).toBeNull();
+  });
+  it("prices both players at the same book when it can", () => {
+    // FanDuel only has A at the main line; DraftKings has both
+    const main = mainProps([
+      prop("a", "rec", 5.5, [["fanduel", 5.5, -160], ["draftkings", 5.5, -120]]),
+      prop("b", "rec", 5.5, [["fanduel", 4.5, -190], ["draftkings", 5.5, -130]]),
+    ]);
+    const rec = comparePlayers(main, "REC", "a", "b")[0];
+    expect([rec.a, rec.b, rec.higher]).toEqual([{ line: 5.5, over: -120 }, { line: 5.5, over: -130 }, "b"]);
+    expect(rec.books.map((r) => [r.book, r.higher])).toEqual([["fanduel", "a"], ["draftkings", "b"]]);
+  });
+  it("lists a book only one player has, and leaves a missing market blank", () => {
+    const main = mainProps([prop("a", "rush_yds", 60.5, [["caesars", 60.5, -110]]), prop("a", "rush_yds", 80.5, [["fanduel", 80.5, 200]], true)]);
+    const rows = comparePlayers(main, "RB", "a", "b");
+    expect(rows.map((r) => r.market.key)).toEqual(["rush_att", "rush_yds", "anytime_td"]);
+    expect(rows[1].books).toEqual([{ book: "caesars", a: { line: 60.5, over: -110 }, b: null, higher: null }]);
+    expect(rows[1].higher).toBeNull();
+    expect(rows[0].a).toBeNull();
+  });
+  it("finds the best over price at the main line only", () => {
+    const main = mainProps([prop("a", "rec", 5.5, [["fanduel", 5.5, -120], ["betmgm", 5.5, 105], ["caesars", 5.5, 105], ["draftkings", 6.5, 160]])]);
+    const rec = comparePlayers(main, "REC", "a", undefined)[0];
+    expect(bestOver(rec, "a")).toEqual({ book: "betmgm", line: 5.5, over: 105 });
+    expect(bestOver(rec, "b")).toBeNull();
+  });
+  it("uses a book's line closest to the main line", () => {
+    const main = mainProps([prop("a", "rec", 5.5, [["novig", 3.5, -300], ["novig", 5.5, -115]])]);
+    expect(comparePlayers(main, "REC", "a", undefined)[0].books[0].a).toEqual({ line: 5.5, over: -115 });
+  });
+  it("offers only players with a line, biggest yardage first", () => {
+    const players = Object.fromEntries([pl("lo", "WR"), pl("hi", "TE"), pl("none", "WR"), pl("k", "K")].map((p) => [p.id, p]));
+    const main = mainProps([prop("lo", "rec_yds", 40.5, []), prop("hi", "rec_yds", 70.5, []), prop("k", "kick_pts", 7.5, [])]);
+    expect(comparablePlayers(players, main).map((p) => p.id)).toEqual(["hi", "lo"]);
+  });
+});
