@@ -219,16 +219,22 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
           </select>
   );
   const search = (
-        <div className="relative w-64 min-w-40 shrink">
+        <div className="relative min-w-0 flex-1 sm:w-64 sm:min-w-40 sm:flex-none sm:shrink">
           <ISearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-dim" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search players, teams…" className="h-9 w-full rounded-lg border border-line bg-panel pl-8 pr-3 text-[13px] text-fg outline-none placeholder:text-dim focus:border-pos/60" />
         </div>
   );
   const pageMenu = (
           <div className="relative">
-            <button className={cx(ctl, "px-3 font-bold text-fg")} onClick={() => setMenu(menu === "more" ? null : "more")} title="Export, odds format, updates">⋯{nChanged > 0 && <span className="h-1.5 w-1.5 rounded-full bg-warn" />}</button>
+            <button className={cx(ctl, "px-3 font-bold text-fg")} onClick={() => setMenu(menu === "more" ? null : "more")} title="Projections, export, odds format, updates" aria-label="Page menu">⋯{nChanged > 0 && <span className="h-1.5 w-1.5 rounded-full bg-warn" />}</button>
             {menu === "more" && (
               <Menu onClose={() => setMenu(null)} right>
+                {page !== "odds" && (
+                  <div className="mb-2 border-b border-line px-2 pb-2.5 sm:hidden [&_select]:w-[124px]">
+                    <div className="pb-1.5 pt-1 text-[10px] font-bold uppercase tracking-wider text-dim">Projections</div>
+                    <ProjectionPicker toolbar />
+                  </div>
+                )}
                 <div className="px-2 pb-1 pt-1 text-[10px] font-bold uppercase tracking-wider text-dim">Odds format</div>
                 <div className="mb-1 flex gap-1 px-2">
                   {(["american", "decimal", "implied"] as OddsFormat[]).map((f) => (
@@ -287,7 +293,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   if (layout === "plays" || layout === "player" || layout === "ladders" || layout === "td" || layout === "parlays") {
     const chrome = {
       priced, slate, notice, search, clearSearch: () => setQ(""),
-      tools: <><ProjectionPicker toolbar />{pageMenu}</>,
+      tools: <><span className="hidden sm:inline-flex"><ProjectionPicker toolbar /></span>{pageMenu}</>,
       filterCount: (grid.phase !== "pregame" ? 1 : 0) + (!atdMode && curTypes.length !== allMarkets.length ? 1 : 0),
       filters: <>{!atdMode && <>
           <label className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted">Market <span className="flex h-8 items-center rounded-lg border border-line bg-bg px-2">{marketSelect}</span></label>

@@ -13,8 +13,9 @@ import LoadProjections from "./LoadProjections";
 import ModelChips from "./model/ModelChips";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import AllLines from "./plays/AllLines";
-import { BooksFilter, CheckRow, Drawer, FiltersButton, NumberRow, OptRow, PlayerPhoto, money, useWide, when } from "./plays/common";
+import { BooksFilter, CheckRow, Drawer, FiltersButton, NumberRow, SortRow, OptRow, PlayerPhoto, money, useWide, when } from "./plays/common";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
+import InjuryTag from "./InjuryTag";
 import Unverified from "./Unverified";
 import { BookBadge, cx } from "./ui";
 
@@ -87,7 +88,7 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
   const details = sel && selOpp && (
     <PlayDetails key={rowKey(sel)} fmt={fmt} action={<PickButton o={selOpp} />}
       pl={{ e: sel.e, side: selOpp.side, line: selOpp.line, edge: selOpp.edge, p: selOpp.p, books: [{ book: selOpp.book, odds: selOpp.odds, edge: selOpp.edge }] }}
-      lines={sel.e.market.binary ? undefined : <AllLines rows={ladderFor(sel.e.player.id, sel.e.market.key).filter((l) => l.line >= sel.e.line)} main={sel.e.line} side0={selOpp.side} fmt={fmt} showFair={showFair} altOpp={altOpp} />}
+      lines={sel.e.market.binary ? undefined : <AllLines rows={ladderFor(sel.e.player.id, sel.e.market.key).filter((l) => l.line >= sel.e.line || sel.alts.some((a) => a.line === l.line))} main={sel.e.line} side0={selOpp.side} fmt={fmt} showFair={showFair} altOpp={altOpp} />}
       link={sim ? <Link href={sim} className="hover:text-fg hover:underline">Simulate</Link> : undefined} />
   );
 
@@ -106,23 +107,24 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>
             <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{withPlays.length} {sport} {withPlays.length === 1 ? "player" : "players"} with plays</h1>
-            <p className="mt-1 text-[14px] text-muted">{nPlays} main-line {nPlays === 1 ? "edge" : "edges"} · {floorPct}%+ edge{football ? `, ${atdPct}%+ on Anytime TD` : ""}, {ap.threshold}%+ on alt lines</p>
+            <p className="mt-1 text-[14px] text-muted">{nPlays} main-line {nPlays === 1 ? "edge" : "edges"}<span className="hidden sm:inline"> · {floorPct}%+ edge{football ? `, ${atdPct}%+ on Anytime TD` : ""}, {ap.threshold}%+ on alt lines</span></p>
           </div>
           <DataStatus sport={sport} />
         </div>
 
-        <div className="mt-5"><GameStrip slate={slate} bare /></div>
+        <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare /></div>
         {notice && <div className="mt-4">{notice}</div>}
 
-        <div className="mt-5 flex flex-wrap items-center gap-2 @[680px]:flex-nowrap">
+        <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-5 @[680px]:flex-nowrap">
           {search}
-          <label className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted">
+          <label className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
             Sort
             <select value={sortBy} onChange={(ev) => setSortBy(ev.target.value as SortKey)} className="bg-transparent font-semibold text-fg outline-none">
               {SORTS.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
             </select>
           </label>
           <FiltersButton count={nFilters}>
+            <SortRow value={sortBy} options={SORTS} onChange={setSortBy} />
             {filters}
             <NumberRow label="Minimum edge" unit="%" step={0.5} value={floorPct} onChange={(v) => setEdgePrefs({ threshold: Math.max(0, v) })} />
             <OptRow label="Maximum edge" unit="%" step={5} value={maxEdge} onChange={(v) => setGrid({ pvMaxEdge: v == null ? null : Math.max(0, v) })} />
@@ -193,7 +195,7 @@ function Card({ rows, shown, closedCount, open, onToggle, star, pinned, onStar, 
       <header className="flex items-center gap-3 pb-3">
         <PlayerPhoto e={e} />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[17px] font-bold leading-snug tracking-[-0.015em] text-strong"><Link href={`/player/${e.player.id}`} className="hover:underline">{e.player.name}</Link></h2>
+          <h2 className="truncate text-[17px] font-bold leading-snug tracking-[-0.015em] text-strong"><Link href={`/player/${e.player.id}`} className="hover:underline">{e.player.name}</Link> <InjuryTag player={e.player} className="ml-1 align-middle" /></h2>
           <div className="text-[13px] leading-snug text-muted">{e.player.pos ? `${e.player.pos} ` : ""}{e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "at"} {e.opp.abbr} · <span className="whitespace-nowrap text-dim">{when(e.game.start)}</span></div>
           {e.game.sport === "NFL" && <ModelChips name={e.player.name} team={e.team.abbr} pos={e.player.pos} opp={e.opp.abbr} className="mt-0.5" />}
         </div>

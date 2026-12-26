@@ -7,6 +7,7 @@ import { collectPlays } from "../plays";
 import { DEFAULT_SIM_SETTINGS } from "../sim";
 import type { ResolvedProj } from "../projections";
 import type { Sport } from "../types";
+import { shouldReadOdds } from "./schedule";
 import { ALT_MAX_ODDS, PAPER_FLOOR, STAKE, gradeAlt, gradeBet, kindOf, type PaperBet } from "./types";
 
 /**
@@ -128,6 +129,7 @@ export async function logBets(bets: PaperBet[], now = new Date()) {
       const p = await projections(sport, now);
       if (!p) { out[sport] = { added: 0, updated: 0, note: "no recent projections uploaded" }; continue; }
       const provider = getProvider();
+      if (provider.held && !shouldReadOdds(await provider.held(sport), now.getTime())) { out[sport] = { added: 0, updated: 0, note: "waiting for a game to get close" }; continue; }
       const [slate, odds] = await Promise.all([provider.getSlate(sport), provider.getOdds(sport)]);
       if (!slate.games.some((g) => new Date(g.start) > now)) { out[sport] = { added: 0, updated: 0, note: "no upcoming games" }; continue; }
       const evals = evaluateAll(slate, odds.props, { projections: p.proj, overrides: {}, sim: DEFAULT_SIM_SETTINGS, fairSource: "proj", projWeight: 1, sharpBooks: [], kellyFraction: 0.25 });

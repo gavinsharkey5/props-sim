@@ -1,6 +1,7 @@
 import type { Prop, Slate, Sport } from "../types";
 import { mockProvider } from "./mock";
 import { oddsApiProvider } from "./oddsapi";
+import type { HeldOdds } from "../paper/schedule";
 
 export interface OddsMeta { provider?: string; lineHistory?: boolean /* getLineHistory has data */; creditsRemaining?: number; creditsUsed?: number; error?: string }
 
@@ -19,6 +20,8 @@ export interface DataProvider {
   refresh?(sport: Sport): Promise<OddsMeta>;
   /** When live odds were last pulled (ms), shared across server instances. */
   builtAt?(sport: Sport): Promise<number | null>;
+  /** The odds already saved for a sport, without pulling new ones (live providers only). */
+  held?(sport: Sport): Promise<HeldOdds | null>;
   /** Re-pull a single game's odds now (live providers only). */
   refreshGame?(sport: Sport, gameId: string): Promise<{ at: number; meta: OddsMeta }>;
   /** When a game's odds were last pulled (ms). */

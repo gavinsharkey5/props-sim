@@ -10,9 +10,10 @@ import GameStrip from "./GameStrip";
 import LoadProjections from "./LoadProjections";
 import AllLines from "./plays/AllLines";
 import PlayDetails from "./plays/PlayDetails";
-import { BooksFilter, CheckRow, Drawer, FiltersButton, NumberRow, OptRow, PlayerPhoto, useWide, when } from "./plays/common";
+import { BooksFilter, CheckRow, Drawer, FiltersButton, NumberRow, SortRow, OptRow, PlayerPhoto, useWide, when } from "./plays/common";
 import type { CardsChrome } from "./PlayerCards";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
+import InjuryTag from "./InjuryTag";
 import Unverified from "./Unverified";
 import { BookBadge, cx, fmtLine } from "./ui";
 
@@ -81,18 +82,19 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
           <DataStatus sport={sport} />
         </div>
 
-        <div className="mt-5"><GameStrip slate={slate} bare /></div>
+        <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare /></div>
         {notice && <div className="mt-4">{notice}</div>}
 
-        <div className="mt-5 flex flex-wrap items-center gap-2 @[680px]:flex-nowrap">
+        <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-5 @[680px]:flex-nowrap">
           {search}
-          <label className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted">
+          <label className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
             Sort
             <select value={sortBy} onChange={(ev) => setSortBy(ev.target.value as SortKey)} className="bg-transparent font-semibold text-fg outline-none">
               {SORTS.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
             </select>
           </label>
           <FiltersButton count={nFilters}>
+            <SortRow value={sortBy} options={SORTS} onChange={setSortBy} />
             {filters}
             <NumberRow label="Minimum rung edge" unit="%" step={2.5} value={min} title="Rungs also need at least an 8% chance to hit" onChange={(v) => setGrid({ pvLadderMin: Math.max(0, v) })} />
             <OptRow label="Shortest odds" step={25} value={minOdds} title="Leave out prices below this" onChange={(v) => setGrid({ pvMinOdds: v })} />
@@ -147,7 +149,7 @@ function LadderCard({ l, star, fmt, showFair, altOpp, selected, onSelect }: { l:
       <header className="flex items-center gap-3 pb-3">
         <PlayerPhoto e={e} />
         <div className="min-w-0 flex-1">
-          <h2 className="flex items-center gap-1.5 text-[17px] font-bold leading-snug tracking-[-0.015em] text-strong"><Link href={`/player/${e.player.id}?market=${e.market.key}&line=${e.line}`} className="truncate hover:underline">{e.player.name}</Link>{star && <span className="text-[14px] text-warn" title="On your star list">★</span>}</h2>
+          <h2 className="flex items-center gap-1.5 text-[17px] font-bold leading-snug tracking-[-0.015em] text-strong"><Link href={`/player/${e.player.id}?market=${e.market.key}&line=${e.line}`} className="truncate hover:underline">{e.player.name}</Link><InjuryTag player={e.player} />{star && <span className="text-[14px] text-warn" title="On your star list">★</span>}</h2>
           <div className="truncate text-[13px] leading-snug text-fg">{e.market.label} <span className="text-muted">· main {fmtLine(e.line)}{e.projection != null && ` · proj ${e.projection.toFixed(1)}`}</span></div>
           <div className="truncate text-[12.5px] leading-snug text-dim">{e.player.pos ? `${e.player.pos} ` : ""}{e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "at"} {e.opp.abbr} · {when(e.game.start)}</div>
         </div>

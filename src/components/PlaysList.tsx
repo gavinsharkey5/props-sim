@@ -8,13 +8,14 @@ import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/co
 import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { BookBadge, cx } from "./ui";
-import { CheckRow, Drawer, FiltersButton, NumberRow, PlayerPhoto, money, useWide, when } from "./plays/common";
+import { CheckRow, Drawer, FiltersButton, NumberRow, SortRow, PlayerPhoto, money, useWide, when } from "./plays/common";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import type { SlateBase } from "@/lib/data/provider";
 import LoadProjections from "./LoadProjections";
 import ModelChips from "./model/ModelChips";
+import InjuryTag from "./InjuryTag";
 import Unverified from "./Unverified";
 
 const NONE: string[] = [];
@@ -135,24 +136,25 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
           <div>
             <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{mainPlays.length} {sport} {mainPlays.length === 1 ? "play" : "plays"}</h1>
             <p className="mt-1 text-[14px] text-muted">
-              {mainPlays.length > 0 && <>{money(total)} total stake · </>}{nAlts > 0 && <>{nAlts} alt {nAlts === 1 ? "line" : "lines"} listed below · </>}{floorPct}%+ edge{football ? `, ${atdPct}%+ on Anytime TD` : ""}
+              {mainPlays.length > 0 && <>{money(total)} <span className="hidden sm:inline">total </span>stake<span className={nAlts ? "" : "hidden sm:inline"}> · </span></>}{nAlts > 0 && <>{nAlts} alt {nAlts === 1 ? "line" : "lines"} <span className="hidden sm:inline">listed below · </span></>}<span className="hidden sm:inline">{floorPct}%+ edge{football ? `, ${atdPct}%+ on Anytime TD` : ""}</span>
             </p>
           </div>
           <DataStatus sport={sport} />
         </div>
 
-        <div className="mt-5"><GameStrip slate={slate} bare /></div>
+        <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare /></div>
         {notice && <div className="mt-4">{notice}</div>}
 
-        <div className="mt-5 flex flex-wrap items-center gap-2 @[680px]:flex-nowrap">
+        <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-5 @[680px]:flex-nowrap">
           {search}
-          <label className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted">
+          <label className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
             Sort
             <select value={sortBy} onChange={(ev) => setSortBy(ev.target.value as SortKey)} className="bg-transparent font-semibold text-fg outline-none">
               {SORTS.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
             </select>
           </label>
           <FiltersButton count={nFilters}>
+            <SortRow value={sortBy} options={SORTS} onChange={setSortBy} />
             {filters}
             <NumberRow label="Minimum edge" unit="%" step={0.5} value={floorPct} onChange={(v) => setEdgePrefs({ threshold: Math.max(0, v) })} />
             {football && <NumberRow label="Minimum Anytime TD edge" unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}
@@ -246,7 +248,7 @@ function PlayRow({ pl, fmt, showFair, stakeOf, toOpp, selected, onSelect }: { pl
           <Unverified e={e} line={pl.line} className="text-[12px]" />
         </div>
         <div className="text-[13px] leading-snug text-muted">
-          <span className="text-fg">{e.player.name}</span> · {e.player.pos ? `${e.player.pos} ` : ""}{e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "at"} {e.opp.abbr}
+          <span className="text-fg">{e.player.name}</span> <InjuryTag player={e.player} /> · {e.player.pos ? `${e.player.pos} ` : ""}{e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "at"} {e.opp.abbr}
           <span className="hidden text-dim @[520px]:inline"> · <span className="whitespace-nowrap">{when(e.game.start)}</span></span>
           {e.projection != null && !e.market.binary && <span className="hidden text-dim @[900px]:inline"> · Proj {e.projection.toFixed(1)}</span>}
         </div>

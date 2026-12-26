@@ -1,5 +1,6 @@
 import "server-only";
 import { fixAbbr } from "./espn";
+import type { Injury } from "../injury";
 import type { Sport } from "../types";
 
 /** Latest injury / status news per sport from ESPN's public injuries feed, trimmed for the ticker. */
@@ -10,9 +11,10 @@ const PATH: Record<Sport, string> = { NFL: "football/nfl", NBA: "basketball/nba"
 const SKILL: Record<Sport, RegExp | null> = { NFL: /^(QB|RB|WR|TE|FB)$/, CFB: /^(QB|RB|WR|TE|FB)$/, NBA: null };
 const PROP: Record<Sport, RegExp | null> = { NFL: /^(QB|RB|WR|TE|FB|K)$/, CFB: /^(QB|RB|WR|TE|FB|K)$/, NBA: null };
 const TTL = 10 * 60_000;
-const cache = new Map<Sport, { at: number; items: NewsItem[] }>();
+interface News { items: NewsItem[]; injuries: Record<string, Injury> }
+const cache = new Map<Sport, { at: number } & News>();
 
-interface EspnInjury {
+export interface EspnInjury {
   id: string; shortComment?: string; longComment?: string; status?: string; date?: string;
   athlete?: { id?: string; displayName?: string; headshot?: { href?: string }; position?: { abbreviation?: string }; team?: { abbreviation?: string; logos?: { href?: string }[] }; links?: { href?: string; rel?: string[] }[] };
   details?: { type?: string; detail?: string; side?: string; returnDate?: string };
@@ -63,9 +65,23 @@ export function backDate(iso?: string, now = Date.now()): string | undefined {
   return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
-export async function getNews(sport: Sport): Promise<NewsItem[]> {
+const athleteId = (a: NonNullable<EspnInjury["athlete"]>) => a.id ?? a.links?.find((l) => /\/id\/(\d+)/.test(l.href ?? ""))?.href?.match(/\/id\/(\d+)/)?.[1];
+
+/** Everyone on the injury list who isn't Active, by our player id. No age limit: a player ruled out two weeks ago is still out. */
+export function injuriesByPlayer(sport: Sport, list: EspnInjury[], now = Date.now()): Record<string, Injury> {
+  const newest: Record<string, Injury> = {};
+  for (const i of list) {
+    const id = athleteId(i.athlete ?? {});
+    if (!id || !i.status || !i.date) continue;
+    const k = `${sport}-${id}`;
+    if (!newest[k] || i.date > newest[k].date) newest[k] = { status: i.status, injury: shortInjury(i.details), back: backDate(i.details?.returnDate, now), date: i.date };
+  }
+  return Object.fromEntries(Object.entries(newest).filter(([, i]) => i.status !== "Active"));
+}
+
+export async function getNews(sport: Sport): Promise<News> {
   const hit = cache.get(sport);
-  if (hit && Date.now() - hit.at < TTL) return hit.items;
+  if (hit && Date.now() - hit.at < TTL) return hit;
   const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${PATH[sport]}/injuries`, { cache: "no-store" });
   if (!r.ok) throw new Error(`ESPN injuries ${r.status}`);
   const d = (await r.json()) as { injuries?: { injuries?: EspnInjury[] }[] };
@@ -75,13 +91,12 @@ export async function getNews(sport: Sport): Promise<NewsItem[]> {
     const a = i.athlete ?? {};
     const pos = a.position?.abbreviation ?? "";
     if (!i.shortComment || !i.date || Date.parse(i.date) < cutoff) continue;
-    const idFromLink = a.links?.find((l) => /\/id\/(\d+)/.test(l.href ?? ""))?.href?.match(/\/id\/(\d+)/)?.[1];
     // ESPN's player news page: the injury history and latest notes
     const desk = (r: string) => a.links?.find((l) => l.rel?.includes(r) && l.rel.includes("desktop") && l.href?.startsWith("https://"))?.href;
     items.push({
       id: i.id, name: a.displayName ?? "", pos, team: fixAbbr(sport, a.team?.abbreviation ?? ""), status: i.status ?? "",
       skill: !SKILL[sport] || SKILL[sport]!.test(pos), prop: !PROP[sport] || PROP[sport]!.test(pos),
-      text: cleanNote(i.shortComment), long: i.longComment, date: i.date, headshot: a.headshot?.href, espnId: a.id ?? idFromLink, url: desk("news") ?? desk("playercard"),
+      text: cleanNote(i.shortComment), long: i.longComment, date: i.date, headshot: a.headshot?.href, espnId: athleteId(a), url: desk("news") ?? desk("playercard"),
       injury: shortInjury(i.details), back: backDate(i.details?.returnDate), logo: a.team?.logos?.[0]?.href,
     });
   }
@@ -91,6 +106,7 @@ export async function getNews(sport: Sport): Promise<NewsItem[]> {
   const latest = items.filter((n) => { const k = n.espnId ?? `${n.name}|${n.team}`; if (seen.has(k)) return false; seen.add(k); return true; });
   // the bar shows prop positions league-wide; a selected game also shows its other injured players
   const out = [...latest.filter((n) => n.prop).slice(0, 60), ...latest.filter((n) => !n.prop)].sort((x, y) => y.date.localeCompare(x.date));
-  cache.set(sport, { at: Date.now(), items: out });
-  return out;
+  const news = { at: Date.now(), items: out, injuries: injuriesByPlayer(sport, (d.injuries ?? []).flatMap((t) => t.injuries ?? [])) };
+  cache.set(sport, news);
+  return news;
 }

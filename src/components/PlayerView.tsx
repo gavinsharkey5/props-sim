@@ -5,7 +5,7 @@ import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat }
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import { BetLink, PickButton, PlacedToggle, placedKey, toPick, usePlaced } from "./edges/common";
 import ParlayBoard, { atdLegs, mainLegs, type Leg, type ParlayKind } from "./ParlayBoard";
-import { collectPlays } from "@/lib/plays";
+import { collectPlays, mainPrices } from "@/lib/plays";
 import { isNflStar } from "@/lib/stars";
 import type { EvalProp, Side } from "@/lib/evaluate";
 import { ATD_EDGE_BANDS, ATD_TABLE, atdCell, atdStake, isAtdYes } from "@/lib/atd";
@@ -17,6 +17,7 @@ import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
 import LoadProjections from "./LoadProjections";
 import { FiltersButton, PlayerPhoto, money, when } from "./plays/common";
+import InjuryTag from "./InjuryTag";
 import Ladders from "./Ladders";
 import PlayerCards, { type CardsChrome } from "./PlayerCards";
 import { SortTh, oddsKey, sortControl, sortRows, type SortState } from "./sortable";
@@ -29,6 +30,7 @@ export interface MarketRow {
   fair: number | null;
   best?: { book: string; odds: number; line: number };
   bookCount: number;
+  offLine: boolean; // no book you use has the main line, so this price is at another line (never counted as a main-line play)
   alts: AltStep[]; // alt lines (both sides) clearing the alt floor
 }
 
@@ -58,7 +60,8 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
   const projSets = useApp((st) => st.projectionSets);
   const activeSetId = useApp((st) => st.activeSet[st.sport]);
   const projections = useMemo(() => resolveSet(activeSetId, projSets), [activeSetId, projSets]);
-  const inEdge = (r: { e: EvalProp; over: boolean; edge: number | null }) => (r.edge ?? 0) >= floorOf(r) && (maxEdgePct == null || (r.edge ?? 0) * 100 <= maxEdgePct);
+  const minLiquidity = useApp((st) => st.edgePrefs.minLiquidity ?? 10);
+  const inEdge = (r: MarketRow) => !r.offLine && (r.edge ?? 0) >= floorOf(r) && (maxEdgePct == null || (r.edge ?? 0) * 100 <= maxEdgePct);
   const minOdds = useApp((st) => st.grid.pvMinOdds ?? null);
   const maxOdds = useApp((st) => st.grid.pvMaxOdds ?? null);
   const setEdgePrefs = useApp((st) => st.setEdgePrefs);
@@ -79,8 +82,8 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
       for (const side of ["over", "under"] as Side[]) {
         for (const b of e.books) {
           const ml = mainLine.get(pm);
-          if (b.line === ml || (ml != null && b.line < ml) || !myBooks.includes(b.book)) continue; // only rungs above the main line
-          if (b.liquidity != null && b.liquidity < 10) continue;
+          if (b.line === ml || (ml != null && b.line < ml && e.prop.alt) || !myBooks.includes(b.book)) continue; // rungs above the main line, plus any book whose own main line is lower
+          if (b.liquidity != null && b.liquidity < minLiquidity) continue;
           const odds = side === "over" ? b.over : b.under, edge = side === "over" ? b.edgeOver : b.edgeUnder, p = side === "over" ? b.pOver : b.pUnder;
           if (odds == null || edge == null || p == null) continue;
           if (edge * 100 < ap.threshold || p * 100 < ap.minProb || odds < altMin || odds > altMax) continue;
@@ -99,20 +102,14 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
     }
     for (const arr of out.values()) arr.sort((a, b) => (a.side === b.side ? (a.side === "over" ? a.line - b.line : b.line - a.line) : a.side === "over" ? -1 : 1));
     return out;
-  }, [evals, myBooks, ap, minOdds, maxOdds]);
+  }, [evals, myBooks, ap, minOdds, maxOdds, minLiquidity]);
 
   const players = useMemo(() => {
     const by = new Map<string, MarketRow[]>();
     for (const e of evals) {
       if (e.prop.alt) continue;
       const over = e.side === "over";
-      // every main-market book, including books whose main line differs from the consensus (Fanatics o160.5 vs 165.5);
-      // each is priced at its own line, so the best is picked by edge, not raw odds
-      const bks = e.books
-        .filter((b) => myBooks.includes(b.book) && (over ? b.over : b.under) != null)
-        .map((b) => ({ book: b.book, line: b.line, odds: (over ? b.over : b.under)!, edge: (over ? b.edgeOver : b.edgeUnder) ?? null, p: (over ? b.pOver : b.pUnder) ?? null }))
-        .filter((b) => inRange(b.odds))
-        .sort((a, b) => (b.edge ?? -9) - (a.edge ?? -9) || b.odds - a.odds);
+      const bks = mainPrices(e, e.side, { myBooks, minLiquidity }).filter((b) => inRange(b.odds));
       if (!bks.length && (minOdds != null || maxOdds != null) && !altsBy.get(`${e.player.id}|${e.market.key}`)?.length) continue; // nothing inside the odds range
       const row: MarketRow = {
         e, over,
@@ -121,6 +118,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
         fair: bks[0] && bks[0].line !== e.line && bks[0].p != null ? probToAmerican(bks[0].p) : e.fair ? (over ? e.fair.over : e.fair.under) : null,
         best: bks[0] ? { book: bks[0].book, odds: bks[0].odds, line: bks[0].line } : undefined,
         bookCount: bks.length,
+        offLine: !!bks[0] && bks[0].line !== e.line,
         alts: altsBy.get(`${e.player.id}|${e.market.key}`) ?? [],
       };
       const list = by.get(e.player.id) ?? [];
@@ -131,7 +129,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
       .map((rows) => rows.sort((a, b) => (b.edge ?? -9) - (a.edge ?? -9)))
       .sort((a, b) => (b[0].edge ?? -9) - (a[0].edge ?? -9));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [evals, minOdds, maxOdds, altsBy, myBooks]);
+  }, [evals, minOdds, maxOdds, altsBy, myBooks, minLiquidity]);
 
   const kellyMult = useApp((st) => st.settings.kellyFraction);
   const toOpp = (r: MarketRow): EdgeOpp | null => {
@@ -248,7 +246,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
   const unitUsd = useApp((st) => st.settings.flatStakes?.[sport] ?? 20);
   /** Suggested stake for a card row: 1u on a play (at your edge floor), the ATD table for Anytime TD Yes, nothing below the floor. */
   const stakeOf = (r: MarketRow) => {
-    if (!r.best || r.edge == null || r.edge < floorOf(r)) return null;
+    if (!r.best || r.edge == null || r.offLine || r.edge < floorOf(r)) return null;
     return isAtdYes(r.e.market.key, r.over ? "over" : "under") ? { amt: atdStake(r.best.odds, r.edge), atd: true } : { amt: unitUsd, atd: false };
   };
   /** Ladder parlay legs: each target's rungs, at every book posting that line. */
@@ -369,7 +367,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
                       <div className="flex min-w-[210px] items-center gap-3.5">
                         <PlayerPhoto e={r.e} />
                         <div className="min-w-0">
-                          <div className="truncate text-[15px] font-semibold text-strong">{r.e.player.name} <span className="text-[11px] font-normal text-dim">{r.e.player.pos}</span></div>
+                          <div className="truncate text-[15px] font-semibold text-strong">{r.e.player.name} <span className="text-[11px] font-normal text-dim">{r.e.player.pos}</span> <InjuryTag player={r.e.player} /></div>
                           <div className="text-[12.5px] text-muted"><Matchup e={r.e} size={12} /> · {when(r.e.game.start)}</div>
                         </div>
                       </div>

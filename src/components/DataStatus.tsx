@@ -29,11 +29,11 @@ export default function DataStatus({ sport }: { sport: Sport }) {
       </span>
       {live && (
         <>
-          <span className="text-muted">Prices as of {when}</span>
-          {meta?.creditsRemaining != null && <span className="text-dim">· {meta.creditsRemaining.toLocaleString()} credits left</span>}
+          <span className="text-muted"><span className="hidden sm:inline">Prices as of </span>{when}</span>
+          {meta?.creditsRemaining != null && <span className="hidden text-dim sm:inline">· {meta.creditsRemaining.toLocaleString()} credits left</span>}
           {meta?.error && <span className="text-neg">· {meta.error}</span>}
           <button onClick={onRefresh} disabled={busy} className="rounded-md border border-line px-2 py-1 text-muted hover:text-fg disabled:opacity-50" title="Re-pull every book now (spends credits; once per 5 min)">
-            {busy ? "Refreshing…" : "↻ Refresh now"}
+            {busy ? "Refreshing…" : <>↻ Refresh<span className="hidden sm:inline"> now</span></>}
           </button>
           {msg && <span className="text-warn">{msg}</span>}
         </>

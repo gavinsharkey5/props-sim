@@ -71,6 +71,21 @@ export function collectPlays(
 }
 
 /**
+ * Prices for a market's main-line row, best edge first: the main line itself, the same one Plays uses. A book posting a different line
+ * (Novig 39.5 when everyone else has 24.5) is an alt line, not a better main line. Only when none of your books has the main line
+ * are the other lines returned, so the row still shows a price.
+ */
+export function mainPrices(e: Pick<EvalProp, "books" | "line">, side: Side, o: { myBooks: string[]; minLiquidity: number }) {
+  const all = e.books.flatMap((b) => {
+    const odds = side === "over" ? b.over : b.under;
+    if (odds == null || !o.myBooks.includes(b.book) || (b.liquidity != null && b.liquidity < o.minLiquidity)) return [];
+    return [{ book: b.book, line: b.line, odds, edge: (side === "over" ? b.edgeOver : b.edgeUnder) ?? null, p: (side === "over" ? b.pOver : b.pUnder) ?? null }];
+  });
+  const main = all.filter((b) => b.line === e.line);
+  return (main.length ? main : all).sort((a, b) => (b.edge ?? -9) - (a.edge ?? -9) || b.odds - a.odds);
+}
+
+/**
  * Keep one bet per player per overlapping group (Rush Yards vs Rush Attempts, Points vs PRA, ...), the highest edge.
  * Works on any list of rows that carry the prop and its edge; the order of the list is kept.
  */
