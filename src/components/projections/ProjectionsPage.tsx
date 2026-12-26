@@ -9,6 +9,7 @@ import { IUpload } from "../icons";
 import { MARKET_BY_KEY } from "@/lib/markets";
 import Link from "next/link";
 import { archiveNow } from "@/lib/archive/client";
+import { SportTitleLogo } from "@/components/shell/nav";
 
 type Step = "idle" | "map" | "review";
 
@@ -103,8 +104,8 @@ export default function ProjectionsPage() {
     <div className="mx-auto max-w-[1400px] pb-6 pt-2">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">Projections</h1>
-          <p className="mt-1 text-[14px] text-muted">{current ? <>Using <b className="font-semibold text-fg">{current.name}</b> for {sport}</> : `No ${sport} projections in use. Upload a file to get started.`}</p>
+          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> Projections</h1>
+          <p className="mt-1 text-[14px] text-muted">{current ? <>Using <b className="font-semibold text-fg">{current.name}</b></> : "None in use"}</p>
         </div>
         <Link href="/projections/archive" className={cx(QUIET, "inline-flex items-center")}>Archive</Link>
       </div>

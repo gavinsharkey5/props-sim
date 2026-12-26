@@ -47,7 +47,7 @@ export default function ModelCallers() {
   const dc = useSort(all.filter((t) => t.dc), { name: (t) => t.dc?.name, rank: (t) => t.dc?.rank }, ["name", "rank"]);
   return (
     <div className="space-y-5 pb-6 pt-2">
-      <ModelHeader title="Play-Callers" sub="How each play-caller has shared the ball, 2016–2025. Green shares tend to support overs." />
+      <ModelHeader title="Play-Callers" sub="Who gets the ball, 2016–2025 · Green favors overs" />
       {!model ? <NoModel /> : <>
         <div role="tablist" aria-label="Side of the ball" className="flex gap-1 min-[106rem]:hidden">
           {([["offense", "Offense"], ["defense", "Defense"]] as const).map(([k, l]) => (

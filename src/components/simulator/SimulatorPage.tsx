@@ -76,8 +76,8 @@ export default function SimulatorPage() {
   const L = parseLine(line);
 
   return (
-    <SimLayout
-      sub={<>{player && <><b className="font-semibold text-fg">{player}</b> · </>}{POS_LABEL[pos]} · {(result?.nSims ?? 10000).toLocaleString()} simulated games</>}
+    <SimLayout sport="NBA"
+      sub={<>{player && <><b className="font-semibold text-fg">{player}</b> · </>}{POS_LABEL[pos]} · {(result?.nSims ?? 10000).toLocaleString()} sims</>}
       inputs={
         <>
           <Seg fill label="Position" value={pos} options={NBA_POSITIONS.map((p) => ({ key: p, label: p, title: POS_LABEL[p] }))} onChange={setPos} />

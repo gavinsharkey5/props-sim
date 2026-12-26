@@ -19,6 +19,7 @@ import { FiltersButton, PlayerPhoto } from "./plays/common";
 import Unverified from "./Unverified";
 import { BookBadge, cx, edgeBg, fmtDay, fmtLine, fmtTime } from "./ui";
 import { IChevron, IChevronDown, IDownload, ISearch, IArrowDown, IArrowUp } from "./icons";
+import { SportTitleLogo } from "./shell/nav";
 
 type Row =
   | { kind: "group"; market: string; count: number }
@@ -308,7 +309,6 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   const nProps = evals.length ? new Set(rows.flatMap((x) => (x.kind === "prop" ? [x.e.prop.id] : []))).size : 0;
   const hiddenGroups = rows.reduce((n, x) => n + (x.kind === "group" && grid.collapsed.includes(x.market) ? x.count : 0), 0);
   const total = nProps + hiddenGroups;
-  const marketName = curSingle === "all" ? "All markets" : curGroup ? `All ${curGroup.label}` : curTypes.length === 1 ? MARKET_BY_KEY[curTypes[0]].label : `${curTypes.length} markets`;
   const soft = "flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted";
   const th = "border-b border-line bg-bg px-2.5 py-2.5 font-medium";
 
@@ -316,8 +316,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
     <div className="pt-2">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
-          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{total.toLocaleString("en-US")} {sport} {total === 1 ? "Prop" : "Props"}</h1>
-          <p className="mt-1 text-[14px] text-muted">{marketName}{layout !== "best" && ` · ${bookCols.length} ${bookCols.length === 1 ? "book" : "books"}`}</p>
+          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {total.toLocaleString("en-US")} {total === 1 ? "Prop" : "Props"}</h1>
         </div>
         <DataStatus sport={sport} />
       </div>

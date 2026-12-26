@@ -226,7 +226,7 @@ export default function AuditPage() {
   return (
     <div className="mx-auto max-w-[1400px] pb-6 pt-2">
       <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">Audit</h1>
-      <p className="mt-1 text-[14px] text-muted">How close our fair odds are to Unabated&apos;s, using the same projections.</p>
+      <p className="mt-1 text-[14px] text-muted">Our fair odds vs Unabated&apos;s</p>
 
       <section
         aria-label="New check"

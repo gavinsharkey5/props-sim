@@ -21,6 +21,7 @@ import InjuryTag from "./InjuryTag";
 import Ladders from "./Ladders";
 import PlayerCards, { type CardsChrome } from "./PlayerCards";
 import { SortTh, oddsKey, sortControl, sortRows, type SortState } from "./sortable";
+import { SportTitleLogo } from "./shell/nav";
 
 export interface MarketRow {
   e: EvalProp;
@@ -285,7 +286,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
       <div className="@container mx-auto max-w-[1400px] pb-6 pt-2">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>
-            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{rows.length} Anytime TD {rows.length === 1 ? "Play" : "Plays"}</h1>
+            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {rows.length} Anytime TD {rows.length === 1 ? "Play" : "Plays"}</h1>
             <p className="mt-1 text-[14px] text-muted"><b className="text-strong">{money(total)}</b> to allocate · <b className="text-pos">+{money(Math.round(ev * 100) / 100)}</b> expected profit</p>
           </div>
           <DataStatus sport={sport} />

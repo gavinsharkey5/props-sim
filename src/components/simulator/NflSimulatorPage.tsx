@@ -82,8 +82,8 @@ export default function NflSimulatorPage() {
   const choosePos = (p: NflPosition) => { setPos(p); setStat(NFL_POSITION_STATS[p][0]); };
 
   return (
-    <SimLayout
-      sub={<>{player && <><b className="font-semibold text-fg">{player}</b> · </>}{what} · {SIM_CONFIG.iterations.toLocaleString()} simulated games{college && " · college uses the NFL model"}</>}
+    <SimLayout sport={college ? "CFB" : "NFL"}
+      sub={<>{player && <><b className="font-semibold text-fg">{player}</b> · </>}{what} · {SIM_CONFIG.iterations.toLocaleString()} sims{college && " · NFL model"}</>}
       inputs={
         <>
           <Seg fill label="Position" value={pos} options={NFL_POSITIONS.map((p) => ({ key: p, label: p }))} onChange={choosePos} />

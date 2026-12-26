@@ -2,9 +2,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/store/app";
 import { edgeFromProb } from "@/lib/odds";
+import type { Sport } from "@/lib/types";
 import { useWidth } from "@/lib/useWidth";
 import { OddsField } from "../OddsField";
 import { cx, edgeTint } from "../ui";
+import { SportTitleLogo } from "@/components/shell/nav";
 
 export type Fmt = "american" | "prob";
 /** One line with pushes already removed from over and under. */
@@ -22,10 +24,10 @@ const INPUT = "h-10 w-full rounded-lg border border-line bg-bg px-3 text-[15px] 
 const BUTTON = "h-9 flex-1 rounded-lg border border-line text-[13px] font-medium text-fg hover:bg-panel-2";
 const TH = "sticky top-0 z-10 bg-panel py-2 text-[12px] font-medium text-muted";
 
-export function SimLayout({ sub, inputs, children }: { sub: React.ReactNode; inputs: React.ReactNode; children: React.ReactNode }) {
+export function SimLayout({ sport, sub, inputs, children }: { sport: Sport; sub: React.ReactNode; inputs: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="mx-auto max-w-[1400px] pb-6 pt-2">
-      <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">Simulator</h1>
+      <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> Simulator</h1>
       <p className="mt-1 text-[14px] text-muted">{sub}</p>
       <div className="mt-5 grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
         <section className="self-start rounded-xl bg-panel p-5">{inputs}</section>

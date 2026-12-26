@@ -114,7 +114,7 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>
             <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {withPlays.length} {withPlays.length === 1 ? "Player" : "Players"}</h1>
-            <p className="mt-1 text-[14px] text-muted">{nPlays} main-line {nPlays === 1 ? "edge" : "edges"}<span className="hidden sm:inline"> · {floorPct}%+ edge{football ? `, ${atdPct}%+ on Anytime TD` : ""}, {ap.threshold}%+ on alt lines</span></p>
+            <p className="mt-1 text-[14px] text-muted" title={`${floorPct}%+ edge${football ? `, ${atdPct}%+ on Anytime TD` : ""}, ${ap.threshold}%+ on alt lines. Change it in Filters.`}>{nPlays} main-line {nPlays === 1 ? "edge" : "edges"}</p>
           </div>
           <DataStatus sport={sport} />
         </div>
