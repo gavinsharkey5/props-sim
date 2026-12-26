@@ -99,7 +99,7 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
   const selOpp = sel && toOpp(sel);
   const sim = sel && simulate(sel);
   const details = sel && selOpp && (
-    <PlayDetails key={rowKey(sel)} fmt={fmt} action={<PickButton o={selOpp} />}
+    <PlayDetails key={rowKey(sel)} short fmt={fmt} action={<PickButton o={selOpp} />}
       pl={{ e: sel.e, side: selOpp.side, line: selOpp.line, edge: selOpp.edge, p: selOpp.p, books: [{ book: selOpp.book, odds: selOpp.odds, edge: selOpp.edge }] }}
       lines={sel.e.market.binary ? undefined : <AllLines rows={ladderFor(sel.e.player.id, sel.e.market.key).filter((l) => l.line >= sel.e.line || sel.alts.some((a) => a.line === l.line))} main={sel.e.line} side0={selOpp.side} fmt={fmt} showFair={showFair} altOpp={altOpp} />}
       link={sim ? <Link href={sim} className="flex items-center gap-1.5 hover:text-fg hover:underline"><IFlask className="h-3.5 w-3.5" />Simulate</Link> : undefined} />
@@ -258,13 +258,14 @@ function MarketLine({ r, star, fmt, showFair, linesOf, rungsFor, altOpp, inEdge,
   const lines = linesOf(r.e, side);
   const fair = r.fair != null ? formatOdds(r.fair, fmt) : "—";
   const bestAlt = Math.max(...r.alts.map((a) => a.edge));
-  const bet = betText({ e: r.e, side, line: r.best?.line ?? r.e.line, edge: 0, p: 0, books: [] });
+  const pl = { e: r.e, side, line: r.best?.line ?? r.e.line, edge: 0, p: 0, books: [] };
+  const bet = betText(pl, true), betFull = betText(pl); // "o26.5 …" on screen, "Over 26.5 …" on hover and for screen readers
   return (
     <li onClick={o ? onSelect : undefined}
       className={cx("-mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1 border-t border-line px-2 py-2.5 @[640px]:grid-cols-[minmax(0,1fr)_84px_176px_44px_96px] @[900px]:grid-cols-[minmax(0,1fr)_92px_192px_52px_98px]",
         o && "cursor-pointer", selected ? "rounded-lg bg-panel-2" : o && "hover:bg-panel-2/50")}>
       <div className="min-w-0">
-        {o ? <button className={cx("text-left text-[15px] font-semibold leading-snug", good ? "text-strong" : "text-fg")}>{bet}</button> : <span className="text-[15px] font-semibold text-fg">{bet}</span>}
+        {o ? <button aria-label={betFull} title={betFull} className={cx("text-left text-[15px] font-semibold leading-snug", good ? "text-strong" : "text-fg")}>{bet}</button> : <span title={betFull} className="text-[15px] font-semibold text-fg">{bet}</span>}
         <Unverified e={r.e} line={r.best?.line} className="ml-2 text-[12px]" />
         <div className="text-[12.5px] leading-snug text-dim">
           {r.e.projection != null && <>Proj {r.e.market.binary ? `${(r.e.projection * 100).toFixed(0)}%` : r.e.projection.toFixed(1)}</>}
