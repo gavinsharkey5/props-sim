@@ -88,6 +88,8 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
     const all = [...mains, ...alts];
     return atdMode ? all : all.filter((e) => pvTypes.includes(e.market.key)); // ATD Allocation only looks at Anytime TD
   }, [evals, filters, selectedGames, grid.phase, q, pvTypes, atdMode]);
+  // the parlay builder prices your picked legs from here, so the market, game and search filters can't drop them
+  const boardEvals = useMemo(() => evals.filter((e) => grid.phase !== "pregame" || e.game.status === "pregame"), [evals, grid.phase]);
   const rows: Row[] = useMemo(() => {
     const filtered = applyFilters(evals, filters, "all", selectedGames, { includeAlts: true }).filter((e) => {
       if (!betTypes.includes(e.market.key)) return false;
@@ -309,7 +311,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
           <div className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted">Games {phase}</div>
         </>,
     };
-    return layout === "plays" ? <PlaysList evals={playerEvals} fmt={fmt} {...chrome} /> : <PlayerView evals={playerEvals} fmt={fmt} mode={layout} chrome={chrome} />;
+    return layout === "plays" ? <PlaysList evals={playerEvals} fmt={fmt} {...chrome} /> : <PlayerView evals={playerEvals} boardEvals={boardEvals} fmt={fmt} mode={layout} chrome={chrome} />;
   }
 
   const nProps = evals.length ? new Set(rows.flatMap((x) => (x.kind === "prop" ? [x.e.prop.id] : []))).size : 0;

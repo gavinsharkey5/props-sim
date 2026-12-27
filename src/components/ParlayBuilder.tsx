@@ -59,12 +59,26 @@ let leftAt: View | null = null;
 /** One player + market with every rung (line and side) you can add. */
 interface Family { id: string; first: Leg; rows: LegGroup[]; best: LegGroup }
 
+/** One entry per bet, with its price at each book and the best one. */
+export function groupLegs(legs: Leg[]): LegGroup[] {
+  const m = new Map<string, LegGroup>();
+  for (const l of legs) {
+    const id = legId(l);
+    const g = m.get(id);
+    if (!g) { m.set(id, { id, first: l, p: l.p, byBook: new Map([[l.book, l]]), best: l }); continue; }
+    const cur = g.byBook.get(l.book);
+    if (!cur || l.odds > cur.odds) g.byBook.set(l.book, l);
+    if (l.odds > g.best.odds) g.best = l;
+  }
+  return [...m.values()];
+}
+
 /**
  * Build your own parlay: pick legs from the best ones (sorted by chance x edge), and see what the parlay pays
  * at every book that offers all of them, with the chance to hit, fair odds, EV and a suggested stake.
  */
 export default function ParlayBuilder({ pool, priceFrom, books: myBooks, picks, setPicks, fmt, stakeOf, stars, legHitLabel, mixed, pricedAt }: {
-  pool: Leg[]; priceFrom: Leg[] /* every price at your books, whatever the filters */; books: string[]; picks: string[]; setPicks: (ids: string[]) => void; fmt: OddsFormat;
+  pool: Leg[]; priceFrom: Leg[] /* your picked legs at every book, whatever the filters */; books: string[]; picks: string[]; setPicks: (ids: string[]) => void; fmt: OddsFormat;
   stakeOf: (odds: number, ev: number, legs?: Leg[]) => number; stars?: Set<string>; legHitLabel: string;
   pricedAt?: string; // when these prices were pulled
   mixed?: boolean; // legs from main lines, alt lines and Anytime TDs together: show a Type filter and tags
@@ -93,22 +107,16 @@ export default function ParlayBuilder({ pool, priceFrom, books: myBooks, picks, 
     return () => cancelAnimationFrame(id);
   }, [back]);
 
+  // rungs under the minimum hit chance come last, so they never become the bet a row suggests
   const groups = useMemo(() => {
-    const m = new Map<string, LegGroup>();
-    for (const l of pool) {
-      const id = legId(l);
-      const g = m.get(id);
-      if (!g) { m.set(id, { id, first: l, p: l.p, byBook: new Map([[l.book, l]]), best: l }); continue; }
-      const cur = g.byBook.get(l.book);
-      if (!cur || l.odds > cur.odds) g.byBook.set(l.book, l);
-      if (l.odds > g.best.odds) g.best = l;
-    }
-    return [...m.values()].sort((a, b) => Number(!!a.first.est) - Number(!!b.first.est) || b.p * b.best.edge - a.p * a.best.edge);
+    return groupLegs(pool).sort((a, b) => Number(!!a.first.long) - Number(!!b.first.long) || Number(!!a.first.est) - Number(!!b.first.est) || b.p * b.best.edge - a.p * a.best.edge);
   }, [pool]);
-  const byId = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups]);
+  // your picks come from the whole board, so they stay put when a filter or search hides them from the list
+  const pickedById = useMemo(() => new Map(groupLegs(priceFrom.filter((l) => picks.includes(legId(l)) && myBooks.includes(l.book))).map((g) => [g.id, g])), [priceFrom, picks, myBooks]);
+  const byId = useMemo(() => new Map([...groups.map((g) => [g.id, g] as const), ...pickedById]), [groups, pickedById]);
 
-  const chosen = picks.map((id) => byId.get(id)).filter((g): g is LegGroup => !!g);
-  const missing = picks.length - chosen.length; // picked legs no longer on the board (line moved or edge gone)
+  const chosen = picks.map((id) => pickedById.get(id)).filter((g): g is LegGroup => !!g);
+  const missing = picks.length - chosen.length; // picked legs no longer on the board (line moved or game started)
   const players = new Set(chosen.map((g) => g.first.e.player.id));
   const sameGame = new Set(chosen.map((g) => g.first.e.game.id)).size < chosen.length;
   const est = chosen.some((g) => g.first.est); // a leg without a projection: the chance is a guess and EV is unknown
@@ -121,18 +129,7 @@ export default function ParlayBuilder({ pool, priceFrom, books: myBooks, picks, 
   }, [groups, q, type]);
   const typeCount = useMemo(() => { const c = { all: groups.length, main: 0, alt: 0, atd: 0 }; for (const g of groups) c[g.first.type ?? "main"]++; return c; }, [groups]);
 
-  // each picked leg's price at every one of your books, even where a filter keeps that price out of the list
-  const priced = useMemo(() => {
-    const m = new Map(picks.map((id) => [id, new Map<string, Leg>()]));
-    if (m.size) for (const l of priceFrom) {
-      const at = m.get(legId(l));
-      if (!at || !myBooks.includes(l.book)) continue;
-      const cur = at.get(l.book);
-      if (!cur || l.odds > cur.odds) at.set(l.book, l);
-    }
-    return m;
-  }, [priceFrom, picks, myBooks]);
-  const lacks = (book: string) => chosen.filter((g) => !priced.get(g.id)?.has(book)).map((g) => g.id);
+  const lacks = (book: string) => chosen.filter((g) => !g.byBook.has(book)).map((g) => g.id);
   /** Your books that can't take the whole parlay, the closest first. */
   const partial = chosen.length < 2 ? [] : myBooks.map((book) => ({ book, missing: lacks(book) })).filter((b) => b.missing.length).sort((a, b) => a.missing.length - b.missing.length);
 
@@ -142,7 +139,7 @@ export default function ParlayBuilder({ pool, priceFrom, books: myBooks, picks, 
     const books = myBooks.filter((b) => !lacks(b).length);
     const p = pAll;
     return books.map((book) => {
-      const legs = chosen.map((g) => priced.get(g.id)!.get(book)!);
+      const legs = chosen.map((g) => g.byBook.get(book)!);
       const dec = legs.reduce((a, l) => a * americanToDecimal(l.odds), 1);
       return { book, legs, dec, odds: decimalToAmerican(dec), p, ev: p * dec - 1 };
     }).sort((a, b) => b.ev - a.ev);
@@ -374,7 +371,7 @@ export default function ParlayBuilder({ pool, priceFrom, books: myBooks, picks, 
           {picks.length > 0 && <button onClick={() => setPicks([])} className="ml-auto text-[12px] text-muted hover:text-fg">Clear</button>}
         </div>
         {chosen.length === 0 ? (
-          <div className="px-4 py-8 text-center text-[13px] text-muted">Add 2 or more legs from the list to price your parlay at every book.{missing > 0 && <span className="mt-2 block text-warn">{missing} leg{missing === 1 ? "" : "s"} you picked earlier {missing === 1 ? "isn't" : "aren't"} on the board with these games and filters.</span>}</div>
+          <div className="px-4 py-8 text-center text-[13px] text-muted">Add 2 or more legs from the list to price your parlay at every book.{missing > 0 && <span className="mt-2 block text-warn">{missing} leg{missing === 1 ? "" : "s"} you picked earlier {missing === 1 ? "isn't" : "aren't"} on the board now (line moved or game started).</span>}</div>
         ) : (
           <div className="flex flex-col gap-1.5 px-4 py-3">
             {chosen.map((g) => (
@@ -385,7 +382,7 @@ export default function ParlayBuilder({ pool, priceFrom, books: myBooks, picks, 
                 <button onClick={() => toggle(g.id)} className="px-1 text-dim hover:text-neg" title="Remove">×</button>
               </div>
             ))}
-            {missing > 0 && <div className="text-[11px] text-warn">{missing} picked leg{missing === 1 ? " is" : "s are"} no longer on the board (line moved or edge gone).</div>}
+            {missing > 0 && <div className="text-[11px] text-warn">{missing} picked leg{missing === 1 ? " is" : "s are"} no longer on the board (line moved or game started).</div>}
             {est && <div className="text-[11px] text-warn">A leg has no projection, so its chance is estimated from the odds and EV is unknown.</div>}
             {sameGame && <div className="text-[11px] text-warn">Same game: the book will reprice these legs, so the payout may be lower.</div>}
             {chosen.length !== players.size && <div className="text-[11px] text-warn">Two legs on one player are linked, so the chance to hit below is off.</div>}
