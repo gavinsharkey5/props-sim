@@ -23,7 +23,6 @@ export const IMarkets = (p: P) => base(<><path d="M4 20V10M10 20V4M16 20v-7M22 2
 export const IFlask = (p: P) => base(<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3" />, p);
 export const IX = (p: P) => base(<path d="M6 6l12 12M18 6 6 18" />, p);
 export const IMenu = (p: P) => base(<path d="M4 6h16M4 12h16M4 18h16" />, p);
-export const IInfo = (p: P) => base(<><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></>, p);
 export const IDownload = (p: P) => base(<path d="M12 4v12m0 0-4-4m4 4 4-4M4 20h16" />, p);
 export const IArrowUp = (p: P) => base(<path d="M12 19V5m-6 6 6-6 6 6" />, p);
 export const IArrowDown = (p: P) => base(<path d="M12 5v14m-6-6 6 6 6-6" />, p);
