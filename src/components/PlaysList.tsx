@@ -240,8 +240,9 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
 interface Section { key: string; label: string | null; plays: Play[] }
 interface RowProps { fmt: OddsFormat; showFair: boolean; booksOf: (pl: Play) => BookLine[]; rungsOf: (pl: Play) => Rung[]; stakeOf: (pl: Play) => { amt: number; atd: boolean }; toOpp: (pl: Play) => EdgeOpp; selected: string | null; onSelect: (pl: Play) => void }
 
-/** Photo, bet, edge, best price, stake, buttons. Phones stack these on two lines instead. */
-const COLS = "@[640px]:grid-cols-[46px_minmax(0,1fr)_84px_176px_44px_96px] @[900px]:grid-cols-[46px_minmax(0,1fr)_92px_192px_52px_98px]";
+/** Photo, bet, edge, best price, stake, buttons. Phones stack these on two lines instead. The edge has extra room on its right, same as Player Cards. */
+const COLS = "@[640px]:grid-cols-[46px_minmax(0,1fr)_84px_176px_44px_96px] @[760px]:grid-cols-[46px_minmax(0,1fr)_116px_176px_44px_96px] @[900px]:grid-cols-[46px_minmax(0,1fr)_148px_192px_52px_98px]";
+const EDGE_GAP = "@[760px]:pr-8 @[900px]:pr-14";
 
 function PlaySection({ s, ...row }: { s: Section } & RowProps) {
   return (
@@ -252,7 +253,7 @@ function PlaySection({ s, ...row }: { s: Section } & RowProps) {
         </h2>
       )}
       <div aria-hidden className={cx("-mx-3 hidden gap-x-3.5 px-3 pb-1.5 pt-1 text-[11px] font-medium leading-none text-dim @[640px]:grid", COLS)}>
-        <span className="col-span-2">Bet</span><span className="text-right">{row.showFair ? "Fair Odds" : "Edge"}</span><span>Best Price</span><span className="text-right">Stake</span>
+        <span className="col-span-2">Bet</span><span className={cx("text-right", EDGE_GAP)}>{row.showFair ? "Fair Odds" : "Edge"}</span><span>Best Price</span><span className="text-right">Stake</span>
       </div>
       <ul>{s.plays.map((pl) => <PlayRow key={playKey(pl)} pl={pl} {...row} />)}</ul>
     </section>
@@ -287,7 +288,7 @@ function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected
         </div>
         {e.game.sport === "NFL" && <ModelChips name={e.player.name} team={e.team.abbr} pos={e.player.pos} opp={e.opp.abbr} className="mt-0.5" />}
       </div>
-      <div className={cx("text-right text-[20px] font-bold tabular-nums tracking-[-0.02em]", showFair ? "text-strong" : edgeCls(pl.edge))} title={showFair ? `${formatPct(pl.edge)} edge` : `Fair ${fair}`}>
+      <div className={cx("text-right text-[20px] font-bold tabular-nums tracking-[-0.02em]", EDGE_GAP, showFair ? "text-strong" : edgeCls(pl.edge))} title={showFair ? `${formatPct(pl.edge)} edge` : `Fair ${fair}`}>
         {showFair ? fair : formatPct(pl.edge, 1)}
       </div>
       <div className="col-start-2 min-w-0 @[640px]:col-start-auto" title={pl.books.map((b) => `${b.book} ${formatOdds(b.odds, fmt)}`).join(", ")}>
