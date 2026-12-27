@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/store/app";
 import type { EvalProp } from "@/lib/evaluate";
-import type { Team } from "@/lib/types";
+import { BOOK_BY_KEY, type Team } from "@/lib/types";
 import { BookBadge, EdgeHandle, Headshot, TeamLogo, cx, fmtTime } from "../ui";
 import { IChevronDown, IFilter, IStar, IX } from "../icons";
 
@@ -104,7 +104,7 @@ export function FiltersButton({ count, phoneCount = count, label = "Filters", ch
   const { open, setOpen, ref } = usePopup();
   return (
     <div ref={ref} className="shrink-0 sm:relative">
-      <button onClick={() => setOpen(!open)} aria-expanded={open} className={cx("flex h-9 items-center gap-2 rounded-lg px-3 text-[13px] font-semibold text-fg", open ? "bg-panel-2" : "bg-panel hover:bg-panel-2")}>
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className={cx("flex h-9 items-center gap-2 rounded-lg px-2.5 text-[13px] font-semibold text-fg sm:px-3", open ? "bg-panel-2" : "bg-panel hover:bg-panel-2")}>
         <IFilter className="bar-x1 h-3.5 w-3.5 text-muted" /> <span className="whitespace-nowrap">{label}</span>{count > 0 && <span className="hidden rounded-full bg-strong px-1.5 text-[11px] text-bg sm:inline">{count}</span>}{phoneCount > 0 && <span className="rounded-full bg-strong px-1.5 text-[11px] text-bg sm:hidden">{phoneCount}</span>}
       </button>
       {open && <div className="absolute inset-x-3 z-30 mt-2 max-h-[70vh] space-y-1 overflow-y-auto rounded-xl border border-line-2 bg-panel p-4 shadow-2xl sm:inset-x-auto sm:left-0 sm:w-80">{children}</div>}
@@ -138,7 +138,7 @@ export function CheckRow({ label, on, title, phone, onChange }: { label: string;
 /** Checkbox and a gold "★s": only your star players, overs only. Used on Parlays and beside Alt Lines on Plays. */
 export function StarsCheck({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label title="Only your star players, overs only" className="flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-1.5 hover:bg-panel sm:px-2.5">
+    <label title="Only your star players, overs only" className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-0.5 hover:bg-panel sm:gap-2 sm:px-2.5">
       <input type="checkbox" aria-label="Only your star players, overs only" checked={on} onChange={(ev) => onChange(ev.target.checked)} className="h-4 w-4 accent-[var(--color-fg)]" />
       <span aria-hidden className="flex items-end text-warn"><IStar className="h-[18px] w-[18px]" filled /><span className="mb-[0.5px] ml-0.5 text-[13px] font-bold leading-none">s</span></span>
     </label>
@@ -199,41 +199,51 @@ function useBooksFilter() {
   const by = useApp((s) => s.grid.pvHiddenBooksBy);
   const hidden = useApp((s) => s.grid.pvHiddenBooksBy?.[s.sport] ?? s.grid.pvHiddenBooks) ?? NONE;
   const setHidden = (list: string[]) => setGrid({ pvHiddenBooksBy: { ...by, [sport]: list } });
-  const list = (
-      <>
-        {mine.map((k) => (
-          <label key={k} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-panel-2">
-            <input type="checkbox" checked={!hidden.includes(k)} onChange={(ev) => setHidden(ev.target.checked ? hidden.filter((x) => x !== k) : [...hidden, k])} className="accent-[var(--color-fg)]" />
-            <BookBadge book={k} size="sm" className="text-fg" />
+  const isExchange = (k: string) => ["exchange", "prediction"].includes(BOOK_BY_KEY[k]?.type ?? "");
+  // phones: two labeled groups in two columns. Wider screens: one plain list, exchanges first.
+  const group = (title: string, keys: string[], className?: string) => keys.length > 0 && (
+    <div className={className}>
+      <div className="px-1.5 pb-1 text-[12px] font-semibold text-dim sm:hidden">{title}</div>
+      <div className="grid grid-cols-2 gap-x-2 sm:grid-cols-1">
+        {keys.map((k) => (
+          <label key={k} className="flex min-h-10 min-w-0 cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-panel-2 sm:min-h-0">
+            <input type="checkbox" checked={!hidden.includes(k)} onChange={(ev) => setHidden(ev.target.checked ? hidden.filter((x) => x !== k) : [...hidden, k])} className="h-4 w-4 shrink-0 accent-[var(--color-fg)] sm:h-auto sm:w-auto" />
+            <BookBadge book={k} size="sm" className="text-fg max-sm:text-[13px]!" />
           </label>
         ))}
-        {hidden.length > 0 && <button onClick={() => setHidden([])} className="px-1.5 py-1 text-[12px] font-semibold text-fg hover:underline">Show All Books</button>}
-      </>
+      </div>
+    </div>
+  );
+  const list = (
+    <div className="flex flex-col gap-3 sm:gap-0">
+      {group("Sportsbooks", mine.filter((k) => !isExchange(k)))}
+      {group("Exchanges", mine.filter(isExchange), "sm:order-first")}
+      {hidden.length > 0 && <button onClick={() => setHidden([])} className="px-1.5 py-1 text-left text-[12px] font-semibold text-fg hover:underline max-sm:h-9 max-sm:rounded-lg max-sm:border max-sm:border-line max-sm:text-center max-sm:text-[13px]">Show All Books</button>}
+    </div>
   );
   return { list, shown: mine.filter((b) => !hidden.includes(b)).length, total: mine.length };
 }
 
-/** Books dropdown on the toolbar. Phones have no room for it, so there it sits inside Filters (BooksRow). */
+/** Books dropdown on the toolbar. On phones it opens across the full width, like Filters. */
 export function BooksButton() {
   const { open, setOpen, ref } = usePopup();
   const { list, shown, total } = useBooksFilter();
   return (
-    <div ref={ref} className="relative hidden shrink-0 sm:block">
-      <button onClick={() => setOpen(!open)} aria-expanded={open} title={`Choose which sportsbooks count (${shown} of ${total} on)`} className={cx("flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] text-muted", open ? "bg-panel-2" : "bg-panel hover:bg-panel-2")}>
+    <div ref={ref} className="shrink-0 sm:relative">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} title={`Choose which sportsbooks count (${shown} of ${total} on)`} className={cx("flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[13px] text-muted sm:px-3", open ? "bg-panel-2" : "bg-panel hover:bg-panel-2")}>
         Books <b className={cx("font-semibold", shown < total ? "text-warn" : "text-fg")}>{shown}</b> <IChevronDown className="h-3 w-3 text-dim" />
       </button>
-      {open && <div className="absolute left-0 z-30 mt-2 max-h-[70vh] w-56 overflow-y-auto rounded-xl border border-line-2 bg-panel p-2 text-[13.5px] shadow-2xl">{list}</div>}
+      {open && <div className="absolute inset-x-3 z-30 mt-2 max-h-[70vh] overflow-y-auto rounded-xl border border-line-2 bg-panel p-3 text-[13.5px] shadow-2xl sm:inset-x-auto sm:left-0 sm:w-56 sm:p-2">{list}</div>}
     </div>
   );
 }
 
-/** The same list inside the Filters panel, on phones only. */
-export function BooksRow() {
-  const { list, shown, total } = useBooksFilter();
+/** The toolbar's first row on phones: search and the page menu. Books, Filters and the checkboxes wrap to the second row. Wider screens ignore it, so the toolbar stays on one line. */
+export function ToolbarTop({ tools, children }: { tools: React.ReactNode; children: React.ReactNode }) {
   return (
-    <details className="text-[13.5px] text-muted sm:hidden">
-      <summary className="flex min-h-9 cursor-pointer items-center justify-between">Books <b className="font-semibold text-fg">{shown} of {total}</b></summary>
-      <div className="rounded-lg border border-line bg-bg p-1.5">{list}</div>
-    </details>
+    <div className="flex w-full items-center gap-2 sm:contents">
+      {children}
+      <div className="ml-auto flex items-center gap-2 sm:order-1">{tools}</div>
+    </div>
   );
 }
