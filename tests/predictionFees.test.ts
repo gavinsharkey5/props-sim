@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { exchangePayout, parseContractPrice, predictionPayout } from "../src/lib/predictionFees";
+import { exchangePayout, parseContractPrice, parsePrice, predictionPayout, writePrice } from "../src/lib/predictionFees";
 
 describe("prediction market payout", () => {
   it("Kalshi: 100 contracts at 50¢ carry a $1.75 fee", () => {
@@ -53,5 +53,23 @@ describe("exchange payout", () => {
   it("is null without an amount or odds", () => {
     expect(exchangePayout("novig", 0, 2)).toBeNull();
     expect(exchangePayout("prophetx", 30, 1)).toBeNull();
+  });
+});
+
+describe("price formats", () => {
+  it("reads the same price as American, percent and decimal", () => {
+    expect(parsePrice("150", "american")).toBeCloseTo(2.5, 9);
+    expect(parsePrice("40", "percent")).toBeCloseTo(2.5, 9);
+    expect(parsePrice("40%", "percent")).toBeCloseTo(2.5, 9);
+    expect(parsePrice("0.40", "decimal")).toBeCloseTo(2.5, 9);
+    expect(parsePrice("2.5", "decimal")).toBeCloseTo(2.5, 9);
+  });
+  it("rejects prices that can't exist", () => {
+    for (const [s, f] of [["50", "american"], ["0", "percent"], ["100", "percent"], ["1", "decimal"], ["", "decimal"], ["-0.4", "decimal"]] as const) expect(parsePrice(s, f)).toBeNull();
+  });
+  it("keeps American odds when switching formats and back", () => {
+    for (const o of ["104", "-110", "-250", "300", "900"])
+      for (const f of ["percent", "decimal"] as const)
+        expect(writePrice(parsePrice(writePrice(parsePrice(o, "american")!, f), f)!, "american")).toBe(o);
   });
 });

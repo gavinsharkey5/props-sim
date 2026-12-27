@@ -1,3 +1,5 @@
+import { americanToDecimal, decimalToAmerican } from "./odds";
+
 /**
  * What a prediction market contract pays. A contract costs its price and pays $1 if it wins; winning contracts settle with no fee.
  * Taker fee = rate x contracts x P x (1-P). Kalshi: 0.07, rounded up to the cent. Polymarket US: 0.11 for app accounts under
@@ -55,4 +57,22 @@ export function exchangePayout(ex: OddsExchange, budget: number, dec: number): {
   const perContract = NOVIG_PREGAME_FEE * p * (1 - p);
   const contracts = budget / (p + perContract); // each pays $1
   return { fee: contracts * perContract, win: contracts - budget };
+}
+
+export type PriceFormat = "american" | "percent" | "decimal";
+
+/** Decimal odds from a price typed as American odds (+104), a percent (49) or a decimal: 0.49 is a price, 2.04 is decimal odds. */
+export function parsePrice(s: string, fmt: PriceFormat): number | null {
+  const t = s.replace(/[%¢$\s]/g, "");
+  const n = Number(t);
+  if (!t || !Number.isFinite(n)) return null;
+  if (fmt === "american") return Math.abs(n) >= 100 ? americanToDecimal(n) : null;
+  if (fmt === "percent") return n > 0 && n < 100 ? 100 / n : null;
+  return n > 1 ? n : n > 0 && n < 1 ? 1 / n : null;
+}
+
+/** The same price written in another format, for switching without retyping. */
+export function writePrice(dec: number, fmt: PriceFormat): string {
+  if (fmt === "american") return String(Math.round(decimalToAmerican(dec)));
+  return fmt === "percent" ? String(Number((100 / dec).toFixed(2))) : String(Number((1 / dec).toFixed(4)));
 }
