@@ -34,3 +34,25 @@ export function parseContractPrice(s: string): number | null {
   const p = n >= 1 ? n / 100 : n;
   return p > 0 && p < 1 ? p : null;
 }
+
+/**
+ * Exchanges that quote American odds and take dollar amounts.
+ * Novig: 0.03 x contracts x P x (1-P) on pregame game markets, twice that live (docs.novig.com/api/concepts/fees, checked 2026-12-27).
+ * The amount covers bet and fee. ProphetX: 2% of winnings, nothing on a loss (from reviews; ProphetX's own fee page gives no rate).
+ */
+export type OddsExchange = "novig" | "prophetx";
+export const NOVIG_PREGAME_FEE = 0.03;
+export const PROPHETX_COMMISSION = 0.02;
+
+/** Payout for `budget` dollars at decimal odds `dec`. */
+export function exchangePayout(ex: OddsExchange, budget: number, dec: number): { fee: number; win: number } | null {
+  if (!(budget > 0) || !Number.isFinite(budget) || !(dec > 1)) return null;
+  if (ex === "prophetx") {
+    const fee = budget * (dec - 1) * PROPHETX_COMMISSION;
+    return { fee, win: budget * (dec - 1) - fee };
+  }
+  const p = 1 / dec;
+  const perContract = NOVIG_PREGAME_FEE * p * (1 - p);
+  const contracts = budget / (p + perContract); // each pays $1
+  return { fee: contracts * perContract, win: contracts - budget };
+}
