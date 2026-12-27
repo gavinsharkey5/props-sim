@@ -8,6 +8,7 @@ import NewsTicker from "../NewsTicker";
 import GamesList from "../GamesList";
 import SearchBox from "../SearchBox";
 import { Slip } from "../edges/common";
+import Shine from "../Shine";
 import ParlaySlipCard, { useParlay } from "../ParlaySlipCard";
 import { EdgeHandle, cx } from "../ui";
 import { IChevronDown, IMenu, IStar } from "../icons";
@@ -36,8 +37,8 @@ function SlipMenu() {
   return (
     <div ref={ref}>
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} title="Bet slip"
-        className={cx("flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold", n ? "border-line-2 bg-panel-2 text-strong" : "border-line text-muted hover:text-fg")}>
-        Slip {n}{singles ? <span className="hidden font-normal sm:inline">· ${total}</span> : null}
+        className={cx("flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold", parlay && "gold-slip", n ? "border-line-2 bg-panel-2 text-strong" : "border-line text-muted hover:text-fg")}>
+        <Shine n={parlay?.legs.length ?? 0} />Slip {n}{singles ? <span className="hidden font-normal sm:inline">· ${total}</span> : null}
       </button>
       {open && <div className="absolute right-3 top-14 z-50 max-h-[calc(var(--view-h,100vh)-72px)] w-[min(400px,calc(100vw-24px))] overflow-y-auto rounded-xl shadow-2xl sm:right-5"><div className="space-y-2"><ParlaySlipCard onLeave={() => setOpen(false)} />{(singles > 0 || !parlay) && <Slip />}</div></div>}
     </div>
