@@ -109,7 +109,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
     const by = new Map<string, MarketRow[]>();
     for (const e of evals) {
       if (e.prop.alt) continue;
-      const side = mode === "player" && sport === "NFL" ? cardSide(e, { myBooks, minLiquidity, atdFloor, maxEdge: maxEdgePct == null ? null : maxEdgePct / 100, inRange }) : e.side;
+      const side = mode === "td" || (mode === "player" && sport === "NFL") ? cardSide(e, { myBooks, minLiquidity, atdFloor, maxEdge: maxEdgePct == null ? null : maxEdgePct / 100, inRange }) : e.side;
       if (!side) continue;
       const over = side === "over";
       const bks = mainPrices(e, side, { myBooks, minLiquidity }).filter((b) => inRange(b.odds));
