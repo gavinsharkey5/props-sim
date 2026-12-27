@@ -219,7 +219,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
             {groups.map((g) => (
               <optgroup key={g.label} label={g.label}>
                 {g.keys.length > 1 && <option value={`g:${g.label}`}>All {g.label}</option>}
-                {g.keys.map((k) => <option key={k} value={k}>{MARKET_BY_KEY[k].label}</option>)}
+                {g.keys.map((k) => <option key={k} value={k}>{layout === "parlays" && k === "anytime_td" ? "ATD" : MARKET_BY_KEY[k].label}</option>)}
               </optgroup>
             ))}
             {curSingle === "custom" && <option value="custom">Custom ({curTypes.length})</option>}

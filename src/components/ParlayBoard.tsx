@@ -21,7 +21,7 @@ const NO_PARLAY = new Set(["kalshi", "polymarket", "novig", "prophetx"]);
 
 /** One bet that can go in a parlay: a player's Anytime TD, a main line, or one alt line (e.g. o79.5 Rush+Rec Yards). */
 /** type: which list the leg came from (used by the builder, which mixes main lines, alt lines and Anytime TDs). */
-export interface Leg { e: EvalProp; label: string; book: string; odds: number; p: number; edge: number; type?: LegType; side?: "over" | "under"; line?: number; long?: boolean /* under the minimum hit chance, shown only as a rung in its ladder */; est?: boolean /* no projection: p is the books' own chance and the edge is unknown */ }
+export interface Leg { e: EvalProp; label: string; book: string; odds: number; p: number; edge: number; type?: LegType; side?: "over" | "under"; line?: number; long?: boolean /* outside your filters, shown only as a rung in its ladder */; isMain?: boolean /* at the market's main line, always listed under Overs in the builder */; est?: boolean /* no projection: p is the books' own chance and the edge is unknown */ }
 export type LegType = "main" | "alt" | "atd";
 /** p = chance every leg hits (same-game legs allow for how they move together); pInd = the same legs treated as independent. */
 export interface Parlay { key: string; book: string; legs: Leg[]; p: number; pInd: number; dec: number; odds: number; ev: number; sameGame: boolean }
@@ -43,7 +43,7 @@ const SORTS: [ParlaySort, string][] = [["balanced", "Balanced"], ["ev", "Best EV
 /** "o9.5 KICK PTS" with the full market name: "o9.5 Kicking Points". */
 export function legText(l: Leg): string {
   const m = l.e.market.binary ? null : /^([ou])([\d.]+)/.exec(l.label);
-  return m ? `${m[1]}${m[2]} ${l.e.market.label}` : l.label;
+  return m ? `${m[1]}${m[2]} ${l.e.market.label}` : l.label.replace("Anytime TD", "ATD");
 }
 
 const POOL: Record<LegCount, number> = { 2: 80, 3: 40, 4: 24 }; // legs per book considered (best chance x edge first)
@@ -98,6 +98,7 @@ export function unpricedLegs(evals: EvalProp[], usable: (b: EvalProp["books"][nu
         out.push({
           e, book: b.book, odds, p, edge: 0, est: true, side, line: b.line,
           label: atd ? "Anytime TD" : m.binary ? `${m.label} ${side === "over" ? "Yes" : "No"}` : `${side === "over" ? "o" : "u"}${b.line} ${m.short}`,
+          isMain: b.line === (mainLine.get(`${e.player.id}|${m.key}`) ?? (e.prop.alt ? null : e.line)),
           type: atd ? "atd" : m.binary || !e.prop.alt || b.line === mainLine.get(`${e.player.id}|${m.key}`) ? "main" : "alt",
         });
       }
@@ -130,12 +131,13 @@ export const legOk = (l: Leg, books: string[], pr: ParlayPrefs, stars?: Set<stri
   books.includes(l.book) && !NO_PARLAY.has(l.book) && (anyEdge || l.edge > 0) && l.p * 100 >= pr.minLegHit && !(pr.starsOnly && stars && !(stars.has(l.e.player.id) && isOver(l)));
 
 const YARDS = new Set(["pass_yds", "rush_yds", "rec_yds"]);
-/** The builder's legs: everything that passes your filters, plus the rest of the yardage overs so those ladders go all the way up. */
+/** The builder's legs: everything that passes your filters, plus the main-line over (even without an edge, so a player can always open on Overs) and the rest of the yardage overs so those ladders go all the way up. */
 export function builderLegs(from: Leg[], books: string[], pr: ParlayPrefs, stars?: Set<string>, anyEdge = false): Leg[] {
   const fam = (l: Leg) => `${l.e.player.id}|${l.e.market.key}`;
   const out: Leg[] = [], long: Leg[] = [], shown = new Set<string>();
   for (const l of from) {
     if (legOk(l, books, pr, stars, anyEdge)) { out.push(l); shown.add(fam(l)); }
+    else if (l.isMain && l.side === "over" && books.includes(l.book) && !NO_PARLAY.has(l.book)) long.push({ ...l, long: true });
     else if (l.side === "over" && YARDS.has(l.e.market.key) && legOk(l, books, { ...pr, minLegHit: 0 }, stars, anyEdge)) long.push({ ...l, long: true });
   }
   return [...out, ...long.filter((l) => shown.has(fam(l)))];

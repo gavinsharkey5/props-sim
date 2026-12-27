@@ -11,9 +11,11 @@ import { PlayerPhoto, money } from "./plays/common";
 import { MissingBooks } from "./ParlaySlipCard";
 import { BetLink, PlacedToggle, usePlaced } from "./edges/common";
 import { parlayLink } from "@/lib/parlayLink";
+import { useApp } from "@/store/app";
 import { currentParlay, useParlaySlip } from "@/store/parlaySlip";
 import { SortTh, oddsKey, useSort, type SortState } from "./sortable";
-import { legText, type Leg, type LegType } from "./ParlayBoard";
+import { legText, type Leg } from "./ParlayBoard";
+import { groupOf, type PlayGroup } from "@/lib/markets";
 
 /** One bet (player + label) with every book's price for it. */
 interface LegGroup { id: string; first: Leg; p: number; byBook: Map<string, Leg>; best: Leg }
@@ -32,8 +34,12 @@ export const phoneText = (l: Leg) => {
   const m = l.e.market, name = PHONE[m.key] ?? m.short;
   return m.key === "anytime_td" ? name : m.binary ? `${name} ${sideOf(l) === "over" ? "Yes" : "No"}` : `${/^[ou][\d.]+/.exec(l.label)?.[0] ?? ""} ${name}`.trim();
 };
-const TYPES: [LegType | "all", string][] = [["all", "All"], ["main", "Main"], ["alt", "Alt"], ["atd", "ATD"]];
-const TAG: Record<LegType, [string, string] | null> = { main: null, alt: ["ALT", "bg-warn/15 text-warn"], atd: ["ATD", "bg-sky-500/15 text-sky-300"] };
+/** The buttons above the list. Football splits by stat; NBA has none of those, so it splits by main and alt lines. */
+export type LegTab = PlayGroup | "main" | "alt";
+const FOOTBALL_TABS: [LegTab, string][] = [["all", "All"], ["pass", "Passing"], ["rush", "Rushing"], ["rec", "Receiving"], ["td", "ATD"], ["other", "Other"]];
+const NBA_TABS: [LegTab, string][] = [["all", "All"], ["main", "Main"], ["alt", "Alt"]];
+/** The button a leg sits under. */
+export const legTab = (l: Leg): Exclude<LegTab, "all"> => (l.e.player.sport !== "NBA" ? groupOf(l.e.market.key) : l.type === "alt" ? "alt" : "main");
 const PAGE = 40;
 type LegSide = "over" | "under";
 /** Over or under (Yes / No for binary markets). */
@@ -54,7 +60,7 @@ const edgeCls = (e: number) => (e <= 0 ? "font-semibold text-neg" : e >= 0.5 ? "
 /** A leg's market on the player page, with a way back here. */
 export const gameLogHref = (l: Leg) => `/player/${l.e.player.id}?market=${l.e.market.key}&line=${lineOf(l)}&side=${sideOf(l)}&from=build`;
 /** How the list looked when a headshot was clicked, so coming back lands on the same spot. */
-interface View { q: string; type: LegType | "all"; limit: number; open: Set<string>; sideBy: Record<string, LegSide>; sort: SortState; y: number; search: boolean; onPhone: boolean; listY: number }
+interface View { q: string; type: LegTab; limit: number; open: Set<string>; sideBy: Record<string, LegSide>; sort: SortState; y: number; search: boolean; onPhone: boolean; listY: number }
 let leftAt: View | null = null;
 /** One player + market with every rung (line and side) you can add. */
 interface Family { id: string; first: Leg; rows: LegGroup[]; best: LegGroup }
@@ -81,11 +87,12 @@ export default function ParlayBuilder({ pool, priceFrom, books: myBooks, picks, 
   pool: Leg[]; priceFrom: Leg[] /* your picked legs at every book, whatever the filters */; books: string[]; picks: string[]; setPicks: (ids: string[]) => void; fmt: OddsFormat;
   stakeOf: (odds: number, ev: number, legs?: Leg[]) => number; stars?: Set<string>; legHitLabel: string;
   pricedAt?: string; // when these prices were pulled
-  mixed?: boolean; // legs from main lines, alt lines and Anytime TDs together: show a Type filter and tags
+  mixed?: boolean; // legs from main lines, alt lines and Anytime TDs together: show the stat buttons and tags
 }) {
+  const sport = useApp((st) => st.sport);
   const [back] = useState(leftAt); // set when you come back from a player's game log
   const [q, setQ] = useState(back?.q ?? "");
-  const [type, setType] = useState<LegType | "all">(back?.type ?? "all");
+  const [pickedTab, setType] = useState<LegTab>(back?.type ?? "all");
   const [limit, setLimit] = useState(back?.limit ?? PAGE);
   const [searching, setSearching] = useState(back?.search ?? false); // the full-screen search on phones
   const searchInput = useRef<HTMLInputElement>(null), searchList = useRef<HTMLDivElement>(null);
@@ -117,12 +124,14 @@ export default function ParlayBuilder({ pool, priceFrom, books: myBooks, picks, 
   const est = chosen.some((g) => g.first.est); // a leg without a projection: the chance is a guess and EV is unknown
   const pAll = parlayProb(chosen.map((g) => g.first)); // same-game legs allow for how they move together
 
+  const typeCount = useMemo(() => { const c: Partial<Record<LegTab, number>> = { all: groups.length }; for (const g of groups) { const k = legTab(g.first); c[k] = (c[k] ?? 0) + 1; } return c; }, [groups]);
+  const tabs = (sport === "NBA" ? NBA_TABS : FOOTBALL_TABS).filter(([k]) => k !== "other" || typeCount.other); // NFL lists no "other" markets
+  const type = tabs.some(([k]) => k === pickedTab) ? pickedTab : "all"; // the sport changed under the picked button
   const filtered = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return groups.filter((g) => (type === "all" || (g.first.type ?? "main") === type)
-      && (!t || `${g.first.e.player.name} ${g.first.e.team.abbr} ${g.first.label} ${g.first.e.market.label}`.toLowerCase().includes(t)));
+    return groups.filter((g) => (type === "all" || legTab(g.first) === type)
+      && (!t || `${g.first.e.player.name} ${g.first.e.team.abbr} ${g.first.label} ${legText(g.first)} ${g.first.e.market.label}`.toLowerCase().includes(t)));
   }, [groups, q, type]);
-  const typeCount = useMemo(() => { const c = { all: groups.length, main: 0, alt: 0, atd: 0 }; for (const g of groups) c[g.first.type ?? "main"]++; return c; }, [groups]);
 
   const lacks = (book: string) => chosen.filter((g) => !g.byBook.has(book)).map((g) => g.id);
   /** Your books that can't take the whole parlay, the closest first. */
@@ -214,8 +223,8 @@ export default function ParlayBuilder({ pool, priceFrom, books: myBooks, picks, 
             const binary = l.e.market.binary, atd = l.e.market.key === "anytime_td";
             const single = atd && f.rows.length === 1; // Anytime TD has one line: the row itself adds it, no ladder
             const isOpen = !single && (open.has(f.id) || autoOpen);
-            const side = sideBy[f.id] ?? sideOf(show.first);
             const sides = new Set(f.rows.map((g) => sideOf(g.first)));
+            const side = sideBy[f.id] ?? (sides.has("over") ? "over" : "under"); // always opens on Overs
             const rungs = f.rows.filter((g) => atd || sideOf(g.first) === side).sort((a, b) => lineOf(a.first) - lineOf(b.first));
             const clash = !picked && players.has(l.e.player.id);
             return (
@@ -233,7 +242,7 @@ export default function ParlayBuilder({ pool, priceFrom, books: myBooks, picks, 
                       </span>
                     </span>
                   </td>
-                  <td className="hidden whitespace-nowrap px-2 py-2.5 text-muted @[640px]:table-cell">{l.e.market.label}{atd && mixed && <span className={cx("ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-bold", TAG.atd![1])}>ATD</span>}</td>
+                  <td className="hidden whitespace-nowrap px-2 py-2.5 text-muted @[640px]:table-cell">{atd ? "ATD" : l.e.market.label}</td>
                   <td className="hidden whitespace-nowrap px-2 py-2.5 text-[14px] font-semibold text-strong @[640px]:table-cell">{atd ? "Yes" : shortText(show.first)}</td>
                   <td className="whitespace-nowrap px-2 py-2.5 text-right"><span className="inline-flex items-center gap-1.5"><BookBadge book={show.best.book} size="xs" iconOnly /><b className="tabular-nums text-strong">{formatOdds(show.best.odds, fmt)}</b></span>
                     <span className={cx("block text-[12px] tabular-nums @[640px]:hidden", legEdgeCls(show.best))}>{edgeText(show.best)}{!show.first.est && " edge"}</span></td>
@@ -272,7 +281,7 @@ export default function ParlayBuilder({ pool, priceFrom, books: myBooks, picks, 
                                   <td className="whitespace-nowrap py-1.5 pr-2 font-semibold text-fg">
                                     {atd ? "Yes" : binary ? (sideOf(g.first) === "over" ? "Yes" : "No") : shortText(g.first)}
                                     {main && <span className="ml-1.5 text-[10px] font-normal text-dim">main</span>}
-                                    {g.first.type === "alt" && mixed && <span className={cx("ml-1.5 rounded px-1 py-px text-[9px] font-bold", TAG.alt![1])}>ALT</span>}
+                                    {g.first.type === "alt" && mixed && <span className={cx("ml-1.5 rounded px-1 py-px text-[9px] font-bold bg-warn/15 text-warn")}>ALT</span>}
                                   </td>
                                   <td className="py-1.5 pr-2 tabular-nums text-muted">
                                     <span className="inline-flex items-center gap-2">{hitText(g.first, g.p)}<span className="hidden h-1 w-16 overflow-hidden @[640px]:block rounded bg-line"><span className="block h-full bg-pos" style={{ width: `${Math.min(100, g.p * 100)}%` }} /></span></span>
@@ -312,20 +321,20 @@ export default function ParlayBuilder({ pool, priceFrom, books: myBooks, picks, 
     <div className="@container min-w-0"><div className="grid gap-4 @[960px]:grid-cols-[minmax(0,1fr)_340px]">
       {/* the legs to pick from */}
       <div ref={pageList} style={searching ? { minHeight: holdHeight } : undefined} className="overflow-hidden rounded-xl bg-panel">
-        {/* type filter + count on the left, search in the middle of the table */}
-        <div className="grid grid-cols-1 items-center gap-3 border-b border-line px-4 py-3 @[1020px]:grid-cols-[minmax(max-content,1fr)_minmax(180px,280px)_1fr]">
-          <div className="flex min-w-0 items-center gap-3">
+        {/* stat buttons + count, then search: on one line only when all of it fits */}
+        <div className="grid grid-cols-1 items-center gap-3 border-b border-line px-4 py-3 @[1160px]:grid-cols-[max-content_minmax(180px,1fr)]">
+          <div className="flex min-w-0 flex-col gap-3 @[640px]:flex-row @[640px]:items-center">
             {mixed && (
-              <div className="flex h-8 shrink-0 items-center rounded-md border border-line bg-bg/40 p-0.5 text-[12px]" role="tablist" aria-label="Leg type">
-                {TYPES.map(([k, l]) => (
+              <div className="flex h-10 shrink-0 items-center rounded-md border border-line bg-bg/40 p-0.5 text-[12px] @[640px]:h-8" role="tablist" aria-label="Stat">
+                {tabs.map(([k, l]) => (
                   <button key={k} role="tab" aria-selected={type === k} onClick={() => { setType(k); setLimit(PAGE); }}
-                    className={cx("h-full whitespace-nowrap rounded px-2.5 font-semibold", type === k ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>
-                    {l} <span className="font-normal text-dim">{typeCount[k]}</span>
+                    className={cx("h-full flex-auto whitespace-nowrap rounded px-1 text-[11px] font-semibold @[340px]:px-1.5 @[340px]:text-[12px] @[640px]:flex-none @[640px]:px-2", type === k ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>
+                    {l} <span className="hidden font-normal text-dim @[640px]:inline">{typeCount[k] ?? 0}</span>
                   </button>
                 ))}
               </div>
             )}
-            <div className="whitespace-nowrap text-[14px] font-semibold text-strong" title="One row per player and market, best first. Click + to add the bet shown, or click a row to see every line and pick another.">Legs <span className="font-normal text-muted">· {families.length} markets · {filtered.length} lines</span></div>
+            <div className="whitespace-nowrap text-[14px] font-semibold text-strong" title="One row per player and market, best first. Click + to add the bet shown, or click a row to see every line and pick another.">Legs <span className="font-normal text-muted">· {families.length} markets</span></div>
           </div>
           <div className="relative sm:hidden">
             <button type="button" onClick={openSearch} className="flex h-11 w-full items-center gap-2.5 rounded-lg border border-line-2 bg-bg pl-3 pr-11 text-left text-[15px]">
@@ -344,7 +353,7 @@ export default function ParlayBuilder({ pool, priceFrom, books: myBooks, picks, 
           {searching && <>
           {type !== "all" && (
             <button type="button" onClick={() => setType("all")} className="flex h-11 w-full items-center justify-between border-b border-line px-4 text-[13px] text-muted">
-              <span>Showing <b className="text-strong">{TYPES.find(([k]) => k === type)![1]}</b> bets only</span><span className="font-semibold text-strong">Show all</span>
+              <span>Showing <b className="text-strong">{tabs.find(([k]) => k === type)![1]}</b> bets only</span><span className="font-semibold text-strong">Show all</span>
             </button>
           )}
           {list}
