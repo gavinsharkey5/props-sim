@@ -27,11 +27,31 @@ export function TeamLogo({ team, size = 20 }: { team?: Team; size?: number }) {
   );
 }
 
+/** ESPN headshots are all 600x436 with the head in the same spot. This is the square around the face, in those pixels. */
+const FACE = { w: 600, h: 436, top: 22, side: 316, centerX: 297 };
+/** The same photo resized by ESPN, so the browser doesn't have to shrink a 600px file to a tiny circle. */
+const espnSized = (src: string, h: number) => {
+  const { pathname } = new URL(src);
+  return `https://a.espncdn.com/combiner/i?img=${pathname}&w=${Math.round((h * FACE.w) / FACE.h)}&h=${Math.round(h)}`;
+};
+
+/** A round photo zoomed in on the face, or the player's initials when there is no photo. */
 export function Headshot({ name, color, size = 36, src }: { name: string; color?: string; size?: number; src?: string }) {
   const [bad, setBad] = useState(false);
+  if (src && !bad && /^https:\/\/a\.espncdn\.com\/i\/headshots\/.+\/full\//.test(src)) {
+    const k = size / FACE.side;
+    const h = FACE.h * k;
+    return (
+      <span className="relative block shrink-0 overflow-hidden rounded-full bg-line" style={{ width: size, height: size }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={espnSized(src, h * 2)} srcSet={[1, 2, 3].map((x) => `${espnSized(src, h * x)} ${x}x`).join(", ")} alt="" className="absolute max-w-none"
+          style={{ width: FACE.w * k, height: h, left: size / 2 - FACE.centerX * k, top: -FACE.top * k }} onError={() => setBad(true)} />
+      </span>
+    );
+  }
   if (src && !bad) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt="" width={size} height={size} className="shrink-0 overflow-hidden rounded-full bg-panel-2 object-cover" style={{ width: size, height: size }} onError={() => setBad(true)} />;
+    return <img src={src} alt="" width={size} height={size} className="shrink-0 overflow-hidden rounded-full bg-line object-cover" style={{ width: size, height: size }} onError={() => setBad(true)} />;
   }
   const initials = name.split(" ").map((p) => p[0]).slice(0, 2).join("");
   return (

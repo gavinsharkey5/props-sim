@@ -64,7 +64,7 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
   return (
     <section aria-label={`${e.player.name} details`}>
       <div className="flex items-center gap-4">
-        <PlayerPhoto e={e} size={50} />
+        <PlayerPhoto e={e} size={64} />
         <div className="min-w-0 flex-1">
           <Link href={href} className="block truncate text-[18px] font-bold tracking-tight text-strong hover:underline">{e.player.name}</Link>
           <div className="flex items-center gap-1.5 text-[13px] text-muted">

@@ -7,7 +7,7 @@ import { BookBadge, EdgeHandle, Headshot, TeamLogo, cx, fmtTime } from "../ui";
 import { IChevronDown, IFilter, IStar, IX } from "../icons";
 
 /** Headshot ringed in the team color, with the team logo at the bottom right (or left, in the Slip). */
-export function PlayerPic({ name, team, src, size = 42, left }: { name: string; team?: Team; src?: string; size?: number; left?: boolean }) {
+export function PlayerPic({ name, team, src, size = 52, left }: { name: string; team?: Team; src?: string; size?: number; left?: boolean }) {
   return (
     <span className="relative flex shrink-0 rounded-full p-0.5" style={{ boxShadow: `0 0 0 2px ${team?.color ?? "var(--color-line-2)"}` }}>
       <Headshot name={name} color={team?.color} size={size} src={src} />

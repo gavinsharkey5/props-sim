@@ -172,7 +172,7 @@ function PlayerLadders({ group, star, fmt, showFair, altOpp, selected, onSelect 
   return (
     <section aria-label={`${e.player.name} ladders`} className={cx("border-t border-line py-3.5", PLAYER)}>
       <header className="flex items-center gap-3.5 self-start pl-0.5 pt-0.5">
-        <PlayerPhoto e={e} size={36} />
+        <PlayerPhoto e={e} size={44} />
         <div className="min-w-0 flex-1">
           <h2 className="flex items-center gap-1.5 text-[16px] font-semibold leading-snug tracking-[-0.01em] text-strong"><Link href={`/player/${e.player.id}?market=${e.market.key}&line=${e.line}`} className="truncate hover:underline">{e.player.name}</Link><InjuryTag player={e.player} />{star && <span className="text-[14px] text-warn" title="On your star list">★</span>}</h2>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12.5px] text-dim"><PosMatchup e={e} size={16} /><span className="whitespace-nowrap">{when(e.game.start)}</span></div>
