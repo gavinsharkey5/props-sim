@@ -389,13 +389,13 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
   ];
   /** Build mode: main lines, alt lines and Anytime TDs in one list, so a parlay can mix them. */
   /** Every posted line (every rung, over and under) at every book you use; the builder filters by edge and hit. */
-  const buildLegs = useMemo((): Leg[] => {
+  const allLegs = useMemo((): Leg[] => {
     const mainLine = new Map(players.flat().map((r) => [`${r.e.player.id}|${r.e.market.key}`, r.e.line]));
     const out: Leg[] = [];
     for (const [pm, rows] of ladderMap) {
       for (const row of rows) for (const br of row.all) for (const side of ["over", "under"] as Side[]) {
         const x = br[side];
-        if (!x || !inRange(x.odds) || x.e.market.model.type === "multiDouble") continue;
+        if (!x || x.e.market.model.type === "multiDouble") continue;
         const m = x.e.market, atd = m.key === "anytime_td";
         if (atd && (side === "under" || sport === "NBA")) continue;
         const label = atd ? "Anytime TD" : m.binary ? `${m.label} ${side === "over" ? "Yes" : "No"}` : `${side === "over" ? "o" : "u"}${fmtLine(row.line)} ${m.short}`;
@@ -403,15 +403,16 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
         out.push({ e: x.e, label, book: br.book, odds: x.odds, p: x.p, edge: x.edge, type, side, line: row.line });
       }
     }
-    for (const l of unpricedLegs(evals, (b) => myBooks.includes(b.book) && !(b.liquidity != null && b.liquidity < 10), mainLine)) if (inRange(l.odds)) out.push(l); // players without a projection
+    for (const l of unpricedLegs(evals, (b) => myBooks.includes(b.book) && !(b.liquidity != null && b.liquidity < 10), mainLine)) out.push(l); // players without a projection
     return out;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [evals, myBooks, ladderMap, players, sport, minOdds, maxOdds]);
+  }, [evals, myBooks, ladderMap, players, sport]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const buildLegs = useMemo(() => allLegs.filter((l) => inRange(l.odds)), [allLegs, minOdds, maxOdds]);
   const ParlaysTab = () => (
     <>
-      {src === "atd" ? <ParlayBoard key="atd" kind="atd" sources={SOURCES} chrome={chrome} pool={atdPool} buildFrom={buildLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} />
-        : src === "ladder" ? <ParlayBoard key="ladder" kind="ladder" sources={SOURCES} chrome={chrome} pool={ladderPool} buildFrom={buildLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} stars={starIds} />
-        : <ParlayBoard key="main" kind="main" sources={SOURCES} chrome={chrome} pool={mainPool} buildFrom={buildLegs} buildStars={sport === "NFL" ? starIds : undefined} playsPool={playsPool} playsHelp={`Only legs at your ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ Plays edge${sport === "NBA" ? "" : ` (ATD ${(atdFloor * 100).toFixed(1).replace(/\.0$/, "")}%+)`}`} books={myBooks} fmt={fmt} stars={sport === "NFL" ? starIds : undefined} />}
+      {src === "atd" ? <ParlayBoard key="atd" kind="atd" sources={SOURCES} chrome={chrome} pool={atdPool} buildFrom={buildLegs} priceFrom={allLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} />
+        : src === "ladder" ? <ParlayBoard key="ladder" kind="ladder" sources={SOURCES} chrome={chrome} pool={ladderPool} buildFrom={buildLegs} priceFrom={allLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} stars={starIds} />
+        : <ParlayBoard key="main" kind="main" sources={SOURCES} chrome={chrome} pool={mainPool} buildFrom={buildLegs} priceFrom={allLegs} buildStars={sport === "NFL" ? starIds : undefined} playsPool={playsPool} playsHelp={`Only legs at your ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ Plays edge${sport === "NBA" ? "" : ` (ATD ${(atdFloor * 100).toFixed(1).replace(/\.0$/, "")}%+)`}`} books={myBooks} fmt={fmt} stars={sport === "NFL" ? starIds : undefined} />}
     </>
   );
 

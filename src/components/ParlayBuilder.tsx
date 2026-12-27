@@ -8,6 +8,7 @@ import { BookBadge, cx } from "./ui";
 import { ISearch, IX } from "./icons";
 import PhoneSearch from "./PhoneSearch";
 import { PlayerPhoto, money } from "./plays/common";
+import { MissingBooks } from "./ParlaySlipCard";
 import { BetLink, PlacedToggle, usePlaced } from "./edges/common";
 import { parlayLink } from "@/lib/parlayLink";
 import { currentParlay, useParlaySlip } from "@/store/parlaySlip";
@@ -62,8 +63,8 @@ interface Family { id: string; first: Leg; rows: LegGroup[]; best: LegGroup }
  * Build your own parlay: pick legs from the best ones (sorted by chance x edge), and see what the parlay pays
  * at every book that offers all of them, with the chance to hit, fair odds, EV and a suggested stake.
  */
-export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, stars, legHitLabel, mixed, pricedAt }: {
-  pool: Leg[]; picks: string[]; setPicks: (ids: string[]) => void; fmt: OddsFormat;
+export default function ParlayBuilder({ pool, priceFrom, books: myBooks, picks, setPicks, fmt, stakeOf, stars, legHitLabel, mixed, pricedAt }: {
+  pool: Leg[]; priceFrom: Leg[] /* every price at your books, whatever the filters */; books: string[]; picks: string[]; setPicks: (ids: string[]) => void; fmt: OddsFormat;
   stakeOf: (odds: number, ev: number, legs?: Leg[]) => number; stars?: Set<string>; legHitLabel: string;
   pricedAt?: string; // when these prices were pulled
   mixed?: boolean; // legs from main lines, alt lines and Anytime TDs together: show a Type filter and tags
@@ -120,13 +121,28 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
   }, [groups, q, type]);
   const typeCount = useMemo(() => { const c = { all: groups.length, main: 0, alt: 0, atd: 0 }; for (const g of groups) c[g.first.type ?? "main"]++; return c; }, [groups]);
 
+  // each picked leg's price at every one of your books, even where a filter keeps that price out of the list
+  const priced = useMemo(() => {
+    const m = new Map(picks.map((id) => [id, new Map<string, Leg>()]));
+    if (m.size) for (const l of priceFrom) {
+      const at = m.get(legId(l));
+      if (!at || !myBooks.includes(l.book)) continue;
+      const cur = at.get(l.book);
+      if (!cur || l.odds > cur.odds) at.set(l.book, l);
+    }
+    return m;
+  }, [priceFrom, picks, myBooks]);
+  const lacks = (book: string) => chosen.filter((g) => !priced.get(g.id)?.has(book)).map((g) => g.id);
+  /** Your books that can't take the whole parlay, the closest first. */
+  const partial = chosen.length < 2 ? [] : myBooks.map((book) => ({ book, missing: lacks(book) })).filter((b) => b.missing.length).sort((a, b) => a.missing.length - b.missing.length);
+
   // every book offering all the picked legs, best EV first
   const offers = (() => {
     if (chosen.length < 2) return [];
-    const books = [...chosen[0].byBook.keys()].filter((b) => chosen.every((g) => g.byBook.has(b)));
+    const books = myBooks.filter((b) => !lacks(b).length);
     const p = pAll;
     return books.map((book) => {
-      const legs = chosen.map((g) => g.byBook.get(book)!);
+      const legs = chosen.map((g) => priced.get(g.id)!.get(book)!);
       const dec = legs.reduce((a, l) => a * americanToDecimal(l.odds), 1);
       return { book, legs, dec, odds: decimalToAmerican(dec), p, ev: p * dec - 1 };
     }).sort((a, b) => b.ev - a.ev);
@@ -134,7 +150,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
 
   // keep the Slip button's copy of this parlay up to date
   const slipCopy = picks.length > 0 && !chosen.length ? null : JSON.stringify({ // picks from another sport or hidden by filters: leave the saved copy alone
-    legs: chosen.map((g) => ({ id: g.id, name: g.first.e.player.name, text: phoneText(g.first), photo: g.first.e.player.headshot, team: g.first.e.team })), pricedAt,
+    legs: chosen.map((g) => ({ id: g.id, name: g.first.e.player.name, text: phoneText(g.first), photo: g.first.e.player.headshot, team: g.first.e.team })), pricedAt, partial,
     offers: [...offers].sort((a, b) => b.dec - a.dec).map((o) => ({ book: o.book, odds: o.odds, dec: o.dec, stake: stakeOf(o.odds, o.ev, o.legs), link: parlayLink(o.book, o.legs.map(linkOf)) ?? undefined })),
   });
   useEffect(() => {
@@ -382,7 +398,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
               <span>Fair <b className="tabular-nums text-fg">{formatOdds(Math.round(probToAmerican(pAll)), fmt)}</b></span>
             </div>
             {offers.length === 0 ? (
-              <div className="px-4 py-4 text-[13px] text-muted">No single book offers all of these legs. A parlay has to be placed at one book.</div>
+              <div className="px-4 py-4 text-[13px] text-muted">None of your books has all of these legs. A parlay has to be placed at one book.</div>
             ) : (
               <table className="mt-2 w-full text-[13px]">
                 <thead className="whitespace-nowrap text-[11px] text-dim">
@@ -415,6 +431,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
                 </tbody>
               </table>
             )}
+            <MissingBooks partial={partial} legs={chosen.map((g) => ({ id: g.id, name: g.first.e.player.name, text: phoneText(g.first) }))} />
           </div>
         )}
       </div>

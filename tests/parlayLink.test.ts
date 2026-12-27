@@ -31,10 +31,10 @@ describe("parlayLink: one link that fills a book's slip with every leg", () => {
 });
 
 describe("the Slip's copy of your parlay", () => {
-  const p = { legs: [{ id: "a", name: "A", text: "o1.5" }, { id: "b", name: "B", text: "o2.5" }], offers: [{ book: "fanduel", odds: 200, dec: 3, stake: 15 }], savedAt: 1000 };
+  const p = { legs: [{ id: "a", name: "A", text: "o1.5" }, { id: "b", name: "B", text: "o2.5" }], offers: [{ book: "fanduel", odds: 200, dec: 3, stake: 15 }], partial: [{ book: "caesars", missing: ["a"] }], savedAt: 1000 };
   it("drops removed legs and their old prices, and expires after a day", () => {
     expect(currentParlay(p, ["a", "b"], 2000)).toBe(p);
-    expect(currentParlay(p, ["b"], 2000)).toMatchObject({ legs: [{ id: "b" }], offers: [] });
+    expect(currentParlay(p, ["b"], 2000)).toMatchObject({ legs: [{ id: "b" }], offers: [], partial: [] });
     expect(currentParlay(p, [], 2000)).toBeNull();
     expect(currentParlay(p, ["a", "b"], 1000 + 25 * 3600e3)).toBeNull();
   });

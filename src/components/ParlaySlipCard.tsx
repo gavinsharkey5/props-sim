@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useApp } from "@/store/app";
-import { currentParlay, useParlaySlip } from "@/store/parlaySlip";
+import { currentParlay, useParlaySlip, type ParlaySlip } from "@/store/parlaySlip";
 import { formatOdds } from "@/lib/odds";
 import { BookBadge, fmtTime } from "./ui";
 import { BetLink } from "./edges/common";
@@ -11,6 +11,26 @@ import { IX } from "./icons";
 export function useParlay() {
   const picks = useApp((s) => s.grid.pvBuildPicks);
   return currentParlay(useParlaySlip((s) => s.parlay), picks ?? []);
+}
+
+/** Your books that can't take the whole parlay, with the legs each one doesn't have. */
+export function MissingBooks({ partial, legs }: { partial: ParlaySlip["partial"]; legs: ParlaySlip["legs"] }) {
+  if (!partial?.length) return null;
+  return (
+    <div className="border-t border-line px-4 pb-2 pt-3" role="group" aria-label="Books missing a leg">
+      <div className="pb-1 text-[12px] font-semibold text-muted">Books Missing a Leg</div>
+      <ul>
+        {partial.map((b) => (
+          <li key={b.book} className="flex items-start gap-3 py-1.5">
+            <BookBadge book={b.book} size="sm" className="w-[104px] shrink-0 text-fg" />
+            <span className="min-w-0 flex-1 text-right text-[12.5px] leading-snug text-muted">
+              {b.missing.length === legs.length ? "Has none of these legs" : legs.filter((l) => b.missing.includes(l.id)).map((l) => <span key={l.id} className="block">No {l.name} {l.text}</span>)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 /** Your built parlay inside the Slip: its legs, then every book that takes them, with a button that opens it there. */
@@ -48,11 +68,14 @@ export default function ParlaySlipCard({ onLeave }: { onLeave: () => void }) {
           </ul>
           <p className="px-4 py-2.5 text-[12px] leading-snug text-muted">{p.pricedAt && `Prices as of ${fmtTime(p.pricedAt)}. `}<b className="font-semibold text-fg">Bet</b> fills in the legs at that book. <b className="font-semibold text-fg">Open</b> only opens the book. Check the legs and price before you place it.</p>
         </>
+      ) : p.partial?.length ? (
+        <p className="border-t border-line px-4 py-3 text-[13px] text-muted">None of your books has all of these legs.</p>
       ) : (
         <p className="border-t border-line px-4 py-3 text-[13px] text-muted">
           {p.legs.length < 2 ? "Add another leg to see prices." : <><Link href="/parlays" onClick={onLeave} className="font-semibold text-fg underline underline-offset-2">Open Parlays</Link> to see which books take these legs together.</>}
         </p>
       )}
+      <MissingBooks partial={p.partial} legs={p.legs} />
     </section>
   );
 }
