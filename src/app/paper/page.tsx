@@ -1,7 +1,7 @@
 "use client";
 import { SortTh, oddsKey, useSort, type SortVal } from "@/components/sortable";
 import { useEffect, useMemo, useState } from "react";
-import { clv, kindOf, summarizePaper, ALT_MAX_ODDS, PAPER_FLOOR, STAKE, type PaperBet, type PaperSummary } from "@/lib/paper/types";
+import { clv, kindOf, scratchHit, summarizePaper, ALT_MAX_ODDS, PAPER_FLOOR, STAKE, type PaperBet, type PaperSummary } from "@/lib/paper/types";
 import { BookBadge, CHIP, TINTS, cx } from "@/components/ui";
 import { PlayerPic } from "@/components/plays/common";
 import { nflTeam } from "@/components/model/common";
@@ -27,6 +27,13 @@ const pickText = (b: PaperBet) => (isDouble(b) ? DOUBLES[b.market] ?? b.market.t
 const marketText = (b: PaperBet) => (isDouble(b) ? (b.side === "over" ? "Yes" : "No") : b.label ?? b.market);
 const projText = (b: PaperBet) => (isDouble(b) ? [b.proj.pts, b.proj.reb, b.proj.ast].map((x) => (x == null ? "–" : x.toFixed(1))).join(" / ") : b.proj.mean != null ? b.proj.mean.toFixed(1) : "—");
 const actualText = (b: PaperBet) => (b.status === "open" ? "—" : b.status === "void" ? "Did not play" : isDouble(b) ? `${b.result?.pts ?? 0} / ${b.result?.reb ?? 0} / ${b.result?.ast ?? 0}` : `${b.actual ?? "—"}`);
+
+/** Names the teammate whose absence threw the projection off. */
+function ScratchTag({ b }: { b: PaperBet }) {
+  if (!scratchHit(b)) return null;
+  const names = b.scratched!.join(", ");
+  return <span title={`Projected as if ${names} would play. He didn't, so this bet was priced wrong.`} className="mt-1 block w-fit max-w-56 truncate rounded bg-warn/20 px-1.5 py-0.5 text-[11.5px] font-semibold text-warn">Scratch: {names}</span>;
+}
 
 /** Profit or loss once graded; until then, where the bet stands. */
 function Result({ b }: { b: PaperBet }) {
@@ -104,13 +111,16 @@ export default function PaperPage() {
   const sport: "NBA" | "NFL" = appSport === "NFL" ? "NFL" : "NBA";
   useEffect(() => { try { if (localStorage.getItem("propsim-paper-kind") === "alt") setKind("alt"); } catch { /* storage blocked */ } }, []);
   useEffect(() => { if (sport === "NFL") setKind("alt"); }, [sport]); // NFL has no double-double market
+  const [noScratch, setNoScratch] = useState(false);
   const pickKind = (k: "doubles" | "alt") => { setKind(k); try { localStorage.setItem("propsim-paper-kind", k); } catch { /* ignore */ } };
   const sportOf = (b: PaperBet) => b.sport ?? "NBA";
   const kinds = sport === "NBA" ? ([["doubles", "Double-doubles"], ["alt", "Alt Lines"]] as const) : ([["alt", "Alt Lines"]] as const);
   const load = () => fetch("/api/paper", { cache: "no-store" }).then((r) => r.json()).then((d) => { setEnabled(d.enabled !== false); setBets(d.bets ?? []); }).catch(() => setBets([]));
   useEffect(() => { void fetch("/api/paper/run", { cache: "no-store" }).catch(() => null).finally(load); }, []);
 
-  const all = useMemo(() => (bets ?? []).filter((b) => kindOf(b) === kind && sportOf(b) === sport).sort((a, b) => b.start.localeCompare(a.start) || b.edge - a.edge), [bets, kind, sport]);
+  const every = useMemo(() => (bets ?? []).filter((b) => kindOf(b) === kind && sportOf(b) === sport).sort((a, b) => b.start.localeCompare(a.start) || b.edge - a.edge), [bets, kind, sport]);
+  const hit = useMemo(() => every.filter(scratchHit).length, [every]);
+  const all = useMemo(() => (noScratch ? every.filter((b) => !scratchHit(b)) : every), [every, noScratch]);
   const total = useMemo(() => summarizePaper(all), [all]);
   const byMarket = useMemo(() => {
     if (kind === "doubles") return ([["Double-double", "dd"], ["Triple-double", "td"]] as const).map(([l, k]) => [l, summarizePaper(all.filter((b) => b.market === k))] as [string, PaperSummary]);
@@ -157,6 +167,12 @@ export default function PaperPage() {
       {!enabled && <div className="rounded-xl bg-neg/12 px-4 py-3 text-[14px] text-neg">Storage isn&apos;t configured, so nothing can be logged.</div>}
       {bets == null ? <div className="text-muted">Loading…</div> : (
         <>
+          {hit > 0 && (
+            <label className="flex w-fit cursor-pointer items-center gap-2 text-[14px] text-fg" title="Bets priced as if a teammate would play who then didn't. Leaving them out changes every number on this page; nothing is deleted.">
+              <input type="checkbox" checked={noScratch} onChange={(e) => setNoScratch(e.target.checked)} className="size-4 accent-accent" />
+              Leave Out Late Scratches <span className="text-dim">{hit}</span>
+            </label>
+          )}
           <div className="rounded-xl bg-panel px-5 py-4">
             <div className="grid grid-cols-2 gap-x-4 gap-y-5 @[760px]:grid-cols-5">
               <Stat label="Profit" value={money(total.profit)} cls={tone(total.profit)} sub={`$${total.staked.toLocaleString("en-US", { maximumFractionDigits: 0 })} staked`} />
@@ -203,6 +219,7 @@ export default function PaperPage() {
                             <span className="min-w-0">
                               <span className="block max-w-44 truncate font-semibold text-strong">{b.player}</span>
                               <span className="block whitespace-nowrap text-[12px] text-dim">{b.team} vs {b.opp}</span>
+                              <ScratchTag b={b} />
                             </span>
                           </span>
                         </td>
@@ -243,6 +260,7 @@ export default function PaperPage() {
                           <span className="block truncate text-[15px] font-semibold text-strong">{b.player}</span>
                           <span className="block text-[14px] font-medium leading-snug text-fg">{isDouble(b) ? `${pickText(b)}: ${marketText(b)}` : `${pickText(b)} ${marketText(b)}`}</span>
                           <span className="block text-[12px] text-dim">{day(b)} · {b.team} vs {b.opp}{main(b)}</span>
+                          <ScratchTag b={b} />
                         </span>
                         <span className="shrink-0 text-right">
                           <span className="block text-[16px] font-bold text-pos">{pct(b.edge)}</span>
@@ -273,7 +291,7 @@ export default function PaperPage() {
               {kind === "doubles"
                 ? "Bets are priced by our simulation, not the projection file's double-double numbers, and logged at the best book. Projection and Actual show points / rebounds / assists."
                 : "Bets are picked like the alt lines on Plays: the best line for each player and market, logged at the best book."}
-              {" "}The price is tracked until the start, then each bet is graded from the ESPN box score. The site checks every 15 minutes.
+              {" "}The price is tracked until the start, then each bet is graded from the ESPN box score. The site checks every 15 minutes. New bets wait until every injury in the game is final, and until the projections leave out any key teammate who is ruled out.
             </p>
           </section>
         </>

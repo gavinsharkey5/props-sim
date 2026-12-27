@@ -8,7 +8,7 @@ import { collectPlays } from "../plays";
 import { DEFAULT_SIM_SETTINGS } from "../sim";
 import type { ResolvedProj } from "../projections";
 import type { Sport } from "../types";
-import { injuriesFinal, undecidedByTeam } from "./injuries";
+import { injuriesFinal, isKeyPlayer, staleByTeam, undecidedByTeam } from "./injuries";
 import { shouldReadOdds } from "./schedule";
 import { ALT_MAX_ODDS, PAPER_FLOOR, STAKE, gradeAlt, gradeBet, kindOf, type PaperBet } from "./types";
 
@@ -16,7 +16,7 @@ import { ALT_MAX_ODDS, PAPER_FLOOR, STAKE, gradeAlt, gradeBet, kindOf, type Pape
  * Paper trading. Server only.
  * - NBA double-doubles / triple-doubles priced by our simulation (not the file's DD/TD numbers), 25%+ edge.
  * - Alt lines (NBA + NFL) at 25%+ edge up to +400, picked exactly like the Plays tab's Alt lines section.
- * A bet is only logged once every injury in its game is final (see injuries.ts).
+ * A bet is only logged once every injury in its game is final and the projections match who is playing (see injuries.ts).
  * Each bet's best price is tracked until the start (closing line), then graded from the ESPN box score.
  */
 const FILE = "paper/nba-doubles.json"; // holds every kind (name kept so existing bets stay)
@@ -137,8 +137,10 @@ export async function logBets(bets: PaperBet[], now = new Date()) {
       if (!slate.games.some((g) => new Date(g.start) > now)) { out[sport] = { added: 0, updated: 0, note: "no upcoming games" }; continue; }
       const evals = evaluateAll(slate, odds.props, { projections: p.proj, overrides: {}, sim: DEFAULT_SIM_SETTINGS, fairSource: "proj", projWeight: 1, sharpBooks: [], kellyFraction: 0.25 });
       // no injury list = nothing is known to be final, so log nothing new (closing prices still update)
-      const undecided = await fetchInjuries(sport).then((l) => undecidedByTeam(sport, l), () => null);
-      const final = (e: EvalProp) => injuriesFinal(undecided, [e.team.abbr, e.opp.abbr], e.game.start, now);
+      const list = await fetchInjuries(sport).catch(() => []);
+      const undecided = undecidedByTeam(sport, list);
+      const stale = staleByTeam(sport, list, p.proj);
+      const final = (e: EvalProp) => !stale.has(e.team.abbr) && injuriesFinal(undecided, [e.team.abbr, e.opp.abbr], e.game.start, now);
       const d = sport === "NBA" ? logDoubles(bets, byId, evals, p, now, final) : { added: 0, updated: 0 };
       const a = logAlts(sport, bets, byId, evals, p.file, now, final);
       out[sport] = { added: d.added + a.added, updated: d.updated + a.updated, ...(undecided ? {} : { note: "injury list unavailable, no new bets" }) };
@@ -233,6 +235,61 @@ export async function gradeBets(bets: PaperBet[], now = new Date()): Promise<num
   return graded;
 }
 
+/** NFL players on the game roster who played. ESPN's box score leaves out anyone without a stat, so it can't tell. */
+async function nflPlayed(date: string, team: string, opp: string): Promise<Set<string>> {
+  const get = async <T,>(url: string): Promise<T> => {
+    const r = await fetch(url, { cache: "no-store" });
+    if (!r.ok) throw new Error(`ESPN ${r.status}`);
+    return (await r.json()) as T;
+  };
+  type Ev = { id: string; competitions: { competitors: { team: { id: string; abbreviation: string } }[] }[] };
+  const { events } = await get<{ events: Ev[] }>(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=${date.replace(/-/g, "")}`);
+  const abbr = (c: { team: { abbreviation: string } }) => fixAbbr("NFL", c.team.abbreviation);
+  const ev = events.find((e) => { const a = e.competitions[0].competitors.map(abbr); return a.includes(team) && a.includes(opp); });
+  const id = ev?.competitions[0].competitors.find((c) => abbr(c) === team)?.team.id;
+  if (!ev || !id) throw new Error("game not found");
+  const { entries } = await get<{ entries?: { playerId: number | string; didNotPlay?: boolean }[] }>(
+    `https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events/${ev.id}/competitions/${ev.id}/competitors/${id}/roster`);
+  if (!entries?.length) throw new Error("no roster");
+  return new Set(entries.filter((e) => !e.didNotPlay).map((e) => `NFL-${e.playerId}`));
+}
+
+const SCRATCH_GAMES = 12; // team-games checked per run; older bets catch up over a few runs
+
+/** Mark graded bets whose projections counted on a teammate who didn't play. Anything that fails is retried next run. */
+export async function markScratches(bets: PaperBet[]): Promise<number> {
+  const teams = new Map<string, PaperBet[]>();
+  for (const b of bets) {
+    if (b.status === "open" || b.scratched) continue;
+    const k = `${b.sport ?? "NBA"}|${b.date}|${b.team}`;
+    teams.set(k, [...(teams.get(k) ?? []), b]);
+  }
+  if (!teams.size) return 0;
+  const archive = await listArchive();
+  let marked = 0;
+  await Promise.all([...teams.values()].slice(-SCRATCH_GAMES).map(async (list) => {
+    try {
+      const { sport = "NBA", date, team, opp } = list[0];
+      let played: Set<string>;
+      if (sport === "NFL") played = await nflPlayed(date, team, opp);
+      else {
+        const box = await boxScore(sport, date, team, opp);
+        if (!box?.final || !box.players.size) return;
+        played = new Set([...box.players].filter(([, s]) => (s.min ?? 0) > 0).map(([id]) => id));
+      }
+      for (const b of list) {
+        const entry = archive.find((e) => e.sport === sport && (e.fileName ?? e.name) === b.projFile);
+        const set = entry && (await getArchived(entry.id));
+        if (!set) { b.scratched = []; continue; } // file deleted: can't know
+        const out = set.rows.filter((r) => r.playerId && r.playerId !== b.playerId && r.team === team && isKeyPlayer(sport, r.values) && !played.has(r.playerId));
+        b.scratched = [...new Map(out.map((r) => [r.playerId, r.name])).values()];
+        marked++;
+      }
+    } catch { /* next run */ }
+  }));
+  return marked;
+}
+
 let running: Promise<unknown> | null = null;
 /** Log new plays and grade finished ones; one run at a time per server instance. */
 export async function runPaper() {
@@ -242,6 +299,7 @@ export async function runPaper() {
     const before = JSON.stringify(bets);
     const log = await logBets(bets);
     const graded = await gradeBets(bets).catch(() => 0);
+    await markScratches(bets).catch(() => 0);
     if (JSON.stringify(bets) !== before) await writeJson(FILE, bets);
     return { ...log, graded, total: bets.length };
   })();
