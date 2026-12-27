@@ -156,7 +156,7 @@ export interface GridPrefs {
   playsAgree?: boolean; // Plays: only bets your projection is on the same side of
   parlaySource?: "main" | "plays" | "ladder" | "atd"; // Parlays page: where the legs come from
   playsAlts?: boolean; // Plays list: include alt lines
-  playsClosed?: string[]; // Plays list: collapsed market sections ("main:pass", "alt:rush")
+  playsOpen?: string[]; // Plays list: expanded market sections, all collapsed by default ("main:pass", "alt:rush")
   playsAltStars?: boolean; // Plays list (NFL): alt lines show only your star players, overs only
   playsAltMax?: number; // Plays list: highest alt price shown (American, e.g. 400)
   /** Plays tab market group (football): all, pass, rush, rec, td, other */
