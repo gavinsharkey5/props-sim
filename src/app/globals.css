@@ -101,3 +101,25 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 @container (min-width: 775px) { .bar-parlays { flex-wrap: nowrap; } }
 @container (max-width: 1359px) { .bar-parlays .bar-x1 { display: none; } .bar-parlays .bar-shrink { width: 7rem; } }
 @container (max-width: 1059px) { .bar-parlays .bar-x2 { display: none; } .bar-parlays .bar-only2 { display: revert; } }
+
+/* A parlay with legs in it glows like a chest of gold: the Slip button, the phone bar, the open slip and Your Parlay. Unlayered, so these win over the utility classes. */
+:root { --gold: #f5b83d; --gold-text: #ffd978; }
+html[data-theme="daylight"] { --gold: #e09a10; --gold-text: #7a4a00; }
+.gold-slip {
+  position: relative; overflow: hidden; color: var(--gold-text);
+  border-color: color-mix(in srgb, var(--gold) 60%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--gold) 38%, var(--color-panel)), color-mix(in srgb, var(--gold) 14%, var(--color-panel)));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--gold) 35%, transparent), inset 0 1px 0 color-mix(in srgb, var(--gold) 45%, transparent);
+}
+.gold-chest {
+  border-color: color-mix(in srgb, var(--gold) 50%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 20%, var(--color-panel)), var(--color-panel) 180px);
+  box-shadow: 0 0 28px color-mix(in srgb, var(--gold) 22%, transparent);
+}
+.gold-shine {
+  display: block; position: absolute; inset: 0; pointer-events: none; transform: translateX(-100%);
+  background: linear-gradient(105deg, transparent 25%, rgb(255 240 190 / 0.75) 50%, transparent 75%);
+  animation: gold-shine 0.9s ease-out;
+}
+@keyframes gold-shine { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .gold-shine { animation: none; } }
