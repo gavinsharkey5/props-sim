@@ -229,3 +229,13 @@ export const MARKET_GROUPS: Record<"NBA" | "FB", { label: string; keys: string[]
 /** Lowest line we keep per market; books' far-down rungs (e.g. passing yards 49.5) are dropped. */
 export const MIN_LINE: Record<string, number> = { pass_yds: 99.5 };
 export const belowMinLine = (market: string, line: number) => line < (MIN_LINE[market] ?? -Infinity);
+
+/** Football market groups for Plays and the parlay builder. Combos go with their first stat (Pass+Rush → Passing, Rush+Rec → Rushing); First TD, 2+ TDs and kicking are "Other". */
+export type PlayGroup = "all" | "pass" | "rush" | "rec" | "td" | "other";
+export function groupOf(key: string): Exclude<PlayGroup, "all"> {
+  if (key.startsWith("pass")) return "pass";
+  if (key.startsWith("rush")) return "rush";
+  if (key.startsWith("rec")) return "rec";
+  if (key === "anytime_td") return "td";
+  return "other";
+}

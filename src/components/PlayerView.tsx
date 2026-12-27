@@ -97,7 +97,7 @@ function boardLegs(evals: EvalProp[], ladderMap: Map<string, LadderRow[]>, mainL
       if (atd && (side === "under" || x.e.player.sport === "NBA")) continue;
       const label = atd ? "Anytime TD" : m.binary ? `${m.label} ${side === "over" ? "Yes" : "No"}` : `${side === "over" ? "o" : "u"}${fmtLine(row.line)} ${m.short}`;
       const type = atd ? "atd" : m.binary || !x.e.prop.alt || row.line === mainLine.get(pm) ? "main" : "alt"; // a book's own main line counts as main
-      out.push({ e: x.e, label, book: br.book, odds: x.odds, p: x.p, edge: x.edge, type, side, line: row.line });
+      out.push({ e: x.e, label, book: br.book, odds: x.odds, p: x.p, edge: x.edge, type, side, line: row.line, isMain: row.line === (mainLine.get(pm) ?? (x.e.prop.alt ? null : x.e.line)) });
     }
   }
   for (const l of unpricedLegs(evals, (b) => myBooks.includes(b.book) && !(b.liquidity != null && b.liquidity < 10), mainLine)) out.push(l); // players without a projection
@@ -408,7 +408,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
   const SOURCES: [ParlayKind, string, string][] = [
     ["main", "Main Lines", "Every main line with a positive edge, either side, at each book's own line."],
     ["ladder", "Alt Lines", "Overs above the main line from the Ladders list."],
-    ...(sport === "NBA" ? [] : [["atd", "Anytime TD", "Anytime TD Yes at each book."] as [ParlayKind, string, string]]),
+    ...(sport === "NBA" ? [] : [["atd", "ATD", "Anytime TD Yes at each book."] as [ParlayKind, string, string]]),
   ];
   /** Build mode: main lines, alt lines and Anytime TDs in one list, so a parlay can mix them. */
   /** Every posted line (every rung, over and under) at every book you use; the builder filters by edge and hit. */

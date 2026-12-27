@@ -30,15 +30,9 @@ export { collectPlays, type Play } from "@/lib/plays";
 
 const edgeCls = (x: number) => (x >= 0.5 ? "text-up" : "text-pos");
 
-/** Football market groups for the Plays tab. Combos go with their first stat (Pass+Rush → Passing, Rush+Rec → Rushing); First TD, 2+ TDs and kicking are "Other". */
-export type PlayGroup = "all" | "pass" | "rush" | "rec" | "td" | "other";
-export function groupOf(key: string): Exclude<PlayGroup, "all"> {
-  if (key.startsWith("pass")) return "pass";
-  if (key.startsWith("rush")) return "rush";
-  if (key.startsWith("rec")) return "rec";
-  if (key === "anytime_td") return "td";
-  return "other";
-}
+import { groupOf, type PlayGroup } from "@/lib/markets";
+export { groupOf, type PlayGroup };
+
 const GROUPS: [PlayGroup, string][] = [["all", "All"], ["pass", "Passing"], ["rush", "Rushing"], ["rec", "Receiving"], ["td", "Anytime TD"], ["other", "Other"]];
 const GROUP_ICON: Partial<Record<PlayGroup, typeof IRun>> = { pass: IFootball, rush: IRun, rec: IHand, td: IGoal };
 const GROUP_LABEL = Object.fromEntries(GROUPS) as Record<PlayGroup, string>;

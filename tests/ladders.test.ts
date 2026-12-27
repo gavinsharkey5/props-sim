@@ -9,10 +9,10 @@ describe("ladders and parlay labels", () => {
     const out = byPlayer([ladder("A", "rec_yds"), ladder("B", "rush_yds"), ladder("A", "receptions")]);
     expect(out.map((g) => g.map((l) => `${l.r.e.player.id}:${l.r.e.market.key}`))).toEqual([["A:rec_yds", "A:receptions"], ["B:rush_yds"]]);
   });
-  it("shortens over and under in parlay legs, and leaves Anytime TD alone", () => {
+  it("shortens over and under in parlay legs, and Anytime TD to ATD", () => {
     const leg = (label: string, name: string, binary = false) => ({ label, e: { market: { label: name, binary } } }) as unknown as Leg;
     expect(legText(leg("o78.5 REC YDS", "Receiving Yards"))).toBe("o78.5 Receiving Yards");
     expect(legText(leg("u8.5 REC", "Receptions"))).toBe("u8.5 Receptions");
-    expect(legText(leg("Anytime TD", "Anytime TD", true))).toBe("Anytime TD");
+    expect(legText(leg("Anytime TD", "Anytime TD", true))).toBe("ATD");
   });
 });
