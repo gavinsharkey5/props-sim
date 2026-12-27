@@ -64,7 +64,6 @@ describe("No Anytime TD on NFL Player Cards", () => {
     expect(cardSide(atd(-0.05), o)).toBeNull();
     expect(cardSide(atd(0.03), o)).toBe("over");
     expect(cardSide(atd(0.03), { ...o, myBooks: ["fd"] })).toBeNull();
-    expect(cardSide(atd(0.6), { ...o, maxEdge: 0.5 })).toBeNull();
   });
   it("keeps every Yes row, and unders on other markets", () => {
     expect(cardSide(atd(-0.05, "over"), o)).toBe("over");

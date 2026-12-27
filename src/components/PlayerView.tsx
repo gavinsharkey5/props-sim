@@ -112,11 +112,10 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
   const floor = useApp((st) => st.edgePrefs.threshold) / 100; // edge floor, e.g. 22.5%
   const atdFloor = useApp((st) => st.edgePrefs.atdThreshold ?? 0.5) / 100; // Anytime TD "Yes" has its own floor
   const floorOf = (r: { e: EvalProp; over: boolean }) => (isAtdYes(r.e.market.key, r.over ? "over" : "under") ? atdFloor : floor);
-  const maxEdgePct = useApp((st) => st.grid.pvMaxEdge ?? null);
   const sport = useApp((st) => st.sport);
   const { projections, rankBy } = useProjections(sport);
   const minLiquidity = useApp((st) => st.edgePrefs.minLiquidity ?? 10);
-  const inEdge = (r: MarketRow) => !r.offLine && (r.edge ?? 0) >= floorOf(r) && (maxEdgePct == null || (r.edge ?? 0) * 100 <= maxEdgePct);
+  const inEdge = (r: MarketRow) => !r.offLine && (r.edge ?? 0) >= floorOf(r);
   const minOdds = useApp((st) => st.grid.pvMinOdds ?? null);
   const maxOdds = useApp((st) => st.grid.pvMaxOdds ?? null);
   const setEdgePrefs = useApp((st) => st.setEdgePrefs);
@@ -163,7 +162,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
     const by = new Map<string, MarketRow[]>();
     for (const e of evals) {
       if (e.prop.alt) continue;
-      const side = mode === "td" || (mode === "player" && sport === "NFL") ? cardSide(e, { myBooks, minLiquidity, atdFloor, maxEdge: maxEdgePct == null ? null : maxEdgePct / 100, inRange }) : e.side;
+      const side = mode === "td" || (mode === "player" && sport === "NFL") ? cardSide(e, { myBooks, minLiquidity, atdFloor, inRange }) : e.side;
       if (!side) continue;
       const over = side === "over";
       const bks = mainPrices(e, side, { myBooks, minLiquidity }).filter((b) => inRange(b.odds));
@@ -186,7 +185,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
       .map((rows) => rows.sort((a, b) => (b.edge ?? -9) - (a.edge ?? -9)))
       .sort((a, b) => (b[0].edge ?? -9) - (a[0].edge ?? -9));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [evals, minOdds, maxOdds, altsBy, myBooks, minLiquidity, mode, sport, atdFloor, maxEdgePct]);
+  }, [evals, minOdds, maxOdds, altsBy, myBooks, minLiquidity, mode, sport, atdFloor]);
 
   const kellyMult = useApp((st) => st.settings.kellyFraction);
   const toOpp = (r: MarketRow): EdgeOpp | null => {
@@ -218,7 +217,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
     () => players.flatMap((rows) => rows.filter((r) => r.e.market.key === "anytime_td" && r.over && r.best && r.edge != null && inEdge(r)))
       .sort((a, b) => atdStake(b.best!.odds, b.edge!) - atdStake(a.best!.odds, a.edge!) || b.edge! - a.edge!),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [players, atdFloor, maxEdgePct],
+    [players, atdFloor],
   );
   const settings = useApp((st) => st.settings);
   const edgeCls = (x: number | null) => (x == null ? "text-dim" : x >= 0.2 ? "text-up" : x > 0 ? "text-fg" : "text-down");
@@ -407,11 +406,11 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
   /** Parlays page: legs from main lines, your plays at the edge floor, ladder rungs or Anytime TDs. */
   const parlaySrc = useApp((st) => st.grid.parlaySource);
   const src = parlayKind(parlaySrc, sport);
-  const playsPool = useMemo(() => collectPlays(evals, { myBooks, floor, alts: false, minOdds, maxOdds, maxEdge: maxEdgePct == null ? null : maxEdgePct / 100, atdFloor: sport === "NBA" ? null : atdFloor })
+  const playsPool = useMemo(() => collectPlays(evals, { myBooks, floor, alts: false, minOdds, maxOdds, atdFloor: sport === "NBA" ? null : atdFloor })
     .flatMap((pl): Leg[] => pl.books.map((b) => ({
       e: pl.e, book: b.book, odds: b.odds, p: pl.p, edge: b.edge,
       label: pl.e.market.binary ? `${pl.e.market.label} ${pl.side === "over" ? "Yes" : "No"}` : `${pl.side === "over" ? "o" : "u"}${fmtLine(pl.line)} ${pl.e.market.short}`,
-    }))), [evals, myBooks, floor, minOdds, maxOdds, maxEdgePct, sport, atdFloor]);
+    }))), [evals, myBooks, floor, minOdds, maxOdds, sport, atdFloor]);
   const SOURCES: [ParlayKind, string, string][] = [
     ["main", "Main Lines", "Every main line with a positive edge, either side, at each book's own line."],
     ["ladder", "Alt Lines", "Overs above the main line from the Ladders list."],
@@ -444,7 +443,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
     <>
       {src === "atd" ? <ParlayBoard key="atd" kind="atd" sources={SOURCES} chrome={chrome} pool={atdPool} buildFrom={buildLegs} priceFrom={pickedLegs} findLegs={findLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} />
         : src === "ladder" ? <ParlayBoard key="ladder" kind="ladder" sources={SOURCES} chrome={chrome} pool={ladderPool} buildFrom={buildLegs} priceFrom={pickedLegs} findLegs={findLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} stars={starIds} />
-        : <ParlayBoard key="main" kind="main" sources={SOURCES} chrome={chrome} pool={mainPool} buildFrom={buildLegs} priceFrom={pickedLegs} findLegs={findLegs} buildStars={sport === "NFL" ? starIds : undefined} playsPool={playsPool} playsHelp={`Only legs at your ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ Plays edge${sport === "NBA" ? "" : ` (ATD ${(atdFloor * 100).toFixed(1).replace(/\.0$/, "")}%+)`}`} books={myBooks} fmt={fmt} stars={sport === "NFL" ? starIds : undefined} />}
+        : <ParlayBoard key="main" kind="main" sources={SOURCES} chrome={chrome} pool={mainPool} buildFrom={buildLegs} priceFrom={pickedLegs} findLegs={findLegs} buildStars={sport === "NFL" ? starIds : undefined} playsPool={playsPool} playsHelp="Only uses legs from your Plays page." books={myBooks} fmt={fmt} stars={sport === "NFL" ? starIds : undefined} />}
     </>
   );
 

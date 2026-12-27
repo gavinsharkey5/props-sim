@@ -9,6 +9,7 @@ export const IBookmark = (p: P) => base(<path d="M6 3h12v18l-6-4-6 4z" />, p);
 export const ISearch = (p: P) => base(<><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>, p);
 export const IGrid = (p: P) => base(<><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18M3 15h18M9 3v18M15 3v18" /></>, p);
 export const IList = (p: P) => base(<><rect x="3" y="4" width="18" height="5" rx="1.5" /><rect x="3" y="11" width="18" height="5" rx="1.5" /><path d="M3 20h18" /></>, p);
+export const IInfo = (p: P) => base(<><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 7.8v.1" /></>, p);
 export const IFilter = (p: P) => base(<path d="M3 5h18l-7 8v6l-4 2v-8z" />, p);
 export const IChevron = (p: P) => base(<path d="m9 6 6 6-6 6" />, p);
 export const IChevronDown = (p: P) => base(<path d="m6 9 6 6 6-6" />, p);

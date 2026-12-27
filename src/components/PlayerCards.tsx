@@ -19,7 +19,7 @@ import AltLadder from "./plays/AltLadder";
 import BookLines, { BookLinesToggle } from "./plays/BookLines";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import AllLines from "./plays/AllLines";
-import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, NumberRow, SortRow, ToolbarTop, OptRow, PlayerPhoto, PosMatchup, SideRail, money, useRail, when } from "./plays/common";
+import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, SortRow, ToolbarTop, OptRow, PlayerPhoto, PosMatchup, SideRail, money, useRail, when } from "./plays/common";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
 import Unverified from "./Unverified";
@@ -61,7 +61,6 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
   const setEdgePrefs = useApp((s) => s.setEdgePrefs);
   const ap = useApp((s) => s.altPrefs);
   const setAltPrefs = useApp((s) => s.setAltPrefs);
-  const maxEdge = useApp((s) => s.grid.pvMaxEdge ?? null);
   const minOdds = useApp((s) => s.grid.pvMinOdds ?? null);
   const maxOdds = useApp((s) => s.grid.pvMaxOdds ?? null);
   const showFair = useApp((s) => !!s.grid.pvShowFair);
@@ -96,7 +95,7 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
   const [open, setOpen] = useState<Set<string>>(new Set());
   const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   /** What a closed card lists: its plays, plus smaller star edges on the Stars tab. */
-  const topRows = (rows: MarketRow[]) => rows.filter((r) => (tab === "plays" ? inEdge(r) : hot(r)) || (tab === "stars" && !r.e.market.binary && r.edge != null && r.edge * 100 >= starMin && (maxEdge == null || r.edge * 100 <= maxEdge)));
+  const topRows = (rows: MarketRow[]) => rows.filter((r) => (tab === "plays" ? inEdge(r) : hot(r)) || (tab === "stars" && !r.e.market.binary && r.edge != null && r.edge * 100 >= starMin));
   const top = (rows: MarketRow[]) => { if (!priced) return searching ? rows : rows.slice(0, 4); const t = topRows(rows); return searching && !t.length ? rows : t; }; // a searched player without plays lists every market
   const shownOf = (rows: MarketRow[]) => (open.has(rows[0].e.player.id) ? rows : top(rows));
 
@@ -114,7 +113,7 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
       link={sim ? <Link href={sim} className="flex items-center gap-1.5 hover:text-fg hover:underline"><IFlask className="h-3.5 w-3.5" />Simulate</Link> : undefined} />
   );
 
-  const nFilters = filterCount + (priced && maxEdge != null ? 1 : 0) + (minOdds != null || maxOdds != null ? 1 : 0) + (priced && ap.requireAgree ? 1 : 0);
+  const nFilters = filterCount + (minOdds != null || maxOdds != null ? 1 : 0) + (priced && ap.requireAgree ? 1 : 0);
   const allOpen = list.length > 0 && list.every((rows) => open.has(rows[0].e.player.id));
   const TABS = ([
     ["plays", "With Plays", withPlays.length, `Players with a main line at ${floorPct}%+ edge${football ? `, or Anytime TD at ${atdPct}%+` : ""}`],
@@ -141,19 +140,18 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
             </select>
           </label>
           <BooksButton />
+          {priced && <MinEdgeBox value={floorPct} info="Edge is how much a price beats the fair odds. Higher shows fewer, stronger bets." onChange={(v) => setEdgePrefs({ threshold: v })} />}
           <FiltersButton count={nFilters} phoneCount={nFilters + (sport === "NFL" && unverified ? 1 : 0)}>
             <SortRow value={sortBy} options={sorts} onChange={setSortBy} />
             {filters}
-            {sport === "NFL" && <CheckRow phone label={moreMarkets} title={priced ? UNVERIFIED_HELP : undefined} on={unverified} onChange={(v) => setGrid({ pvUnverified: v })} />}
-            {priced && <><NumberRow label="Minimum Edge" unit="%" step={0.5} value={floorPct} onChange={(v) => setEdgePrefs({ threshold: Math.max(0, v) })} />
-            <OptRow label="Maximum Edge" unit="%" step={5} value={maxEdge} onChange={(v) => setGrid({ pvMaxEdge: v == null ? null : Math.max(0, v) })} />
-            {football && <NumberRow label="Minimum Anytime TD Edge" unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}</>}
-            <OptRow label="Shortest Odds" step={25} value={minOdds} title="Leave out prices below this" onChange={(v) => setGrid({ pvMinOdds: v })} />
-            <OptRow label="Longest Odds" step={25} value={maxOdds} title="Leave out prices above this" onChange={(v) => setGrid({ pvMaxOdds: v })} />
-            {priced && <><NumberRow label="Minimum Alt Line Edge" unit="%" step={2.5} value={ap.threshold} onChange={(v) => setAltPrefs({ threshold: v })} />
-            <NumberRow label="Minimum Alt Line Hit Chance" unit="%" step={5} value={ap.minProb} onChange={(v) => setAltPrefs({ minProb: v })} />
-            <CheckRow label="Projection Agrees with Alt Line" on={ap.requireAgree} onChange={(v) => setAltPrefs({ requireAgree: v })} />
-            <NumberRow label="Minimum Edge for Stars" unit="%" step={1} value={starMin} title="On the Stars tab, also list main lines from this edge up" onChange={(v) => setGrid({ pvStarMin: Math.max(0, v) })} /></>}
+            {sport === "NFL" && <CheckRow phone label={moreMarkets} info="Adds passing TDs, kicking and other less-tested markets." on={unverified} onChange={(v) => setGrid({ pvUnverified: v })} />}
+            {priced && <>{football && <NumberRow label="Minimum Anytime TD Edge" info="Same as Min Edge, but only for Anytime TD." unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}</>}
+            <OptRow label="Shortest Odds" step={25} value={minOdds} info="Hides bigger favorites. At -200, a -250 bet is hidden." onChange={(v) => setGrid({ pvMinOdds: v })} />
+            <OptRow label="Longest Odds" step={25} value={maxOdds} info="Hides bigger long shots. At +300, a +400 bet is hidden." onChange={(v) => setGrid({ pvMaxOdds: v })} />
+            {priced && <><NumberRow label="Minimum Alt Line Edge" info="Same as Min Edge, but only for alt lines." unit="%" step={2.5} value={ap.threshold} onChange={(v) => setAltPrefs({ threshold: v })} />
+            <NumberRow label="Minimum Alt Line Hit Chance" info="Hides alt lines less likely to hit than this." unit="%" step={5} value={ap.minProb} onChange={(v) => setAltPrefs({ minProb: v })} />
+            <CheckRow label="Projection Agrees with Alt Line" info="Only alt lines that win if your projection is right." on={ap.requireAgree} onChange={(v) => setAltPrefs({ requireAgree: v })} />
+            <NumberRow label="Minimum Edge for Stars" unit="%" step={1} value={starMin} info="On the Stars tab, also shows bets with at least this edge." onChange={(v) => setGrid({ pvStarMin: Math.max(0, v) })} /></>}
           </FiltersButton>
           {priced && <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />}
         </div>
