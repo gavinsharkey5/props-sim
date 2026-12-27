@@ -1,5 +1,6 @@
 import { getProvider } from "../data/provider";
 import { fixAbbr } from "../data/espn";
+import { fetchInjuries } from "../data/news";
 import { listArchive, getArchived, readJson, writeJson } from "../archive/server";
 import { evaluateAll, type EvalProp } from "../evaluate";
 import { MARKET_BY_KEY, marketStats } from "../markets";
@@ -7,6 +8,7 @@ import { collectPlays } from "../plays";
 import { DEFAULT_SIM_SETTINGS } from "../sim";
 import type { ResolvedProj } from "../projections";
 import type { Sport } from "../types";
+import { injuriesFinal, undecidedByTeam } from "./injuries";
 import { shouldReadOdds } from "./schedule";
 import { ALT_MAX_ODDS, PAPER_FLOOR, STAKE, gradeAlt, gradeBet, kindOf, type PaperBet } from "./types";
 
@@ -14,6 +16,7 @@ import { ALT_MAX_ODDS, PAPER_FLOOR, STAKE, gradeAlt, gradeBet, kindOf, type Pape
  * Paper trading. Server only.
  * - NBA double-doubles / triple-doubles priced by our simulation (not the file's DD/TD numbers), 25%+ edge.
  * - Alt lines (NBA + NFL) at 25%+ edge up to +400, picked exactly like the Plays tab's Alt lines section.
+ * A bet is only logged once every injury in its game is final (see injuries.ts).
  * Each bet's best price is tracked until the start (closing line), then graded from the ESPN box score.
  */
 const FILE = "paper/nba-doubles.json"; // holds every kind (name kept so existing bets stay)
@@ -63,7 +66,7 @@ function bestPrice(e: EvalProp, side: "over" | "under", line?: number, maxOdds =
   return best;
 }
 
-function logDoubles(bets: PaperBet[], byId: Map<string, PaperBet>, evals: EvalProp[], p: { proj: Record<string, ResolvedProj>; file: string }, now: Date) {
+function logDoubles(bets: PaperBet[], byId: Map<string, PaperBet>, evals: EvalProp[], p: { proj: Record<string, ResolvedProj>; file: string }, now: Date, final: (e: EvalProp) => boolean) {
   let added = 0, updated = 0;
   for (const e of evals) {
     if (e.market.model.type !== "multiDouble" || !pregame(e, now)) continue;
@@ -74,7 +77,7 @@ function logDoubles(bets: PaperBet[], byId: Map<string, PaperBet>, evals: EvalPr
       const id = `${etDay(e.game.start)}|${e.player.id}|${e.market.key}|${side}`;
       const have = byId.get(id);
       if (have) { have.close = { book: best.book, odds: best.odds, at: now.toISOString() }; updated++; continue; }
-      if (best.edge < PAPER_FLOOR) continue;
+      if (best.edge < PAPER_FLOOR || !final(e)) continue;
       const v = p.proj[e.player.id]?.values ?? {};
       const bet: PaperBet = {
         id, kind: "doubles", sport: "NBA", date: etDay(e.game.start), loggedAt: now.toISOString(), market: e.market.key, label: e.market.label, side,
@@ -89,7 +92,7 @@ function logDoubles(bets: PaperBet[], byId: Map<string, PaperBet>, evals: EvalPr
   return { added, updated };
 }
 
-function logAlts(sport: Sport, bets: PaperBet[], byId: Map<string, PaperBet>, evals: EvalProp[], file: string, now: Date) {
+function logAlts(sport: Sport, bets: PaperBet[], byId: Map<string, PaperBet>, evals: EvalProp[], file: string, now: Date, final: (e: EvalProp) => boolean) {
   let added = 0, updated = 0;
   const live = evals.filter((e) => pregame(e, now));
   // closing prices for alt bets already logged
@@ -103,7 +106,7 @@ function logAlts(sport: Sport, bets: PaperBet[], byId: Map<string, PaperBet>, ev
     }
     if (best) { b.close = { book: best.book, odds: best.odds, at: now.toISOString() }; updated++; }
   }
-  const plays = collectPlays(live, { myBooks: BOOKS, floor: PAPER_FLOOR, alts: false, altsOnly: true, maxOdds: ALT_MAX_ODDS, unchecked: true });
+  const plays = collectPlays(live.filter(final), { myBooks: BOOKS, floor: PAPER_FLOOR, alts: false, altsOnly: true, maxOdds: ALT_MAX_ODDS, unchecked: true });
   for (const pl of plays) {
     const e = pl.e;
     const id = `${etDay(e.game.start)}|alt|${e.player.id}|${e.market.key}|${pl.side}`; // one alt per player, market and side per day
@@ -133,9 +136,12 @@ export async function logBets(bets: PaperBet[], now = new Date()) {
       const [slate, odds] = await Promise.all([provider.getSlate(sport), provider.getOdds(sport)]);
       if (!slate.games.some((g) => new Date(g.start) > now)) { out[sport] = { added: 0, updated: 0, note: "no upcoming games" }; continue; }
       const evals = evaluateAll(slate, odds.props, { projections: p.proj, overrides: {}, sim: DEFAULT_SIM_SETTINGS, fairSource: "proj", projWeight: 1, sharpBooks: [], kellyFraction: 0.25 });
-      const d = sport === "NBA" ? logDoubles(bets, byId, evals, p, now) : { added: 0, updated: 0 };
-      const a = logAlts(sport, bets, byId, evals, p.file, now);
-      out[sport] = { added: d.added + a.added, updated: d.updated + a.updated };
+      // no injury list = nothing is known to be final, so log nothing new (closing prices still update)
+      const undecided = await fetchInjuries(sport).then((l) => undecidedByTeam(sport, l), () => null);
+      const final = (e: EvalProp) => injuriesFinal(undecided, [e.team.abbr, e.opp.abbr], e.game.start, now);
+      const d = sport === "NBA" ? logDoubles(bets, byId, evals, p, now, final) : { added: 0, updated: 0 };
+      const a = logAlts(sport, bets, byId, evals, p.file, now, final);
+      out[sport] = { added: d.added + a.added, updated: d.updated + a.updated, ...(undecided ? {} : { note: "injury list unavailable, no new bets" }) };
     } catch (e) {
       out[sport] = { added: 0, updated: 0, note: `log failed: ${String(e)}` };
     }
