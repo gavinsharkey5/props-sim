@@ -14,6 +14,7 @@ import LoadProjections from "./LoadProjections";
 import ParlayBuilder from "./ParlayBuilder";
 import type { CardsChrome } from "./PlayerCards";
 import { BooksFilter, CheckRow, FiltersButton, NumberRow, OptRow, PlayerPhoto, ROW, money } from "./plays/common";
+import { IStar } from "./icons";
 import { SportTitleLogo } from "./shell/nav";
 
 /** Exchanges don't take parlays. */
@@ -122,9 +123,12 @@ export function atdLegs(evals: EvalProp[]): Leg[] {
  * Chance all hit = product of each leg's chance, except legs in the same game, which use how those stats move together
  * (see lib/sgpCorr). Payout = product of decimal odds.
  */
-/** A leg can go in a parlay: one of your books, not an exchange, positive edge, and passes Leg hit and Stars only. */
+/** An over or a Yes, not an under or a No. */
+const isOver = (l: Leg) => (l.side ? l.side === "over" : !/^u[\d.]| No$/.test(l.label));
+
+/** A leg can go in a parlay: one of your books, not an exchange, positive edge, and passes Leg hit and the ★ filter (your stars, overs only). */
 export const legOk = (l: Leg, books: string[], pr: ParlayPrefs, stars?: Set<string>, anyEdge = false) =>
-  books.includes(l.book) && !NO_PARLAY.has(l.book) && (anyEdge || l.edge > 0) && l.p * 100 >= pr.minLegHit && !(pr.starsOnly && stars && !stars.has(l.e.player.id));
+  books.includes(l.book) && !NO_PARLAY.has(l.book) && (anyEdge || l.edge > 0) && l.p * 100 >= pr.minLegHit && !(pr.starsOnly && stars && !(stars.has(l.e.player.id) && isOver(l)));
 
 const YARDS = new Set(["pass_yds", "rush_yds", "rec_yds"]);
 /** The builder's legs: everything that passes your filters, plus the rest of the yardage overs so those ladders go all the way up. */
@@ -200,8 +204,8 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
   const grid = useApp((st) => st.grid);
   const saved = grid[key];
   const pr: ParlayPrefs = { ...(kind === "atd" ? DEFAULT_PARLAY : DEFAULT_LADDER_PARLAY), starsOnly: !!listStars?.size, ...(saved ?? {}) }; // your stars by default
-  // Build mode mixes every leg type, so the ★ Stars only filter is offered on every tab there (ATD suggestions stay star-free)
-  const stars = pr.build && buildFrom ? buildStars ?? listStars : listStars;
+  // the ★ filter is offered on every tab with a star list; it starts off for ATD suggestions
+  const stars = pr.build && buildFrom ? buildStars ?? listStars : listStars ?? buildStars;
   const set = (patch: Partial<ParlayPrefs>) => setGrid({ [key]: { ...pr, ...patch } });
   const sport = useApp((st) => st.sport);
   const pricedAt = useData((st) => st.odds[sport]?.updatedAt);
@@ -226,15 +230,15 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
   const correlated = sport !== "NBA";
   const list = useMemo(() => (build ? [] : combineParlays(pool, books, { ...pr, sameGame }, stars)), // eslint-disable-next-line react-hooks/exhaustive-deps
     [build, pool, books, stars, pr.legs, pr.sort, pr.minHit, pr.minEv, pr.minLegHit, sameGame, pr.starsOnly, pr.anyEdge]);
-  /** Build with "Allow Legs without an Edge": every player with a line, so the star list no longer narrows it. */
+  /** Build with "Allow Legs without an Edge": every player with a line. Turning it on unchecks ★, which can be checked again. */
   const everyone = build && !!pr.anyEdge;
   const parlayBooks = useMemo(() => books.filter((b) => !NO_PARLAY.has(b)), [books]);
-  const buildPool = useMemo(() => (build ? builderLegs(buildFrom ?? pool, books, pr, everyone ? undefined : stars, everyone) : []), // eslint-disable-next-line react-hooks/exhaustive-deps
+  const buildPool = useMemo(() => (build ? builderLegs(buildFrom ?? pool, books, pr, stars, everyone) : []), // eslint-disable-next-line react-hooks/exhaustive-deps
     [build, buildFrom, pool, books, stars, pr.minLegHit, pr.starsOnly, pr.anyEdge]);
   const shownIds = useMemo(() => new Set(buildPool.map((l) => `${l.e.player.id}|${l.label}`)), [buildPool]);
   /** Lines left out only by the minimum hit chance, so nobody goes missing without a word. */
-  const lowHit = useMemo(() => (everyone ? new Set((buildFrom ?? pool).filter((l) => l.p * 100 < pr.minLegHit && legOk(l, books, { ...pr, minLegHit: 0 }, undefined, true)).map((l) => `${l.e.player.id}|${l.label}`).filter((id) => !shownIds.has(id))).size : 0), // eslint-disable-next-line react-hooks/exhaustive-deps
-    [everyone, buildFrom, pool, books, pr.minLegHit, shownIds]);
+  const lowHit = useMemo(() => (everyone ? new Set((buildFrom ?? pool).filter((l) => l.p * 100 < pr.minLegHit && legOk(l, books, { ...pr, minLegHit: 0 }, stars, true)).map((l) => `${l.e.player.id}|${l.label}`).filter((id) => !shownIds.has(id))).size : 0), // eslint-disable-next-line react-hooks/exhaustive-deps
+    [everyone, buildFrom, pool, books, stars, pr.minLegHit, pr.starsOnly, shownIds]);
   // your built parlay is shared by every Legs from tab
   const buildPicks = useApp((st) => st.grid.pvBuildPicks) ?? [];
   const counts: LegCount[] = kind === "atd" ? [2, 3] : [2, 3, 4];
@@ -264,7 +268,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
   const minOdds = grid.pvMinOdds ?? null, maxOdds = grid.pvMaxOdds ?? null;
   const hidden = (grid.pvHiddenBooksBy?.[sport] ?? grid.pvHiddenBooks ?? []).length;
   const nFilters = chrome.filterCount + [
-    pr.minLegHit !== defaults.minLegHit, !everyone && !!stars && !!pr.starsOnly !== !!listStars?.size, minOdds != null || maxOdds != null, hidden > 0,
+    pr.minLegHit !== defaults.minLegHit, minOdds != null || maxOdds != null, hidden > 0,
     ...(build ? [] : [pr.minHit !== HIT_FLOOR[kind][pr.legs], pr.minEv !== defaults.minEv, pr.maxPerPlayer !== defaults.maxPerPlayer, pr.sameGame, playsOnly]),
   ].filter(Boolean).length;
   const stakeEach = Math.round(unit * stakeU * 100) / 100;
@@ -305,7 +309,6 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
           <OptRow label="Shortest Leg Odds" step={25} value={minOdds} title="Leave out prices below this. Shared with your other Bet pages." onChange={(v) => setGrid({ pvMinOdds: v })} />
           <OptRow label="Longest Leg Odds" step={25} value={maxOdds} title="Leave out prices above this. Shared with your other Bet pages." onChange={(v) => setGrid({ pvMaxOdds: v })} />
           {playsPool && !build && <CheckRow label="Only legs on your Plays list" on={playsOnly} title={playsHelp} onChange={(v) => set({ playsOnly: v })} />}
-          {stars && !everyone && <CheckRow label="Only Your Stars" on={!!pr.starsOnly} onChange={(v) => set({ starsOnly: v })} />}
           {!build && !oneGame && <CheckRow label="Allow same-game legs" on={pr.sameGame} title="Books reprice these, so the payout may be lower" onChange={(v) => set({ sameGame: v })} />}
           {atdUi ? <div className={ROW}>Stake <span className="text-fg">From your ATD table</span></div>
             : <NumberRow label={`Stake each (${money(stakeEach)})`} unit="u" step={0.25} value={stakeU} title={`Your 1u for ${sport} is ${money(unit)}`} onChange={(v) => set({ stakeU: Math.max(0, v) })} />}
@@ -313,9 +316,15 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
           <button onClick={reset} className="h-9 w-full rounded-lg border border-line text-[13px] font-semibold text-muted hover:text-fg">Reset Parlay Filters</button>
         </FiltersButton>
         <label title={build ? "List every player with a line, not just your stars or lines with an edge" : "The parlay still has to clear your hit chance and EV minimums"} className="flex h-9 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-1.5 text-[13px] font-semibold text-muted hover:text-fg sm:px-2.5">
-          <input type="checkbox" checked={!!pr.anyEdge} onChange={(ev) => set({ anyEdge: ev.target.checked })} className="h-4 w-4 accent-[var(--color-fg)]" />
+          <input type="checkbox" checked={!!pr.anyEdge} onChange={(ev) => set({ anyEdge: ev.target.checked, ...(build && ev.target.checked ? { starsOnly: false } : {}) })} className="h-4 w-4 accent-[var(--color-fg)]" />
           Allow Legs without an Edge
         </label>
+        {stars && (
+          <label title="Only your star players, overs only" className="flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-1.5 hover:bg-panel sm:px-2.5">
+            <input type="checkbox" aria-label="Only your star players, overs only" checked={!!pr.starsOnly} onChange={(ev) => set({ starsOnly: ev.target.checked })} className="h-4 w-4 accent-[var(--color-fg)]" />
+            <span aria-hidden className="flex items-end text-warn"><IStar className="h-[18px] w-[18px]" filled /><span className="mb-[0.5px] ml-0.5 text-[13px] font-bold leading-none">s</span></span>
+          </label>
+        )}
         <div className="ml-auto flex items-center gap-2">{chrome.tools}</div>
       </div>
 

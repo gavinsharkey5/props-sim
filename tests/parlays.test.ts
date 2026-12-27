@@ -118,3 +118,18 @@ describe("Build: yardage ladders go all the way up", () => {
     expect(out.map((l) => [l.label, !!l.long])).toEqual([["o49.5", false], ["o119.5", true]]);
   });
 });
+
+describe("Star filter", () => {
+  it("keeps only your stars, and only their overs", async () => {
+    const { legOk, DEFAULT_LADDER_PARLAY } = await import("@/components/ParlayBoard");
+    const mk = (id: string, label: string, side?: "over" | "under") => ({ e: { player: { id } } as unknown as EvalProp, label, side, book: "draftkings", odds: 110, p: 0.55, edge: 0.1 });
+    const ok = (l: ReturnType<typeof mk>, on: boolean, stars?: Set<string>) => legOk(l, ["draftkings"], { ...DEFAULT_LADDER_PARLAY, starsOnly: on }, stars);
+    const stars = new Set(["A"]);
+    for (const l of [mk("A", "o2.5 REC"), mk("A", "Anytime TD"), mk("A", "Anytime TD Yes"), mk("A", "o2.5 REC", "over")]) expect(ok(l, true, stars)).toBe(true);
+    for (const l of [mk("A", "u2.5 REC"), mk("A", "Anytime TD No"), mk("A", "u2.5 REC", "under"), mk("B", "o2.5 REC")]) {
+      expect(ok(l, true, stars)).toBe(false);
+      expect(ok(l, false, stars)).toBe(true);
+      expect(ok(l, true)).toBe(true); // no star list for this sport
+    }
+  });
+});
