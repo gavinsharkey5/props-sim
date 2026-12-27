@@ -313,7 +313,9 @@ export default function PlayerDetail() {
               const h = hitRate(pick(r).map((i) => allVals[i]), e.line, side);
               return (
                 <button key={r} role="radio" aria-checked={range === r} onClick={() => setRange(r)} className={cx("rounded-lg px-1 py-2 text-center", range === r ? "bg-panel-2" : "hover:bg-panel-2/60")}>
-                  <div className={cx("whitespace-nowrap text-[12.5px]", range === r ? "font-semibold text-strong" : "text-muted")}>{label}</div>
+                  <div className={cx("whitespace-nowrap text-[12.5px]", range === r ? "font-semibold text-strong" : "text-muted")}>
+                    {r === "h2h" ? <span role="img" aria-label={label} title={`vs ${e.opp.name}`} className="inline-flex items-center gap-1 align-top">vs <TeamLogo team={e.opp} size={18} /></span> : label}
+                  </div>
                   <div className={cx("mt-0.5 text-[16px] font-bold tabular-nums", h.rate == null ? "text-dim" : h.rate >= 0.6 ? "text-pos" : "text-fg")}>{h.rate != null ? `${Math.round(h.rate * 100)}%` : "—"}</div>
                   <div className="text-[11.5px] tabular-nums text-dim">{h.n ? `${h.hits}/${h.n}` : "no games"}</div>
                 </button>
