@@ -43,7 +43,8 @@ export default function PlayerDetail() {
   const fmt = app.settings.oddsFormat;
   const floor = app.edgePrefs.threshold;
 
-  const mine = useMemo(() => evals.filter((e) => e.player.id === id), [evals, id]);
+  // First TD is left out: it has no projection and no game history to show
+  const mine = useMemo(() => evals.filter((e) => e.player.id === id && e.market.key !== "first_td"), [evals, id]);
   const markets = useMemo(() => Array.from(new Map(mine.filter((e) => !e.prop.alt).map((e) => [e.market.key, e.market])).values()), [mine]);
   const marketKey = search.get("market") && markets.some((m) => m.key === search.get("market")) ? search.get("market")! : markets[0]?.key;
   const lines = mine.filter((e) => e.market.key === marketKey).sort((a, b) => a.line - b.line);
