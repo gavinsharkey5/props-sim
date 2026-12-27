@@ -168,6 +168,10 @@ const CARD_MARKETS = ["pass_cmp", "pass_yds", "rush_att", "rush_yds", "rec", "re
 /** Whether Player Cards lists a market without "Include Unverified Markets". Every CFB and NBA market is. */
 export const isCardMarket = (sport: Sport, key: string): boolean => sport !== "NFL" || CARD_MARKETS.includes(key);
 
+/** The only NFL markets the parlay builder lists for now. Other sports list everything. */
+const BUILD_MARKETS = ["pass_cmp", "pass_yds", "rush_yds", "rec", "rec_yds", "anytime_td"];
+export const isBuildMarket = (sport: Sport, key: string): boolean => sport !== "NFL" || BUILD_MARKETS.includes(key);
+
 export function marketsFor(sport: Sport): MarketDef[] {
   return MARKETS.filter((m) => m.sport.includes(sport) && !isHiddenMarket(sport, m.key));
 }
