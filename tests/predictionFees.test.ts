@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseContractPrice, predictionPayout } from "../src/lib/predictionFees";
+import { exchangePayout, parseContractPrice, predictionPayout } from "../src/lib/predictionFees";
 
 describe("prediction market payout", () => {
   it("Kalshi: 100 contracts at 50¢ carry a $1.75 fee", () => {
@@ -36,5 +36,22 @@ describe("prediction market payout", () => {
   it("reads 49, 49¢ and 0.49", () => {
     for (const s of ["49", "49¢", "0.49", "$0.49"]) expect(parseContractPrice(s)).toBeCloseTo(0.49, 9);
     for (const s of ["", "100", "0", "abc", "-5"]) expect(parseContractPrice(s)).toBeNull();
+  });
+});
+
+describe("exchange payout", () => {
+  it("Novig: 100 pregame contracts at even odds carry a $0.75 fee", () => {
+    const r = exchangePayout("novig", 50.75, 2)!;
+    expect(r.fee).toBeCloseTo(0.75, 9);
+    expect(r.win).toBeCloseTo(49.25, 9);
+  });
+  it("ProphetX: 2% comes out of the winnings", () => {
+    const r = exchangePayout("prophetx", 100, 2)!;
+    expect(r.fee).toBeCloseTo(2, 9);
+    expect(r.win).toBeCloseTo(98, 9);
+  });
+  it("is null without an amount or odds", () => {
+    expect(exchangePayout("novig", 0, 2)).toBeNull();
+    expect(exchangePayout("prophetx", 30, 1)).toBeNull();
   });
 });
