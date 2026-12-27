@@ -53,7 +53,58 @@ export interface LadderRow { line: number; over?: AltStep; under?: AltStep; all:
 
 
 
-export default function PlayerView({ evals, fmt, mode = "player", chrome }: { evals: EvalProp[]; fmt: OddsFormat; mode?: "player" | "ladders" | "td" | "parlays"; chrome: CardsChrome }) {
+/** Every line posted for each player + market at your books, lowest first, with the best over and under. */
+function ladderRows(evals: EvalProp[], myBooks: string[]): Map<string, LadderRow[]> {
+  const all = new Map<string, Map<number, LadderRow>>();
+  for (const e of evals) {
+    const pm = `${e.player.id}|${e.market.key}`;
+    const by = all.get(pm) ?? new Map<number, LadderRow>();
+    all.set(pm, by);
+    for (const b of e.books) {
+      if (!myBooks.includes(b.book) || (b.liquidity != null && b.liquidity < 10)) continue;
+      const row = by.get(b.line) ?? { line: b.line, all: [] };
+      let br = row.all.find((x) => x.book === b.book); // a book can post the same line twice (main + alt feed)
+      if (!br) { br = { book: b.book }; row.all.push(br); }
+      for (const side of ["over", "under"] as Side[]) {
+        const odds = side === "over" ? b.over : b.under, edge = side === "over" ? b.edgeOver : b.edgeUnder, p = side === "over" ? b.pOver : b.pUnder;
+        if (odds == null || edge == null || p == null) continue;
+        if (!br[side] || odds > br[side]!.odds) br[side] = { e, side, line: b.line, book: b.book, odds, edge, p, books: 1 };
+        const cur = row[side];
+        if (!cur) row[side] = { e, side, line: b.line, book: b.book, odds, edge, p, books: 1 };
+        else if (odds > cur.odds) Object.assign(cur, { e, book: b.book, odds, edge, p });
+      }
+      by.set(b.line, row);
+    }
+  }
+  const out = new Map<string, LadderRow[]>();
+  for (const [k, by] of all) {
+    const rows = [...by.values()].sort((a, b) => a.line - b.line);
+    for (const r of rows) for (const sd of ["over", "under"] as Side[]) { const c = r[sd]; if (c) c.books = r.all.filter((x) => x[sd]).length; }
+    for (const r of rows) r.all.sort((a, b) => (b.over?.odds ?? -1e9) - (a.over?.odds ?? -1e9) || (b.under?.odds ?? -1e9) - (a.under?.odds ?? -1e9));
+    out.set(k, rows);
+  }
+  return out;
+}
+
+/** Every posted line, over and under, at every one of your books, as parlay legs. */
+function boardLegs(evals: EvalProp[], ladderMap: Map<string, LadderRow[]>, mainLine: Map<string, number>, myBooks: string[]): Leg[] {
+  const out: Leg[] = [];
+  for (const [pm, rows] of ladderMap) {
+    for (const row of rows) for (const br of row.all) for (const side of ["over", "under"] as Side[]) {
+      const x = br[side];
+      if (!x || x.e.market.model.type === "multiDouble") continue;
+      const m = x.e.market, atd = m.key === "anytime_td";
+      if (atd && (side === "under" || x.e.player.sport === "NBA")) continue;
+      const label = atd ? "Anytime TD" : m.binary ? `${m.label} ${side === "over" ? "Yes" : "No"}` : `${side === "over" ? "o" : "u"}${fmtLine(row.line)} ${m.short}`;
+      const type = atd ? "atd" : m.binary || !x.e.prop.alt || row.line === mainLine.get(pm) ? "main" : "alt"; // a book's own main line counts as main
+      out.push({ e: x.e, label, book: br.book, odds: x.odds, p: x.p, edge: x.edge, type, side, line: row.line });
+    }
+  }
+  for (const l of unpricedLegs(evals, (b) => myBooks.includes(b.book) && !(b.liquidity != null && b.liquidity < 10), mainLine)) out.push(l); // players without a projection
+  return out;
+}
+
+export default function PlayerView({ evals, fmt, mode = "player", chrome, boardEvals = evals }: { evals: EvalProp[]; boardEvals?: EvalProp[] /* every game and market, whatever the filters: keeps your picked legs priced */; fmt: OddsFormat; mode?: "player" | "ladders" | "td" | "parlays"; chrome: CardsChrome }) {
   const floor = useApp((st) => st.edgePrefs.threshold) / 100; // edge floor, e.g. 22.5%
   const atdFloor = useApp((st) => st.edgePrefs.atdThreshold ?? 0.5) / 100; // Anytime TD "Yes" has its own floor
   const floorOf = (r: { e: EvalProp; over: boolean }) => (isAtdYes(r.e.market.key, r.over ? "over" : "under") ? atdFloor : floor);
@@ -178,35 +229,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
 
   /** Every line posted for each player + market, best over and under at your books (built once). */
   const ladderMap = useMemo(() => {
-    const all = new Map<string, Map<number, LadderRow>>();
-    for (const e of evals) {
-      const pm = `${e.player.id}|${e.market.key}`;
-      const by = all.get(pm) ?? new Map<number, LadderRow>();
-      all.set(pm, by);
-      for (const b of e.books) {
-        if (!myBooks.includes(b.book) || (b.liquidity != null && b.liquidity < 10)) continue;
-        const row = by.get(b.line) ?? { line: b.line, all: [] };
-        let br = row.all.find((x) => x.book === b.book); // a book can post the same line twice (main + alt feed)
-        if (!br) { br = { book: b.book }; row.all.push(br); }
-        for (const side of ["over", "under"] as Side[]) {
-          const odds = side === "over" ? b.over : b.under, edge = side === "over" ? b.edgeOver : b.edgeUnder, p = side === "over" ? b.pOver : b.pUnder;
-          if (odds == null || edge == null || p == null) continue;
-          if (!br[side] || odds > br[side]!.odds) br[side] = { e, side, line: b.line, book: b.book, odds, edge, p, books: 1 };
-          const cur = row[side];
-          if (!cur) row[side] = { e, side, line: b.line, book: b.book, odds, edge, p, books: 1 };
-          else if (odds > cur.odds) Object.assign(cur, { e, book: b.book, odds, edge, p });
-        }
-        by.set(b.line, row);
-      }
-    }
-    const out = new Map<string, LadderRow[]>();
-    for (const [k, by] of all) {
-      const rows = [...by.values()].sort((a, b) => a.line - b.line);
-      for (const r of rows) for (const sd of ["over", "under"] as Side[]) { const c = r[sd]; if (c) c.books = r.all.filter((x) => x[sd]).length; }
-      for (const r of rows) r.all.sort((a, b) => (b.over?.odds ?? -1e9) - (a.over?.odds ?? -1e9) || (b.under?.odds ?? -1e9) - (a.under?.odds ?? -1e9));
-      out.set(k, rows);
-    }
-    return out;
+    return ladderRows(evals, myBooks);
   }, [evals, myBooks]);
   const ladderFor = (playerId: string, marketKey: string) => ladderMap.get(`${playerId}|${marketKey}`) ?? [];
 
@@ -391,28 +414,24 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
   /** Every posted line (every rung, over and under) at every book you use; the builder filters by edge and hit. */
   const allLegs = useMemo((): Leg[] => {
     const mainLine = new Map(players.flat().map((r) => [`${r.e.player.id}|${r.e.market.key}`, r.e.line]));
-    const out: Leg[] = [];
-    for (const [pm, rows] of ladderMap) {
-      for (const row of rows) for (const br of row.all) for (const side of ["over", "under"] as Side[]) {
-        const x = br[side];
-        if (!x || x.e.market.model.type === "multiDouble") continue;
-        const m = x.e.market, atd = m.key === "anytime_td";
-        if (atd && (side === "under" || sport === "NBA")) continue;
-        const label = atd ? "Anytime TD" : m.binary ? `${m.label} ${side === "over" ? "Yes" : "No"}` : `${side === "over" ? "o" : "u"}${fmtLine(row.line)} ${m.short}`;
-        const type = atd ? "atd" : m.binary || !x.e.prop.alt || row.line === mainLine.get(pm) ? "main" : "alt"; // a book's own main line counts as main
-        out.push({ e: x.e, label, book: br.book, odds: x.odds, p: x.p, edge: x.edge, type, side, line: row.line });
-      }
-    }
-    for (const l of unpricedLegs(evals, (b) => myBooks.includes(b.book) && !(b.liquidity != null && b.liquidity < 10), mainLine)) out.push(l); // players without a projection
-    return out;
-  }, [evals, myBooks, ladderMap, players, sport]);
+    return boardLegs(evals, ladderMap, mainLine, myBooks);
+  }, [evals, myBooks, ladderMap, players]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const buildLegs = useMemo(() => allLegs.filter((l) => inRange(l.odds)), [allLegs, minOdds, maxOdds]);
+  /** The legs in your parlay, from the whole board: changing the market, games or search never drops them. */
+  const buildPicks = useApp((st) => st.grid.pvBuildPicks);
+  const pickedLegs = useMemo((): Leg[] => {
+    if (mode !== "parlays" || !buildPicks?.length) return [];
+    const who = new Set(buildPicks.map((id) => id.slice(0, id.indexOf("|"))));
+    const theirs = boardEvals.filter((e) => who.has(e.player.id));
+    const mainLine = new Map(theirs.filter((e) => !e.prop.alt).map((e) => [`${e.player.id}|${e.market.key}`, e.line]));
+    return boardLegs(theirs, ladderRows(theirs, myBooks), mainLine, myBooks);
+  }, [mode, buildPicks, boardEvals, myBooks]);
   const ParlaysTab = () => (
     <>
-      {src === "atd" ? <ParlayBoard key="atd" kind="atd" sources={SOURCES} chrome={chrome} pool={atdPool} buildFrom={buildLegs} priceFrom={allLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} />
-        : src === "ladder" ? <ParlayBoard key="ladder" kind="ladder" sources={SOURCES} chrome={chrome} pool={ladderPool} buildFrom={buildLegs} priceFrom={allLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} stars={starIds} />
-        : <ParlayBoard key="main" kind="main" sources={SOURCES} chrome={chrome} pool={mainPool} buildFrom={buildLegs} priceFrom={allLegs} buildStars={sport === "NFL" ? starIds : undefined} playsPool={playsPool} playsHelp={`Only legs at your ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ Plays edge${sport === "NBA" ? "" : ` (ATD ${(atdFloor * 100).toFixed(1).replace(/\.0$/, "")}%+)`}`} books={myBooks} fmt={fmt} stars={sport === "NFL" ? starIds : undefined} />}
+      {src === "atd" ? <ParlayBoard key="atd" kind="atd" sources={SOURCES} chrome={chrome} pool={atdPool} buildFrom={buildLegs} priceFrom={pickedLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} />
+        : src === "ladder" ? <ParlayBoard key="ladder" kind="ladder" sources={SOURCES} chrome={chrome} pool={ladderPool} buildFrom={buildLegs} priceFrom={pickedLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} stars={starIds} />
+        : <ParlayBoard key="main" kind="main" sources={SOURCES} chrome={chrome} pool={mainPool} buildFrom={buildLegs} priceFrom={pickedLegs} buildStars={sport === "NFL" ? starIds : undefined} playsPool={playsPool} playsHelp={`Only legs at your ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ Plays edge${sport === "NBA" ? "" : ` (ATD ${(atdFloor * 100).toFixed(1).replace(/\.0$/, "")}%+)`}`} books={myBooks} fmt={fmt} stars={sport === "NFL" ? starIds : undefined} />}
     </>
   );
 

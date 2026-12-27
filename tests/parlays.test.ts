@@ -104,3 +104,17 @@ describe("Build: headshot link", () => {
     expect(gameLogHref(l)).toBe("/player/NFL-1?market=rec&line=2.5&side=under&from=build");
   });
 });
+
+describe("Build: yardage ladders go all the way up", () => {
+  const leg = (key: string, label: string, side: "over" | "under", p: number, player = "a") =>
+    ({ e: { player: { id: player }, market: { key } }, label, side, p, edge: -0.1, odds: 200, book: "draftkings" }) as never;
+  it("adds yardage overs under the minimum hit chance, as rungs only", async () => {
+    const { builderLegs, DEFAULT_LADDER_PARLAY } = await import("@/components/ParlayBoard");
+    const from = [
+      leg("rec_yds", "o49.5", "over", 0.5), leg("rec_yds", "o119.5", "over", 0.03), leg("rec_yds", "u9.5", "under", 0.05),
+      leg("rec", "o9.5", "over", 0.03), leg("rush_yds", "o119.5", "over", 0.02, "b"),
+    ];
+    const out = builderLegs(from, ["draftkings"], DEFAULT_LADDER_PARLAY, undefined, true);
+    expect(out.map((l) => [l.label, !!l.long])).toEqual([["o49.5", false], ["o119.5", true]]);
+  });
+});
