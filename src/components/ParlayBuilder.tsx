@@ -12,7 +12,7 @@ import { legText, type Leg, type LegType } from "./ParlayBoard";
 interface LegGroup { id: string; first: Leg; p: number; byBook: Map<string, Leg>; best: Leg }
 
 const legId = (l: Leg) => `${l.e.player.id}|${l.label}`;
-/** A leg without its market: "Over 16.5", "Yes". */
+/** A leg without its market: "o16.5", "Yes". */
 const shortText = (l: Leg) => legText(l).replace(` ${l.e.market.label}`, "");
 const TYPES: [LegType | "all", string][] = [["all", "All"], ["main", "Main"], ["alt", "Alt"], ["atd", "ATD"]];
 const TAG: Record<LegType, [string, string] | null> = { main: null, alt: ["ALT", "bg-warn/15 text-warn"], atd: ["ATD", "bg-sky-500/15 text-sky-300"] };
