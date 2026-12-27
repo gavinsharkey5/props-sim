@@ -84,3 +84,15 @@ describe("Build: every player with a line", () => {
     expect(legOk(l, ["draftkings"], DEFAULT_LADDER_PARLAY, undefined, true)).toBe(true);
   });
 });
+
+describe("Build: short names on phones", () => {
+  it("puts the line and a short market name together", async () => {
+    const { phoneText } = await import("@/components/ParlayBuilder");
+    const { MARKET_BY_KEY } = await import("@/lib/markets");
+    const t = (key: string, label: string) => phoneText({ e: { market: MARKET_BY_KEY[key] } as unknown as EvalProp, label, book: "draftkings", odds: 100, p: 0.5, edge: 0 });
+    expect(["rush_yds", "rec_yds", "rec", "pass_yds", "pass_cmp", "rush_att"].map((k) => t(k, "o14.5 X"))).toEqual(
+      ["o14.5 Rush Yds", "o14.5 Rec Yds", "o14.5 Recs", "o14.5 Pass Yds", "o14.5 Pass Comp", "o14.5 Rush Att"]);
+    expect(t("anytime_td", "Anytime TD")).toBe("ATD");
+    expect(t("pra", "u30.5 PRA")).toBe("u30.5 PRA");
+  });
+});

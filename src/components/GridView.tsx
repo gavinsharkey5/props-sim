@@ -210,6 +210,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
           <select
             value={curSingle}
             onChange={(e) => { const v = e.target.value; setTypes(v === "all" ? allMarkets.map((m) => m.key) : v.startsWith("g:") ? groups.find((g) => `g:${g.label}` === v)?.keys ?? [] : [v]); }}
+            aria-label="Market"
             className="max-w-[11rem] truncate bg-transparent pr-1 font-semibold text-fg outline-none"
           >
             <option value="all">All Markets</option>
@@ -295,12 +296,14 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   );
 
   if (layout === "plays" || layout === "player" || layout === "ladders" || layout === "td" || layout === "parlays") {
+    const marketOut = layout === "parlays"; // Parlays shows the market dropdown beside its filters
     const chrome = {
       priced, slate, notice, search, searching: !!q.trim(), clearSearch: () => setQ(""),
       tools: <><span className="hidden sm:inline-flex"><ProjectionPicker toolbar /></span>{pageMenu}</>,
-      filterCount: (grid.phase !== "pregame" ? 1 : 0) + (!atdMode && curTypes.length !== allMarkets.length ? 1 : 0),
+      filterCount: (grid.phase !== "pregame" ? 1 : 0) + (!atdMode && !marketOut && curTypes.length !== allMarkets.length ? 1 : 0),
+      market: marketOut ? <label className="flex h-9 min-w-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted"><span className="hidden sm:inline">Market</span>{marketSelect}</label> : undefined,
       filters: <>{!atdMode && <>
-          <label className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted">Market <span className="flex h-8 items-center rounded-lg border border-line bg-bg px-2">{marketSelect}</span></label>
+          {!marketOut && <label className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted">Market <span className="flex h-8 items-center rounded-lg border border-line bg-bg px-2">{marketSelect}</span></label>}
           <details className="text-[13.5px] text-muted"><summary className="flex min-h-9 cursor-pointer items-center justify-between">Choose several markets <b className="font-semibold text-fg">{curTypes.length} of {allMarkets.length}</b></summary><div className="max-h-56 overflow-y-auto rounded-lg border border-line bg-bg p-1.5">{typeList}</div></details>
           </>}
           <div className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted">Games {phase}</div>

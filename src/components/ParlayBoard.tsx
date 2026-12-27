@@ -241,11 +241,11 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
   /** A built parlay of only Anytime TDs follows the ATD stake table; anything else is the set number of units. */
   const stakeFor = (odds: number, ev: number, legs?: Leg[]) => ((legs ? legs.every((l) => l.e.market.key === "anytime_td") : kind === "atd") ? atdStake(odds, ev) : Math.round(unit * stakeU * 100) / 100);
   const defaults = kind === "atd" ? DEFAULT_PARLAY : DEFAULT_LADDER_PARLAY;
-  const reset = () => set({ minLegHit: defaults.minLegHit, minHit: HIT_FLOOR[kind][pr.legs], minEv: defaults.minEv, maxPerPlayer: defaults.maxPerPlayer, sameGame: false, anyEdge: false });
+  const reset = () => set({ minLegHit: defaults.minLegHit, minHit: HIT_FLOOR[kind][pr.legs], minEv: defaults.minEv, maxPerPlayer: defaults.maxPerPlayer, sameGame: false });
   const minOdds = grid.pvMinOdds ?? null, maxOdds = grid.pvMaxOdds ?? null;
   const hidden = (grid.pvHiddenBooksBy?.[sport] ?? grid.pvHiddenBooks ?? []).length;
   const nFilters = chrome.filterCount + [
-    pr.minLegHit !== defaults.minLegHit, !!pr.anyEdge, !everyone && !!stars && !!pr.starsOnly !== !!listStars?.size, minOdds != null || maxOdds != null, hidden > 0,
+    pr.minLegHit !== defaults.minLegHit, !everyone && !!stars && !!pr.starsOnly !== !!listStars?.size, minOdds != null || maxOdds != null, hidden > 0,
     ...(build ? [] : [pr.minHit !== HIT_FLOOR[kind][pr.legs], pr.minEv !== defaults.minEv, pr.maxPerPlayer !== defaults.maxPerPlayer, pr.sameGame, playsOnly]),
   ].filter(Boolean).length;
   const stakeEach = Math.round(unit * stakeU * 100) / 100;
@@ -279,7 +279,8 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
             </select>
           </label>
         )}
-        <FiltersButton count={nFilters}>
+        {chrome.market}
+        <FiltersButton label="More Filters" count={nFilters}>
           {chrome.filters}
           <NumberRow label={atdUi ? "Minimum Chance to Score" : "Minimum Leg Hit Chance"} unit="%" step={5} value={pr.minLegHit} onChange={(v) => set({ minLegHit: Math.max(0, v) })} />
           {!build && <NumberRow label="Minimum Parlay Hit Chance" unit="%" step={1} value={pr.minHit} title="Chance every leg hits" onChange={(v) => set({ minHit: Math.max(0, v) })} />}
@@ -290,12 +291,15 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
           {playsPool && !build && <CheckRow label="Only legs on your Plays list" on={playsOnly} title={playsHelp} onChange={(v) => set({ playsOnly: v })} />}
           {stars && !everyone && <CheckRow label="Only Your Stars" on={!!pr.starsOnly} onChange={(v) => set({ starsOnly: v })} />}
           {!build && !oneGame && <CheckRow label="Allow same-game legs" on={pr.sameGame} title="Books reprice these, so the payout may be lower" onChange={(v) => set({ sameGame: v })} />}
-          <CheckRow label="Allow Legs without an Edge" on={!!pr.anyEdge} title={build ? "List every player with a line, not just your stars or lines with an edge" : "The parlay still has to clear your hit chance and EV minimums"} onChange={(v) => set({ anyEdge: v })} />
           {atdUi ? <div className={ROW}>Stake <span className="text-fg">From your ATD table</span></div>
             : <NumberRow label={`Stake each (${money(stakeEach)})`} unit="u" step={0.25} value={stakeU} title={`Your 1u for ${sport} is ${money(unit)}`} onChange={(v) => set({ stakeU: Math.max(0, v) })} />}
           <BooksFilter />
           <button onClick={reset} className="h-9 w-full rounded-lg border border-line text-[13px] font-semibold text-muted hover:text-fg">Reset Parlay Filters</button>
         </FiltersButton>
+        <label title={build ? "List every player with a line, not just your stars or lines with an edge" : "The parlay still has to clear your hit chance and EV minimums"} className="flex h-9 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-1.5 text-[13px] font-semibold text-muted hover:text-fg sm:px-2.5">
+          <input type="checkbox" checked={!!pr.anyEdge} onChange={(ev) => set({ anyEdge: ev.target.checked })} className="h-4 w-4 accent-[var(--color-fg)]" />
+          Allow Legs without an Edge
+        </label>
         <div className="ml-auto flex items-center gap-2">{chrome.tools}</div>
       </div>
 
@@ -325,7 +329,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
             </p>
           )}
           {page.length === 0 ? (
-            <div className="rounded-xl bg-panel px-6 py-10 text-center text-sm text-muted">No parlays clear these filters. Try 2 legs, or lower the hit chance or EV under Filters.</div>
+            <div className="rounded-xl bg-panel px-6 py-10 text-center text-sm text-muted">No parlays clear these filters. Try 2 legs, or lower the hit chance or EV under More Filters.</div>
           ) : (
             <><ParlayHead /><ul>{page.map((x) => <ParlayRow key={x.key} x={x} fmt={fmt} stake={stakeOf(x)} stars={stars} warn={x.sameGame && !oneGame} pct={pct} />)}</ul></>
           )}

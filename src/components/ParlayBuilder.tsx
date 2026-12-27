@@ -14,6 +14,17 @@ interface LegGroup { id: string; first: Leg; p: number; byBook: Map<string, Leg>
 const legId = (l: Leg) => `${l.e.player.id}|${l.label}`;
 /** A leg without its market: "o16.5", "Yes". */
 const shortText = (l: Leg) => legText(l).replace(` ${l.e.market.label}`, "");
+/** Short market names, so the line and market always sit on one line on phones. Markets not listed use their own short name. */
+const PHONE: Record<string, string> = {
+  rush_yds: "Rush Yds", rec_yds: "Rec Yds", rec: "Recs", pass_yds: "Pass Yds", pass_cmp: "Pass Comp", rush_att: "Rush Att", pass_att: "Pass Att",
+  pass_td: "Pass TDs", pass_int: "INTs", rush_rec_yds: "Rush+Rec Yds", pass_rush_yds: "Pass+Rush Yds", rec_long: "Long Rec", rush_long: "Long Rush",
+  pass_long: "Long Comp", kick_pts: "Kick Pts",
+};
+/** "o14.5 Rec Yds", "ATD". */
+export const phoneText = (l: Leg) => {
+  const m = l.e.market, name = PHONE[m.key] ?? m.short;
+  return m.key === "anytime_td" ? name : m.binary ? `${name} ${sideOf(l) === "over" ? "Yes" : "No"}` : `${/^[ou][\d.]+/.exec(l.label)?.[0] ?? ""} ${name}`.trim();
+};
 const TYPES: [LegType | "all", string][] = [["all", "All"], ["main", "Main"], ["alt", "Alt"], ["atd", "ATD"]];
 const TAG: Record<LegType, [string, string] | null> = { main: null, alt: ["ALT", "bg-warn/15 text-warn"], atd: ["ATD", "bg-sky-500/15 text-sky-300"] };
 const PAGE = 40;
@@ -144,7 +155,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
               <SortTh label="Market" {...famSort.props("market")} align="left" className="hidden @[640px]:table-cell px-2 py-2 text-left font-semibold" />
               <SortTh label="Bet" {...famSort.props("bet")} align="left" className="hidden @[640px]:table-cell px-2 py-2 text-left font-semibold" title="The line with the best chance × edge (or the one you picked)" />
               <SortTh label="Best Price" {...famSort.props("price")} align="right" className="px-2 py-2 text-right font-semibold" />
-              <SortTh label="Edge" {...famSort.props("edge")} align="right" className="px-2 py-2 text-right font-semibold" />
+              <SortTh label="Edge" {...famSort.props("edge")} align="right" className="hidden @[640px]:table-cell px-2 py-2 text-right font-semibold" />
               <SortTh label={legHitLabel} {...famSort.props("hit")} className="hidden @[640px]:table-cell px-2 py-2 text-center font-semibold" />
               <SortTh label="Lines" {...famSort.props("lines")} className="hidden px-2 @[640px]:table-cell py-2 text-center font-semibold" />
               <SortTh label="Add" {...famSort.props("added")} align="right" className="w-12 px-2 py-2 text-right @[640px]:w-16 @[640px]:px-3 font-semibold" />
@@ -166,17 +177,19 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
                     <span className="flex min-w-0 items-center gap-2" title={`${l.e.player.name} · ${l.e.player.pos ? `${l.e.player.pos} · ` : ""}${l.e.team.abbr} ${l.e.game.homeId === l.e.team.id ? "vs" : "@"} ${l.e.opp.abbr}`}>
                       <span className={cx("w-3 shrink-0 text-[11px] text-dim transition-transform", isOpen && "rotate-90")}>{single ? "" : "›"}</span>
                       <PlayerPhoto e={l.e} size={28} />
-                      <span className="ml-1.5 min-w-0">
-                        <span className="text-[14px] font-semibold text-strong">{l.e.player.name}</span>
+                      <span className="ml-0.5 min-w-0 @[640px]:ml-1.5">
+                        <span className="text-[13px] font-medium text-fg @[640px]:text-[14px] @[640px]:font-semibold @[640px]:text-strong">{l.e.player.name}</span>
                         {stars?.has(l.e.player.id) && <span className="ml-1.5 text-[12px] text-warn" title="On your star list">★</span>}
-                        <span className="block text-[12px] text-muted @[640px]:hidden">{legText(show.first)} · {hitText(show.first, show.p)}</span>
+                        <span className="block whitespace-nowrap text-[16px] font-bold leading-snug tracking-[-0.02em] text-strong @[640px]:hidden">{phoneText(show.first)}</span>
+                        <span className="block text-[12px] text-muted @[640px]:hidden">{hitText(show.first, show.p)} to hit</span>
                       </span>
                     </span>
                   </td>
                   <td className="hidden whitespace-nowrap px-2 py-2.5 text-muted @[640px]:table-cell">{l.e.market.label}{atd && mixed && <span className={cx("ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-bold", TAG.atd![1])}>ATD</span>}</td>
                   <td className="hidden whitespace-nowrap px-2 py-2.5 text-[14px] font-semibold text-strong @[640px]:table-cell">{atd ? "Yes" : shortText(show.first)}</td>
-                  <td className="whitespace-nowrap px-2 py-2.5 text-right"><span className="inline-flex items-center gap-1.5"><BookBadge book={show.best.book} size="xs" iconOnly /><b className="tabular-nums text-strong">{formatOdds(show.best.odds, fmt)}</b></span></td>
-                  <td className={cx("whitespace-nowrap px-2 py-2.5 text-right tabular-nums", legEdgeCls(show.best))} title={show.first.est ? EST_HELP : undefined}>{edgeText(show.best)}</td>
+                  <td className="whitespace-nowrap px-2 py-2.5 text-right"><span className="inline-flex items-center gap-1.5"><BookBadge book={show.best.book} size="xs" iconOnly /><b className="tabular-nums text-strong">{formatOdds(show.best.odds, fmt)}</b></span>
+                    <span className={cx("block text-[12px] tabular-nums @[640px]:hidden", legEdgeCls(show.best))}>{edgeText(show.best)}{!show.first.est && " edge"}</span></td>
+                  <td className={cx("hidden whitespace-nowrap px-2 py-2.5 text-right tabular-nums @[640px]:table-cell", legEdgeCls(show.best))} title={show.first.est ? EST_HELP : undefined}>{edgeText(show.best)}</td>
                   <td className="hidden px-2 py-2.5 text-center tabular-nums text-muted @[640px]:table-cell" title={show.first.est ? EST_HELP : undefined}>{hitText(show.first, show.p)}</td>
                   <td className="hidden px-2 py-2.5 text-center @[640px]:table-cell"><span className="rounded-full border border-line px-2 py-0.5 text-[11px] tabular-nums text-muted">{f.rows.length}</span></td>
                   <td className="px-2 py-2.5 text-right @[640px]:px-3">
