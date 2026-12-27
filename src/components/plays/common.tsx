@@ -85,7 +85,7 @@ export function Drawer({ children, onClose }: { children: React.ReactNode; onClo
 
 /** Everything that rarely changes, behind one button. */
 /** `phoneCount`: the count on phones, when some filters sit outside the panel on wider screens. */
-export function FiltersButton({ count, phoneCount = count, children }: { count: number; phoneCount?: number; children: React.ReactNode }) {
+export function FiltersButton({ count, phoneCount = count, label = "Filters", children }: { label?: string; count: number; phoneCount?: number; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -99,7 +99,7 @@ export function FiltersButton({ count, phoneCount = count, children }: { count: 
   return (
     <div ref={ref} className="sm:relative">
       <button onClick={() => setOpen(!open)} aria-expanded={open} className={cx("flex h-9 items-center gap-2 rounded-lg px-3 text-[13px] font-semibold text-fg", open ? "bg-panel-2" : "bg-panel hover:bg-panel-2")}>
-        <IFilter className="h-3.5 w-3.5 text-muted" /> Filters{count > 0 && <span className="hidden rounded-full bg-strong px-1.5 text-[11px] text-bg sm:inline">{count}</span>}{phoneCount > 0 && <span className="rounded-full bg-strong px-1.5 text-[11px] text-bg sm:hidden">{phoneCount}</span>}
+        <IFilter className="h-3.5 w-3.5 text-muted" /> <span className="whitespace-nowrap">{label}</span>{count > 0 && <span className="hidden rounded-full bg-strong px-1.5 text-[11px] text-bg sm:inline">{count}</span>}{phoneCount > 0 && <span className="rounded-full bg-strong px-1.5 text-[11px] text-bg sm:hidden">{phoneCount}</span>}
       </button>
       {open && <div className="absolute inset-x-3 z-30 mt-2 max-h-[70vh] space-y-1 overflow-y-auto rounded-xl border border-line-2 bg-panel p-4 shadow-2xl sm:inset-x-auto sm:left-0 sm:w-80">{children}</div>}
     </div>

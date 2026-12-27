@@ -26,7 +26,7 @@ import { BookBadge, cx, TINTS } from "./ui";
 import { ICollapseAll, IExpandAll, IFlask, ILadder, IStar } from "./icons";
 
 /** The parts of the page GridView owns: search, projections, menu and the shared filters. */
-export interface CardsChrome { priced: boolean; slate: SlateBase; notice?: React.ReactNode; search: React.ReactNode; tools: React.ReactNode; filters: React.ReactNode; filterCount: number; searching: boolean; clearSearch: () => void }
+export interface CardsChrome { priced: boolean; slate: SlateBase; notice?: React.ReactNode; search: React.ReactNode; tools: React.ReactNode; filters: React.ReactNode; market?: React.ReactNode /* the market dropdown, when it sits outside Filters (Parlays) */; filterCount: number; searching: boolean; clearSearch: () => void }
 
 interface Props extends CardsChrome {
   players: MarketRow[][]; // one list per player, best edge first
