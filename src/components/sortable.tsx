@@ -26,8 +26,8 @@ export function sortRows<T>(rows: T[], getters: Getters<T>, s: SortState): T[] {
  * Click-to-sort for any table. First click: numbers high→low, text A→Z; second click flips; third click goes
  * back to the table's own order.
  */
-export function useSort<T>(rows: T[], getters: Getters<T>, text: string[] = []) {
-  const [s, setS] = useState<SortState>({ key: null, dir: -1 });
+export function useSort<T>(rows: T[], getters: Getters<T>, text: string[] = [], start: SortState = { key: null, dir: -1 }) {
+  const [s, setS] = useState<SortState>(start);
   const sorted = sortRows(rows, getters, s); // cheap: tables hold at most a few hundred rows
   /** For a sort menu: sorts by one column in its usual direction, or null for the table's own order. */
   const pick = (key: string | null) => setS({ key, dir: key && text.includes(key) ? 1 : -1 });

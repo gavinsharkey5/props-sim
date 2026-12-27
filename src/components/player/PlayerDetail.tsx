@@ -17,7 +17,7 @@ import { simulatorHref } from "@/lib/nbaSim/link";
 import { nflSimulatorHref } from "@/lib/nflSim/link";
 import Unverified from "../Unverified";
 import { BookBadge, CHIP, Headshot, TeamLogo, cx, edgeTint, fmtDay, fmtLine, fmtTime, gradeTint } from "../ui";
-import { IChart, IShare, IStar } from "../icons";
+import { IChart, IChevron, IShare, IStar } from "../icons";
 import { SortTh, oddsKey, sortControl, sortRows, type SortState } from "../sortable";
 
 /** Tab order: passing, rushing, receiving, touchdowns. Receivers and tight ends start with receiving. */
@@ -55,6 +55,11 @@ export default function PlayerDetail() {
   const lines = mine.filter((e) => e.market.key === marketKey).sort((a, b) => a.line - b.line);
   const main = lines.find((e) => !e.prop.alt) ?? lines[0];
   const lineParam = search.get("line");
+  const sideParam = search.get("side");
+  const fromBuild = search.get("from") === "build"; // opened from a headshot in the parlay builder
+  const back = fromBuild && (
+    <Link href="/parlays" scroll={false} className="mb-3 inline-flex h-10 items-center gap-1.5 rounded-lg bg-panel pl-2.5 pr-4 text-[14px] font-semibold text-fg hover:bg-panel-2"><IChevron className="h-4 w-4 rotate-180 text-muted" /> Back to Parlay Build</Link>
+  );
   const e = lines.find((x) => String(x.line) === lineParam) ?? main;
 
   // phones: the market tabs scroll sideways, so bring the chosen one into view
@@ -69,10 +74,10 @@ export default function PlayerDetail() {
 
   if (loading || !slate) return <div className="p-8 text-muted">Loading…</div>;
   const player = slate.players[id];
-  if (!player) return <div className="p-8 text-muted">Player not found on today&apos;s {sport} slate. <Link className="text-pos" href="/props">Back to Props</Link></div>;
-  if (!e) return <div className="p-8 text-muted">No props posted for {player.name}.</div>;
+  if (!player) return <div className="p-8 text-muted">{back && <div>{back}</div>}Player not found on today&apos;s {sport} slate. <Link className="text-pos" href="/props">Back to Props</Link></div>;
+  if (!e) return <div className="p-8 text-muted">{back && <div>{back}</div>}No props posted for {player.name}.</div>;
 
-  const side: Side = sideOverride ?? e.side;
+  const side: Side = sideOverride ?? (sideParam === "over" || sideParam === "under" ? sideParam : e.side);
   const isOver = side === "over";
   const team = slate.teams[player.teamId];
   const logs = slate.logs[id] ?? [];
@@ -112,7 +117,7 @@ export default function PlayerDetail() {
   const best = sidePrices[0];
   const fair = e.fair ? (isOver ? e.fair.over : e.fair.under) : null;
   const watchOn = app.watchlist.includes(e.watchKey);
-  const setQuery = (m: string, l?: number) => router.replace(`/player/${id}?market=${m}${l != null ? `&line=${l}` : ""}`, { scroll: false });
+  const setQuery = (m: string, l?: number) => router.replace(`/player/${id}?market=${m}${l != null ? `&line=${l}` : ""}${fromBuild ? "&from=build" : ""}`, { scroll: false });
   const bookSp = sortControl(bookSort, setBookSort, ["book"]);
   const sortedBooks = [...e.books].sort((a, b) => Math.abs(a.line - e.line) - Math.abs(b.line - e.line) || (isOver ? (b.over ?? -9999) - (a.over ?? -9999) : (b.under ?? -9999) - (a.under ?? -9999)));
   // one row per book, at its line closest to this one; its other lines go in a collapsed list
@@ -178,6 +183,7 @@ export default function PlayerDetail() {
 
   return (
     <div className="pb-6 pt-2">
+      {back}
       {/* ---------- who, which market, the bet: one card ---------- */}
       <div className="overflow-hidden rounded-xl bg-panel">
       <header className="flex flex-wrap items-center gap-x-5 gap-y-4 px-5 py-4">

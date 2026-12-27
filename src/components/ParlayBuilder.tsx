@@ -1,11 +1,12 @@
 "use client";
 import { parlayProb } from "@/lib/sgpCorr";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { americanToDecimal, decimalToAmerican, formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { BookBadge, cx } from "./ui";
 import { PlayerPhoto, money } from "./plays/common";
 import { PlacedToggle, usePlaced } from "./edges/common";
-import { SortTh, oddsKey, useSort } from "./sortable";
+import { SortTh, oddsKey, useSort, type SortState } from "./sortable";
 import { legText, type Leg, type LegType } from "./ParlayBoard";
 
 /** One bet (player + label) with every book's price for it. */
@@ -38,6 +39,11 @@ const legEdgeCls = (l: Leg) => (l.est ? "text-dim" : edgeCls(l.edge));
 const hitText = (l: Leg, p: number) => `${l.est ? "~" : ""}${(p * 100).toFixed(0)}%`;
 const EST_HELP = "No projection for this player. The chance comes from the books' prices, so there is no edge to show.";
 const edgeCls = (e: number) => (e <= 0 ? "font-semibold text-neg" : e >= 0.5 ? "font-bold text-up" : "font-semibold text-pos");
+/** A leg's market on the player page, with a way back here. */
+export const gameLogHref = (l: Leg) => `/player/${l.e.player.id}?market=${l.e.market.key}&line=${lineOf(l)}&side=${sideOf(l)}&from=build`;
+/** How the list looked when a headshot was clicked, so coming back lands on the same spot. */
+interface View { q: string; type: LegType | "all"; limit: number; open: Set<string>; sideBy: Record<string, LegSide>; sort: SortState; y: number }
+let leftAt: View | null = null;
 /** One player + market with every rung (line and side) you can add. */
 interface Family { id: string; first: Leg; rows: LegGroup[]; best: LegGroup }
 
@@ -50,9 +56,16 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
   stakeOf: (odds: number, ev: number, legs?: Leg[]) => number; stars?: Set<string>; legHitLabel: string;
   mixed?: boolean; // legs from main lines, alt lines and Anytime TDs together: show a Type filter and tags
 }) {
-  const [q, setQ] = useState("");
-  const [type, setType] = useState<LegType | "all">("all");
-  const [limit, setLimit] = useState(PAGE);
+  const [back] = useState(leftAt); // set when you come back from a player's game log
+  const [q, setQ] = useState(back?.q ?? "");
+  const [type, setType] = useState<LegType | "all">(back?.type ?? "all");
+  const [limit, setLimit] = useState(back?.limit ?? PAGE);
+  useEffect(() => {
+    if (!back) return;
+    leftAt = null;
+    const id = requestAnimationFrame(() => window.scrollTo(0, back.y));
+    return () => cancelAnimationFrame(id);
+  }, [back]);
 
   const groups = useMemo(() => {
     const m = new Map<string, LegGroup>();
@@ -111,9 +124,16 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
   const famSort = useSort(families, {
     player: (f) => f.first.e.player.name, market: (f) => f.first.e.market.label, bet: (f) => lineOf((pickedIn(f) ?? f.best).first), price: (f) => oddsKey((pickedIn(f) ?? f.best).best.odds), edge: (f) => { const g = pickedIn(f) ?? f.best; return g.first.est ? null : g.best.edge; }, hit: (f) => f.best.p,
     lines: (f) => f.rows.length, added: (f) => (pickedIn(f) ? 1 : 0),
-  }, ["player", "market"]);
-  const [open, setOpen] = useState<Set<string>>(new Set());
-  const [sideBy, setSideBy] = useState<Record<string, LegSide>>({});
+  }, ["player", "market"], back?.sort);
+  const [open, setOpen] = useState<Set<string>>(back?.open ?? new Set());
+  const [sideBy, setSideBy] = useState<Record<string, LegSide>>(back?.sideBy ?? {});
+  /** The headshot opens that player's game log for the leg's market. */
+  const photo = (l: Leg) => (
+    <Link href={gameLogHref(l)} onClick={(ev) => { ev.stopPropagation(); leftAt = { q, type, limit, open, sideBy, sort: famSort.sort, y: window.scrollY }; }}
+      title={`${l.e.player.name}: ${l.e.market.label} game log`} aria-label={`${l.e.player.name} ${l.e.market.label} game log`} className="-m-1.5 shrink-0 rounded-full p-1.5 hover:opacity-75">
+      <PlayerPhoto e={l.e} size={28} />
+    </Link>
+  );
   const flip = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const autoOpen = families.length <= 3 && q.trim() !== ""; // a narrow search opens its ladders
   const offerSort = useSort(offers, {
@@ -176,7 +196,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
                   <td className="py-2.5 pl-2 @[640px]:px-4">
                     <span className="flex min-w-0 items-center gap-2" title={`${l.e.player.name} · ${l.e.player.pos ? `${l.e.player.pos} · ` : ""}${l.e.team.abbr} ${l.e.game.homeId === l.e.team.id ? "vs" : "@"} ${l.e.opp.abbr}`}>
                       <span className={cx("w-3 shrink-0 text-[11px] text-dim transition-transform", isOpen && "rotate-90")}>{single ? "" : "›"}</span>
-                      <PlayerPhoto e={l.e} size={28} />
+                      {photo(show.first)}
                       <span className="ml-0.5 min-w-0 @[640px]:ml-1.5">
                         <span className="text-[13px] font-medium text-fg @[640px]:text-[14px] @[640px]:font-semibold @[640px]:text-strong">{l.e.player.name}</span>
                         {stars?.has(l.e.player.id) && <span className="ml-1.5 text-[12px] text-warn" title="On your star list">★</span>}
@@ -271,7 +291,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
           <div className="flex flex-col gap-1.5 px-4 py-3">
             {chosen.map((g) => (
               <div key={g.id} className="flex items-center gap-3.5 py-1 text-[13px]">
-                <PlayerPhoto e={g.first.e} size={28} />
+                {photo(g.first)}
                 <span className="min-w-0 flex-1 truncate"><span className="font-semibold text-fg">{g.first.e.player.name}</span> <span className="block truncate text-[12px] text-muted">{legText(g.first)}</span></span>
                 <span className="tabular-nums text-muted">{hitText(g.first, g.p)}</span>
                 <button onClick={() => toggle(g.id)} className="px-1 text-dim hover:text-neg" title="Remove">×</button>
