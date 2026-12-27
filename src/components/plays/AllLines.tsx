@@ -40,7 +40,7 @@ export default function AllLines({ rows, main, side0, fmt, showFair, altOpp }: {
               </div>
               {on && (
                 <ul className="mb-2 space-y-1 rounded-lg bg-panel-2 px-3 py-2 text-[13px]">
-                  {books.map((b) => { const x = b[side]!; return <li key={b.book} className="flex items-center gap-3"><BookBadge book={b.book} size="sm" className="flex-1 text-muted" /><b className="text-strong">{formatOdds(x.odds, fmt)}</b><span className={cx("w-14 text-right", cls(x))}>{value(x)}</span></li>; })}
+                  {books.map((b) => { const x = b[side]!; return <li key={b.book} className="flex items-center gap-3"><BookBadge book={b.book} size="sm" className="flex-1 text-muted" /><b className="text-strong">{formatOdds(x.odds, fmt)}</b><span className={cx("w-[72px] text-right", cls(x))}>{value(x)}</span></li>; })}
                 </ul>
               )}
             </li>

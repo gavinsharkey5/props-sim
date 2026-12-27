@@ -96,7 +96,7 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
           <li key={b.book} className="flex items-center gap-3">
             <BookBadge book={b.book} size="sm" className="flex-1 text-[13px]! text-muted" />
             <b className="tabular-nums text-strong">{formatOdds(b.odds, fmt)}</b>
-            <span className={cx("w-16 text-right tabular-nums", (b.edge ?? 0) > 0 ? "text-pos" : "text-dim")}>{b.edge != null ? formatPct(b.edge) : ""}</span>
+            <span className={cx("w-20 text-right tabular-nums", (b.edge ?? 0) > 0 ? "text-pos" : "text-dim")}>{b.edge != null ? formatPct(b.edge) : ""}</span>
           </li>
         ))}
       </ul>
