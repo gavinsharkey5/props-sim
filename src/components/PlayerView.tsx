@@ -12,7 +12,7 @@ import { ATD_EDGE_BANDS, ATD_TABLE, atdCell, atdStake, isAtdYes } from "@/lib/at
 import { resolveSet } from "@/lib/projections";
 import { nflSimulatorHref } from "@/lib/nflSim/link";
 import { simulatorHref } from "@/lib/nbaSim/link";
-import AtdStakeTable from "./AtdStakeTable";
+import AtdStakeTable, { AtdViewSwitch } from "./AtdStakeTable";
 import { BookBadge, TeamLogo, cx, fmtLine } from "./ui";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
@@ -305,6 +305,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
             <input type="number" step={0.5} min={0} value={atdFloor * 100} onChange={(e) => setEdgePrefs({ atdThreshold: Math.max(0, +e.target.value || 0) })} className="w-10 bg-transparent text-right font-semibold text-fg outline-none" />%
           </label>
           <FiltersButton count={c.filterCount}>{c.filters}</FiltersButton>
+          {c.priced && <AtdViewSwitch />}
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             {c.tools}
             <button disabled={!open.length} onClick={() => open.forEach((r) => { const o = toOpp(r); if (o) pick(toPick(o, settings)); })} className="h-9 rounded-lg border border-pos/60 px-3 text-[13px] font-semibold text-pos hover:bg-pos/10 disabled:opacity-40" title="Adds every ATD play to the slip for players who don't already have a pick">
