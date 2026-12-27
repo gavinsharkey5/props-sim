@@ -33,6 +33,7 @@ describe("bets Unabated can't check", () => {
     expect(unverified(ev("WR", "rec_yds", 95.5, 101.9))).toBeNull();
     expect(unverified(ev("WR", "rec_yds", 95.5, 101.9), 149.5)).toBeTruthy();
     expect(unverified(ev("TE", "rec_yds", 9.5, 43.2))).toBeTruthy();
+    expect(unverified(ev("WR", "rec_yds", 0.5, 9))).toMatch(/too high/);
     expect(unverified(ev("RB", "rec_yds", 60.5, 26.6))).toBeNull();
     expect(unverified(ev("WR", "rec_yds", 149.5, 101.9, "CFB"))).toBeNull();
   });

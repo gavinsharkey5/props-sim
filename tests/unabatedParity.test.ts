@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { runAudit } from "@/lib/audit";
-import { DEFAULT_SIM_SETTINGS } from "@/lib/sim";
+import { MARKET_BY_KEY } from "@/lib/markets";
+import { DEFAULT_SIM_SETTINGS, buildModel } from "@/lib/sim";
 
 // Every fair price Unabated showed for CIN @ IND, Dec 26 2026, with the same projections loaded on both sites.
 const csv = readFileSync(new URL("./fixtures/unabated-nfl-2026-12-26-cin-ind.csv", import.meta.url), "utf8");
@@ -33,4 +34,17 @@ describe("Unabated parity, Dec 26 2026 (CIN @ IND)", () => {
       expect(d.reduce((a, x) => a + x, 0) / d.length).toBeLessThanOrEqual(avg);
       expect(Math.max(...d)).toBeLessThanOrEqual(max);
     });
+});
+
+// WAS @ MIN, Dec 26 2026 (screenshot): receivers projected under one catch, where Unabated sits above the chance of a catch
+describe("Unabated parity on very low receiving lines", () => {
+  const LOW: [string, string, number, number, number, string][] = [["A", "WR", 9, 0.7, 0.5, "-138"], ["A", "WR", 9, 0.7, 5.5, "+117"], ["B", "TE", 8, 0.7, 0.5, "-117"], ["B", "TE", 8, 0.7, 4.5, "+117"]];
+  const { lines } = runAudit(["sport,market,player,position,team,proj_1_label,proj_1,proj_2_label,proj_2,line,fair_over", ...LOW.map(([n, pos, y, r, l, o]) => `NFL,Receiving Yards,${n},${pos},MIN,Yds,${y},Rec,${r},${l},${o}`)].join("\n"), DEFAULT_SIM_SETTINGS);
+  it("is within a point", () => { expect(lines).toHaveLength(4); for (const l of lines) expect(Math.abs(l.diff!)).toBeLessThanOrEqual(1); });
+  it("never raises the over as the line rises", () => {
+    for (const pos of ["WR", "TE"]) {
+      const m = buildModel("NFL", MARKET_BY_KEY.rec_yds, { rec_yds: 9, rec: 0.7 }, {}, DEFAULT_SIM_SETTINGS, "", pos)!;
+      for (let l = 0.5; l < 60; l++) expect(m.at(l + 1).over).toBeLessThanOrEqual(m.at(l).over);
+    }
+  });
 });

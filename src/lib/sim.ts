@@ -66,18 +66,26 @@ export const REC_COMPOUND = {
   WR: { sdPerCatch: 8.98, countDispersion: 1 },
   TE: { sdPerCatch: 6.48, countDispersion: 1.25 },
 };
+/**
+ * Unabated prices very low receiving lines above the chance of a catch: over 0.5 yards is 58% on 0.7 projected catches, where Poisson gives 50%.
+ * This share of no-catch games, fading by e^(-line / yards), counts as over the line. Fitted to Dec 26, 2026 (WAS @ MIN) and checked on all
+ * 129 saved WR/TE lines. It copies Unabated on purpose: real games say about 45%, so edges on 0.5 lines are likely too high.
+ */
+export const REC_LOW_LINE = { share: 0.19, yards: 2 };
 function recYdsDist(mean: number, receptions: number, c: { sdPerCatch: number; countDispersion: number }): Dist {
   const y = yardsCdf("WR", "Receiving", receptions, mean, {
     count: c.countDispersion > 1 ? "negbin" : "poisson", countDispersion: c.countDispersion, ypeCV: c.sdPerCatch / (mean / receptions),
   });
+  const none = y.cdf(0);
+  const cdf = (x: number) => (x < 0 ? 0 : y.cdf(x) - none * REC_LOW_LINE.share * Math.exp(-x / REC_LOW_LINE.yards));
   const inv = (u: number) => {
-    if (u <= y.cdf(0)) return 0;
+    if (u <= cdf(0)) return 0;
     let lo = 0, hi = Math.max(100, mean * 6);
-    for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (y.cdf(mid) < u) lo = mid; else hi = mid; }
+    for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (cdf(mid) < u) lo = mid; else hi = mid; }
     return (lo + hi) / 2;
   };
   // analyticModel adds +0.5 to continuous dists, so P(X <= 9) is read at 9.5, i.e. at the posted half-point line
-  return { kind: "gamma", mean: y.mean, sd: y.sd, discrete: false, cdf: y.cdf, inv };
+  return { kind: "gamma", mean: y.mean, sd: y.sd, discrete: false, cdf, inv };
 }
 
 /** Straight-line lookup between [x, y] knots, flat outside them. */
