@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useApp } from "@/store/app";
 import { useEvaluated } from "@/lib/useEvaluated";
-import { marketSeries, hitRate, type Side } from "@/lib/evaluate";
+import { dvpRankFor, marketSeries, hitRate, type Side } from "@/lib/evaluate";
 import { MARKETS } from "@/lib/markets";
 import { SPORTS, type Sport } from "@/lib/types";
 import { formatOdds, formatPct } from "@/lib/odds";
-import GameChart from "./GameChart";
+import GameChart, { type Matchup } from "./GameChart";
 import SimHistogram from "./SimHistogram";
 import LineHistory from "./LineHistory";
 import DefensePanel from "./DefensePanel";
@@ -104,6 +104,13 @@ export default function PlayerDetail() {
   const idx = pick(range);
   const chartGames = idx.map((i) => logs[i]);
   const chartVals = idx.map((i) => allVals[i]);
+  // ranks are this season's, so last season's games get no color
+  const chartMatchups = chartGames.map((g): Matchup => {
+    const rank = g.season === cs ? dvpRankFor(slate, g.oppId, player.pos, e.market) : null;
+    if (rank == null) return null;
+    const soft = (rank - 1) / Math.max(1, slate.dvpTeams - 1);
+    return { favor: isOver ? soft : 1 - soft, note: `#${rank} of ${slate.dvpTeams} vs ${player.pos} (1 = toughest)` };
+  });
   const avg = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
   const chartAvg = avg(chartVals);
   const showNum = (v: number | null | undefined) => (v == null ? "—" : e.market.binary ? `${Math.round(v * 100)}%` : v.toFixed(1));
@@ -276,7 +283,13 @@ export default function PlayerDetail() {
             </div>
           </div>
           <div className="px-3 pt-3">
-            <GameChart games={chartGames} values={chartVals} line={e.line} teams={slate.teams} side={side} unit={sport === "NBA" ? "min" : "snaps"} />
+            <GameChart games={chartGames} values={chartVals} line={e.line} teams={slate.teams} side={side} unit={sport === "NBA" ? "min" : "snaps"} matchups={chartMatchups} />
+            {chartMatchups.some(Boolean) && (
+              <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-2 text-[12px] text-dim">
+                Matchup for {lean(side)}: hard <span aria-hidden className="h-1.5 w-20 rounded-full bg-gradient-to-r from-neg via-warn to-pos" /> easy
+                {chartMatchups.some((m) => !m) && <span>· no color = last season or no rank</span>}
+              </p>
+            )}
           </div>
           <div role="radiogroup" aria-label="Games" className="grid grid-cols-4 gap-1 p-3 sm:grid-cols-7">
             {RANGES.map(([r, label]) => {
