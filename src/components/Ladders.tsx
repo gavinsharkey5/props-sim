@@ -87,7 +87,6 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>
             <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {list.length} {list.length === 1 ? "Ladder" : "Ladders"}</h1>
-            <p className="mt-1 text-[14px] text-muted">2+ alt overs at {min}%+ edge</p>
           </div>
           <DataStatus sport={sport} />
         </div>

@@ -188,6 +188,9 @@ export function combineParlays(pool: Leg[], books: string[], pr: ParlayPrefs, st
 /** Anytime TD parlays (kept for tests). */
 export const buildParlays = (evals: EvalProp[], books: string[], pr: ParlayPrefs) => combineParlays(atdLegs(evals), books, pr);
 
+/** A button inside More Filters that lifts the limit above it. */
+const MORE = "h-9 w-full rounded-lg border border-line text-[13px] font-semibold text-fg hover:bg-panel-2";
+
 export default function ParlayBoard({ kind, sources, chrome, pool: allPool, books, fmt, stars: listStars, playsPool, playsHelp, buildFrom, priceFrom, buildStars }: {
   kind: ParlayKind; sources: [ParlayKind, string, string][] /* where legs come from: key, tab name, help */; chrome: CardsChrome; pool: Leg[]; books: string[]; fmt: OddsFormat; stars?: Set<string>;
   buildStars?: Set<string> /* star list for Build mode, on every tab */; playsPool?: Leg[]; playsHelp?: string; buildFrom?: Leg[] /* Build mode: main, alt and ATD legs together */; priceFrom?: Leg[] /* your picked legs at every book, whatever the filters */;
@@ -273,11 +276,6 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
           <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {build ? "Build a Parlay" : `${allowed.length.toLocaleString("en-US")} ${allowed.length === 1 ? "Parlay" : "Parlays"}`}</h1>
-          <p className="mt-1 text-[14px] text-muted">
-            {build ? (everyone ? "Every player with a line · pick 2+ legs to compare payouts" : "Pick 2+ legs to compare payouts") : `${pr.legs} legs · ${pr.minHit}%+ to hit · ${pr.minEv}%+ EV`}
-            {lowHit > 0 && <> · <button onClick={() => set({ minLegHit: 0 })} title={`Their chance to hit is under your ${pr.minLegHit}% minimum. Click to remove that minimum.`} className="underline decoration-dim underline-offset-2 hover:text-fg">show {lowHit.toLocaleString("en-US")} long shots</button></>}
-            {!build && capped > 0 && <> · <button onClick={() => set({ maxPerPlayer: 0 })} title={`Each player is in at most ${pr.maxPerPlayer} parlays. Click to remove that limit.`} className="underline decoration-dim underline-offset-2 hover:text-fg">{capped.toLocaleString("en-US")} more with repeat players</button></>}
-          </p>
         </div>
         <DataStatus sport={sport} />
       </div>
@@ -299,9 +297,11 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
         <FiltersButton label="More Filters" count={nFilters}>
           {chrome.filters}
           <NumberRow label={atdUi ? "Minimum Chance to Score" : "Minimum Leg Hit Chance"} unit="%" step={5} value={pr.minLegHit} onChange={(v) => set({ minLegHit: Math.max(0, v) })} />
+          {lowHit > 0 && <button onClick={() => set({ minLegHit: 0 })} title={`Their chance to hit is under your ${pr.minLegHit}% minimum. Click to remove that minimum.`} className={MORE}>Show {lowHit.toLocaleString("en-US")} Long Shots</button>}
           {!build && <NumberRow label="Minimum Parlay Hit Chance" unit="%" step={1} value={pr.minHit} title="Chance every leg hits" onChange={(v) => set({ minHit: Math.max(0, v) })} />}
           {!build && <NumberRow label="Minimum EV" unit="%" step={5} value={pr.minEv} title="Expected profit per $1 staked" onChange={(v) => set({ minEv: Math.max(0, v) })} />}
           {!build && <NumberRow label="Most Parlays per Player" unit="" step={1} value={pr.maxPerPlayer} title="0 = no limit" onChange={(v) => set({ maxPerPlayer: Math.max(0, v) })} />}
+          {!build && capped > 0 && <button onClick={() => set({ maxPerPlayer: 0 })} title={`Each player is in at most ${pr.maxPerPlayer} parlays. Click to remove that limit.`} className={MORE}>Show {capped.toLocaleString("en-US")} More with Repeat Players</button>}
           <OptRow label="Shortest Leg Odds" step={25} value={minOdds} title="Leave out prices below this. Shared with your other Bet pages." onChange={(v) => setGrid({ pvMinOdds: v })} />
           <OptRow label="Longest Leg Odds" step={25} value={maxOdds} title="Leave out prices above this. Shared with your other Bet pages." onChange={(v) => setGrid({ pvMaxOdds: v })} />
           {playsPool && !build && <CheckRow label="Only legs on your Plays list" on={playsOnly} title={playsHelp} onChange={(v) => set({ playsOnly: v })} />}
