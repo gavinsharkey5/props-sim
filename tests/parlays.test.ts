@@ -59,3 +59,28 @@ describe("NFL stars", () => {
     expect(isNflStar("Rhamondre Stevenson")).toBe(false);
   });
 });
+
+describe("Build: every player with a line", () => {
+  const mk = (id: string, books: object[], over: object = {}) => ({
+    market: { key: "rec", label: "Receptions", short: "REC", model: { type: "single" } }, prop: { alt: false },
+    player: { id, name: id, pos: "WR", sport: "NFL" }, team: { id: "t" }, opp: { id: "o" }, game: { id: "g", homeId: "h" }, line: 2.5, books, ...over,
+  }) as unknown as EvalProp;
+  it("lists players without a projection, with the chance taken from the books", async () => {
+    const { unpricedLegs } = await import("@/components/ParlayBoard");
+    const two = mk("A", [{ book: "draftkings", line: 2.5, over: -110, under: -110 }, { book: "fanduel", line: 2.5, over: 120 }]);
+    const one = mk("B", [{ book: "draftkings", line: 3.5, over: 300 }]);
+    const priced = mk("C", [{ book: "draftkings", line: 2.5, over: -110, under: -110, pOver: 0.6, pUnder: 0.4 }]);
+    const dst = mk("New Orleans Saints D/ST", [{ book: "draftkings", line: 0.5, over: 300 }]);
+    const legs = unpricedLegs([two, one, priced, dst], (b) => b.book !== "kalshi", new Map());
+    expect(legs.map((l) => `${l.e.player.id} ${l.label} ${l.book}`)).toEqual(["A o2.5 REC draftkings", "A o2.5 REC fanduel", "A u2.5 REC draftkings", "B o3.5 REC draftkings"]);
+    expect(legs[1].p).toBeCloseTo(0.5, 9);
+    expect(legs[3].p).toBeCloseTo(0.25, 9);
+    expect(legs.every((l) => l.est)).toBe(true);
+  });
+  it("keeps them out unless legs without an edge are allowed", async () => {
+    const { legOk, DEFAULT_LADDER_PARLAY } = await import("@/components/ParlayBoard");
+    const l = { e: mk("A", []), label: "o2.5 REC", book: "draftkings", odds: -110, p: 0.5, edge: 0, est: true };
+    expect(legOk(l, ["draftkings"], DEFAULT_LADDER_PARLAY)).toBe(false);
+    expect(legOk(l, ["draftkings"], DEFAULT_LADDER_PARLAY, undefined, true)).toBe(true);
+  });
+});

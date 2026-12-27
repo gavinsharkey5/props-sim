@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { useApp } from "@/store/app";
 import type { EvalProp } from "@/lib/evaluate";
-import { americanToDecimal, decimalToAmerican, formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
+import { americanToDecimal, americanToProb, noVig, decimalToAmerican, formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { atdStake } from "@/lib/atd";
 import { parlayProb } from "@/lib/sgpCorr";
 import { BookBadge, cx } from "./ui";
@@ -20,7 +20,7 @@ const NO_PARLAY = new Set(["kalshi", "polymarket", "novig", "prophetx"]);
 
 /** One bet that can go in a parlay: a player's Anytime TD, a main line, or one alt line (e.g. o79.5 Rush+Rec Yards). */
 /** type: which list the leg came from (used by the builder, which mixes main lines, alt lines and Anytime TDs). */
-export interface Leg { e: EvalProp; label: string; book: string; odds: number; p: number; edge: number; type?: LegType; side?: "over" | "under"; line?: number }
+export interface Leg { e: EvalProp; label: string; book: string; odds: number; p: number; edge: number; type?: LegType; side?: "over" | "under"; line?: number; est?: boolean /* no projection: p is the books' own chance and the edge is unknown */ }
 export type LegType = "main" | "alt" | "atd";
 /** p = chance every leg hits (same-game legs allow for how they move together); pInd = the same legs treated as independent. */
 export interface Parlay { key: string; book: string; legs: Leg[]; p: number; pInd: number; dec: number; odds: number; ev: number; sameGame: boolean }
@@ -60,6 +60,47 @@ export function mainLegs(evals: EvalProp[]): Leg[] {
   return out;
 }
 
+/** Names the books list in player markets that aren't players. */
+const NOT_A_PLAYER = /D\/ST$|^no (touchdown|td|scorer)/i;
+
+/**
+ * Lines we have no fair price for (no projection for that player or stat), so the builder can still list every player with odds.
+ * The chance to hit comes from the books: the average with the vig taken out where a book posts both sides, else the average of the
+ * one-sided prices (a little high, since the vig is still in them).
+ */
+export function unpricedLegs(evals: EvalProp[], usable: (b: EvalProp["books"][number]) => boolean, mainLine: Map<string, number>): Leg[] {
+  type Px = { e: EvalProp; b: EvalProp["books"][number] };
+  const lines = new Map<string, Px[]>();
+  for (const e of evals) {
+    if (e.market.model.type === "multiDouble" || NOT_A_PLAYER.test(e.player.name)) continue;
+    for (const b of e.books) {
+      if (b.pOver != null) continue; // priced: already in the list
+      const k = `${e.player.id}|${e.market.key}|${b.line}`;
+      const l = lines.get(k);
+      if (l) l.push({ e, b }); else lines.set(k, [{ e, b }]);
+    }
+  }
+  const avg = (xs: number[]) => (xs.length ? xs.reduce((a, x) => a + x, 0) / xs.length : null);
+  const out: Leg[] = [];
+  for (const pxs of lines.values()) {
+    const fair = avg(pxs.flatMap(({ b }) => (b.over != null && b.under != null ? [noVig(b.over, b.under)[0]] : [])));
+    for (const side of ["over", "under"] as const) {
+      const p = fair != null ? (side === "over" ? fair : 1 - fair) : avg(pxs.flatMap(({ b }) => (b[side] != null ? [americanToProb(b[side])] : [])));
+      if (p == null) continue;
+      for (const { e, b } of pxs) {
+        const odds = b[side], m = e.market, atd = m.key === "anytime_td";
+        if (odds == null || !usable(b) || (atd && (side === "under" || e.player.sport === "NBA"))) continue;
+        out.push({
+          e, book: b.book, odds, p, edge: 0, est: true, side, line: b.line,
+          label: atd ? "Anytime TD" : m.binary ? `${m.label} ${side === "over" ? "Yes" : "No"}` : `${side === "over" ? "o" : "u"}${b.line} ${m.short}`,
+          type: atd ? "atd" : m.binary || !e.prop.alt || b.line === mainLine.get(`${e.player.id}|${m.key}`) ? "main" : "alt",
+        });
+      }
+    }
+  }
+  return out;
+}
+
 /** Anytime TD legs: every book's Yes price. */
 export function atdLegs(evals: EvalProp[]): Leg[] {
   const out: Leg[] = [];
@@ -77,7 +118,7 @@ export function atdLegs(evals: EvalProp[]): Leg[] {
  * (see lib/sgpCorr). Payout = product of decimal odds.
  */
 /** A leg can go in a parlay: one of your books, not an exchange, positive edge, and passes Leg hit and Stars only. */
-const legOk = (l: Leg, books: string[], pr: ParlayPrefs, stars?: Set<string>, anyEdge = false) =>
+export const legOk = (l: Leg, books: string[], pr: ParlayPrefs, stars?: Set<string>, anyEdge = false) =>
   books.includes(l.book) && !NO_PARLAY.has(l.book) && (anyEdge || l.edge > 0) && l.p * 100 >= pr.minLegHit && !(pr.starsOnly && stars && !stars.has(l.e.player.id));
 
 export function combineParlays(pool: Leg[], books: string[], pr: ParlayPrefs, stars?: Set<string>): Parlay[] {
@@ -164,8 +205,13 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
   const correlated = sport !== "NBA";
   const list = useMemo(() => (build ? [] : combineParlays(pool, books, { ...pr, sameGame }, stars)), // eslint-disable-next-line react-hooks/exhaustive-deps
     [build, pool, books, stars, pr.legs, pr.sort, pr.minHit, pr.minEv, pr.minLegHit, sameGame, pr.starsOnly, pr.anyEdge]);
-  const buildPool = useMemo(() => (build ? (buildFrom ?? pool).filter((l) => legOk(l, books, pr, stars, !!pr.anyEdge)) : []), // eslint-disable-next-line react-hooks/exhaustive-deps
+  /** Build with "Allow Legs without an Edge": every player with a line, so the star list no longer narrows it. */
+  const everyone = build && !!pr.anyEdge;
+  const buildPool = useMemo(() => (build ? (buildFrom ?? pool).filter((l) => legOk(l, books, pr, everyone ? undefined : stars, everyone)) : []), // eslint-disable-next-line react-hooks/exhaustive-deps
     [build, buildFrom, pool, books, stars, pr.minLegHit, pr.starsOnly, pr.anyEdge]);
+  /** Lines left out only by the minimum hit chance, so nobody goes missing without a word. */
+  const lowHit = useMemo(() => (everyone ? new Set((buildFrom ?? pool).filter((l) => l.p * 100 < pr.minLegHit && legOk(l, books, { ...pr, minLegHit: 0 }, undefined, true)).map((l) => `${l.e.player.id}|${l.label}`)).size : 0), // eslint-disable-next-line react-hooks/exhaustive-deps
+    [everyone, buildFrom, pool, books, pr.minLegHit]);
   // your built parlay is shared by every Legs from tab
   const buildPicks = useApp((st) => st.grid.pvBuildPicks) ?? [];
   const counts: LegCount[] = kind === "atd" ? [2, 3] : [2, 3, 4];
@@ -195,7 +241,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
   const minOdds = grid.pvMinOdds ?? null, maxOdds = grid.pvMaxOdds ?? null;
   const hidden = (grid.pvHiddenBooksBy?.[sport] ?? grid.pvHiddenBooks ?? []).length;
   const nFilters = chrome.filterCount + [
-    pr.minLegHit !== defaults.minLegHit, !!pr.anyEdge, !!stars && !!pr.starsOnly !== !!listStars?.size, minOdds != null || maxOdds != null, hidden > 0,
+    pr.minLegHit !== defaults.minLegHit, !!pr.anyEdge, !everyone && !!stars && !!pr.starsOnly !== !!listStars?.size, minOdds != null || maxOdds != null, hidden > 0,
     ...(build ? [] : [pr.minHit !== HIT_FLOOR[kind][pr.legs], pr.minEv !== defaults.minEv, pr.maxPerPlayer !== defaults.maxPerPlayer, pr.sameGame, playsOnly]),
   ].filter(Boolean).length;
   const stakeEach = Math.round(unit * stakeU * 100) / 100;
@@ -208,7 +254,8 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
         <div>
           <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {build ? "Build a Parlay" : `${allowed.length.toLocaleString("en-US")} ${allowed.length === 1 ? "Parlay" : "Parlays"}`}</h1>
           <p className="mt-1 text-[14px] text-muted">
-            {build ? "Pick 2+ legs to compare payouts" : `${pr.legs} legs · ${pr.minHit}%+ to hit · ${pr.minEv}%+ EV`}
+            {build ? (everyone ? "Every player with a line · pick 2+ legs to compare payouts" : "Pick 2+ legs to compare payouts") : `${pr.legs} legs · ${pr.minHit}%+ to hit · ${pr.minEv}%+ EV`}
+            {lowHit > 0 && <> · <button onClick={() => set({ minLegHit: 0 })} title={`Their chance to hit is under your ${pr.minLegHit}% minimum. Click to remove that minimum.`} className="underline decoration-dim underline-offset-2 hover:text-fg">show {lowHit.toLocaleString("en-US")} long shots</button></>}
             {!build && capped > 0 && <> · <button onClick={() => set({ maxPerPlayer: 0 })} title={`Each player is in at most ${pr.maxPerPlayer} parlays. Click to remove that limit.`} className="underline decoration-dim underline-offset-2 hover:text-fg">{capped.toLocaleString("en-US")} more with repeat players</button></>}
           </p>
         </div>
@@ -237,9 +284,9 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
           <OptRow label="Shortest Leg Odds" step={25} value={minOdds} title="Leave out prices below this. Shared with your other Bet pages." onChange={(v) => setGrid({ pvMinOdds: v })} />
           <OptRow label="Longest Leg Odds" step={25} value={maxOdds} title="Leave out prices above this. Shared with your other Bet pages." onChange={(v) => setGrid({ pvMaxOdds: v })} />
           {playsPool && !build && <CheckRow label="Only legs on your Plays list" on={playsOnly} title={playsHelp} onChange={(v) => set({ playsOnly: v })} />}
-          {stars && <CheckRow label="Only Your Stars" on={!!pr.starsOnly} onChange={(v) => set({ starsOnly: v })} />}
+          {stars && !everyone && <CheckRow label="Only Your Stars" on={!!pr.starsOnly} onChange={(v) => set({ starsOnly: v })} />}
           {!build && !oneGame && <CheckRow label="Allow same-game legs" on={pr.sameGame} title="Books reprice these, so the payout may be lower" onChange={(v) => set({ sameGame: v })} />}
-          <CheckRow label="Allow Legs without an Edge" on={!!pr.anyEdge} title={build ? "Also list lines priced at or below fair" : "The parlay still has to clear your hit chance and EV minimums"} onChange={(v) => set({ anyEdge: v })} />
+          <CheckRow label="Allow Legs without an Edge" on={!!pr.anyEdge} title={build ? "List every player with a line, not just your stars or lines with an edge" : "The parlay still has to clear your hit chance and EV minimums"} onChange={(v) => set({ anyEdge: v })} />
           {atdUi ? <div className={ROW}>Stake <span className="text-fg">From your ATD table</span></div>
             : <NumberRow label={`Stake each (${money(stakeEach)})`} unit="u" step={0.25} value={stakeU} title={`Your 1u for ${sport} is ${money(unit)}`} onChange={(v) => set({ stakeU: Math.max(0, v) })} />}
           <BooksFilter />
