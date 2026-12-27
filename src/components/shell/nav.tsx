@@ -25,12 +25,12 @@ export function useSections(): Section[] {
       tab("ladders", "Ladders", <ILadder />, "/ladders"),
       ...(sport === "NBA" ? [] : [tab("td", "TD Allocation", <ICoins />, "/td")]),
       tab("parlays", "Parlays", <ILink />, "/parlays"),
+      ...(sport === "NFL" ? [tab("compare", "Compare", <ICompare />, "/compare")] : []),
       tab("calculator", "Calculator", <IScale />, "/calculator"),
     ], path.startsWith("/player/")),
     section("research", "Research", <IGrid />, [
       tab("odds", "Odds Grid", <IGrid />, "/odds"),
       tab("props", "Props", <IProps />, "/props"),
-      ...(sport === "NFL" ? [tab("compare", "Compare", <ICompare />, "/compare")] : []),
       tab("watchlist", "Watchlist", <IBookmark />, "/watchlist"),
     ]),
     section("model", "Model", <IFlask />, [

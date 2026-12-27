@@ -12,7 +12,8 @@ import { ATD_EDGE_BANDS, ATD_TABLE, atdCell, atdStake, isAtdYes } from "@/lib/at
 import { resolveSet } from "@/lib/projections";
 import { nflSimulatorHref } from "@/lib/nflSim/link";
 import { simulatorHref } from "@/lib/nbaSim/link";
-import { BookBadge, TINTS, TeamLogo, cx, fmtLine } from "./ui";
+import AtdStakeTable, { AtdViewSwitch } from "./AtdStakeTable";
+import { BookBadge, TeamLogo, cx, fmtLine } from "./ui";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
 import LoadProjections from "./LoadProjections";
@@ -283,13 +284,6 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
     const rows = atdRows;
     const total = rows.reduce((n, r) => n + atdStake(r.best!.odds, r.edge!), 0);
     const ev = rows.reduce((n, r) => n + atdStake(r.best!.odds, r.edge!) * r.edge!, 0);
-    const cells = new Map<string, { n: number; usd: number }>();
-    for (const r of rows) {
-      const k = atdCell(r.best!.odds, r.edge!).join("|");
-      const cell = cells.get(k) ?? { n: 0, usd: 0 };
-      cell.n++; cell.usd += atdStake(r.best!.odds, r.edge!);
-      cells.set(k, cell);
-    }
     const open = rows.filter((r) => !slip[r.e.player.id]);
     return (
       <div className="@container mx-auto max-w-[1400px] pb-6 pt-2">
@@ -311,6 +305,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
             <input type="number" step={0.5} min={0} value={atdFloor * 100} onChange={(e) => setEdgePrefs({ atdThreshold: Math.max(0, +e.target.value || 0) })} className="w-10 bg-transparent text-right font-semibold text-fg outline-none" />%
           </label>
           <FiltersButton count={c.filterCount}>{c.filters}</FiltersButton>
+          {c.priced && <AtdViewSwitch />}
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             {c.tools}
             <button disabled={!open.length} onClick={() => open.forEach((r) => { const o = toOpp(r); if (o) pick(toPick(o, settings)); })} className="h-9 rounded-lg border border-pos/60 px-3 text-[13px] font-semibold text-pos hover:bg-pos/10 disabled:opacity-40" title="Adds every ATD play to the slip for players who don't already have a pick">
@@ -320,33 +315,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
         </div>
 
         {!c.priced ? <div className="mt-4"><LoadProjections /></div> : (<div className="mt-4 flex flex-col gap-4">
-        <div className="overflow-x-auto rounded-xl bg-panel">
-          <table className="w-full text-center text-[13px]">
-            <thead className="text-[12px] text-muted">
-              <tr className="border-b border-line">
-                <th className="px-4 py-3 text-left text-[15px] font-semibold text-strong sm:w-[31%] sm:whitespace-nowrap">Your Stake Table <span className="ml-1 hidden text-[13px] font-normal text-muted sm:inline">players and $ in each cell today</span></th>
-                <th colSpan={ATD_EDGE_BANDS.length} className="px-4 py-3 text-[13px] font-semibold text-strong">Edge</th>
-              </tr>
-              <tr><th className="px-4 py-2 font-semibold">Odds</th>{ATD_EDGE_BANDS.map((b, j) => <th key={b} title={`Edge ${b}`} className="px-4 py-2 font-semibold sm:w-[23%]"><span className={cx("inline-block whitespace-nowrap rounded-md px-1.5 py-0.5 tabular-nums", TINTS[2 - j])}>{b}</span></th>)}</tr>
-            </thead>
-            <tbody>
-              {ATD_TABLE.map((row, i) => (
-                <tr key={row.odds} className="border-t border-line">
-                  <td className="px-4 py-2.5 font-semibold text-strong">{row.odds}</td>
-                  {row.stakes.map((st, j) => {
-                    const c = cells.get(`${i}|${j}`);
-                    return (
-                      <td key={j} className={cx("px-4 py-2.5", c && "bg-pos/10")}>
-                        <div className="font-bold tabular-nums text-strong">{st}</div>
-                        <div className={cx("text-[11px]", c ? "text-pos" : "text-dim")}>{c ? `${c.n} player${c.n === 1 ? "" : "s"} · ${money(c.usd)}` : "—"}</div>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <AtdStakeTable bets={rows.map((r) => ({ e: r.e, odds: r.best!.odds, edge: r.edge! }))} />
 
         <div className="overflow-x-auto rounded-xl bg-panel">
           <table className="w-full text-[13px]">

@@ -150,6 +150,7 @@ export interface GridPrefs {
   hiddenBooks: string[];
   bookOrder: string[];
   collapsed: string[]; // market keys
+  atdView?: "heat" | "photos" | "bars"; // TD Allocation: how the stake table looks
   compareClosed?: string[]; // Compare: markets with their book list collapsed
   oddsFull?: boolean; // Odds Grid density: Full instead of Compact
   playsAgree?: boolean; // Plays: only bets your projection is on the same side of
