@@ -6,7 +6,6 @@ import { useNews, useNewsPolling, type NewsItem } from "@/store/news";
 import { injuryBadge } from "@/lib/injury";
 import { cx } from "./ui";
 
-const ESPN = { NFL: "nfl", NBA: "nba", CFB: "college-football" } as const;
 const NONE: NewsItem[] = [];
 const SPEED = 40; // px per second
 const ago = (iso: string) => {
@@ -22,7 +21,7 @@ function Logo({ src }: { src?: string }) {
 }
 
 /**
- * The one injury bar: name, team, status and the injury, scrolling left. Hover to pause and read the full note; click for the player's ESPN injury news.
+ * The one injury bar: name, team, status and the injury, scrolling left. Hover to pause and read the full note; click for a news article about it.
  * QB / RB / WR / TE only: league-wide, or just the selected games' teams. Hover to pause and scroll it yourself.
  */
 export default function NewsTicker() {
@@ -74,8 +73,8 @@ export default function NewsTicker() {
   const row = items.map((n) => {
     const [badge, cls] = injuryBadge(n.status);
     return (
-      <a key={n.id} href={n.url ?? (n.espnId ? `https://www.espn.com/${ESPN[sport]}/player/_/id/${n.espnId}` : undefined)} target="_blank" rel="noopener noreferrer"
-        title={`${n.name} (${n.pos}, ${n.team}) · ${n.status}\n\n${n.text}${n.long ? `\n\n${n.long}` : ""}`}
+      <a key={n.id} href={n.espnId ? `/api/news/${sport}/article?player=${n.espnId}` : undefined} target="_blank" rel="noopener noreferrer"
+        title={`${n.name} (${n.pos}, ${n.team}) · ${n.status}\n\n${n.text}${n.long ? `\n\n${n.long}` : ""}${n.espnId ? "\n\nClick for the article" : ""}`}
         className="flex shrink-0 items-center gap-1.5 whitespace-nowrap pr-8 text-[12px] hover:text-strong">
         <Logo src={n.logo} />
         <span className={n.skill === false ? "font-normal text-muted" : "font-bold text-strong"}>{n.name}</span>

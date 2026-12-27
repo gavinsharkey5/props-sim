@@ -6,7 +6,7 @@ import type { Sport } from "@/lib/types";
 
 export interface NewsItem {
   id: string; name: string; pos: string; team: string; status: string; text: string; long?: string; date: string;
-  headshot?: string; espnId?: string; url?: string; injury?: string; back?: string; logo?: string; skill?: boolean; prop?: boolean;
+  headshot?: string; espnId?: string; injury?: string; back?: string; logo?: string; skill?: boolean; prop?: boolean;
 }
 interface NewsState { items: Partial<Record<Sport, NewsItem[]>>; injuries: Partial<Record<Sport, Record<string, Injury>>> }
 
