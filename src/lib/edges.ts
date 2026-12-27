@@ -60,7 +60,7 @@ export function findEdges(
         const odds = side === "over" ? b.over : b.under;
         const p = side === "over" ? b.pOver : b.pUnder;
         const atd = isAtdYes(e.market.key, side);
-        if (edge == null || odds == null || p == null || edge * 100 < (atd ? opts.atdThreshold ?? 1 : opts.threshold)) continue;
+        if (edge == null || odds == null || p == null || edge * 100 < (atd ? opts.atdThreshold ?? 0.5 : opts.threshold)) continue;
         if (!atd && opts.maxOdds != null && odds > opts.maxOdds) continue;
         if (opts.minOdds != null && odds < opts.minOdds) continue;
         if (opts.requireAgree && e.projection != null && !e.market.binary) {
