@@ -158,7 +158,8 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
 
   return (
     <div className="flex items-start gap-8">
-      <div className={cx("@container mx-auto min-w-0 flex-1 pt-2", rail && !wide ? "max-w-[1400px]" : "max-w-[1180px]")}>
+      <div className="@container min-w-0 flex-1">
+      <div className={cx("mx-auto pt-2", rail && !wide ? "max-w-[1400px]" : "max-w-[1180px]")}>
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>
             <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {mainPlays.length} {mainPlays.length === 1 ? "Play" : "Plays"}</h1>
@@ -169,7 +170,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
           <DataStatus sport={sport} />
         </div>
 
-        <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare /></div>
+        <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare toRail={rail} /></div>
         {notice && <div className="mt-4">{notice}</div>}
 
         <div className="bar-cards mt-3 flex flex-wrap items-center gap-2 sm:mt-5">
@@ -252,6 +253,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
           )}
           <p className="mt-8 text-[12px] text-dim">One play per bet: overlapping markets show only the best edge.{football ? `${sport === "NFL" ? " QB rushing yards are left out: Unabated has no fair price to check them against." : ""} Anytime TD uses its own minimum edge.` : " Double and triple-doubles are left out."}</p>
         </div>
+      </div>
       </div>
 
       {rail && (

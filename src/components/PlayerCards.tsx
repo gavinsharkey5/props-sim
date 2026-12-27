@@ -117,11 +117,12 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
 
   return (
     <div className="flex items-start gap-8">
-      <div className={cx("@container mx-auto min-w-0 flex-1 pt-2", rail && !wide ? "max-w-[1400px]" : "max-w-[1180px]")}>
+      <div className="@container min-w-0 flex-1">
+      <div className={cx("mx-auto pt-2", rail && !wide ? "max-w-[1400px]" : "max-w-[1180px]")}>
         <h1 className="sr-only">Player Cards</h1>
         <div className="flex justify-end"><DataStatus sport={sport} /></div>
 
-        <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare /></div>
+        <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare toRail={rail} /></div>
         {notice && <div className="mt-4">{notice}</div>}
 
         <div className="mt-3 bar-cards flex flex-wrap items-center gap-2 sm:mt-5">
@@ -186,6 +187,7 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
             </div>
           )}
         </div>
+      </div>
       </div>
 
       {rail && (
