@@ -96,3 +96,11 @@ describe("Build: short names on phones", () => {
     expect(t("pra", "u30.5 PRA")).toBe("u30.5 PRA");
   });
 });
+
+describe("Build: headshot link", () => {
+  it("opens the player's game log for that market, line and side, with a way back", async () => {
+    const { gameLogHref } = await import("@/components/ParlayBuilder");
+    const l = { e: { player: { id: "NFL-1" }, market: { key: "rec" } } as unknown as EvalProp, label: "u2.5 REC", book: "draftkings", odds: 100, p: 0.5, edge: 0 };
+    expect(gameLogHref(l)).toBe("/player/NFL-1?market=rec&line=2.5&side=under&from=build");
+  });
+});
