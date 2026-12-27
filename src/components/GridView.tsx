@@ -5,7 +5,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useApp } from "@/store/app";
 import { useData } from "@/store/data";
 import { activeFilterCount, applyFilters } from "@/lib/filter";
-import { isCardMarket, marketsFor, MARKET_BY_KEY, MARKET_GROUPS } from "@/lib/markets";
+import { isBuildMarket, isCardMarket, marketsFor, MARKET_BY_KEY, MARKET_GROUPS } from "@/lib/markets";
 import { BOOKS, BOOK_BY_KEY } from "@/lib/types";
 import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
 import type { EvalBook, EvalProp } from "@/lib/evaluate";
@@ -15,6 +15,7 @@ import GameStrip from "./GameStrip";
 import DataStatus from "./DataStatus";
 import PlaysList from "./PlaysList";
 import PlayerView from "./PlayerView";
+import { parlayBuildOpen } from "./ParlayBoard";
 import { FiltersButton, PlayerPhoto } from "./plays/common";
 import Unverified from "./Unverified";
 import { BookBadge, cx, edgeBg, fmtDay, fmtLine, fmtTime } from "./ui";
@@ -43,7 +44,8 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   const fmt = settings.oddsFormat;
 
   const cardsOnly = page === "player" && !grid.pvUnverified; // Player Cards starts with the main NFL markets
-  const allMarkets = useMemo(() => marketsFor(sport).filter((m) => (!cardsOnly || isCardMarket(sport, m.key)) && evals.some((e) => e.market.key === m.key)), [sport, evals, cardsOnly]);
+  const buildOnly = page === "parlays" && parlayBuildOpen(grid, sport); // so does the parlay builder
+  const allMarkets = useMemo(() => marketsFor(sport).filter((m) => (!cardsOnly || isCardMarket(sport, m.key)) && (!buildOnly || isBuildMarket(sport, m.key)) && evals.some((e) => e.market.key === m.key)), [sport, evals, cardsOnly, buildOnly]);
   // default: one market at a time (Points first), like Unabated's market sections
   const betTypes = useMemo(() => {
     const avail = new Set(allMarkets.map((m) => m.key));

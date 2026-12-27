@@ -4,7 +4,7 @@ import { useApp } from "@/store/app";
 import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import { BetLink, PickButton, PlacedToggle, placedKey, toPick, usePlaced } from "./edges/common";
-import ParlayBoard, { atdLegs, mainLegs, unpricedLegs, type Leg, type ParlayKind } from "./ParlayBoard";
+import ParlayBoard, { atdLegs, mainLegs, parlayKind, unpricedLegs, type Leg, type ParlayKind } from "./ParlayBoard";
 import { cardSide, collectPlays, ladderRungs, mainPrices } from "@/lib/plays";
 import { isNflStar } from "@/lib/stars";
 import type { EvalProp, Side } from "@/lib/evaluate";
@@ -406,8 +406,8 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
   };
 
   /** Parlays page: legs from main lines, your plays at the edge floor, ladder rungs or Anytime TDs. */
-  const parlaySrc = useApp((st) => st.grid.parlaySource ?? "main");
-  const src = (parlaySrc === "atd" && sport === "NBA") || parlaySrc === "plays" ? "main" : parlaySrc; // Plays is now a switch on Main lines
+  const parlaySrc = useApp((st) => st.grid.parlaySource);
+  const src = parlayKind(parlaySrc, sport);
   const playsPool = useMemo(() => collectPlays(evals, { myBooks, floor, alts: false, minOdds, maxOdds, maxEdge: maxEdgePct == null ? null : maxEdgePct / 100, atdFloor: sport === "NBA" ? null : atdFloor })
     .flatMap((pl): Leg[] => pl.books.map((b) => ({
       e: pl.e, book: b.book, odds: b.odds, p: pl.p, edge: b.edge,

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { MARKET_BY_KEY, isCardMarket, isHiddenMarket, marketsFor } from "@/lib/markets";
+import { MARKET_BY_KEY, isBuildMarket, isCardMarket, isHiddenMarket, marketsFor } from "@/lib/markets";
 
 describe("hidden markets", () => {
   const nfl = marketsFor("NFL");
@@ -24,5 +24,19 @@ describe("hidden markets", () => {
     const grid = { betTypes: ["pass_att", "rec"], pvBetTypes: ["rush_rec_yds"] };
     expect(await migrate({ sport: "NFL", market: "pass_att", grid }, 12)).toMatchObject({ market: "all", grid: { betTypes: ["rec"], pvBetTypes: [] } });
     expect(await migrate({ sport: "CFB", market: "pass_att", grid }, 12)).toMatchObject({ market: "pass_att", grid });
+  });
+});
+
+describe("parlay builder markets", () => {
+  it("lists six NFL markets and everything in other sports", () => {
+    expect(marketsFor("NFL").map((m) => m.key).filter((k) => isBuildMarket("NFL", k)).sort()).toEqual(["anytime_td", "pass_cmp", "pass_yds", "rec", "rec_yds", "rush_yds"]);
+    expect(isBuildMarket("NFL", "rec_long")).toBe(false);
+    for (const sp of ["CFB", "NBA"] as const) expect(marketsFor(sp).every((m) => isBuildMarket(sp, m.key))).toBe(true);
+  });
+  it("knows when Build is open", async () => {
+    const { parlayBuildOpen } = await import("@/components/ParlayBoard");
+    expect(parlayBuildOpen({}, "NFL")).toBe(false);
+    expect(parlayBuildOpen({ pvMainParlay: { build: true } }, "NFL")).toBe(true);
+    expect(parlayBuildOpen({ parlaySource: "atd", pvMainParlay: { build: true } }, "NFL")).toBe(false);
   });
 });

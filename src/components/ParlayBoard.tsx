@@ -33,6 +33,10 @@ export const DEFAULT_LADDER_PARLAY: ParlayPrefs = { legs: 2, sort: "balanced", m
 const HIT_FLOOR: Record<ParlayKind, Record<LegCount, number>> = { atd: { 2: 8, 3: 3, 4: 1 }, ladder: { 2: 15, 3: 6, 4: 2.5 }, main: { 2: 15, 3: 6, 4: 2.5 } };
 export type ParlayKind = "atd" | "ladder" | "main";
 const PREFS = { atd: "pvParlay", main: "pvMainParlay", ladder: "pvLadParlay" } as const;
+/** Where the Parlays legs come from. Plays is now a switch on Main Lines, and there are no NBA touchdowns. */
+export const parlayKind = (source: ParlayKind | "plays" | undefined, sport: string): ParlayKind => (!source || source === "plays" || (source === "atd" && sport === "NBA") ? "main" : source);
+/** The Build tab is open on Parlays. */
+export const parlayBuildOpen = (grid: { [K in (typeof PREFS)[ParlayKind]]?: Partial<ParlayPrefs> } & { parlaySource?: ParlayKind | "plays" }, sport: string): boolean => !!grid[PREFS[parlayKind(grid.parlaySource, sport)]]?.build;
 const SORTS: [ParlaySort, string][] = [["balanced", "Balanced"], ["ev", "Best EV"], ["likely", "Most Likely"]];
 
 /** "o9.5 KICK PTS" with the full market name: "o9.5 Kicking Points". */
@@ -246,7 +250,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
   ].filter(Boolean).length;
   const stakeEach = Math.round(unit * stakeU * 100) / 100;
   const pct = (x: number) => (x * 100).toFixed(x < 0.1 ? 1 : 0);
-  const tab = (on: boolean) => cx("h-9 whitespace-nowrap rounded-lg px-2.5 text-[14px] sm:px-3 font-semibold", on ? "bg-panel-2 text-strong" : "text-muted hover:text-fg");
+  const tab = (on: boolean) => cx("h-9 whitespace-nowrap rounded-lg px-2.5 text-[14px] sm:px-3 font-semibold", on ? "bg-line-2 text-strong" : "text-muted hover:text-fg");
 
   return (
     <div className="@container mx-auto max-w-[1400px] pb-6 pt-2">
