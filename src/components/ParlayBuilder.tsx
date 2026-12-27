@@ -1,9 +1,11 @@
 "use client";
 import { parlayProb } from "@/lib/sgpCorr";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createPortal, flushSync } from "react-dom";
 import Link from "next/link";
 import { americanToDecimal, decimalToAmerican, formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { BookBadge, cx } from "./ui";
+import { ISearch, IX } from "./icons";
 import { PlayerPhoto, money } from "./plays/common";
 import { PlacedToggle, usePlaced } from "./edges/common";
 import { SortTh, oddsKey, useSort, type SortState } from "./sortable";
@@ -42,10 +44,53 @@ const edgeCls = (e: number) => (e <= 0 ? "font-semibold text-neg" : e >= 0.5 ? "
 /** A leg's market on the player page, with a way back here. */
 export const gameLogHref = (l: Leg) => `/player/${l.e.player.id}?market=${l.e.market.key}&line=${lineOf(l)}&side=${sideOf(l)}&from=build`;
 /** How the list looked when a headshot was clicked, so coming back lands on the same spot. */
-interface View { q: string; type: LegType | "all"; limit: number; open: Set<string>; sideBy: Record<string, LegSide>; sort: SortState; y: number }
+interface View { q: string; type: LegType | "all"; limit: number; open: Set<string>; sideBy: Record<string, LegSide>; sort: SortState; y: number; search: boolean; listY: number }
 let leftAt: View | null = null;
 /** One player + market with every rung (line and side) you can add. */
 interface Family { id: string; first: Leg; rows: LegGroup[]; best: LegGroup }
+
+/**
+ * Phones: search fills the screen above the keyboard. The box stays on top, scrolling the results puts the
+ * keyboard away, and Done goes back to the page.
+ */
+function PhoneSearch({ inputRef, listRef, q, setQ, onDone, footer, startY, children }: {
+  inputRef: RefObject<HTMLInputElement | null>; listRef: RefObject<HTMLDivElement | null>; q: string; setQ: (q: string) => void;
+  onDone: () => void; footer?: ReactNode; startY: number; children: ReactNode;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const touchY = useRef(0);
+  useLayoutEffect(() => {
+    // the keyboard shrinks only the visual viewport, so size to that; and keep the page behind from scrolling
+    const v = window.visualViewport, root = document.documentElement, was = root.style.overflow;
+    const fit = () => { if (v && box.current) { box.current.style.top = `${v.offsetTop}px`; box.current.style.height = `${v.height}px`; } };
+    root.style.overflow = "hidden";
+    fit();
+    v?.addEventListener("resize", fit); v?.addEventListener("scroll", fit);
+    return () => { root.style.overflow = was; v?.removeEventListener("resize", fit); v?.removeEventListener("scroll", fit); };
+  }, []);
+  useLayoutEffect(() => { listRef.current?.scrollTo(0, startY); }, [listRef, startY]);
+  return createPortal(
+    <div ref={box} role="dialog" aria-modal="true" aria-label="Search legs" onKeyDown={(ev) => { if (ev.key === "Escape") onDone(); }}
+      className="fixed inset-x-0 top-0 z-[60] flex h-dvh flex-col bg-bg text-fg">
+      <div className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2">
+        <div className="relative min-w-0 flex-1">
+          <ISearch className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted" />
+          {/* 16px text: iPhones zoom the page in on anything smaller */}
+          <input ref={inputRef} value={q} onChange={(ev) => setQ(ev.target.value)} onKeyDown={(ev) => { if (ev.key === "Enter") ev.currentTarget.blur(); }}
+            placeholder="Player, team or market" aria-label="Search player, team or market" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
+            className="h-11 w-full rounded-lg border border-line-2 bg-panel pl-10 pr-11 text-[16px] text-strong outline-none placeholder:text-dim focus:border-muted" />
+          {q && <button type="button" onClick={() => { setQ(""); inputRef.current?.focus(); }} aria-label="Clear search" className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-muted"><IX className="h-[18px] w-[18px]" /></button>}
+        </div>
+        <button type="button" onClick={onDone} className="h-11 shrink-0 rounded-lg bg-strong px-4 text-[15px] font-bold text-bg">Done</button>
+      </div>
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-panel"
+        onTouchStart={(ev) => { touchY.current = ev.touches[0].clientY; }}
+        onTouchMove={(ev) => { if (Math.abs(ev.touches[0].clientY - touchY.current) > 10) inputRef.current?.blur(); }}>
+        {children}
+      </div>
+      {footer}
+    </div>, document.body);
+}
 
 /**
  * Build your own parlay: pick legs from the best ones (sorted by chance x edge), and see what the parlay pays
@@ -60,6 +105,12 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
   const [q, setQ] = useState(back?.q ?? "");
   const [type, setType] = useState<LegType | "all">(back?.type ?? "all");
   const [limit, setLimit] = useState(back?.limit ?? PAGE);
+  const [searching, setSearching] = useState(back?.search ?? false); // the full-screen search on phones
+  const searchInput = useRef<HTMLInputElement>(null), searchList = useRef<HTMLDivElement>(null), parlayBox = useRef<HTMLDivElement>(null);
+  const search = (text: string) => { setQ(text); setLimit(PAGE); searchList.current?.scrollTo(0, 0); };
+  /** iPhones only raise the keyboard when the box is focused during the tap itself. */
+  const openSearch = () => { flushSync(() => setSearching(true)); searchInput.current?.focus(); };
+  const showParlay = () => { flushSync(() => setSearching(false)); parlayBox.current?.scrollIntoView(); };
   useEffect(() => {
     if (!back) return;
     leftAt = null;
@@ -129,13 +180,13 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
   const [sideBy, setSideBy] = useState<Record<string, LegSide>>(back?.sideBy ?? {});
   /** The headshot opens that player's game log for the leg's market. */
   const photo = (l: Leg) => (
-    <Link href={gameLogHref(l)} onClick={(ev) => { ev.stopPropagation(); leftAt = { q, type, limit, open, sideBy, sort: famSort.sort, y: window.scrollY }; }}
+    <Link href={gameLogHref(l)} onClick={(ev) => { ev.stopPropagation(); leftAt = { q, type, limit, open, sideBy, sort: famSort.sort, y: window.scrollY, search: searching, listY: searchList.current?.scrollTop ?? 0 }; }}
       title={`${l.e.player.name}: ${l.e.market.label} game log`} aria-label={`${l.e.player.name} ${l.e.market.label} game log`} className="-m-1.5 shrink-0 rounded-full p-1.5 hover:opacity-75">
       <PlayerPhoto e={l.e} size={28} />
     </Link>
   );
   const flip = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const autoOpen = families.length <= 3 && q.trim() !== ""; // a narrow search opens its ladders
+  const autoOpen = !searching && families.length <= 3 && q.trim() !== ""; // a narrow search opens its ladders
   const offerSort = useSort(offers, {
     book: (o) => o.book, parlay: (o) => o.dec, ev: (o) => (est ? null : o.ev), stake: (o) => stakeOf(o.odds, o.ev, o.legs), placed: (o) => (isPlaced(offerKey(o.book)) ? 1 : 0),
   }, ["book"]);
@@ -146,30 +197,11 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
     setPicks([...picks.filter((x) => famOf(x) !== fam), id]);
   };
 
-  return (
-    <div className="@container min-w-0"><div className="grid gap-4 @[960px]:grid-cols-[minmax(0,1fr)_340px]">
-      {/* the legs to pick from */}
-      <div className="overflow-hidden rounded-xl bg-panel">
-        {/* type filter + count on the left, search in the middle of the table */}
-        <div className="grid grid-cols-1 items-center gap-3 border-b border-line px-4 py-3 @[1020px]:grid-cols-[minmax(max-content,1fr)_minmax(180px,280px)_1fr]">
-          <div className="flex min-w-0 items-center gap-3">
-            {mixed && (
-              <div className="flex h-8 shrink-0 items-center rounded-md border border-line bg-bg/40 p-0.5 text-[12px]" role="tablist" aria-label="Leg type">
-                {TYPES.map(([k, l]) => (
-                  <button key={k} role="tab" aria-selected={type === k} onClick={() => { setType(k); setLimit(PAGE); }}
-                    className={cx("h-full whitespace-nowrap rounded px-2.5 font-semibold", type === k ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>
-                    {l} <span className="font-normal text-dim">{typeCount[k]}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className="whitespace-nowrap text-[14px] font-semibold text-strong" title="One row per player and market, best first. Click + to add the bet shown, or click a row to see every line and pick another.">Legs <span className="font-normal text-muted">· {families.length} markets · {filtered.length} lines</span></div>
-          </div>
-          <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} placeholder="Search player, team or market…"
-            className="h-8 w-full rounded-md border border-line bg-bg px-3 text-[13px] text-fg outline-none placeholder:text-dim focus:border-pos/60" />
-        </div>
+  // the rows, shared by the page and the full-screen phone search
+  const list = (
+      <>
         <div className="overflow-x-auto"><table className="w-full text-[13px]">
-          <thead className="whitespace-nowrap text-[12px] text-dim">
+          <thead className={cx("whitespace-nowrap text-[12px] text-dim", searching && "sr-only")}>
             <tr className="border-b border-line">
               <SortTh label="Player" {...famSort.props("player")} align="left" className="px-2 py-2 text-left @[640px]:px-4 font-semibold" />
               <SortTh label="Market" {...famSort.props("market")} align="left" className="hidden @[640px]:table-cell px-2 py-2 text-left font-semibold" />
@@ -268,7 +300,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
               </tbody>
             );
           })}
-          {families.length === 0 && <tbody><tr><td colSpan={8} className="px-4 py-8 text-center text-muted">No legs match.</td></tr></tbody>}
+          {families.length === 0 && <tbody><tr><td colSpan={8} className="px-4 py-8 text-center text-muted">{searching ? "No bets match. Your games or filters may be hiding them." : "No legs match."}</td></tr></tbody>}
         </table></div>
         {families.length > limit && (
           <div className="border-t border-line px-4 py-3 text-center">
@@ -277,10 +309,58 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
             </button>
           </div>
         )}
+      </>
+  );
+
+  return (
+    <div className="@container min-w-0"><div className="grid gap-4 @[960px]:grid-cols-[minmax(0,1fr)_340px]">
+      {/* the legs to pick from */}
+      <div className="overflow-hidden rounded-xl bg-panel">
+        {/* type filter + count on the left, search in the middle of the table */}
+        <div className="grid grid-cols-1 items-center gap-3 border-b border-line px-4 py-3 @[1020px]:grid-cols-[minmax(max-content,1fr)_minmax(180px,280px)_1fr]">
+          <div className="flex min-w-0 items-center gap-3">
+            {mixed && (
+              <div className="flex h-8 shrink-0 items-center rounded-md border border-line bg-bg/40 p-0.5 text-[12px]" role="tablist" aria-label="Leg type">
+                {TYPES.map(([k, l]) => (
+                  <button key={k} role="tab" aria-selected={type === k} onClick={() => { setType(k); setLimit(PAGE); }}
+                    className={cx("h-full whitespace-nowrap rounded px-2.5 font-semibold", type === k ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>
+                    {l} <span className="font-normal text-dim">{typeCount[k]}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="whitespace-nowrap text-[14px] font-semibold text-strong" title="One row per player and market, best first. Click + to add the bet shown, or click a row to see every line and pick another.">Legs <span className="font-normal text-muted">· {families.length} markets · {filtered.length} lines</span></div>
+          </div>
+          <div className="relative sm:hidden">
+            <button type="button" onClick={openSearch} className="flex h-11 w-full items-center gap-2.5 rounded-lg border border-line-2 bg-bg pl-3 pr-11 text-left text-[15px]">
+              <ISearch className="h-[18px] w-[18px] shrink-0 text-muted" /><span className={cx("truncate", q ? "font-semibold text-strong" : "text-muted")}>{q || "Search player, team or market"}</span>
+            </button>
+            {q && <button type="button" onClick={() => search("")} aria-label="Clear search" className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-muted"><IX className="h-[18px] w-[18px]" /></button>}
+          </div>
+          <input value={q} onChange={(e) => search(e.target.value)} placeholder="Search player, team or market…"
+            className="hidden h-8 w-full sm:block rounded-md border border-line bg-bg px-3 text-[13px] text-fg outline-none placeholder:text-dim focus:border-pos/60" />
+        </div>
+        {!searching && list}
       </div>
 
+      {searching && (
+        <PhoneSearch inputRef={searchInput} listRef={searchList} q={q} setQ={search} onDone={() => setSearching(false)} startY={back?.search ? back.listY : 0}
+          footer={picks.length > 0 && (
+            <button type="button" onClick={showParlay} className="flex h-12 shrink-0 items-center justify-between border-t border-line-2 bg-panel-2 px-4 text-[14px] font-semibold text-strong">
+              <span>Your Parlay <span className="font-normal text-muted">· {chosen.length} leg{chosen.length === 1 ? "" : "s"}</span></span><span>View ›</span>
+            </button>
+          )}>
+          {type !== "all" && (
+            <button type="button" onClick={() => setType("all")} className="flex h-11 w-full items-center justify-between border-b border-line px-4 text-[13px] text-muted">
+              <span>Showing <b className="text-strong">{TYPES.find(([k]) => k === type)![1]}</b> bets only</span><span className="font-semibold text-strong">Show all</span>
+            </button>
+          )}
+          {list}
+        </PhoneSearch>
+      )}
+
       {/* your parlay */}
-      <div className="self-start rounded-xl bg-panel @[960px]:sticky @[960px]:top-[72px]">
+      <div ref={parlayBox} className="scroll-mt-32 self-start rounded-xl bg-panel @[960px]:sticky @[960px]:top-[72px]">
         <div className="flex items-center gap-3 border-b border-line px-4 py-3">
           <div className="text-[14px] font-semibold text-strong">Your Parlay <span className="font-normal text-muted">· {chosen.length} leg{chosen.length === 1 ? "" : "s"}</span></div>
           {picks.length > 0 && <button onClick={() => setPicks([])} className="ml-auto text-[12px] text-muted hover:text-fg">Clear</button>}
