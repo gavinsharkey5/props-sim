@@ -5,9 +5,9 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useApp } from "@/store/app";
 import { useEvaluated } from "@/lib/useEvaluated";
 import { dvpRankFor, marketSeries, hitRate, type Side } from "@/lib/evaluate";
-import { MARKETS } from "@/lib/markets";
+import { marketOrder } from "@/lib/markets";
 import { SPORTS, type Sport } from "@/lib/types";
-import { formatOdds, formatPct } from "@/lib/odds";
+import { americanToProb, formatOdds, formatPct } from "@/lib/odds";
 import GameChart, { type Matchup } from "./GameChart";
 import { mergeCareer, useCareer } from "@/lib/career";
 import SimHistogram from "./SimHistogram";
@@ -22,7 +22,6 @@ import { IChart, IChevron, IShare, IStar } from "../icons";
 import { SortTh, oddsKey, sortControl, sortRows, type SortState } from "../sortable";
 
 /** Tab order: passing, rushing, receiving, touchdowns. Receivers and tight ends start with receiving. */
-const tabOrder = (key: string, pos: string) => MARKETS.findIndex((m) => m.key === key) - ((pos === "WR" || pos === "TE") && key.startsWith("rec") ? 1000 : 0);
 
 type Range = "l5" | "l10" | "l20" | "l30" | "season" | "last" | "h2h";
 
@@ -34,7 +33,7 @@ export default function PlayerDetail() {
   const idSport = id.split("-")[0] as Sport;
   const sport: Sport = SPORTS.includes(idSport) ? idSport : app.sport;
   useEffect(() => { if (sport !== app.sport) app.setSport(sport); }, [sport]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { slate, odds, evals, loading, projections } = useEvaluated(sport);
+  const { slate, odds, evals, loading, projections, hasProjections } = useEvaluated(sport);
   const [bookSort, setBookSort] = useState<SortState>({ key: null, dir: -1 });
 
   const [range, setRange] = useState<Range>("l10");
@@ -51,7 +50,7 @@ export default function PlayerDetail() {
   // First TD is left out: it has no projection and no game history to show
   const mine = useMemo(() => evals.filter((e) => e.player.id === id && e.market.key !== "first_td"), [evals, id]);
   const markets = useMemo(() => Array.from(new Map(mine.filter((e) => !e.prop.alt).map((e) => [e.market.key, e.market])).values())
-    .sort((a, b) => tabOrder(a.key, mine[0].player.pos) - tabOrder(b.key, mine[0].player.pos)), [mine]);
+    .sort((a, b) => marketOrder(a.key, mine[0].player.pos) - marketOrder(b.key, mine[0].player.pos)), [mine]);
   const marketKey = search.get("market") && markets.some((m) => m.key === search.get("market")) ? search.get("market")! : markets[0]?.key;
   const lines = mine.filter((e) => e.market.key === marketKey).sort((a, b) => a.line - b.line);
   const main = lines.find((e) => !e.prop.alt) ?? lines[0];
@@ -169,11 +168,13 @@ export default function PlayerDetail() {
   };
   const shownHit = hitRate(chartVals, e.line, side);
   const edge = best?.edge ?? null;
+  const l10Vals = pick("l10").map((i) => allVals[i]), l10 = hitRate(l10Vals, e.line, side);
+  const bestPrice = best ? <span className="flex items-center gap-2 text-[22px]">{formatOdds(best.odds, fmt)}<BookBadge book={best.book} size="sm" className="text-[13px]! font-medium text-muted" /></span> : "—";
   const simArgs = { name: player.name, pos: player.pos, values: projections[player.id]?.values, market: e.market.key, line: e.line, over: e.best.over?.odds, under: e.best.under?.odds };
   const simHref = sport === "NBA" ? simulatorHref(simArgs) : nflSimulatorHref(simArgs);
 
   // under the games on a large monitor, under the matchup everywhere else, so neither side leaves a hole
-  const simulation = (cls: string) => (
+  const simulation = (cls: string) => (e.model || hasProjections) && ( // nothing to simulate without projections
     <section className={cx("min-w-0 rounded-xl bg-panel p-5", cls)}>
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <h2 className="text-[16px] font-semibold text-strong">Simulation</h2>
@@ -255,10 +256,17 @@ export default function PlayerDetail() {
           )}
         </div>
         <div className="grid min-w-0 flex-1 grid-cols-6 gap-x-4 gap-y-4 max-sm:w-full max-sm:flex-none lg:gap-x-6 lg:grid-cols-[1.1fr_1.6fr_1fr_1fr_1fr] max-lg:[&>*]:col-span-2 max-lg:[&>*:nth-child(-n+2)]:col-span-3">
+          {!e.fair && e.projection == null ? <>
+          <Stat label="Last 10"><span className={cx("text-[26px]", (l10.rate ?? 0) >= 0.6 && "text-pos")}>{l10.n ? `${l10.hits}/${l10.n}` : "—"}</span></Stat>
+          <Stat label="Best Price">{bestPrice}</Stat>
+          <Stat label={<span title="The chance this price implies, with the book's cut included">Implied Chance</span>}>{best ? `${Math.round(americanToProb(best.odds) * 100)}%` : "—"}</Stat>
+          <Stat label="Last 10 Avg">{showNum(avg(l10Vals))}</Stat>
+          </> : <>
           <Stat label={<>Edge<Unverified e={e} className="ml-1.5" /></>}><span className={cx("inline-block rounded-lg text-[26px] font-bold leading-9 tracking-[-0.02em]", edge != null && "px-2", edgeTint(edge, floor))}>{edge != null ? formatPct(edge) : "—"}</span></Stat>
-          <Stat label="Best Price">{best ? <span className="flex items-center gap-2 text-[22px]">{formatOdds(best.odds, fmt)}<BookBadge book={best.book} size="sm" className="text-[13px]! font-medium text-muted" /></span> : "—"}</Stat>
+          <Stat label="Best Price">{bestPrice}</Stat>
           <Stat label="Fair Odds">{fair != null ? formatOdds(fair, fmt) : "—"}</Stat>
           <Stat label="Projection">{e.projection != null ? showNum(e.projection) : "—"}</Stat>
+          </>}
           <Stat label={side === e.side ? "Matchup" : `Matchup for ${lean(e.side)}`}><a href="#matchup" title="Defense, recent form and history combined, A to F" className={cx(CHIP, "text-[16px]", gradeTint(e.grade))}>{e.grade}</a></Stat>
         </div>
       </section>

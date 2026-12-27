@@ -5,7 +5,7 @@ import CardView from "@/components/CardView";
 
 export default function PropsPage() {
   const sport = useApp((s) => s.sport);
-  const { slate, evals, loading, hasProjections } = useEvaluated(sport);
+  const { slate, evals, loading } = useEvaluated(sport);
   if (loading || !slate) return <div className="p-8 text-muted">Loading {sport} slate…</div>;
-  return <CardView slate={slate} evals={evals} hasProjections={hasProjections} />;
+  return <CardView slate={slate} evals={evals} />;
 }

@@ -25,7 +25,7 @@ function RangeRow({ label, title, min, max, onMin, onMax }: { label: string; tit
 }
 
 /** The Props filters, shown inside the shared Filters button. */
-export default function PropFilters({ slate }: { slate: SlateBase }) {
+export default function PropFilters({ slate, priced = true }: { slate: SlateBase; priced?: boolean /* off: no fair odds, so the edge and projection filters are left out */ }) {
   const { filters: f, setFilters, resetFilters, sport } = useApp();
   const teams = Array.from(new Set(slate.games.flatMap((g) => [g.awayId, g.homeId]))).map((id) => slate.teams[id]).sort((a, b) => a.abbr.localeCompare(b.abbr));
   return (
@@ -49,11 +49,11 @@ export default function PropFilters({ slate }: { slate: SlateBase }) {
           ))}
         </span>
       </div>
-      <label className={ROW}>Minimum edge
+      {priced && <label className={ROW}>Minimum edge
         <span className="flex h-8 items-center gap-1 rounded-lg border border-line bg-bg px-2.5">
           <input inputMode="decimal" placeholder="Any" value={f.minEdge} onChange={(ev) => setFilters({ minEdge: ev.target.value })} className="w-12 bg-transparent text-right font-semibold text-fg outline-none placeholder:font-normal placeholder:text-dim" />%
         </span>
-      </label>
+      </label>}
       <div className={ROW}>Minimum hit rate
         <span className="flex items-center gap-1.5">
           <select aria-label="Hit rate over" className={cx(box, "px-1.5")} value={f.hitWindow} onChange={(ev) => setFilters({ hitWindow: ev.target.value as HitWindow })}>
@@ -68,7 +68,7 @@ export default function PropFilters({ slate }: { slate: SlateBase }) {
       <RangeRow label="Line" min={f.lineMin} max={f.lineMax} onMin={(v) => setFilters({ lineMin: v })} onMax={(v) => setFilters({ lineMax: v })} />
       <RangeRow label="Odds" title="For example -200 to +300" min={f.oddsMin} max={f.oddsMax} onMin={(v) => setFilters({ oddsMin: v.replace("+", "") })} onMax={(v) => setFilters({ oddsMax: v.replace("+", "") })} />
       <CheckRow label="Include Alternate Lines" on={f.includeAlts} onChange={(v) => setFilters({ includeAlts: v })} />
-      <CheckRow label="Only Props with a Projection" on={f.onlyProjected} onChange={(v) => setFilters({ onlyProjected: v })} />
+      {priced && <CheckRow label="Only Props with a Projection" on={f.onlyProjected} onChange={(v) => setFilters({ onlyProjected: v })} />}
       <details className="text-[13.5px] text-muted">
         <summary className="flex min-h-9 cursor-pointer items-center justify-between">Priced at <b className="font-semibold text-fg">{f.books.length ? `${f.books.length} ${f.books.length === 1 ? "book" : "books"}` : "Any book"}</b></summary>
         <div className="rounded-lg border border-line bg-bg p-1.5">

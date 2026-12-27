@@ -63,8 +63,8 @@ export function useQuickUpload() {
 export default function ProjectionPicker({ compact, toolbar, bar }: { compact?: boolean; toolbar?: boolean; bar?: boolean /* on a one-line toolbar: shrinks with it (see .bar-x1 in globals.css) */ }) {
   const { sport, projectionSets, activeSet, set } = useApp();
   const up = useQuickUpload();
-  const sets = projectionSets.filter((s) => s.sport === sport);
-  const active = activeSet[sport] ?? "";
+  const sets = projectionSets.filter((s) => s.sport === sport && !s.sample);
+  const active = sets.some((s) => s.id === activeSet[sport]) ? activeSet[sport]! : "";
   if (toolbar)
     // Grid toolbar: active file picker + one green Upload button; upload result pops up underneath
     return (
@@ -72,7 +72,7 @@ export default function ProjectionPicker({ compact, toolbar, bar }: { compact?: 
         {sets.length > 0 && (
           <select value={active} onChange={(e) => set({ activeSet: { ...activeSet, [sport]: e.target.value || null } })} title="Projection file in use"
             className={cx(bar && "bar-shrink bar-x2", "h-9 w-36 shrink-0 truncate rounded-lg border border-line bg-panel px-2 text-[13px] text-fg outline-none hover:border-muted/50")}>
-            <option value="">No Projections</option>
+            <option value="">Last 10 Avg</option>
             {[...sets].reverse().map((s) => <option key={s.id} value={s.id}>{s.name}{s.blend ? " (blend)" : ""}</option>)}
           </select>
         )}
@@ -90,7 +90,7 @@ export default function ProjectionPicker({ compact, toolbar, bar }: { compact?: 
         <label className={cx("inline-flex h-9 items-center gap-2 rounded-lg border border-line bg-panel px-2 text-xs", compact && "h-8")}>
           <span className="text-muted">Projections</span>
           <select value={active} onChange={(e) => set({ activeSet: { ...activeSet, [sport]: e.target.value || null } })} className="max-w-48 bg-transparent font-medium outline-none">
-            <option value="">None</option>
+            <option value="">Last 10 Avg</option>
             {[...sets].reverse().map((s) => <option key={s.id} value={s.id}>{s.name}{s.blend ? " (blend)" : ""}</option>)}
           </select>
         </label>

@@ -5,6 +5,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useApp } from "@/store/app";
 import { useData } from "@/store/data";
 import { activeFilterCount, applyFilters } from "@/lib/filter";
+import { withoutEdgeFilters } from "@/lib/recent";
 import { isBuildMarket, isCardMarket, marketsFor, MARKET_BY_KEY, MARKET_GROUPS } from "@/lib/markets";
 import { BOOKS, BOOK_BY_KEY } from "@/lib/types";
 import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
@@ -34,7 +35,7 @@ export type BoardKey = "plays" | "player" | "ladders" | "td" | "parlays" | "odds
 
 export default function GridView({ page, slate, evals }: { page: BoardKey; slate: SlateBase; evals: EvalProp[] }) {
   const app = useApp();
-  const { sport, grid, setGrid, filters, selectedGames, settings, setSettings, market } = app;
+  const { sport, grid, setGrid, filters: savedFilters, selectedGames, settings, setSettings, market } = app;
   const changed = useData((s) => s.changed);
   const clearUpdates = useData((s) => s.clearUpdates);
   const [q, setQ] = useState("");
@@ -43,8 +44,11 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   const [menu, setMenu] = useState<null | "books" | "more">(null);
   const fmt = settings.oddsFormat;
 
+  const priced = useMemo(() => evals.some((e) => e.fair), [evals]); // something has fair odds: projections are loaded
+  const showEdge = grid.showEdge && priced;
+  const filters = useMemo(() => (priced ? savedFilters : withoutEdgeFilters(savedFilters)), [priced, savedFilters]);
   const cardsOnly = page === "player" && !grid.pvUnverified; // Player Cards starts with the main NFL markets
-  const buildOnly = page === "parlays" && parlayBuildOpen(grid, sport); // so does the parlay builder
+  const buildOnly = page === "parlays" && (!priced || parlayBuildOpen(grid, sport)); // so does the parlay builder
   const allMarkets = useMemo(() => marketsFor(sport).filter((m) => (!cardsOnly || isCardMarket(sport, m.key)) && (!buildOnly || isBuildMarket(sport, m.key)) && evals.some((e) => e.market.key === m.key)), [sport, evals, cardsOnly, buildOnly]);
   // default: one market at a time (Points first), like Unabated's market sections
   const betTypes = useMemo(() => {
@@ -170,7 +174,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   const curGroup = groups.find((g) => g.keys.length > 1 && sameSet(g.keys, curTypes));
   const curSingle = curTypes.length === allMarkets.length ? "all" : curGroup ? `g:${curGroup.label}` : curTypes.length === 1 ? curTypes[0] : "custom";
   const setTypes = (list: string[]) => { setGrid(isPV ? { pvBetTypes: list.length === allMarkets.length ? [] : list } : { betTypes: list }); /* empty = all, so "all" on Player Cards doesn't narrow Plays */ app.set({ market: "all" }); };
-  const colCount = layout === "best" ? 8 : layout === "compact" ? 7 + bookCols.length : 5 + bookCols.length;
+  const colCount = (layout === "best" ? 8 : layout === "compact" ? 7 + bookCols.length : 5 + bookCols.length) - (priced ? 0 : layout === "full" ? 2 : 3); // no Proj, Edge or Fair without projections
 
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
@@ -205,7 +209,6 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   const ctl = "flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-panel px-3 text-[13px] text-muted transition-colors hover:border-muted/50 hover:text-fg";
   const seg = "flex h-9 shrink-0 items-center rounded-lg border border-line bg-panel p-0.5 text-[13px]";
   const segBtn = (on: boolean) => cx("flex h-full items-center rounded-md px-3 transition-colors", on ? "bg-panel-2 font-semibold text-strong" : "text-muted hover:text-fg");
-  const priced = useMemo(() => evals.some((e) => e.fair), [evals]);
   const nFilters = activeFilterCount(filters);
   const nChanged = Object.keys(changed).length;
 
@@ -251,7 +254,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
                     <button key={f} onClick={() => setSettings({ oddsFormat: f })} className={cx("flex-1 rounded-md border px-2 py-1 text-xs", fmt === f ? "border-pos/50 bg-pos/10 font-semibold text-pos" : "border-line text-muted hover:text-fg")}>{f === "american" ? "US" : f === "decimal" ? "Dec" : "%"}</button>
                   ))}
                 </div>
-                <button onClick={() => setGrid({ showEdge: !grid.showEdge })} className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2">Show Edge % in Cells <span className={grid.showEdge ? "text-pos" : "text-dim"}>{grid.showEdge ? "On" : "Off"}</span></button>
+                {priced && <button onClick={() => setGrid({ showEdge: !grid.showEdge })} className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2">Show Edge % in Cells <span className={grid.showEdge ? "text-pos" : "text-dim"}>{grid.showEdge ? "On" : "Off"}</span></button>}
                 <button onClick={() => { clearUpdates(); setMenu(null); }} className="block w-full rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2">Clear updates{nChanged ? ` (${nChanged})` : ""}</button>
                 <div className="my-1 border-t border-line" />
                 <button onClick={() => { exportGrid("csv"); setMenu(null); }} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2"><IDownload className="h-3.5 w-3.5 text-dim" /> Export CSV</button>
@@ -361,7 +364,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
         </FiltersButton>
         {layout !== "best" && (
           <div role="radiogroup" aria-label="Grid detail" className="flex gap-1">
-            {([["compact", "Compact", "The side your projection leans, one price per book"], ["full", "Full", "Over and under at every book"]] as const).map(([k, l, help]) => (
+            {([["compact", "Compact", priced ? "The side your projection leans, one price per book" : "The side that has hit more often lately, one price per book"], ["full", "Full", "Over and under at every book"]] as const).map(([k, l, help]) => (
               <button key={k} role="radio" aria-checked={layout === k} title={help} onClick={() => setGrid({ oddsFull: k === "full" })} className={cx("h-9 rounded-lg px-3 text-[13px] font-semibold", layout === k ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>{l}</button>
             ))}
           </div>
@@ -381,17 +384,17 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
               <th className={cx(th, "hidden sm:table-cell")}><button onClick={() => toggleSort("time")} className="flex items-center gap-1">Time <SortIcon col="time" /></button></th>
               {layout !== "full" ? (
                 <>
-                  <th className={cx(th, "hidden text-right sm:table-cell")}><button onClick={() => toggleSort("proj")} className="ml-auto flex items-center gap-1">Proj <SortIcon col="proj" /></button></th>
+                  {priced && <th className={cx(th, "hidden text-right sm:table-cell")}><button onClick={() => toggleSort("proj")} className="ml-auto flex items-center gap-1">Proj <SortIcon col="proj" /></button></th>}
                   <th className={cx(th, "text-center")}>Bet</th>
-                  <th className={cx(th, "text-center")}><button onClick={() => toggleSort("edge")} className="mx-auto flex items-center gap-1">Edge <SortIcon col="edge" /></button></th>
-                  <th className={cx(th, "text-right")}>Fair</th>
+                  {priced && <><th className={cx(th, "text-center")}><button onClick={() => toggleSort("edge")} className="mx-auto flex items-center gap-1">Edge <SortIcon col="edge" /></button></th>
+                  <th className={cx(th, "text-right")}>Fair</th></>}
                   <th className={cx(th, "text-left", layout === "compact" && "border-r")}>Best Price</th>
                   {layout === "best" && <th className={cx(th, "text-left")}>Other books (best → worst)</th>}
                 </>
               ) : (
                 <>
-                  <th className={cx(th, "text-center")}><button onClick={() => toggleSort("proj")} className="flex items-center gap-1">Proj <SortIcon col="proj" /></button></th>
-                  <th className={cx(th, "text-center")}><button onClick={() => toggleSort("edge")} className="flex items-center gap-1">Fair <SortIcon col="edge" /></button></th>
+                  {priced && <><th className={cx(th, "text-center")}><button onClick={() => toggleSort("proj")} className="flex items-center gap-1">Proj <SortIcon col="proj" /></button></th>
+                  <th className={cx(th, "text-center")}><button onClick={() => toggleSort("edge")} className="flex items-center gap-1">Fair <SortIcon col="edge" /></button></th></>}
                   <th className={cx(th, "border-r text-center")}>Best</th>
                 </>
               )}
@@ -444,9 +447,9 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
                     )}
                   </td>
                   <td className="hidden whitespace-nowrap border-b border-line px-2.5 text-[11.5px] text-muted sm:table-cell">{isAlt ? "" : <>{fmtDay(e.game.start)}<br />{fmtTime(e.game.start)}</>}</td>
-                  {layout !== "full" && <LeanCells e={e} fmt={fmt} layout={layout} bookCols={bookCols} changed={changed} now={now} />}
+                  {layout !== "full" && <LeanCells priced={priced} e={e} fmt={fmt} layout={layout} bookCols={bookCols} changed={changed} now={now} />}
                   {layout === "full" && <>
-                  <td className="border-b border-line px-4 text-center font-semibold tabular-nums">
+                  {priced && <><td className="border-b border-line px-4 text-center font-semibold tabular-nums">
                     {e.projection != null ? (e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(1)) : <span className="text-dim">—</span>}
                   </td>
                   <td className="border-b border-line px-4 text-center tabular-nums">
@@ -457,7 +460,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
                         <Unverified e={e} className="block text-[11px]" />
                       </div>
                     ) : <span className="text-dim">—</span>}
-                  </td>
+                  </td></>}
                   <td className="whitespace-nowrap border-b border-r border-line px-4 text-center tabular-nums">
                     <div className="space-y-1 leading-tight">
                       <div>{e.best.over ? <>{formatOdds(e.best.over.odds, fmt)} <BookBadge book={e.best.over.book} size="xs" className="text-dim" /></> : "—"}</div>
@@ -469,7 +472,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
                     const ch = changed[`${e.prop.id}|${k}`];
                     return (
                       <td key={k} className={cx("border-b border-l border-line/50 p-0", ch && "changed", ch && now - ch < 2500 && "flash")}>
-                        {b ? <BookCell b={b} e={e} fmt={fmt} showEdge={grid.showEdge} /> : <span className="block text-center text-dim">—</span>}
+                        {b ? <BookCell b={b} e={e} fmt={fmt} showEdge={showEdge} /> : <span className="block text-center text-dim">—</span>}
                       </td>
                     );
                   })}
@@ -524,7 +527,7 @@ function Menu({ children, onClose, right }: { children: React.ReactNode; onClose
 
 
 /** Compact (A) and Best-line (B) cells: only the side the projection leans, one price per book. */
-function LeanCells({ e, fmt, layout, bookCols, changed, now }: { e: EvalProp; fmt: OddsFormat; layout: "compact" | "best"; bookCols: string[]; changed: Record<string, number>; now: number }) {
+function LeanCells({ priced, e, fmt, layout, bookCols, changed, now }: { priced: boolean; e: EvalProp; fmt: OddsFormat; layout: "compact" | "best"; bookCols: string[]; changed: Record<string, number>; now: number }) {
   const side = e.side;
   const isOver = side === "over";
   const fair = e.fair ? (isOver ? e.fair.over : e.fair.under) : null;
@@ -557,7 +560,7 @@ function LeanCells({ e, fmt, layout, bookCols, changed, now }: { e: EvalProp; fm
     <td key="best" className={cx("whitespace-nowrap border-b border-line px-2", layout === "compact" && "border-r")}>
       {best ? <span className="flex items-center gap-1.5"><b className="text-[14px] tabular-nums text-strong">{formatOdds(best.odds, fmt)}</b><BookBadge book={best.book} size="xs" className="text-muted" /></span> : <span className="text-dim">—</span>}
     </td>,
-  ];
+  ].filter((c) => priced || !["proj", "edge", "fair"].includes(String(c.key)));
   if (layout === "best") {
     const others = e.books
       .filter((b) => b.line === e.line && priceOf(b) != null && b.book !== best?.book)

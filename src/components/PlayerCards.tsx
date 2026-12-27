@@ -11,7 +11,9 @@ import type { SlateBase } from "@/lib/data/provider";
 import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/common";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
-import LoadProjections from "./LoadProjections";
+import { UploadHint } from "./LoadProjections";
+import { hitLabel, recentHit } from "@/lib/recent";
+import { marketOrder } from "@/lib/markets";
 import ModelChips from "./model/ModelChips";
 import AltLadder from "./plays/AltLadder";
 import BookLines, { BookLinesToggle } from "./plays/BookLines";
@@ -50,7 +52,7 @@ const UNVERIFIED_HELP = "Also list passing TDs, interceptions, longest plays, 2+
 const rowKey = (r: MarketRow) => `${r.e.player.id}|${r.e.market.key}`;
 
 /** Player Cards: each player's plays together, with every other market one click away. */
-export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, toOpp, altOpp, ladderFor, rungsFor, starIds, simulate, priced, slate, notice, search, searching, clearSearch, tools, filters, filterCount }: Props) {
+export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, stakeOf, toOpp, altOpp, ladderFor, rungsFor, starIds, simulate, priced, slate, notice, search, searching, clearSearch, tools, filters, filterCount }: Props) {
   const sport = useApp((s) => s.sport);
   const football = sport !== "NBA";
   const setGrid = useApp((s) => s.setGrid);
@@ -72,14 +74,18 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
   const minLiquidity = useApp((s) => s.edgePrefs.minLiquidity ?? 10);
   const linesOf = (e: EvalProp, side: Side) => bookLines(e, side, { myBooks: allMyBooks.filter((b) => !hidden.includes(b)), minLiquidity });
 
+  // no projections: nothing to rank by edge, so markets go in the site's order and players by game time
+  const players = useMemo(() => (priced ? ranked : ranked.map((rows) => [...rows].sort((a, b) => marketOrder(a.e.market.key, a.e.player.pos) - marketOrder(b.e.market.key, b.e.player.pos)))), [priced, ranked]);
   const hot = (r: MarketRow) => inEdge(r) || r.alts.length > 0;
   const withPlays = players.filter((rows) => rows.some(inEdge)); // main lines and Anytime TD only: a good alt line alone is not a play
   const stars = players.filter((rows) => starIds.has(rows[0].e.player.id));
   const tabPref = useApp((s) => (s.grid.pvCardTab ?? "plays") as Tab);
-  const tab: Tab = priced && !searching ? tabPref : "all"; // a search looks through every player, whichever tab was open
+  const tab: Tab = searching || (!priced && tabPref === "plays") ? "all" : tabPref; // a search looks through every player, whichever tab was open
   const inTab = tab === "plays" ? withPlays : tab === "stars" ? stars : players;
 
-  const [sortBy, setSortBy] = useState<SortKey>("edge");
+  const [sortPick, setSortBy] = useState<SortKey>("edge");
+  const sortBy: SortKey = !priced && (sortPick === "edge" || sortPick === "count") ? "time" : sortPick;
+  const sorts = priced ? SORTS : SORTS.filter(([k]) => k !== "edge" && k !== "count");
   const list = useMemo(() => {
     if (sortBy === "edge") return inTab; // already best edge first
     const val = (rows: MarketRow[]) => (sortBy === "count" ? -rows.filter(inEdge).length : sortBy === "time" ? rows[0].e.game.start : sortBy === "player" ? rows[0].e.player.name : rows[0].e.team.abbr);
@@ -91,7 +97,7 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
   const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   /** What a closed card lists: its plays, plus smaller star edges on the Stars tab. */
   const topRows = (rows: MarketRow[]) => rows.filter((r) => (tab === "plays" ? inEdge(r) : hot(r)) || (tab === "stars" && !r.e.market.binary && r.edge != null && r.edge * 100 >= starMin && (maxEdge == null || r.edge * 100 <= maxEdge)));
-  const top = (rows: MarketRow[]) => { const t = topRows(rows); return searching && !t.length ? rows : t; }; // a searched player without plays lists every market
+  const top = (rows: MarketRow[]) => { if (!priced) return searching ? rows : rows.slice(0, 4); const t = topRows(rows); return searching && !t.length ? rows : t; }; // a searched player without plays lists every market
   const shownOf = (rows: MarketRow[]) => (open.has(rows[0].e.player.id) ? rows : top(rows));
 
   const { rail, wide } = useRail();
@@ -99,21 +105,22 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
   const visible = list.flatMap(shownOf);
   const sel = visible.find((r) => rowKey(r) === selKey && toOpp(r)) ?? (wide ? visible.find((r) => toOpp(r)) : undefined);
   const selOpp = sel && toOpp(sel);
-  const sim = sel && simulate(sel);
+  const moreMarkets = priced ? "Include Unverified Markets" : "Include More Markets";
+  const sim = sel && priced && simulate(sel);
   const details = sel && selOpp && (
     <PlayDetails key={rowKey(sel)} short fmt={fmt} action={<PickButton o={selOpp} />}
       pl={{ e: sel.e, side: selOpp.side, line: selOpp.line, edge: selOpp.edge, p: selOpp.p, books: [{ book: selOpp.book, odds: selOpp.odds, edge: selOpp.edge }] }}
-      lines={sel.e.market.binary ? undefined : <AllLines rows={ladderFor(sel.e.player.id, sel.e.market.key).filter((l) => l.line >= sel.e.line || sel.alts.some((a) => a.line === l.line))} main={sel.e.line} side0={selOpp.side} fmt={fmt} showFair={showFair} altOpp={altOpp} />}
+      lines={sel.e.market.binary || !priced ? undefined : <AllLines rows={ladderFor(sel.e.player.id, sel.e.market.key).filter((l) => l.line >= sel.e.line || sel.alts.some((a) => a.line === l.line))} main={sel.e.line} side0={selOpp.side} fmt={fmt} showFair={showFair} altOpp={altOpp} />}
       link={sim ? <Link href={sim} className="flex items-center gap-1.5 hover:text-fg hover:underline"><IFlask className="h-3.5 w-3.5" />Simulate</Link> : undefined} />
   );
 
-  const nFilters = filterCount + (maxEdge != null ? 1 : 0) + (minOdds != null || maxOdds != null ? 1 : 0) + (ap.requireAgree ? 1 : 0);
+  const nFilters = filterCount + (priced && maxEdge != null ? 1 : 0) + (minOdds != null || maxOdds != null ? 1 : 0) + (priced && ap.requireAgree ? 1 : 0);
   const allOpen = list.length > 0 && list.every((rows) => open.has(rows[0].e.player.id));
-  const TABS: [Tab, string, number, string][] = [
+  const TABS = ([
     ["plays", "With Plays", withPlays.length, `Players with a main line at ${floorPct}%+ edge${football ? `, or Anytime TD at ${atdPct}%+` : ""}`],
-    ["stars", "Stars", stars.length, `${sport === "NFL" ? "Your NFL star list" : "Top 20% at each position by projection"}, plus players you star. Also lists edges from ${starMin}%.`],
+    ["stars", "Stars", stars.length, `${sport === "NFL" ? "Your NFL star list, plus players you star" : "Top 20% at each position by projection, plus players you star"}.${priced ? ` Also lists edges from ${starMin}%.` : ""}`],
     ["all", "All Players", players.length, "Everyone with a posted line"],
-  ];
+  ] as [Tab, string, number, string][]).filter(([k]) => priced || k !== "plays");
 
   return (
     <div className="flex items-start gap-5">
@@ -123,31 +130,32 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
 
         <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare toRail={rail} /></div>
         {notice && <div className="mt-4">{notice}</div>}
+        <UploadHint />
 
         <div className="mt-3 bar-cards flex flex-wrap items-center gap-2 sm:mt-5">
           <ToolbarTop tools={tools}>{search}</ToolbarTop>
           <label className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
             <span className="bar-x1">Sort</span>
             <select value={sortBy} onChange={(ev) => setSortBy(ev.target.value as SortKey)} className="bg-transparent font-semibold text-fg outline-none">
-              {SORTS.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
+              {sorts.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
             </select>
           </label>
           <BooksButton />
           <FiltersButton count={nFilters} phoneCount={nFilters + (sport === "NFL" && unverified ? 1 : 0)}>
-            <SortRow value={sortBy} options={SORTS} onChange={setSortBy} />
+            <SortRow value={sortBy} options={sorts} onChange={setSortBy} />
             {filters}
-            {sport === "NFL" && <CheckRow phone label="Include Unverified Markets" title={UNVERIFIED_HELP} on={unverified} onChange={(v) => setGrid({ pvUnverified: v })} />}
-            <NumberRow label="Minimum Edge" unit="%" step={0.5} value={floorPct} onChange={(v) => setEdgePrefs({ threshold: Math.max(0, v) })} />
+            {sport === "NFL" && <CheckRow phone label={moreMarkets} title={priced ? UNVERIFIED_HELP : undefined} on={unverified} onChange={(v) => setGrid({ pvUnverified: v })} />}
+            {priced && <><NumberRow label="Minimum Edge" unit="%" step={0.5} value={floorPct} onChange={(v) => setEdgePrefs({ threshold: Math.max(0, v) })} />
             <OptRow label="Maximum Edge" unit="%" step={5} value={maxEdge} onChange={(v) => setGrid({ pvMaxEdge: v == null ? null : Math.max(0, v) })} />
-            {football && <NumberRow label="Minimum Anytime TD Edge" unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}
+            {football && <NumberRow label="Minimum Anytime TD Edge" unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}</>}
             <OptRow label="Shortest Odds" step={25} value={minOdds} title="Leave out prices below this" onChange={(v) => setGrid({ pvMinOdds: v })} />
             <OptRow label="Longest Odds" step={25} value={maxOdds} title="Leave out prices above this" onChange={(v) => setGrid({ pvMaxOdds: v })} />
-            <NumberRow label="Minimum Alt Line Edge" unit="%" step={2.5} value={ap.threshold} onChange={(v) => setAltPrefs({ threshold: v })} />
+            {priced && <><NumberRow label="Minimum Alt Line Edge" unit="%" step={2.5} value={ap.threshold} onChange={(v) => setAltPrefs({ threshold: v })} />
             <NumberRow label="Minimum Alt Line Hit Chance" unit="%" step={5} value={ap.minProb} onChange={(v) => setAltPrefs({ minProb: v })} />
             <CheckRow label="Projection Agrees with Alt Line" on={ap.requireAgree} onChange={(v) => setAltPrefs({ requireAgree: v })} />
-            <NumberRow label="Minimum Edge for Stars" unit="%" step={1} value={starMin} title="On the Stars tab, also list main lines from this edge up" onChange={(v) => setGrid({ pvStarMin: Math.max(0, v) })} />
+            <NumberRow label="Minimum Edge for Stars" unit="%" step={1} value={starMin} title="On the Stars tab, also list main lines from this edge up" onChange={(v) => setGrid({ pvStarMin: Math.max(0, v) })} /></>}
           </FiltersButton>
-          <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />
+          {priced && <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />}
         </div>
 
         <div className="mt-4 flex items-center justify-between gap-3">
@@ -161,9 +169,9 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
           </div>
           <div className="flex shrink-0 items-center gap-1">
           {sport === "NFL" && (
-            <label title={UNVERIFIED_HELP} className="hidden h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-semibold text-muted hover:text-fg sm:flex">
+            <label title={priced ? UNVERIFIED_HELP : undefined} className="hidden h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-semibold text-muted hover:text-fg sm:flex">
               <input type="checkbox" checked={unverified} onChange={(ev) => setGrid({ pvUnverified: ev.target.checked })} className="h-4 w-4 accent-[var(--color-fg)]" />
-              Include Unverified Markets
+              {moreMarkets}
             </label>
           )}
           {list.length > 0 && <button onClick={() => setOpen(allOpen ? new Set() : new Set(list.map((rows) => rows[0].e.player.id)))} aria-label={allOpen ? "Collapse All" : "Expand All"} title={allOpen ? "Collapse All" : "Expand All"} className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-panel hover:text-fg @[520px]:flex">{allOpen ? <ICollapseAll /> : <IExpandAll />}</button>}
@@ -171,10 +179,9 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
         </div>
 
         <div className="mt-4 space-y-3">
-          {!priced && <LoadProjections />}
           {list.map((rows) => {
             const id = rows[0].e.player.id;
-            return <Card key={id} rows={rows} shown={shownOf(rows)} closedCount={top(rows).length} open={open.has(id)} onToggle={() => toggle(id)} star={starIds.has(id)} pinned={myStars.includes(id)}
+            return <Card key={id} priced={priced} rows={rows} shown={shownOf(rows)} closedCount={top(rows).length} open={open.has(id)} onToggle={() => toggle(id)} star={starIds.has(id)} pinned={myStars.includes(id)}
               onStar={() => setGrid({ pvStars: myStars.includes(id) ? myStars.filter((x) => x !== id) : [...myStars, id] })}
               fmt={fmt} showFair={showFair} linesOf={linesOf} rungsFor={rungsFor} altOpp={altOpp} inEdge={inEdge} floorOf={floorOf} stakeOf={stakeOf} toOpp={toOpp} selected={sel ? rowKey(sel) : null} onSelect={(r) => setSelKey(rowKey(r))} />;
           })}
@@ -202,7 +209,7 @@ const COLS = "@[640px]:grid-cols-[minmax(0,1fr)_84px_176px_44px_96px] @[760px]:g
 const EDGE_GAP = "@[760px]:pr-8 @[900px]:pr-14";
 
 interface CardProps extends Pick<Props, "fmt" | "inEdge" | "floorOf" | "stakeOf" | "toOpp" | "altOpp" | "rungsFor"> {
-  rows: MarketRow[]; shown: MarketRow[]; closedCount: number; open: boolean; onToggle: () => void; star: boolean; pinned: boolean; onStar: () => void;
+  priced: boolean; rows: MarketRow[]; shown: MarketRow[]; closedCount: number; open: boolean; onToggle: () => void; star: boolean; pinned: boolean; onStar: () => void;
   showFair: boolean; linesOf: (e: EvalProp, side: Side) => BookLine[]; selected: string | null; onSelect: (r: MarketRow) => void;
 }
 
@@ -225,7 +232,7 @@ function Card({ rows, shown, closedCount, open, onToggle, star, pinned, onStar, 
           className={cx("shrink-0 rounded-lg px-2 py-1 text-[17px] leading-none", pinned ? "text-warn" : star ? "text-warn/50" : "text-dim hover:text-warn")}>{star ? "★" : "☆"}</button>
       </header>
       {shown.length > 0 && <div aria-hidden className={cx("-mx-2 hidden gap-x-3.5 px-2 pb-1 text-[11px] font-medium leading-none text-dim @[640px]:grid", COLS)}>
-        <span>Bet</span><span className={cx("text-right", EDGE_GAP)}>{row.showFair ? "Fair Odds" : "Edge"}</span><span>Best Price</span><span className="text-right">Stake</span>
+        <span>Bet</span><span className={cx("text-right", EDGE_GAP)}>{!row.priced ? "Last 10" : row.showFair ? "Fair Odds" : "Edge"}</span><span>Best Price</span><span className="text-right">{row.priced && "Stake"}</span>
       </div>}
       <ul>{shown.map((r) => <MarketLine star={star} key={r.e.prop.id} r={r} {...row} selected={selected === rowKey(r)} onSelect={() => onSelect(r)} />)}</ul>
       {more > 0 && <button onClick={onToggle} aria-expanded={open} className="w-full border-t border-line py-2.5 text-left text-[13px] font-medium text-muted hover:text-fg">{open ? "Show Fewer" : closedCount ? `${more} More ${more === 1 ? "Market" : "Markets"}` : `No Plays. Show ${more} ${more === 1 ? "Market" : "Markets"}`}</button>}
@@ -258,9 +265,9 @@ function CardLadder({ id, r, fmt, showFair, rungsFor, altOpp }: { id: string; r:
 }
 
 /** One market on a card, laid out like a row on Plays. */
-function MarketLine({ r, star, fmt, showFair, linesOf, rungsFor, altOpp, inEdge, floorOf, stakeOf, toOpp, selected, onSelect }: { r: MarketRow; selected: boolean; onSelect: () => void } & Pick<CardProps, "star" | "fmt" | "showFair" | "linesOf" | "rungsFor" | "altOpp" | "inEdge" | "floorOf" | "stakeOf" | "toOpp">) {
+function MarketLine({ r, priced, star, fmt, showFair, linesOf, rungsFor, altOpp, inEdge, floorOf, stakeOf, toOpp, selected, onSelect }: { r: MarketRow; selected: boolean; onSelect: () => void } & Pick<CardProps, "priced" | "star" | "fmt" | "showFair" | "linesOf" | "rungsFor" | "altOpp" | "inEdge" | "floorOf" | "stakeOf" | "toOpp">) {
   const o = toOpp(r), st = stakeOf(r), good = inEdge(r);
-  const fade = showFair || good || r.offLine ? undefined : edgeFade(r.edge, floorOf(r)); // amber to green as it nears the minimum
+  const fade = !priced || showFair || good || r.offLine ? undefined : edgeFade(r.edge, floorOf(r)); // amber to green as it nears the minimum
   const isPlaced = usePlaced();
   const key = o && placedKey(r.e.prop.id, o.side, o.line);
   const side: Side = r.over ? "over" : "under";
@@ -268,6 +275,7 @@ function MarketLine({ r, star, fmt, showFair, linesOf, rungsFor, altOpp, inEdge,
   const id = useId();
   const lines = linesOf(r.e, side);
   const fair = r.fair != null ? formatOdds(r.fair, fmt) : "—";
+  const hit = recentHit(r.e, r.best?.line ?? r.e.line, side);
   const bestAlt = Math.max(...r.alts.map((a) => a.edge));
   const pl = { e: r.e, side, line: r.best?.line ?? r.e.line, edge: 0, p: 0, books: [] };
   const bet = betText(pl, true), betFull = betText(pl); // "o26.5 …" on screen, "Over 26.5 …" on hover and for screen readers
@@ -286,16 +294,16 @@ function MarketLine({ r, star, fmt, showFair, linesOf, rungsFor, altOpp, inEdge,
           </button></>}
         </div>
       </div>
-      <div className={cx("text-right text-[18px] font-bold tabular-nums tracking-[-0.02em]", EDGE_GAP, showFair ? "text-strong" : good ? "text-pos" : "text-muted")} style={fade ? { color: fade } : undefined} title={showFair ? `${formatPct(r.edge)} edge` : `Fair ${fair}`}>
-        {showFair ? fair : r.edge != null ? formatPct(r.edge, 1) : "—"}
+      <div className={cx("text-right text-[18px] font-bold tabular-nums tracking-[-0.02em]", EDGE_GAP, !priced ? ((hit.rate ?? 0) >= 0.6 ? "text-pos" : hit.rate == null ? "text-dim" : "text-fg") : showFair ? "text-strong" : good ? "text-pos" : "text-muted")} style={fade ? { color: fade } : undefined} title={!priced ? `Hit in ${hit.hits} of the last ${hit.n} games` : showFair ? `${formatPct(r.edge)} edge` : `Fair ${fair}`}>
+        {!priced ? hitLabel(hit) : showFair ? fair : r.edge != null ? formatPct(r.edge, 1) : "—"}
       </div>
       <div className="flex min-w-0 items-center gap-2">
         {r.best ? <><b className="text-[16px] font-bold tabular-nums text-strong">{formatOdds(r.best.odds, fmt)}</b><BookBadge book={r.best.book} size="sm" className="text-[13px]! text-fg" /></> : <span className="text-dim">No price</span>}
         {lines.length > 0 && <BookLinesToggle open={open === "books"} id={id} label={`${r.e.player.name} ${r.e.market.label}`} onToggle={() => setOpen(open === "books" ? null : "books")} />}
       </div>
-      <div className="hidden text-right text-[14px] font-semibold tabular-nums text-muted @[640px]:block" title={st ? (st.atd ? "From your Anytime TD stake table" : "1 unit") : "Below your minimum edge, so no stake is suggested"}>{st ? money(st.amt) : ""}</div>
+      <div className="hidden text-right text-[14px] font-semibold tabular-nums text-muted @[640px]:block" title={!priced ? undefined : st ? (st.atd ? "From your Anytime TD stake table" : "1 unit") : "Below your minimum edge, so no stake is suggested"}>{st ? money(st.amt) : ""}</div>
       <div className="flex items-center justify-end gap-1.5" onClick={(ev) => ev.stopPropagation()}>
-        {o && key && <>{((r.edge ?? 0) > 0 || isPlaced(key)) && <PickButton o={o} compact />}<PlacedToggle k={key} /></>}
+        {o && key && <>{((r.edge ?? 0) > 0 || o.est || isPlaced(key)) && <PickButton o={o} compact />}<PlacedToggle k={key} /></>}
       </div>
       {open === "ladder" && r.alts.length > 0 && <CardLadder id={id} r={r} fmt={fmt} showFair={showFair} rungsFor={rungsFor} altOpp={altOpp} />}
       {open === "books" && lines.length > 0 && <BookLines id={id} e={r.e} side={side} lines={lines} fmt={fmt} showFair={showFair} />}

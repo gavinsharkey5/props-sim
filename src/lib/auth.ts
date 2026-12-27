@@ -64,6 +64,15 @@ export async function readSession(token: string | undefined, now = Date.now()): 
   return email;
 }
 
+/**
+ * Who sees edges made from the default (last-10) averages: the emails in EDGE_USERS, separated by commas.
+ * Everyone else sees recent results until they upload projections. Not set: nobody. No login (local): shown.
+ */
+export function seesDefaultEdges(email: string | null): boolean {
+  if (!authRequired()) return true;
+  return !!email && (process.env.EDGE_USERS ?? "").toLowerCase().split(/[,\n]/).map((x) => x.trim()).filter(Boolean).includes(email.toLowerCase());
+}
+
 export function checkPassword(email: string, password: string): boolean {
   const e = email.trim().toLowerCase();
   let ok = false;

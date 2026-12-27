@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useApp } from "@/store/app";
 import type { EvalProp, Hit } from "@/lib/evaluate";
 import { formatPct } from "@/lib/odds";
+import { rankRate, recentHit } from "@/lib/recent";
 import MiniChart from "./MiniChart";
 import { PlayerPhoto } from "./plays/common";
 import Unverified from "./Unverified";
@@ -17,7 +18,11 @@ const SORTS: [SortKey, string][] = [["edge", "Best Edge"], ["l10", "Last 10"], [
 
 export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTeams: number }) {
   const { watchlist, toggleWatch, settings } = useApp();
-  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "edge", dir: -1 });
+  const [picked, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "edge", dir: -1 });
+  // no projections: no Proj, Fair or Edge columns, and the list starts with the lines that hit most often lately
+  const priced = useMemo(() => rows.some((e) => e.fair || e.projection != null), [rows]);
+  const sort = useMemo(() => (!priced && ["edge", "proj", "fair"].includes(picked.key) ? { key: "l10" as SortKey, dir: -1 as const } : picked), [priced, picked]);
+  const sorts = priced ? SORTS : SORTS.filter(([k]) => k !== "edge");
   const [limit, setLimit] = useState(PAGE);
   const fmt = settings.oddsFormat;
 
@@ -28,7 +33,7 @@ export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTea
         case "odds": return (e.side === "over" ? e.best.over?.odds : e.best.under?.odds) ?? null;
         case "season": return e.hit.season.rate;
         case "h2h": return e.hit.h2h.rate;
-        case "l10": return e.hit.l10.rate;
+        case "l10": return priced ? e.hit.l10.rate : rankRate(recentHit(e, e.line, e.side));
         case "dvp": return e.dvpFavor;
         case "grade": return e.gradeScore;
         case "proj": return e.projection != null ? e.projection - e.line : null;
@@ -36,6 +41,7 @@ export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTea
         case "edge": return e.sideEdge?.edge ?? null;
       }
     };
+    const oddsOf = (e: EvalProp) => (e.side === "over" ? e.best.over?.odds : e.best.under?.odds) ?? -1e6;
     const arr = [...rows];
     arr.sort((a, b) => {
       const va = val(a), vb = val(b);
@@ -43,14 +49,14 @@ export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTea
       if (va == null) return 1;
       if (vb == null) return -1;
       if (typeof va === "string") return va.localeCompare(vb as string) * sort.dir;
-      return ((va as number) - (vb as number)) * sort.dir;
+      return ((va as number) - (vb as number)) * sort.dir || (priced ? 0 : oddsOf(b) - oddsOf(a)); // same hit rate: the better price first
     });
     return arr;
-  }, [rows, sort]);
+  }, [rows, sort, priced]);
 
   const H = ({ k, children, title, right }: { k: SortKey; children: React.ReactNode; title?: string; right?: boolean }) => (
     <th aria-sort={sort.key === k ? (sort.dir === 1 ? "ascending" : "descending") : undefined} className={cx("whitespace-nowrap px-2 pb-2.5 font-medium", right ? "text-right" : "text-left")}>
-      <button title={title} onClick={() => setSort((s) => ({ key: k, dir: s.key === k ? (-s.dir as 1 | -1) : k === "player" ? 1 : -1 }))} className="inline-flex items-center gap-1 hover:text-fg">
+      <button title={title} onClick={() => setSort({ key: k, dir: sort.key === k ? (-sort.dir as 1 | -1) : k === "player" ? 1 : -1 })} className="inline-flex items-center gap-1 hover:text-fg">
         {children}
         {sort.key === k && (sort.dir === 1 ? <IArrowUp className="h-3 w-3" /> : <IArrowDown className="h-3 w-3" />)}
       </button>
@@ -88,9 +94,9 @@ export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTea
               <H k="h2h" right title="Games against this opponent, this season and last. The player page has the full career.">Vs Opp</H>
               <H k="dvp" right title={`Defense against the position: 1 = toughest, ${dvpTeams} = softest. Green is good for this bet, red is bad`}>Defense</H>
               <H k="grade" right title="Defense, recent form and history combined, A to F">Matchup</H>
-              <H k="proj" right>Proj</H>
+              {priced && <><H k="proj" right>Proj</H>
               <H k="fair" right>Fair</H>
-              <H k="edge" right>Edge</H>
+              <H k="edge" right>Edge</H></>}
               <H k="odds">Best Price</H>
             </tr>
           </thead>
@@ -121,9 +127,9 @@ export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTea
                   <td className="px-2 text-right"><Rate h={e.hit.h2h} /></td>
                   <td className="px-2 text-right">{e.dvpRank == null ? <span className="text-dim">—</span> : <span title={defense(e)} className={cx(CHIP, favorTint(e.dvpFavor))}>{e.dvpRank}</span>}</td>
                   <td className="px-2 text-right"><span className={cx(CHIP, gradeTint(e.grade))}>{e.grade}</span></td>
-                  <td className="px-2 text-right font-semibold text-fg">{proj(e)}</td>
+                  {priced && <><td className="px-2 text-right font-semibold text-fg">{proj(e)}</td>
                   <td className="px-2 text-right text-muted"><Odds v={e.fair ? (e.side === "over" ? e.fair.over : e.fair.under) : null} fmt={fmt} /></td>
-                  <td className={cx("px-2 text-right text-[15px] font-bold", (e.sideEdge?.edge ?? 0) > 0 ? "text-pos" : "text-dim")}>{e.sideEdge ? formatPct(e.sideEdge.edge) : "—"}</td>
+                  <td className={cx("px-2 text-right text-[15px] font-bold", (e.sideEdge?.edge ?? 0) > 0 ? "text-pos" : "text-dim")}>{e.sideEdge ? formatPct(e.sideEdge.edge) : "—"}</td></>}
                   <td className="whitespace-nowrap px-2">{odds ? <span className="flex items-center gap-2"><b className="text-[15px] text-strong"><Odds v={odds.odds} fmt={fmt} /></b><BookBadge book={odds.book} size="sm" className="text-muted" /></span> : <span className="text-dim">—</span>}</td>
                 </tr>
               );
@@ -137,7 +143,7 @@ export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTea
         <label className="mb-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted">
           Sort
           <select value={sort.key} onChange={(ev) => { const key = ev.target.value as SortKey; setSort({ key, dir: key === "player" ? 1 : -1 }); }} className="bg-transparent font-semibold text-fg outline-none">
-            {SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            {sorts.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </label>
         <ul className="tabular-nums">
@@ -155,7 +161,7 @@ export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTea
                       <span className="block text-[12px] text-dim">{matchup(e)}</span>
                     </span>
                     <span className="shrink-0 text-right">
-                      <span className={cx("block text-[16px] font-bold", (e.sideEdge?.edge ?? 0) > 0 ? "text-pos" : "text-dim")}>{e.sideEdge ? formatPct(e.sideEdge.edge) : "—"}</span>
+                      {priced && <span className={cx("block text-[16px] font-bold", (e.sideEdge?.edge ?? 0) > 0 ? "text-pos" : "text-dim")}>{e.sideEdge ? formatPct(e.sideEdge.edge) : "—"}</span>}
                       {odds && <span className="flex items-center justify-end gap-1.5 text-[14px] font-semibold text-strong"><Odds v={odds.odds} fmt={fmt} /><BookBadge book={odds.book} size="sm" iconOnly /></span>}
                     </span>
                   </span>

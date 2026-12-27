@@ -76,7 +76,7 @@ const MENU_LISTED = MENU_GROUPS.flatMap((g) => g.keys ?? []);
 /** Phone menu: every page from the shared list, grouped by what you're doing, plus today's games. */
 function MobileMenu({ sections, onClose }: { sections: Section[]; onClose: () => void }) {
   const sport = useApp((s) => s.sport);
-  const active = useApp((s) => s.projectionSets.find((x) => x.id === s.activeSet[sport]));
+  const active = useApp((s) => s.projectionSets.find((x) => x.id === s.activeSet[sport] && !x.sample));
   const nSlip = useApp((s) => Object.keys(s.slip).length);
   const nWatch = useApp((s) => s.watchlist.length);
   const [gamesOpen, setGamesOpen] = useState(false);
@@ -85,7 +85,7 @@ function MobileMenu({ sections, onClose }: { sections: Section[]; onClose: () =>
   const pages = sections.flatMap((s): { key: string; label: string; icon: React.ReactNode; href: string; active: boolean }[] => (s.tabs.length ? s.tabs : [s]));
   const hint: Record<string, React.ReactNode> = {
     plays: nSlip ? <span className="text-pos">{nSlip} in slip</span> : null,
-    projections: active ? <span className="text-pos">{active.name}</span> : <span className="text-warn">None loaded</span>,
+    projections: active ? <span className="text-pos">{active.name}</span> : <span className="text-muted">Last 10 Avg</span>,
   };
   return (
     <div className="fixed inset-0 z-50 lg:hidden" onClick={onClose}>
