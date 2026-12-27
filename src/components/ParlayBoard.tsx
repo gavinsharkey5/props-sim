@@ -35,10 +35,10 @@ export type ParlayKind = "atd" | "ladder" | "main";
 const PREFS = { atd: "pvParlay", main: "pvMainParlay", ladder: "pvLadParlay" } as const;
 const SORTS: [ParlaySort, string][] = [["balanced", "Balanced"], ["ev", "Best EV"], ["likely", "Most Likely"]];
 
-/** "o9.5 KICK PTS" spelled out: "Over 9.5 Kicking Points". */
+/** "o9.5 KICK PTS" with the full market name: "o9.5 Kicking Points". */
 export function legText(l: Leg): string {
   const m = l.e.market.binary ? null : /^([ou])([\d.]+)/.exec(l.label);
-  return m ? `${m[1] === "o" ? "Over" : "Under"} ${m[2]} ${l.e.market.label}` : l.label;
+  return m ? `${m[1]}${m[2]} ${l.e.market.label}` : l.label;
 }
 
 const POOL: Record<LegCount, number> = { 2: 80, 3: 40, 4: 24 }; // legs per book considered (best chance x edge first)
