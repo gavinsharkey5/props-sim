@@ -226,12 +226,12 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
           </select>
   );
   const search = (
-        <div className="relative min-w-0 flex-1 sm:w-64 sm:min-w-40 sm:flex-none sm:shrink">
+        <div className="bar-search relative min-w-0 flex-1 sm:w-64 sm:min-w-40 sm:flex-none sm:shrink">
           <ISearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-dim" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search players, teams…" className="h-9 w-full rounded-lg border border-line bg-panel pl-8 pr-3 text-[13px] text-fg outline-none placeholder:text-dim focus:border-pos/60" />
         </div>
   );
-  const bar = layout === "player" || layout === "ladders" || layout === "parlays"; // pages with a one-line toolbar
+  const bar = layout === "plays" || layout === "player" || layout === "ladders" || layout === "parlays"; // pages with a one-line toolbar
   const pageMenu = (
           <div className="relative">
             <button className={cx(ctl, "px-3 font-bold text-fg")} onClick={() => setMenu(menu === "more" ? null : "more")} title="Projections, export, odds format, updates" aria-label="Page menu">⋯{nChanged > 0 && <span className="h-1.5 w-1.5 rounded-full bg-warn" />}</button>
