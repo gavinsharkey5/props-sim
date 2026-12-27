@@ -21,7 +21,7 @@ const NO_PARLAY = new Set(["kalshi", "polymarket", "novig", "prophetx"]);
 
 /** One bet that can go in a parlay: a player's Anytime TD, a main line, or one alt line (e.g. o79.5 Rush+Rec Yards). */
 /** type: which list the leg came from (used by the builder, which mixes main lines, alt lines and Anytime TDs). */
-export interface Leg { e: EvalProp; label: string; book: string; odds: number; p: number; edge: number; type?: LegType; side?: "over" | "under"; line?: number; est?: boolean /* no projection: p is the books' own chance and the edge is unknown */ }
+export interface Leg { e: EvalProp; label: string; book: string; odds: number; p: number; edge: number; type?: LegType; side?: "over" | "under"; line?: number; long?: boolean /* under the minimum hit chance, shown only as a rung in its ladder */; est?: boolean /* no projection: p is the books' own chance and the edge is unknown */ }
 export type LegType = "main" | "alt" | "atd";
 /** p = chance every leg hits (same-game legs allow for how they move together); pInd = the same legs treated as independent. */
 export interface Parlay { key: string; book: string; legs: Leg[]; p: number; pInd: number; dec: number; odds: number; ev: number; sameGame: boolean }
@@ -126,6 +126,18 @@ export function atdLegs(evals: EvalProp[]): Leg[] {
 export const legOk = (l: Leg, books: string[], pr: ParlayPrefs, stars?: Set<string>, anyEdge = false) =>
   books.includes(l.book) && !NO_PARLAY.has(l.book) && (anyEdge || l.edge > 0) && l.p * 100 >= pr.minLegHit && !(pr.starsOnly && stars && !stars.has(l.e.player.id));
 
+const YARDS = new Set(["pass_yds", "rush_yds", "rec_yds"]);
+/** The builder's legs: everything that passes your filters, plus the rest of the yardage overs so those ladders go all the way up. */
+export function builderLegs(from: Leg[], books: string[], pr: ParlayPrefs, stars?: Set<string>, anyEdge = false): Leg[] {
+  const fam = (l: Leg) => `${l.e.player.id}|${l.e.market.key}`;
+  const out: Leg[] = [], long: Leg[] = [], shown = new Set<string>();
+  for (const l of from) {
+    if (legOk(l, books, pr, stars, anyEdge)) { out.push(l); shown.add(fam(l)); }
+    else if (l.side === "over" && YARDS.has(l.e.market.key) && legOk(l, books, { ...pr, minLegHit: 0 }, stars, anyEdge)) long.push({ ...l, long: true });
+  }
+  return [...out, ...long.filter((l) => shown.has(fam(l)))];
+}
+
 export function combineParlays(pool: Leg[], books: string[], pr: ParlayPrefs, stars?: Set<string>): Parlay[] {
   const byBook = new Map<string, Leg[]>();
   for (const l of pool) {
@@ -178,7 +190,7 @@ export const buildParlays = (evals: EvalProp[], books: string[], pr: ParlayPrefs
 
 export default function ParlayBoard({ kind, sources, chrome, pool: allPool, books, fmt, stars: listStars, playsPool, playsHelp, buildFrom, priceFrom, buildStars }: {
   kind: ParlayKind; sources: [ParlayKind, string, string][] /* where legs come from: key, tab name, help */; chrome: CardsChrome; pool: Leg[]; books: string[]; fmt: OddsFormat; stars?: Set<string>;
-  buildStars?: Set<string> /* star list for Build mode, on every tab */; playsPool?: Leg[]; playsHelp?: string; buildFrom?: Leg[] /* Build mode: main, alt and ATD legs together */; priceFrom?: Leg[] /* the same before the odds filter: prices a picked leg at every book */;
+  buildStars?: Set<string> /* star list for Build mode, on every tab */; playsPool?: Leg[]; playsHelp?: string; buildFrom?: Leg[] /* Build mode: main, alt and ATD legs together */; priceFrom?: Leg[] /* your picked legs at every book, whatever the filters */;
 }) {
   const setGrid = useApp((st) => st.setGrid);
   const key = PREFS[kind];
@@ -214,11 +226,12 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
   /** Build with "Allow Legs without an Edge": every player with a line, so the star list no longer narrows it. */
   const everyone = build && !!pr.anyEdge;
   const parlayBooks = useMemo(() => books.filter((b) => !NO_PARLAY.has(b)), [books]);
-  const buildPool = useMemo(() => (build ? (buildFrom ?? pool).filter((l) => legOk(l, books, pr, everyone ? undefined : stars, everyone)) : []), // eslint-disable-next-line react-hooks/exhaustive-deps
+  const buildPool = useMemo(() => (build ? builderLegs(buildFrom ?? pool, books, pr, everyone ? undefined : stars, everyone) : []), // eslint-disable-next-line react-hooks/exhaustive-deps
     [build, buildFrom, pool, books, stars, pr.minLegHit, pr.starsOnly, pr.anyEdge]);
+  const shownIds = useMemo(() => new Set(buildPool.map((l) => `${l.e.player.id}|${l.label}`)), [buildPool]);
   /** Lines left out only by the minimum hit chance, so nobody goes missing without a word. */
-  const lowHit = useMemo(() => (everyone ? new Set((buildFrom ?? pool).filter((l) => l.p * 100 < pr.minLegHit && legOk(l, books, { ...pr, minLegHit: 0 }, undefined, true)).map((l) => `${l.e.player.id}|${l.label}`)).size : 0), // eslint-disable-next-line react-hooks/exhaustive-deps
-    [everyone, buildFrom, pool, books, pr.minLegHit]);
+  const lowHit = useMemo(() => (everyone ? new Set((buildFrom ?? pool).filter((l) => l.p * 100 < pr.minLegHit && legOk(l, books, { ...pr, minLegHit: 0 }, undefined, true)).map((l) => `${l.e.player.id}|${l.label}`).filter((id) => !shownIds.has(id))).size : 0), // eslint-disable-next-line react-hooks/exhaustive-deps
+    [everyone, buildFrom, pool, books, pr.minLegHit, shownIds]);
   // your built parlay is shared by every Legs from tab
   const buildPicks = useApp((st) => st.grid.pvBuildPicks) ?? [];
   const counts: LegCount[] = kind === "atd" ? [2, 3] : [2, 3, 4];
