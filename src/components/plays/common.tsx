@@ -4,7 +4,7 @@ import { useApp } from "@/store/app";
 import type { EvalProp } from "@/lib/evaluate";
 import type { Team } from "@/lib/types";
 import { BookBadge, EdgeHandle, Headshot, TeamLogo, cx, fmtTime } from "../ui";
-import { IFilter, IX } from "../icons";
+import { IFilter, IStar, IX } from "../icons";
 
 /** Headshot ringed in the team color, with the team logo at the bottom right (or left, in the Slip). */
 export function PlayerPic({ name, team, src, size = 42, left }: { name: string; team?: Team; src?: string; size?: number; left?: boolean }) {
@@ -125,6 +125,16 @@ export function CheckRow({ label, on, title, phone, onChange }: { label: string;
     <label className={cx(ROW, "cursor-pointer", phone && "sm:hidden!")} title={title}>
       {label}
       <input type="checkbox" checked={on} onChange={(ev) => onChange(ev.target.checked)} className="h-4 w-4 accent-[var(--color-fg)]" />
+    </label>
+  );
+}
+
+/** Checkbox and a gold "★s": only your star players, overs only. Used on Parlays and beside Alt Lines on Plays. */
+export function StarsCheck({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label title="Only your star players, overs only" className="flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-1.5 hover:bg-panel sm:px-2.5">
+      <input type="checkbox" aria-label="Only your star players, overs only" checked={on} onChange={(ev) => onChange(ev.target.checked)} className="h-4 w-4 accent-[var(--color-fg)]" />
+      <span aria-hidden className="flex items-end text-warn"><IStar className="h-[18px] w-[18px]" filled /><span className="mb-[0.5px] ml-0.5 text-[13px] font-bold leading-none">s</span></span>
     </label>
   );
 }

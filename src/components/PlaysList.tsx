@@ -8,8 +8,8 @@ import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/co
 import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { BookBadge, cx } from "./ui";
-import { CheckRow, Drawer, FairOddsCheck, FiltersButton, NumberRow, SortRow, PlayerPhoto, PosMatchup, SideRail, ToggleButton, money, useRail, when } from "./plays/common";
-import { IFootball, IGoal, IHand, ILadder, IRun, IThumb } from "./icons";
+import { CheckRow, Drawer, FairOddsCheck, FiltersButton, NumberRow, SortRow, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail, when } from "./plays/common";
+import { IChevronDown, IFootball, IGoal, IHand, ILadder, IRun, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
 import AltLadder from "./plays/AltLadder";
@@ -21,6 +21,7 @@ import ModelChips from "./model/ModelChips";
 import InjuryTag from "./InjuryTag";
 import { SportTitleLogo } from "./shell/nav";
 import Unverified from "./Unverified";
+import { isNflStar } from "@/lib/stars";
 
 const NONE: string[] = [];
 
@@ -81,13 +82,16 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   const agree = useApp((s) => s.grid.playsAgree ?? false);
   const minLiquidity = useApp((s) => s.edgePrefs.minLiquidity ?? 10);
   const altMax = useApp((s) => s.grid.playsAltMax ?? 400);
+  const myStars = useApp((s) => s.grid.pvStars) ?? NONE;
+  /** ★ beside Alt Lines: your star list plus players you starred, overs only. NFL only, like the star list. */
+  const altStars = useApp((s) => !!s.grid.playsAltStars) && sport === "NFL";
   const plays = useMemo(
     () => collectPlays(evals, { myBooks, floor: floorPct / 100, alts: false, minOdds, maxOdds, maxEdge: maxEdgePct == null ? null : maxEdgePct / 100, minLiquidity, requireAgree: agree, atdFloor: football ? atdPct / 100 : null }),
     [evals, myBooks, floorPct, minOdds, maxOdds, maxEdgePct, football, atdPct, minLiquidity, agree],
   );
   const altPlays = useMemo(
-    () => (alts ? collectPlays(evals, { myBooks, floor: floorPct / 100, alts: false, altsOnly: true, minOdds, maxOdds: Math.min(maxOdds ?? Infinity, altMax), maxEdge: maxEdgePct == null ? null : maxEdgePct / 100, minLiquidity, requireAgree: agree }) : []),
-    [evals, myBooks, floorPct, alts, minOdds, maxOdds, altMax, maxEdgePct, minLiquidity, agree],
+    () => (alts ? collectPlays(evals, { myBooks, floor: floorPct / 100, alts: false, altsOnly: true, minOdds, maxOdds: Math.min(maxOdds ?? Infinity, altMax), maxEdge: maxEdgePct == null ? null : maxEdgePct / 100, minLiquidity, requireAgree: agree, overStars: altStars ? (name, id) => isNflStar(name) || myStars.includes(id) : undefined }) : []),
+    [evals, altStars, myStars, myBooks, floorPct, alts, minOdds, maxOdds, altMax, maxEdgePct, minLiquidity, agree],
   );
   const groupPref = useApp((s) => (s.grid.playsGroup ?? "all") as PlayGroup);
   const counts = useMemo(() => {
@@ -121,13 +125,20 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   };
   const mainSections = split(shownPlays), altSections = split(shownAlts);
   const every = [...mainSections, ...altSections].flatMap((x) => x.plays);
+  // collapsed sections, remembered; main and alt lines collapse separately
+  const closed = useApp((s) => s.grid.playsClosed) ?? NONE;
+  const fold = (part: "main" | "alt", x: Section) => {
+    const k = `${part}:${x.key}`;
+    return { open: !x.label || !closed.includes(k), onToggle: () => setGrid({ playsClosed: closed.includes(k) ? closed.filter((c) => c !== k) : [...closed, k] }) };
+  };
+  const firstOpen = [...mainSections.filter((x) => fold("main", x).open), ...altSections.filter((x) => fold("alt", x).open)][0]?.plays[0];
   const mainPlays = mainSections.flatMap((x) => x.plays), nAlts = every.length - mainPlays.length; // alt lines are extra ways to bet the same players, so they stay out of the headline
   const total = mainPlays.reduce((t, pl) => t + stakeOf(pl).amt, 0);
 
   const { rail, wide } = useRail();
   const [selKey, setSelKey] = useState<string | null>(null);
   // wide screens always show a play in the panel; smaller ones open it on a click
-  const sel = every.find((pl) => playKey(pl) === selKey) ?? (wide ? every[0] : undefined);
+  const sel = every.find((pl) => playKey(pl) === selKey) ?? (wide ? firstOpen ?? every[0] : undefined);
   const byMarket = useMemo(() => {
     const m = new Map<string, EvalProp[]>();
     for (const e of evals) { const k = `${e.player.id}|${e.market.key}`; const l = m.get(k); if (l) l.push(e); else m.set(k, [e]); }
@@ -204,20 +215,23 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
         </div>
 
         <div className="mt-4">
-          {!priced ? <LoadProjections /> : every.length === 0 ? (
+          {!priced ? <LoadProjections /> : every.length === 0 && !(alts && altStars) ? (
             <div className={box}>
               No {football && group !== "all" ? `${groupLabel} ` : ""}plays at {floorPct}%+ edge{football ? ` (${atdPct}%+ on Anytime TD)` : ""} right now. Try a lower edge under Filters{agree ? ", or turn off Projection agrees" : ""}.
             </div>
           ) : (
             <>
-              {mainSections.map((x) => <PlaySection key={x.key} s={x} {...row} />)}
-              {altSections.length > 0 && (
+              {mainSections.map((x) => <PlaySection key={x.key} s={x} {...fold("main", x)} {...row} />)}
+              {alts && (altSections.length > 0 || altStars) && (
                 <>
                   <div className="mt-10 border-t border-line pt-6">
-                    <h2 className="text-[22px] font-bold tracking-[-0.02em] text-strong">Alt Lines</h2>
-                    <p className="mt-0.5 text-[13px] text-muted">{plural(shownAlts.length, "play")} priced up to +{altMax}, the best one per player and bet.</p>
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-[22px] font-bold tracking-[-0.02em] text-strong">Alt Lines</h2>
+                      {sport === "NFL" && <StarsCheck on={altStars} onChange={(v) => setGrid({ playsAltStars: v })} />}
+                    </div>
+                    <p className="mt-0.5 text-[13px] text-muted">{shownAlts.length === 0 ? "None of your stars have an alt over right now. Uncheck the star to see every alt line." : <>{plural(shownAlts.length, "play")} priced up to +{altMax}, the best one per player and bet.</>}</p>
                   </div>
-                  {altSections.map((x) => <PlaySection key={x.key} s={x} {...row} />)}
+                  {altSections.map((x) => <PlaySection key={x.key} s={x} {...fold("alt", x)} {...row} />)}
                 </>
               )}
             </>
@@ -244,18 +258,25 @@ interface RowProps { fmt: OddsFormat; showFair: boolean; booksOf: (pl: Play) => 
 const COLS = "@[640px]:grid-cols-[46px_minmax(0,1fr)_84px_176px_44px_96px] @[760px]:grid-cols-[46px_minmax(0,1fr)_116px_176px_44px_96px] @[900px]:grid-cols-[46px_minmax(0,1fr)_148px_192px_52px_98px]";
 const EDGE_GAP = "@[760px]:pr-8 @[900px]:pr-14";
 
-function PlaySection({ s, ...row }: { s: Section } & RowProps) {
+/** One market's plays. Clicking the heading collapses it. */
+function PlaySection({ s, open, onToggle, ...row }: { s: Section; open: boolean; onToggle: () => void } & RowProps) {
+  const id = useId();
   return (
     <section className="mb-6" aria-label={s.label ?? "Plays"}>
       {s.label && (
-        <h2 className="mb-1 flex items-baseline gap-2 text-[17px] font-bold tracking-[-0.015em] text-strong">
+        <h2 className="mb-1 text-[17px] font-bold tracking-[-0.015em] text-strong">
+          <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle} title={open ? `Collapse ${s.label}` : `Show ${s.label}`} className="group flex w-full items-baseline gap-2 py-1 text-left">
           {s.label}<span className="text-[13px] font-normal tracking-normal text-dim">{plural(s.plays.length, "play")} · {money(s.plays.reduce((t, pl) => t + row.stakeOf(pl).amt, 0))}</span>
+            <IChevronDown className={cx("ml-auto h-4 w-4 shrink-0 self-center text-muted transition-transform group-hover:text-fg", !open && "-rotate-90")} />
+          </button>
         </h2>
       )}
+      <div id={id} hidden={!open}>{open && (<>
       <div aria-hidden className={cx("-mx-3 hidden gap-x-3.5 px-3 pb-1.5 pt-1 text-[11px] font-medium leading-none text-dim @[640px]:grid", COLS)}>
         <span className="col-span-2">Bet</span><span className={cx("text-right", EDGE_GAP)}>{row.showFair ? "Fair Odds" : "Edge"}</span><span>Best Price</span><span className="text-right">Stake</span>
       </div>
       <ul>{s.plays.map((pl) => <PlayRow key={playKey(pl)} pl={pl} {...row} />)}</ul>
+      </>)}</div>
     </section>
   );
 }

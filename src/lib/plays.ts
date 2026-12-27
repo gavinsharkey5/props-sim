@@ -15,7 +15,7 @@ export interface Play { e: EvalProp; side: Side; line: number; edge: number; p: 
  */
 export function collectPlays(
   evals: EvalProp[],
-  o: { myBooks: string[]; floor: number; alts: boolean; altsOnly?: boolean; minOdds?: number | null; maxOdds?: number | null; maxEdge?: number | null; atdFloor?: number | null; minLiquidity?: number; requireAgree?: boolean; unchecked?: boolean },
+  o: { myBooks: string[]; floor: number; alts: boolean; altsOnly?: boolean; minOdds?: number | null; maxOdds?: number | null; maxEdge?: number | null; atdFloor?: number | null; minLiquidity?: number; requireAgree?: boolean; unchecked?: boolean; overStars?: (name: string, id: string) => boolean /* only these players, overs only */ },
 ): Play[] {
   const best = new Map<string, Play>(); // player|market|side -> best line
   const mainLine = new Map<string, number>(); // player|market -> main line
@@ -24,9 +24,10 @@ export function collectPlays(
     const atd = e.market.key === "anytime_td";
     if ((atd && o.atdFloor == null) || e.market.model.type === "multiDouble") continue; // DD/TD not yet verified against Unabated
     if (!o.unchecked && isUnchecked(e)) continue;
+    if (o.overStars && !o.overStars(e.player.name, e.player.id)) continue;
     if (!o.alts && !o.altsOnly && e.prop.alt) continue;
     const ml = mainLine.get(`${e.player.id}|${e.market.key}`) ?? (e.prop.alt ? null : e.line);
-    for (const side of (atd ? ["over"] : ["over", "under"]) as Side[]) {
+    for (const side of (atd || o.overStars ? ["over"] : ["over", "under"]) as Side[]) {
       const floor = atd ? o.atdFloor! : o.floor;
       const byLine = new Map<number, BookPx[]>();
       let p: Record<number, number> = {};

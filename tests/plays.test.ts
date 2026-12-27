@@ -52,6 +52,14 @@ describe("plays list", () => {
     expect(collectPlays([thin], opts)).toHaveLength(1);
     expect(collectPlays([thin], { ...opts, minLiquidity: 50 })).toHaveLength(0);
   });
+  it("★ keeps only your stars' overs, even when the under has the bigger edge", () => {
+    const both = ev("s", "rec_yds", 49.5, [["dk", 200, 0.3]], true);
+    both.books[0].edgeUnder = 0.6;
+    const list = [both, ev("x", "rec_yds", 59.5, [["dk", 200, 0.5]], true)];
+    const alt = { ...opts, altsOnly: true };
+    expect(collectPlays(list, alt).map((p) => `${p.e.player.id} ${p.side}`)).toEqual(["s under", "x over"]);
+    expect(collectPlays(list, { ...alt, overStars: (_, id) => id === "s" }).map((p) => `${p.e.player.id} ${p.side}`)).toEqual(["s over"]);
+  });
   it("adds Anytime TD Yes at its own floor only when asked, and never the No side", () => {
     const atd = ev("d", "anytime_td", 0.5, [["dk", 250, 0.05]]);
     expect(collectPlays([atd], opts)).toHaveLength(0);
