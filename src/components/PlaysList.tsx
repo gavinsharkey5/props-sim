@@ -9,7 +9,7 @@ import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { BookBadge, cx } from "./ui";
 import { BooksButton, BooksRow, CheckRow, Drawer, FairOddsCheck, FiltersButton, NumberRow, SortRow, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail, when } from "./plays/common";
-import { IChevronDown, IFootball, IGoal, IHand, ILadder, IRun, IThumb } from "./icons";
+import { IChevronDown, ICollapseAll, IExpandAll, IFootball, IGoal, IHand, ILadder, IRun, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
 import AltLadder from "./plays/AltLadder";
@@ -125,12 +125,15 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   };
   const mainSections = split(shownPlays), altSections = split(shownAlts);
   const every = [...mainSections, ...altSections].flatMap((x) => x.plays);
-  // collapsed sections, remembered; main and alt lines collapse separately
-  const closed = useApp((s) => s.grid.playsClosed) ?? NONE;
+  // sections start collapsed; the open ones are remembered, main and alt lines separately
+  const opened = useApp((s) => s.grid.playsOpen) ?? NONE;
   const fold = (part: "main" | "alt", x: Section) => {
     const k = `${part}:${x.key}`;
-    return { open: !x.label || !closed.includes(k), onToggle: () => setGrid({ playsClosed: closed.includes(k) ? closed.filter((c) => c !== k) : [...closed, k] }) };
+    return { open: !x.label || opened.includes(k), onToggle: () => setGrid({ playsOpen: opened.includes(k) ? opened.filter((o) => o !== k) : [...opened, k] }) };
   };
+  const foldKeys = [...mainSections.filter((x) => x.label).map((x) => `main:${x.key}`), ...altSections.filter((x) => x.label).map((x) => `alt:${x.key}`)];
+  const allOpen = foldKeys.length > 0 && foldKeys.every((k) => opened.includes(k));
+  const toggleAll = () => setGrid({ playsOpen: allOpen ? opened.filter((k) => !foldKeys.includes(k)) : [...new Set([...opened, ...foldKeys])] });
   const firstOpen = [...mainSections.filter((x) => fold("main", x).open), ...altSections.filter((x) => fold("alt", x).open)][0]?.plays[0];
   const mainPlays = mainSections.flatMap((x) => x.plays), nAlts = every.length - mainPlays.length; // alt lines are extra ways to bet the same players, so they stay out of the headline
   const total = mainPlays.reduce((t, pl) => t + stakeOf(pl).amt, 0);
@@ -210,9 +213,18 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
             })}
           </div>
         )}
+          <div className="flex shrink-0 items-center gap-1">
           <div role="group" aria-label="Quick switches" className="hidden shrink-0 gap-1 sm:flex">
             <ToggleButton compact={football} icon={<ILadder />} label="Alt Lines" title="Show alt lines" on={alts} onChange={(v) => setGrid({ playsAlts: v })} />
             <ToggleButton compact={football} icon={<IThumb />} label="Agrees" title="Only bets your projection agrees with" on={agree} onChange={(v) => setGrid({ playsAgree: v })} />
+          </div>
+          {/* one market's tab has nothing to collapse; the button keeps its space so the switches don't jump */}
+          {football && (
+            <button type="button" onClick={toggleAll} aria-label={allOpen ? "Collapse All" : "Expand All"} title={allOpen ? "Collapse All" : "Expand All"}
+              className={cx("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-panel hover:text-fg", foldKeys.length === 0 && "invisible")}>
+              {allOpen ? <ICollapseAll /> : <IExpandAll />}
+            </button>
+          )}
           </div>
         </div>
 
