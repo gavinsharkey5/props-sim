@@ -60,7 +60,7 @@ export function useQuickUpload() {
   return { open: () => ref.current?.click(), input, toast };
 }
 
-export default function ProjectionPicker({ compact, toolbar }: { compact?: boolean; toolbar?: boolean }) {
+export default function ProjectionPicker({ compact, toolbar, bar }: { compact?: boolean; toolbar?: boolean; bar?: boolean /* on a one-line toolbar: shrinks with it (see .bar-x1 in globals.css) */ }) {
   const { sport, projectionSets, activeSet, set } = useApp();
   const up = useQuickUpload();
   const sets = projectionSets.filter((s) => s.sport === sport);
@@ -71,14 +71,14 @@ export default function ProjectionPicker({ compact, toolbar }: { compact?: boole
       <span className="relative inline-flex items-center gap-2">
         {sets.length > 0 && (
           <select value={active} onChange={(e) => set({ activeSet: { ...activeSet, [sport]: e.target.value || null } })} title="Projection file in use"
-            className="h-9 w-36 shrink-0 truncate rounded-lg border border-line bg-panel px-2 text-[13px] text-fg outline-none hover:border-muted/50">
+            className={cx(bar && "bar-shrink bar-x2", "h-9 w-36 shrink-0 truncate rounded-lg border border-line bg-panel px-2 text-[13px] text-fg outline-none hover:border-muted/50")}>
             <option value="">No Projections</option>
             {[...sets].reverse().map((s) => <option key={s.id} value={s.id}>{s.name}{s.blend ? " (blend)" : ""}</option>)}
           </select>
         )}
-        <button onClick={up.open} title="Upload a RotoGrinders / FantasyPros / Unabated CSV — columns are detected automatically"
+        <button onClick={up.open} aria-label="Upload" title="Upload a RotoGrinders / FantasyPros / Unabated CSV — columns are detected automatically"
           className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-panel-2 px-3 text-[13px] font-semibold text-fg ring-1 ring-line-2 hover:bg-line">
-          <IUpload className="h-3.5 w-3.5" /> Upload
+          <IUpload className="h-3.5 w-3.5" /> <span className={bar ? "bar-x1" : undefined}>Upload</span>
         </button>
         {up.input}
         {up.toast && <span className="absolute right-0 top-11 z-40 whitespace-nowrap shadow-xl">{up.toast}</span>}

@@ -226,18 +226,19 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
           </select>
   );
   const search = (
-        <div className="relative min-w-0 flex-1 sm:w-64 sm:min-w-40 sm:flex-none sm:shrink">
+        <div className="bar-search relative min-w-0 flex-1 sm:w-64 sm:min-w-40 sm:flex-none sm:shrink">
           <ISearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-dim" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search players, teams…" className="h-9 w-full rounded-lg border border-line bg-panel pl-8 pr-3 text-[13px] text-fg outline-none placeholder:text-dim focus:border-pos/60" />
         </div>
   );
+  const bar = layout === "plays" || layout === "player" || layout === "ladders" || layout === "parlays"; // pages with a one-line toolbar
   const pageMenu = (
           <div className="relative">
             <button className={cx(ctl, "px-3 font-bold text-fg")} onClick={() => setMenu(menu === "more" ? null : "more")} title="Projections, export, odds format, updates" aria-label="Page menu">⋯{nChanged > 0 && <span className="h-1.5 w-1.5 rounded-full bg-warn" />}</button>
             {menu === "more" && (
               <Menu onClose={() => setMenu(null)} right>
                 {page !== "odds" && (
-                  <div className="mb-2 border-b border-line px-2 pb-2.5 sm:hidden [&_select]:w-[124px]">
+                  <div className={cx("mb-2 border-b border-line px-2 pb-2.5 [&_select]:w-[124px]", bar ? "bar-only2" : "sm:hidden")}>
                     <div className="pb-1.5 pt-1 text-[10px] font-bold uppercase tracking-wider text-dim">Projections</div>
                     <ProjectionPicker toolbar />
                   </div>
@@ -301,9 +302,9 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
     const marketOut = layout === "parlays"; // Parlays shows the market dropdown beside its filters
     const chrome = {
       priced, slate, notice, search, searching: !!q.trim(), clearSearch: () => setQ(""),
-      tools: <><span className="hidden sm:inline-flex"><ProjectionPicker toolbar /></span>{pageMenu}</>,
+      tools: <><span className="hidden sm:inline-flex"><ProjectionPicker toolbar bar={bar} /></span>{pageMenu}</>,
       filterCount: (grid.phase !== "pregame" ? 1 : 0) + (!atdMode && !marketOut && curTypes.length !== allMarkets.length ? 1 : 0),
-      market: marketOut ? <label className="flex h-9 min-w-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted"><span className="hidden sm:inline">Market</span>{marketSelect}</label> : undefined,
+      market: marketOut ? <label className="flex h-9 min-w-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted"><span className="bar-x1 hidden sm:inline">Market</span>{marketSelect}</label> : undefined,
       filters: <>{!atdMode && <>
           {!marketOut && <label className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted">Market <span className="flex h-8 items-center rounded-lg border border-line bg-bg px-2">{marketSelect}</span></label>}
           <details className="text-[13.5px] text-muted"><summary className="flex min-h-9 cursor-pointer items-center justify-between">Choose several markets <b className="font-semibold text-fg">{curTypes.length} of {allMarkets.length}</b></summary><div className="max-h-56 overflow-y-auto rounded-lg border border-line bg-bg p-1.5">{typeList}</div></details>

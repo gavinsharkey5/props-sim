@@ -4,7 +4,7 @@ import { useApp } from "@/store/app";
 import type { EvalProp } from "@/lib/evaluate";
 import type { Team } from "@/lib/types";
 import { BookBadge, EdgeHandle, Headshot, TeamLogo, cx, fmtTime } from "../ui";
-import { IFilter, IStar, IX } from "../icons";
+import { IChevronDown, IFilter, IStar, IX } from "../icons";
 
 /** Headshot ringed in the team color, with the team logo at the bottom right (or left, in the Slip). */
 export function PlayerPic({ name, team, src, size = 42, left }: { name: string; team?: Team; src?: string; size?: number; left?: boolean }) {
@@ -83,9 +83,8 @@ export function Drawer({ children, onClose }: { children: React.ReactNode; onClo
   );
 }
 
-/** Everything that rarely changes, behind one button. */
-/** `phoneCount`: the count on phones, when some filters sit outside the panel on wider screens. */
-export function FiltersButton({ count, phoneCount = count, label = "Filters", children }: { label?: string; count: number; phoneCount?: number; children: React.ReactNode }) {
+/** Open/closed state for a toolbar panel: Escape or a click anywhere else closes it. */
+function usePopup() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -96,10 +95,17 @@ export function FiltersButton({ count, phoneCount = count, label = "Filters", ch
     document.addEventListener("mousedown", away);
     return () => { document.removeEventListener("keydown", key); document.removeEventListener("mousedown", away); };
   }, [open]);
+  return { open, setOpen, ref };
+}
+
+/** Everything that rarely changes, behind one button. */
+/** `phoneCount`: the count on phones, when some filters sit outside the panel on wider screens. */
+export function FiltersButton({ count, phoneCount = count, label = "Filters", children }: { label?: React.ReactNode; count: number; phoneCount?: number; children: React.ReactNode }) {
+  const { open, setOpen, ref } = usePopup();
   return (
-    <div ref={ref} className="sm:relative">
+    <div ref={ref} className="shrink-0 sm:relative">
       <button onClick={() => setOpen(!open)} aria-expanded={open} className={cx("flex h-9 items-center gap-2 rounded-lg px-3 text-[13px] font-semibold text-fg", open ? "bg-panel-2" : "bg-panel hover:bg-panel-2")}>
-        <IFilter className="h-3.5 w-3.5 text-muted" /> <span className="whitespace-nowrap">{label}</span>{count > 0 && <span className="hidden rounded-full bg-strong px-1.5 text-[11px] text-bg sm:inline">{count}</span>}{phoneCount > 0 && <span className="rounded-full bg-strong px-1.5 text-[11px] text-bg sm:hidden">{phoneCount}</span>}
+        <IFilter className="bar-x1 h-3.5 w-3.5 text-muted" /> <span className="whitespace-nowrap">{label}</span>{count > 0 && <span className="hidden rounded-full bg-strong px-1.5 text-[11px] text-bg sm:inline">{count}</span>}{phoneCount > 0 && <span className="rounded-full bg-strong px-1.5 text-[11px] text-bg sm:hidden">{phoneCount}</span>}
       </button>
       {open && <div className="absolute inset-x-3 z-30 mt-2 max-h-[70vh] space-y-1 overflow-y-auto rounded-xl border border-line-2 bg-panel p-4 shadow-2xl sm:inset-x-auto sm:left-0 sm:w-80">{children}</div>}
     </div>
@@ -185,18 +191,16 @@ export function OptRow({ label, unit, value, step, title, onChange }: { label: s
 }
 
 const NONE: string[] = [];
-/** Which of your books count, per sport. Shared by Plays, Player Cards and Ladders. */
-export function BooksFilter() {
+/** Which of your books count, per sport. Shared by Plays, Player Cards, Ladders and Parlays. */
+function useBooksFilter() {
   const sport = useApp((s) => s.sport);
   const setGrid = useApp((s) => s.setGrid);
   const mine = useApp((s) => s.settings.myBooks);
   const by = useApp((s) => s.grid.pvHiddenBooksBy);
   const hidden = useApp((s) => s.grid.pvHiddenBooksBy?.[s.sport] ?? s.grid.pvHiddenBooks) ?? NONE;
   const setHidden = (list: string[]) => setGrid({ pvHiddenBooksBy: { ...by, [sport]: list } });
-  return (
-    <details className="text-[13.5px] text-muted">
-      <summary className="flex min-h-9 cursor-pointer items-center justify-between">Books <b className="font-semibold text-fg">{mine.filter((b) => !hidden.includes(b)).length} of {mine.length}</b></summary>
-      <div className="rounded-lg border border-line bg-bg p-1.5">
+  const list = (
+      <>
         {mine.map((k) => (
           <label key={k} className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-panel-2">
             <input type="checkbox" checked={!hidden.includes(k)} onChange={(ev) => setHidden(ev.target.checked ? hidden.filter((x) => x !== k) : [...hidden, k])} className="accent-[var(--color-fg)]" />
@@ -204,7 +208,32 @@ export function BooksFilter() {
           </label>
         ))}
         {hidden.length > 0 && <button onClick={() => setHidden([])} className="px-1.5 py-1 text-[12px] font-semibold text-fg hover:underline">Show All Books</button>}
-      </div>
+      </>
+  );
+  return { list, shown: mine.filter((b) => !hidden.includes(b)).length, total: mine.length };
+}
+
+/** Books dropdown on the toolbar. Phones have no room for it, so there it sits inside Filters (BooksRow). */
+export function BooksButton() {
+  const { open, setOpen, ref } = usePopup();
+  const { list, shown, total } = useBooksFilter();
+  return (
+    <div ref={ref} className="relative hidden shrink-0 sm:block">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} title={`Choose which sportsbooks count (${shown} of ${total} on)`} className={cx("flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] text-muted", open ? "bg-panel-2" : "bg-panel hover:bg-panel-2")}>
+        Books <b className={cx("font-semibold", shown < total ? "text-warn" : "text-fg")}>{shown}</b> <IChevronDown className="h-3 w-3 text-dim" />
+      </button>
+      {open && <div className="absolute left-0 z-30 mt-2 max-h-[70vh] w-56 overflow-y-auto rounded-xl border border-line-2 bg-panel p-2 text-[13.5px] shadow-2xl">{list}</div>}
+    </div>
+  );
+}
+
+/** The same list inside the Filters panel, on phones only. */
+export function BooksRow() {
+  const { list, shown, total } = useBooksFilter();
+  return (
+    <details className="text-[13.5px] text-muted sm:hidden">
+      <summary className="flex min-h-9 cursor-pointer items-center justify-between">Books <b className="font-semibold text-fg">{shown} of {total}</b></summary>
+      <div className="rounded-lg border border-line bg-bg p-1.5">{list}</div>
     </details>
   );
 }

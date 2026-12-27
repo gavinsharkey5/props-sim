@@ -90,3 +90,14 @@ input, select { color-scheme: dark; }
 /* number inputs: no spinner arrows (they ate the room for values like 22.5) */
 input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+
+/* One-line toolbars (Plays, Player Cards, Ladders, Parlays). As the page narrows, .bar-x1 parts go first, then .bar-x2; .bar-only2 stands in for them.
+   Unlayered on purpose, so these win over the utility classes. Below the last size the bar wraps. */
+.bar-only2 { display: none; }
+@container (min-width: 680px) { :is(.bar-cards, .bar-parlays) .bar-search { min-width: 6.5rem; } }
+@container (min-width: 680px) { .bar-cards { flex-wrap: nowrap; } }
+@container (max-width: 959px) { .bar-cards .bar-x1 { display: none; } .bar-cards .bar-shrink { width: 7rem; } }
+@container (max-width: 799px) { .bar-cards .bar-x2 { display: none; } .bar-cards .bar-only2 { display: revert; } }
+@container (min-width: 775px) { .bar-parlays { flex-wrap: nowrap; } }
+@container (max-width: 1359px) { .bar-parlays .bar-x1 { display: none; } .bar-parlays .bar-shrink { width: 7rem; } }
+@container (max-width: 1059px) { .bar-parlays .bar-x2 { display: none; } .bar-parlays .bar-only2 { display: revert; } }
