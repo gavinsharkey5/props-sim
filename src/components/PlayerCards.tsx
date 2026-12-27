@@ -23,7 +23,6 @@ import InjuryTag from "./InjuryTag";
 import Unverified from "./Unverified";
 import { IChevronDown } from "./icons";
 import { BookBadge, cx, TINTS } from "./ui";
-import { SportTitleLogo } from "./shell/nav";
 import { ICollapseAll, IExpandAll, IFlask, ILadder, IStar } from "./icons";
 
 /** The parts of the page GridView owns: search, projections, menu and the shared filters. */
@@ -109,8 +108,6 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
   );
 
   const nFilters = filterCount + (maxEdge != null ? 1 : 0) + (minOdds != null || maxOdds != null ? 1 : 0) + (hidden.length ? 1 : 0) + (ap.requireAgree ? 1 : 0);
-  const nPlayers = searching ? list.length : withPlays.length;
-  const nPlays = withPlays.reduce((n, rows) => n + rows.filter(inEdge).length, 0);
   const allOpen = list.length > 0 && list.every((rows) => open.has(rows[0].e.player.id));
   const TABS: [Tab, string, number, string][] = [
     ["plays", "With Plays", withPlays.length, `Players with a main line at ${floorPct}%+ edge${football ? `, or Anytime TD at ${atdPct}%+` : ""}`],
@@ -121,13 +118,8 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
   return (
     <div className="flex items-start gap-8">
       <div className={cx("@container mx-auto min-w-0 flex-1 pt-2", rail && !wide ? "max-w-[1400px]" : "max-w-[1180px]")}>
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-          <div>
-            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {nPlayers} {nPlayers === 1 ? "Player" : "Players"}</h1>
-            <p className="mt-1 text-[14px] text-muted" title={`${floorPct}%+ edge${football ? `, ${atdPct}%+ on Anytime TD` : ""}, ${ap.threshold}%+ on alt lines. Change it in Filters.`}>{nPlays} Main-Line {nPlays === 1 ? "Edge" : "Edges"}</p>
-          </div>
-          <DataStatus sport={sport} />
-        </div>
+        <h1 className="sr-only">Player Cards</h1>
+        <div className="flex justify-end"><DataStatus sport={sport} /></div>
 
         <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare /></div>
         {notice && <div className="mt-4">{notice}</div>}
