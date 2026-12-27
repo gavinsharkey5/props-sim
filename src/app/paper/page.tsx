@@ -147,7 +147,7 @@ export default function PaperPage() {
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> Paper Trades</h1>
-          <p className="mt-1 text-[14px] text-muted" title="Practice bets the site logs by itself. Nothing is ever placed.">
+          <p className="mt-1 text-[14px] text-muted" title="Practice bets the site logs by itself in the last hour before a game, once every injury in it is final. Nothing is ever placed.">
             Practice {kind === "doubles" ? "double-doubles and triple-doubles" : `alt lines up to +${ALT_MAX_ODDS}`} at {FLOOR}%+ edge · ${STAKE[sport]} each
             {appSport === "CFB" && " · No CFB paper trades, showing NBA"}
           </p>
@@ -184,7 +184,7 @@ export default function PaperPage() {
             </div>
             {shown.length === 0 ? (
               <div className="mt-2.5 rounded-xl bg-panel px-6 py-10 text-center text-[14px] text-muted">
-                {all.length ? `No ${filter} bets right now.` : <>No bets logged yet. They appear once projections are uploaded and {kind === "doubles" ? "a double-double or triple-double" : "an alt line"} reaches {FLOOR}% edge.</>}
+                {all.length ? `No ${filter} bets right now.` : <>No bets logged yet. They appear once projections are uploaded and {kind === "doubles" ? "a double-double or triple-double" : "an alt line"} reaches {FLOOR}% edge, in the last hour before a game and only after every injury in it is final.</>}
               </div>
             ) : <>
               {/* wide: one row per bet */}

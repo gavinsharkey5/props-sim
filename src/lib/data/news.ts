@@ -67,7 +67,7 @@ export function backDate(iso?: string, now = Date.now()): string | undefined {
   return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
-const athleteId = (a: NonNullable<EspnInjury["athlete"]>) => a.id ?? a.links?.find((l) => /\/id\/(\d+)/.test(l.href ?? ""))?.href?.match(/\/id\/(\d+)/)?.[1];
+export const athleteId = (a: NonNullable<EspnInjury["athlete"]>) => a.id ?? a.links?.find((l) => /\/id\/(\d+)/.test(l.href ?? ""))?.href?.match(/\/id\/(\d+)/)?.[1];
 
 /** Everyone on the injury list who isn't Active, by our player id. No age limit: a player ruled out two weeks ago is still out. */
 export function injuriesByPlayer(sport: Sport, list: EspnInjury[], now = Date.now()): Record<string, Injury> {
@@ -81,15 +81,21 @@ export function injuriesByPlayer(sport: Sport, list: EspnInjury[], now = Date.no
   return Object.fromEntries(Object.entries(newest).filter(([, i]) => i.status !== "Active"));
 }
 
-export async function getNews(sport: Sport): Promise<News> {
-  const hit = cache.get(sport);
-  if (hit && Date.now() - hit.at < TTL) return hit;
+/** The whole league's injury list, straight from ESPN. */
+export async function fetchInjuries(sport: Sport): Promise<EspnInjury[]> {
   const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${PATH[sport]}/injuries`, { cache: "no-store" });
   if (!r.ok) throw new Error(`ESPN injuries ${r.status}`);
   const d = (await r.json()) as { injuries?: { injuries?: EspnInjury[] }[] };
+  return (d.injuries ?? []).flatMap((t) => t.injuries ?? []);
+}
+
+export async function getNews(sport: Sport): Promise<News> {
+  const hit = cache.get(sport);
+  if (hit && Date.now() - hit.at < TTL) return hit;
+  const list = await fetchInjuries(sport);
   const cutoff = Date.now() - 4 * 86400e3;
   const items: NewsItem[] = [];
-  for (const t of d.injuries ?? []) for (const i of t.injuries ?? []) {
+  for (const i of list) {
     const a = i.athlete ?? {};
     const pos = a.position?.abbreviation ?? "";
     if (!i.shortComment || !i.date || Date.parse(i.date) < cutoff) continue;
@@ -110,7 +116,7 @@ export async function getNews(sport: Sport): Promise<News> {
   const ids = out.flatMap((n) => (n.skill && n.espnId ? [n.espnId] : []));
   const starters = await Promise.race([findStarters(sport, ids).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), STARTERS_WAIT_MS))]);
   for (const n of out) if (n.espnId && starters?.has(n.espnId)) n.starter = true;
-  const news = { at: Date.now(), items: out, injuries: injuriesByPlayer(sport, (d.injuries ?? []).flatMap((t) => t.injuries ?? [])) };
+  const news = { at: Date.now(), items: out, injuries: injuriesByPlayer(sport, list) };
   if (starters) cache.set(sport, news); // try again next time if the starters weren't ready
   return news;
 }
