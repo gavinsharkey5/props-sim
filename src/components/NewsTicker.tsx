@@ -13,11 +13,12 @@ const ago = (iso: string) => {
   return m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
 };
 
-function Logo({ src }: { src?: string }) {
+/** The team's logo, or its abbreviation when there is no logo to show. */
+function Logo({ src, team }: { src?: string; team: string }) {
   const [bad, setBad] = useState(false);
-  if (!src || bad) return null;
+  if (!src || bad) return <span className="text-[11px] text-dim">{team}</span>;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt="" width={16} height={16} className="h-4 w-4 shrink-0 object-contain" onError={() => setBad(true)} />;
+  return <img src={src} alt={team} width={16} height={16} className="h-4 w-4 shrink-0 object-contain" onError={() => setBad(true)} />;
 }
 
 /**
@@ -74,12 +75,12 @@ export default function NewsTicker() {
     const [badge, cls] = injuryBadge(n.status);
     return (
       <a key={n.id} href={n.espnId ? `/api/news/${sport}/article?player=${n.espnId}` : undefined} target="_blank" rel="noopener noreferrer"
-        title={`${n.name} (${n.pos}, ${n.team}) · ${n.status}\n\n${n.text}${n.long ? `\n\n${n.long}` : ""}${n.espnId ? "\n\nClick for the article" : ""}`}
+        title={`${n.name} (${n.pos}, ${n.team})${n.starter ? " · Starter" : ""} · ${n.status}\n\n${n.text}${n.long ? `\n\n${n.long}` : ""}${n.espnId ? "\n\nClick for the article" : ""}`}
         className="flex shrink-0 items-center gap-1.5 whitespace-nowrap pr-8 text-[12px] hover:text-strong">
-        <Logo src={n.logo} />
+        <Logo src={n.logo} team={n.team} />
         <span className={n.skill === false ? "font-normal text-muted" : "font-bold text-strong"}>{n.name}</span>
+        {n.starter && <span role="img" aria-label="Starter" className="grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full bg-fuchsia-600 text-[9px] font-extrabold leading-none text-white">S</span>}
         {games.length > 0 && <span className={cx("text-[11px]", n.skill === false ? "text-dim" : "font-bold text-fg")}>{n.pos}</span>}
-        <span className="text-[11px] text-dim">{n.team}</span>
         {badge && <span className={cx("rounded px-1.5 py-px text-[10px] tracking-wide", n.skill === false ? "font-semibold opacity-70" : "font-extrabold", cls)}>{badge}</span>}
         <span className="text-muted">{n.injury ?? "status update"}{n.back && /Out|Reserve|Doubtful|Suspension/.test(n.status) && <span className="text-dim"> · back ~{n.back}</span>}</span>
         <span className="text-dim">· {ago(n.date)}</span>
