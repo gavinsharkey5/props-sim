@@ -261,7 +261,7 @@ interface Section { key: string; label: string | null; plays: Play[] }
 interface RowProps { fmt: OddsFormat; showFair: boolean; booksOf: (pl: Play) => BookLine[]; rungsOf: (pl: Play) => Rung[]; stakeOf: (pl: Play) => { amt: number; atd: boolean }; toOpp: (pl: Play) => EdgeOpp; selected: string | null; onSelect: (pl: Play) => void }
 
 /** Photo, bet, edge, best price, stake, buttons. Phones stack these on two lines instead. The edge has extra room on its right, same as Player Cards. */
-const COLS = "@[640px]:grid-cols-[46px_minmax(0,1fr)_84px_176px_44px_96px] @[760px]:grid-cols-[46px_minmax(0,1fr)_116px_176px_44px_96px] @[900px]:grid-cols-[46px_minmax(0,1fr)_148px_192px_52px_98px]";
+const COLS = "@[640px]:grid-cols-[56px_minmax(0,1fr)_84px_176px_44px_96px] @[760px]:grid-cols-[56px_minmax(0,1fr)_116px_176px_44px_96px] @[900px]:grid-cols-[56px_minmax(0,1fr)_148px_192px_52px_98px]";
 const EDGE_GAP = "@[760px]:pr-8 @[900px]:pr-14";
 
 /** One market's plays. Clicking the heading collapses it. */
@@ -299,7 +299,7 @@ function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected
   const fair = formatOdds(probToAmerican(pl.p), fmt);
   return (
     <li onClick={() => onSelect(pl)}
-      className={cx("-mx-3 grid cursor-pointer grid-cols-[46px_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1.5 border-t border-line px-3 py-3", COLS,
+      className={cx("-mx-3 grid cursor-pointer grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1.5 border-t border-line px-3 py-3", COLS,
         selected === playKey(pl) ? "rounded-xl bg-panel" : "hover:bg-panel/60")}>
       <PlayerPhoto e={e} />
       <div className="min-w-0">

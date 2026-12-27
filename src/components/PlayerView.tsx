@@ -370,7 +370,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
                   <tr key={r.e.prop.id} className="border-t border-line hover:bg-panel-2/40">
                     <td className="px-4 py-2.5">
                       <div className="flex min-w-[210px] items-center gap-3.5">
-                        <PlayerPhoto e={r.e} />
+                        <PlayerPhoto e={r.e} size={44} />
                         <div className="min-w-0">
                           <div className="truncate text-[15px] font-semibold text-strong">{r.e.player.name} <span className="text-[11px] font-normal text-dim">{r.e.player.pos}</span> <InjuryTag player={r.e.player} /></div>
                           <div className="text-[12.5px] text-muted"><Matchup e={r.e} size={12} /> · {when(r.e.game.start)}</div>
