@@ -5,7 +5,7 @@ import { dvpRankFor, type Side } from "@/lib/evaluate";
 import { POS_GROUP_LABEL, posGroup, posGroupsFor, type PosGroup } from "@/lib/positions";
 import type { Slate, Sport, Team } from "@/lib/types";
 import { formatOdds, type OddsFormat } from "@/lib/odds";
-import { CHIP, cx, favorTint, fmtLine } from "../ui";
+import { CHIP, TeamLogo, cx, favorTint, fmtLine } from "../ui";
 import { SortTh, oddsKey, sortControl, sortRows, type SortState } from "../sortable";
 
 interface Row { date: string; athleteId: string; name: string; teamId: string; min?: number; stats: Record<string, number>; avg: Record<string, number>; lines?: Record<string, { line: number; odds: number | null }> }
@@ -37,7 +37,7 @@ function rankCls(rank: number | undefined | null, n: number, side: Side) {
   const soft = (rank - 1) / Math.max(1, n - 1);
   return favorTint(side === "over" ? soft : 1 - soft);
 }
-/** "Kenneth Walker III" -> "K. Walker III", to leave room for the line and odds. */
+/** "Kenneth Walker III" -> "K. Walker III", to leave room for the other columns. */
 const shortName = (n: string) => n.replace(/^(\S)\S*\s+/, "$1. ");
 const ord = (n: number) => `${n}${["th", "st", "nd", "rd"][(n % 100 >= 11 && n % 100 <= 13) || n % 10 > 3 ? 0 : n % 10]}`;
 
@@ -166,28 +166,35 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line, sid
             <thead className="text-[12.5px] text-dim">
               <tr className="border-b border-line">
                 <SortTh quiet label="Player" {...sp("player")} align="left" className={cx("py-2 text-left font-medium", nfl ? "pl-5" : "px-5")} />
-                <SortTh quiet label={td ? "TD" : nfl ? "Result" : market.short ?? market.label} {...sp("val")} align="right" className={cx("text-right font-medium", nfl ? "w-[54px] px-1 sm:w-[62px]" : "px-2")} />
+                <SortTh quiet label={td ? "TD" : nfl ? "Result" : market.short ?? market.label} {...sp("val")} align="right" className={cx("text-right font-medium", nfl ? "w-[54px] px-1 sm:w-[62px]" : "px-1 sm:px-2")} />
                 {showLine && <SortTh quiet label="Line" {...sp("line")} align="right" className="w-[42px] px-1 text-right sm:w-[46px] font-medium" />}
                 {showOdds && <SortTh quiet label="Odds" {...sp("odds")} align="right" className="w-[48px] px-1 text-right sm:w-[52px] font-medium" />}
-                <SortTh quiet label="Avg" {...sp("avg")} align="right" className={cx("text-right font-medium", nfl ? "w-[44px] px-1 sm:w-[46px]" : "px-2")} />
-                {!nfl && <SortTh quiet label="Min" {...sp("min")} align="right" className="px-2 text-right font-medium" />}
-                <SortTh quiet label="Date" {...sp("date")} align="right" className={cx("text-right font-medium", nfl ? "w-[60px] pl-1 pr-5 sm:w-[68px]" : "px-5")} />
+                <SortTh quiet label="Avg" {...sp("avg")} align="right" className={cx("text-right font-medium", nfl ? "w-[44px] px-1 sm:w-[46px]" : "px-1 sm:px-2")} />
+                {!nfl && <SortTh quiet label="Min" {...sp("min")} align="right" className="px-1 text-right sm:px-2 font-medium" />}
+                <SortTh quiet label="Date" {...sp("date")} align="right" className={cx("text-right font-medium", nfl ? "w-[60px] pl-1 pr-5 sm:w-[68px]" : "pl-1 pr-5 sm:pl-5")} />
               </tr>
             </thead>
             <tbody>
               {sortRows(shown, { player: (r) => r.name, val: (r) => val(r.stats), avg: (r) => val(r.avg), line: (r) => faced(r)?.line ?? null, odds: (r) => oddsKey(faced(r)?.odds), min: (r) => r.min ?? 0, date: (r) => r.date }, srt).slice(0, open ? undefined : FIRST).map((r) => {
-                const v = val(r.stats), a = val(r.avg), goal = target(r), f = faced(r);
+                const v = val(r.stats), a = val(r.avg), goal = target(r), f = faced(r), team = slate.teams[r.teamId];
                 return (
                   <tr key={r.date + r.athleteId} className="border-b border-line/50 last:border-0">
-                    <td title={r.name} className={cx("truncate py-1.5", nfl ? "pl-5" : "max-w-[150px] px-5")}>
-                      <span className="text-fg">{nfl ? shortName(r.name) : r.name}</span> <span className={cx("text-[11px] text-dim", nfl && "max-sm:hidden")}>{slate.teams[r.teamId]?.abbr ?? r.teamId.split("-")[1]}</span>
+                    <td title={r.name} className={cx("py-1.5", nfl ? "pl-5" : "w-full max-w-0 pl-5 pr-1 sm:pr-2")}>
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-fg">
+                          {nfl || r.name.length > 18 ? shortName(r.name) : <><span className="sm:hidden">{shortName(r.name)}</span><span className="max-sm:hidden">{r.name}</span></>}
+                        </span>
+                        {team
+                          ? <span role="img" aria-label={team.abbr} title={team.name} className={cx("flex shrink-0", nfl && "max-sm:hidden")}><TeamLogo team={team} size={18} /></span>
+                          : <span className={cx("shrink-0 text-[11px] text-dim", nfl && "max-sm:hidden")}>{r.teamId.split("-")[1]}</span>}
+                      </div>
                     </td>
-                    <td className={cx("text-right font-semibold tabular-nums", nfl ? "px-1" : "px-2", v > goal ? "text-up" : v < goal || !nfl ? "text-down" : "text-muted")}>{v > goal ? "▲" : v < goal || !nfl ? "▼" : ""} {fmtLine(v)}</td>
+                    <td className={cx("whitespace-nowrap text-right font-semibold tabular-nums", nfl ? "px-1" : "px-1 sm:px-2", v > goal ? "text-up" : v < goal || !nfl ? "text-down" : "text-muted")}>{v > goal ? "▲" : v < goal || !nfl ? "▼" : ""} {fmtLine(v)}</td>
                     {showLine && <td className="px-1 text-right tabular-nums text-fg">{f ? fmtLine(f.line) : <span className="text-dim">—</span>}</td>}
                     {showOdds && <td className="px-1 text-right tabular-nums text-muted">{f?.odds != null ? formatOdds(f.odds, fmt) : <span className="text-dim">—</span>}</td>}
-                    <td className={cx("text-right tabular-nums text-muted", nfl ? "px-1" : "px-2")}>{a.toFixed(1)}</td>
-                    {!nfl && <td className="px-2 text-right tabular-nums text-dim">{r.min}</td>}
-                    <td className={cx("text-right tabular-nums text-dim", nfl ? "pl-1 pr-5" : "px-5")}>{r.date.slice(5).replace("-", "/")}</td>
+                    <td className={cx("text-right tabular-nums text-muted", nfl ? "px-1" : "px-1 sm:px-2")}>{a.toFixed(1)}</td>
+                    {!nfl && <td className="px-1 text-right sm:px-2 tabular-nums text-dim">{r.min}</td>}
+                    <td className={cx("text-right tabular-nums text-dim", nfl ? "pl-1 pr-5" : "pl-1 pr-5 sm:pl-5")}>{r.date.slice(5).replace("-", "/")}</td>
                   </tr>
                 );
               })}
