@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { create } from "zustand";
 import { useApp } from "@/store/app";
 import { useSportData } from "@/store/data";
 import { autoMap, buildRows, normName, parseFile } from "@/lib/projections";
@@ -8,18 +9,24 @@ import { cx } from "./ui";
 import { IUpload } from "./icons";
 import { archiveNow } from "@/lib/archive/client";
 
+type Msg = { ok: boolean; text: string } | null;
+/** The upload bar's message. It lives outside the bar because loading projections can swap the whole board, bar included. */
+const useBarMsg = create<{ msg: Msg; setMsg: (msg: Msg) => void }>((set) => ({ msg: null, setMsg: (msg) => set({ msg }) }));
+
 /** One-click upload: pick a CSV/XLSX, columns are auto-mapped, players matched, and the set is saved + activated. */
-export function useQuickUpload() {
+export function useQuickUpload(bar = false) {
   const app = useApp();
   const { sport } = app;
   const { slate } = useSportData(sport);
   const ref = useRef<HTMLInputElement>(null);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const local = useState<Msg>(null);
+  const shared = useBarMsg();
+  const [msg, setMsg] = bar ? [shared.msg, shared.setMsg] as const : local;
   useEffect(() => {
     if (!msg) return;
     const t = setTimeout(() => setMsg(null), 9000);
     return () => clearTimeout(t);
-  }, [msg]);
+  }, [msg, setMsg]);
 
   const onFile = async (f: File) => {
     if (!slate) return setMsg({ ok: false, text: "Slate still loading — try again in a moment." });

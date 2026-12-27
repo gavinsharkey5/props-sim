@@ -133,3 +133,4 @@ html[data-theme="daylight"] { --gold: #e09a10; --gold-text: #7a4a00; }
 /* the green light behind Upload Projections */
 .upload-glow { box-shadow: 0 0 22px 2px color-mix(in srgb, var(--color-pos) 50%, transparent); }
 .upload-glow:hover { box-shadow: 0 0 28px 5px color-mix(in srgb, var(--color-pos) 65%, transparent); }
+@media (max-width: 639px) { .upload-glow { box-shadow: 0 0 14px 1px color-mix(in srgb, var(--color-pos) 45%, transparent); } }
