@@ -12,6 +12,7 @@ export const REC_CHECKED = { from: 0.25, to: 1.2 };
 export function unverified(e: Bet, line = e.line): string | null {
   if (isQbRushYds(e)) return "Unabated has no fair price for QB rushing yards, so this edge can't be checked";
   if (e.game.sport === "NFL" && e.market.key === "rec_yds" && !/^(RB|FB)/i.test(e.player.pos) && e.projection != null && e.projection > 0) {
+    if (line <= 0.5) return "Matches Unabated, but receivers like this went over 0.5 yards less often in real games, so this edge is likely too high";
     const x = line / e.projection;
     if (x > REC_CHECKED.to || x < REC_CHECKED.from) return "This line is far from the projection, where our fair odds haven't been checked against Unabated";
   }
