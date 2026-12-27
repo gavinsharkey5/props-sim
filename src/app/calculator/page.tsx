@@ -4,7 +4,7 @@ import { useApp } from "@/store/app";
 import { americanToDecimal, americanToProb, edgeFromOdds, formatOdds, probToAmerican } from "@/lib/odds";
 import { OddsField } from "@/components/OddsField";
 import { BookBadge, cx, edgeTint } from "@/components/ui";
-import { parseContractPrice, predictionPayout, TAKER_FEE, type PredictionMarket } from "@/lib/predictionFees";
+import { exchangePayout, parseContractPrice, predictionPayout, TAKER_FEE, type OddsExchange, type PredictionMarket } from "@/lib/predictionFees";
 
 /** American odds typed by hand: "+300", "300", "-120". Valid only at ±100 or beyond. */
 const parseAm = (s: string): number | null => {
@@ -65,9 +65,9 @@ function Result({ label, value, cls, note, chip }: { label: string; value: strin
 function Card({ title, sub, action, children }: { title: string; sub: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="rounded-xl bg-panel p-5 pb-3">
-      <div className="relative">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-strong">{title}</h2>
-        {action && <div className="absolute -top-1 right-0">{action}</div>}
+        {action && <div className="-my-1">{action}</div>}
       </div>
       <p className="mb-5 mt-0.5 text-[13px] text-muted">{sub}</p>
       {children}
@@ -75,8 +75,8 @@ function Card({ title, sub, action, children }: { title: string; sub: string; ac
   );
 }
 
-type Venue = "book" | PredictionMarket;
-const VENUES: [Venue, string][] = [["book", "Sportsbook"], ["kalshi", "Kalshi"], ["polymarket", "Polymarket"]];
+type Venue = "book" | PredictionMarket | OddsExchange;
+const VENUES: [Venue, string][] = [["book", "Sportsbook"], ["kalshi", "Kalshi"], ["polymarket", "Polymarket"], ["novig", "Novig"], ["prophetx", "ProphetX"]];
 
 function PayoutCard({ unit }: { unit: number }) {
   const [venue, setVenue] = useState<Venue>("book");
@@ -89,7 +89,7 @@ function PayoutCard({ unit }: { unit: number }) {
     <div role="group" aria-label="Where you're betting" className="flex h-8 rounded-lg border border-line bg-bg p-0.5 text-muted">
       {VENUES.map(([k, l]) => (
         <button key={k} type="button" aria-pressed={venue === k} aria-label={l} title={l} onClick={() => setVenue(k)}
-          className={cx("flex items-center rounded-md px-2.5 text-[13px]", venue === k ? "bg-panel-2 font-semibold text-strong" : "hover:text-fg")}>
+          className={cx("flex items-center rounded-md text-[13px]", k === "book" ? "px-2.5" : "px-2", venue === k ? "bg-panel-2 font-semibold text-strong" : "hover:text-fg")}>
           {k === "book" ? l : <BookBadge book={k} size="md" iconOnly />}
         </button>
       ))}
@@ -112,7 +112,27 @@ function PayoutCard({ unit }: { unit: number }) {
     );
   }
 
-  const name = venue === "kalshi" ? "Kalshi" : "Polymarket";
+  const name = VENUES.find(([k]) => k === venue)![1];
+
+  if (venue === "novig" || venue === "prophetx") {
+    const o = parseAm(odds);
+    const r = o != null ? exchangePayout(venue, s, americanToDecimal(o)) : null;
+    const even = r ? s / (s + r.win) : null;
+    return (
+      <Card title="Payout" sub={`What a ${name} bet pays`} action={toggle}>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={venue === "novig" ? "Amount to Spend" : "Amount Wagered"} value={stake} onChange={setStake} prefix="$" hint={venue === "novig" ? "Fee included" : undefined} />
+          <OddsField label="Odds" value={odds} onChange={setOdds} />
+        </div>
+        <Result label="To Win" value={r ? money(r.win) : "—"} cls={r ? "text-strong" : "text-dim"} note={r ? "After the fee" : undefined} />
+        <Out label={venue === "novig" ? "Novig Fee (Pregame)" : "ProphetX Fee (2% of Winnings)"} value={r ? money(r.fee) : "—"} />
+        <Out label="Total Return" value={r ? money(s + r.win) : "—"} />
+        <Out label="Break-Even Win %" value={even != null ? pct(even, 1) : "—"} />
+        <Out label="Odds after Fee" value={even != null ? formatOdds(probToAmerican(even)) : "—"} />
+      </Card>
+    );
+  }
+
   const c = parseContractPrice(price);
   const r = c != null ? predictionPayout(venue, s, c) : null;
   const even = r ? r.cost / r.contracts : null; // each winning contract pays $1
