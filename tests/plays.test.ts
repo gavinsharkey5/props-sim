@@ -104,9 +104,22 @@ describe("bookLines", () => {
     const e = { line: 24.5, books: [book({ line: 39.5 }), book({ line: 25.5 }), book({ line: 30.5 })] };
     expect(bookLines(e, "over", o).map((b) => b.line)).toEqual([25.5]);
   });
-  it("leaves out alt prices filled in at the main line, and uses the book's real main line when it has one", () => {
+  it("leaves out alt prices far from the other books, and uses the book's real main line when it has one", () => {
     const e = { line: 24.5, books: [book({}), book({ book: "draftkings", over: -325, altFill: true }), book({ book: "novig", over: -300, altFill: true }), book({ book: "novig", line: 26.5 })] };
     expect(bookLines(e, "over", o).map((b) => [b.book, b.line, b.over])).toEqual([["fanduel", 24.5, -110], ["novig", 26.5, -110]]);
+  });
+  it("keeps a filled-in alt price that is near the other books, unless the book has its own main line", () => {
+    const e = { line: 24.5, books: [book({ book: "kalshi", over: -115, under: -105, altFill: true, edgeOver: 0.4 }), book({ book: "novig", over: -112, altFill: true }), book({}), book({ book: "novig", line: 26.5 })] };
+    expect(bookLines(e, "over", o).map((b) => [b.book, b.line, b.over])).toEqual([["fanduel", 24.5, -110], ["kalshi", 24.5, -115], ["novig", 26.5, -110]]);
+  });
+  it("judges a filled-in alt price on both sides, and drops it when no other book has the main line", () => {
+    const fill = book({ book: "kalshi", over: -110, under: 300, altFill: true });
+    expect(bookLines({ line: 24.5, books: [book({}), fill] }, "over", o).map((b) => b.book)).toEqual(["fanduel"]);
+    expect(bookLines({ line: 24.5, books: [book({ line: 25.5 }), book({ book: "kalshi", altFill: true })] }, "over", o).map((b) => b.book)).toEqual(["fanduel"]);
+  });
+  it("keeps normal filled-in alt prices when the one real main price is the odd one out", () => {
+    const e = { line: 24.5, books: [book({ over: -2000 }), book({ book: "draftkings", over: -130, altFill: true }), book({ book: "novig", over: -130, altFill: true }), book({ book: "kalshi", over: -140, altFill: true })] };
+    expect(bookLines(e, "over", o)).toHaveLength(4);
   });
   it("skips thin prices, hidden books and empty quotes, and keeps one-sided ones", () => {
     const e = { line: 24.5, books: [book({ book: "kalshi", liquidity: 3 }), book({ book: "bet365" }), book({ book: "novig", over: null, under: null }), book({ under: null })] };

@@ -1,5 +1,6 @@
 import { marketStats } from "./markets";
 import type { EvalProp, Side } from "./evaluate";
+import { americanToProb } from "./odds";
 import { isQbRushYds } from "./verified";
 
 export interface BookPx { book: string; odds: number; edge: number }
@@ -95,19 +96,41 @@ export function cardSide(e: Pick<EvalProp, "books" | "line" | "side" | "market">
   return yes?.edge != null && yes.edge >= o.atdFloor && (o.maxEdge == null || yes.edge <= o.maxEdge) ? "over" : null;
 }
 
+/** How far an alt price's win chance can be from the other books' middle price before the dropdown drops it. */
+const FAR_FILL = 0.1;
+
+/**
+ * Is this filled-in alt price far from the other books at the main line, on either side? Other filled-in prices count too, so one odd
+ * main price can't make several normal ones look far. Also true when there is nothing to compare it with.
+ */
+function farFill(e: Pick<EvalProp, "books" | "line">, b: EvalProp["books"][number]): boolean {
+  let compared = false;
+  for (const s of ["over", "under"] as const) {
+    const odds = b[s];
+    const others = e.books.flatMap((x) => (x !== b && x.line === e.line && x[s] != null ? [americanToProb(x[s])] : [])).sort((x, y) => x - y);
+    if (odds == null || !others.length) continue;
+    compared = true;
+    const n = others.length, mid = (others[(n - 1) >> 1] + others[n >> 1]) / 2;
+    if (Math.abs(americanToProb(odds) - mid) >= FAR_FILL) return true;
+  }
+  return !compared;
+}
+
 export interface BookLine { book: string; line: number; over: number | null; under: number | null; edge: number | null; p: number | null }
 
 /**
  * Each of your books' own main line for a market, for the dropdown on Plays and Player Cards. `e` is the main prop; `edge` and `p` are
- * for `side` at that book's own line. A book posting several lines counts at the one closest to the main line. Alt prices filled in at the
- * main line are left out (BetMGM -325 when everyone else is near -110), so a row priced from one shows a book the list doesn't have.
+ * for `side` at that book's own line. A book posting several lines counts at the one closest to the main line. An alt price filled in at the
+ * main line is used only when the book has no main line of its own and the price is near the other books (see farFill), so BetMGM -325
+ * when everyone else is near -110 stays out. A row priced from one of those shows a book the list doesn't have.
  * Books on the main line come first, best edge first; books on another number follow, nearest first.
  */
 export function bookLines(e: Pick<EvalProp, "books" | "line">, side: Side, o: { myBooks: string[]; minLiquidity: number }): BookLine[] {
   const gap = (l: { line: number }) => Math.abs(l.line - e.line);
   const by = new Map<string, BookLine>();
-  for (const b of e.books) {
-    if (b.altFill || (b.over == null && b.under == null) || !o.myBooks.includes(b.book) || (b.liquidity != null && b.liquidity < o.minLiquidity)) continue;
+  // real main lines first, so a filled-in alt price never replaces one
+  for (const b of [...e.books.filter((x) => !x.altFill), ...e.books.filter((x) => x.altFill)]) {
+    if ((b.altFill && (by.has(b.book) || farFill(e, b))) || (b.over == null && b.under == null) || !o.myBooks.includes(b.book) || (b.liquidity != null && b.liquidity < o.minLiquidity)) continue;
     const cur = by.get(b.book);
     if (cur && gap(cur) <= gap(b)) continue;
     by.set(b.book, { book: b.book, line: b.line, over: b.over, under: b.under, edge: (side === "over" ? b.edgeOver : b.edgeUnder) ?? null, p: (side === "over" ? b.pOver : b.pUnder) ?? null });
