@@ -74,6 +74,14 @@ export async function nflSnaps(season: number): Promise<Snaps> {
   return out;
 }
 
+/** Snaps for older seasons, each kept for a month. */
+export const pastSnaps = async (seasons: number[]): Promise<Snaps> => {
+  const out: Snaps = {};
+  for (const s of await Promise.all(seasons.map((y) => seasonSnaps(y, 24 * 30))))
+    for (const [id, days] of Object.entries(s)) out[id] = { ...out[id], ...days };
+  return out;
+};
+
 /** Puts snaps on each NFL game log; a game without a count is left blank, not 0. */
 export function addSnaps(logs: Record<string, GameLog[]>, snaps: Snaps): Record<string, GameLog[]> {
   return Object.fromEntries(Object.entries(logs).map(([pid, l]) => {

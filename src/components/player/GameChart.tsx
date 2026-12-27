@@ -8,7 +8,7 @@ import { useWidth } from "@/lib/useWidth";
 export type Matchup = { favor: number; note: string } | null;
 
 /** One bar per game with the opponent's logo under it; long ranges scroll sideways, starting at the newest game. */
-export default function GameChart({ games, values, line, teams, side, unit, matchups }: { games: GameLog[]; values: number[]; line: number; teams: Record<string, Team>; side: "over" | "under"; unit: "min" | "snaps"; matchups: Matchup[] }) {
+export default function GameChart({ games, values, line, teams, side, unit, matchups, years }: { games: GameLog[]; values: number[]; line: number; teams: Record<string, Team>; side: "over" | "under"; unit: "min" | "snaps"; matchups: Matchup[]; years?: boolean }) {
   const [ref, cw] = useWidth<HTMLDivElement>();
   const n = values.length;
   const H = 224, padB = 6, padT = 20;
@@ -19,7 +19,7 @@ export default function GameChart({ games, values, line, teams, side, unit, matc
   const bw = Math.min(56, per * (n > 12 ? 0.7 : 0.55));
   const showVals = per >= 20;
   const logo = Math.min(26, Math.floor(per) - 2);
-  const labelEvery = Math.max(1, Math.ceil(42 / per));
+  const labelEvery = Math.max(1, Math.ceil((years ? 68 : 42) / per));
   const shown = `${games[0]?.date} ${games[n - 1]?.date} ${n}`; // so a data refresh doesn't undo your scrolling
   useEffect(() => {
     if (ref.current) ref.current.scrollLeft = ref.current.scrollWidth;
@@ -63,7 +63,7 @@ export default function GameChart({ games, values, line, teams, side, unit, matc
               <span role="img" aria-label={`${g.home ? "vs" : "at"} ${opp?.name ?? "unknown opponent"}${matchups[i] ? `, ${matchups[i].note}` : ""}`} className="flex h-[26px] items-center text-muted">{opp ? <TeamLogo team={opp} size={logo} /> : "?"}</span>
               <span aria-hidden className="font-medium text-muted sm:hidden">{g.home ? "H" : "A"}</span>
               <span aria-hidden className="font-medium text-muted max-sm:hidden">{g.home ? "vs" : "@"}</span>
-              {i % labelEvery === 0 && (per >= 34 || i < n - 1) && <span className="whitespace-nowrap text-dim">{g.date.slice(5).replace("-", "/")}</span>}
+              {i % labelEvery === 0 && (per >= (years ? 48 : 34) || i < n - 1) && <span className={cls("whitespace-nowrap text-dim", years && i === 0 && per < 48 && "self-start")}>{g.date.slice(5).replace("-", "/")}{years && `/${g.date.slice(2, 4)}`}</span>}
             </div>
           );
         })}
