@@ -324,11 +324,11 @@ export default function ParlayBuilder({ pool: listed, findHidden, priceFrom, boo
   );
 
   return (
-    <div className="@container min-w-0"><div className="grid gap-4 @[960px]:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="@container min-w-0"><div className="grid gap-4 @[1040px]:grid-cols-[minmax(0,1fr)_408px]">
       {/* the legs to pick from */}
       <div ref={pageList} style={searching ? { minHeight: holdHeight } : undefined} className="overflow-hidden rounded-xl bg-panel">
         {/* stat buttons + count, then search: on one line only when all of it fits */}
-        <div className="grid grid-cols-1 items-center gap-3 border-b border-line px-4 py-3 @[1160px]:grid-cols-[max-content_minmax(180px,1fr)]">
+        <div className="grid grid-cols-1 items-center gap-3 border-b border-line px-4 py-3 @[1230px]:grid-cols-[max-content_minmax(180px,1fr)]">
           <div className="flex min-w-0 flex-col gap-3 @[640px]:flex-row @[640px]:items-center">
             {mixed && (
               <div className="flex h-10 shrink-0 items-center rounded-md border border-line bg-bg/40 p-0.5 text-[12px] @[640px]:h-8" role="tablist" aria-label="Stat">
@@ -367,7 +367,7 @@ export default function ParlayBuilder({ pool: listed, findHidden, priceFrom, boo
       </PhoneSearch>
 
       {/* your parlay */}
-      <div id="your-parlay" className={cx("min-w-0 scroll-mt-32 self-start rounded-xl border border-transparent bg-panel @[960px]:sticky @[960px]:top-[72px]", chosen.length > 0 && "gold-chest", chosen.length > 1 && "gold-glow")}>
+      <div id="your-parlay" className={cx("min-w-0 scroll-mt-32 self-start rounded-xl border border-transparent bg-panel @[1040px]:sticky @[1040px]:top-[72px]", chosen.length > 0 && "gold-chest", chosen.length > 1 && "gold-glow")}>
         <div className="flex items-center gap-3 border-b border-line px-4 py-3">
           <div className="text-[14px] font-semibold text-strong">Your Parlay <span className="font-normal text-muted">· {chosen.length} leg{chosen.length === 1 ? "" : "s"}</span></div>
           {picks.length > 0 && <button onClick={() => setPicks([])} className="ml-auto text-[12px] text-muted hover:text-fg">Clear</button>}
@@ -402,12 +402,12 @@ export default function ParlayBuilder({ pool: listed, findHidden, priceFrom, boo
               <table className="mt-2 w-full text-[13px]">
                 <thead className="whitespace-nowrap text-[11px] text-dim">
                   <tr className="border-y border-line">
-                    <SortTh label="Book" {...offerSort.props("book")} align="left" className="pl-3 pr-1 py-2 text-left font-semibold" />
-                    <SortTh label="Parlay" {...offerSort.props("parlay")} className="px-1 py-2 text-center font-semibold" />
-                    <SortTh label="EV" {...offerSort.props("ev")} className="px-1 py-2 text-center font-semibold" />
-                    <SortTh label="Stake" {...offerSort.props("stake")} className="px-1 py-2 text-center font-semibold" />
-                    <th className="px-1 py-2 text-center font-semibold">Place</th>
-                    <SortTh label="✓" {...offerSort.props("placed")} className="px-1 py-2 text-center font-semibold" title="Mark as placed" />
+                    <SortTh label="Book" {...offerSort.props("book")} align="left" className="py-2 pl-2 pr-0.5 @[1040px]:pl-4 @[1040px]:pr-1.5 text-left font-semibold" />
+                    <SortTh label="Parlay" {...offerSort.props("parlay")} className="px-0.5 py-2 @[1040px]:px-1.5 text-center font-semibold" />
+                    <SortTh label="EV" {...offerSort.props("ev")} className="px-0.5 py-2 @[1040px]:px-1.5 text-center font-semibold" />
+                    <SortTh label="Stake" {...offerSort.props("stake")} className="px-0.5 py-2 @[1040px]:px-1.5 text-center font-semibold" />
+                    <th className="px-0.5 py-2 @[1040px]:px-1.5 text-center font-semibold">Place</th>
+                    <SortTh label="✓" {...offerSort.props("placed")} className="py-2 pl-0.5 pr-2 @[1040px]:pl-1.5 @[1040px]:pr-4 text-center font-semibold" title="Mark as placed" />
                   </tr>
                 </thead>
                 <tbody>
@@ -415,15 +415,15 @@ export default function ParlayBuilder({ pool: listed, findHidden, priceFrom, boo
                     const st = stakeOf(o.odds, o.ev, o.legs);
                     return (
                       <tr key={o.book} className={cx("border-t border-line/50", o === offers[0] && "bg-pos/5")}>
-                        <td className="py-2 pl-3 pr-1" title={o.legs.map((l) => `${l.e.player.name} ${l.label} ${formatOdds(l.odds, fmt)}`).join("\n")}><span className="inline-flex items-center gap-1.5"><BookBadge book={o.book} size="sm" iconOnly /></span></td>
-                        <td className="px-1 py-2 text-center font-bold tabular-nums text-strong">{formatOdds(Math.round(o.odds), fmt)}</td>
-                        <td className={cx("px-1 py-2 text-center font-bold tabular-nums", est ? "text-dim!" : o.ev <= 0 ? "text-neg" : o.ev >= 0.5 ? "text-up" : "text-pos")}>{est ? "–" : formatPct(o.ev)}</td>
-                        <td className="whitespace-nowrap px-1 py-2 text-center">
+                        <td className="py-2 pl-2 pr-0.5 @[1040px]:pl-4 @[1040px]:pr-1.5" title={o.legs.map((l) => `${l.e.player.name} ${l.label} ${formatOdds(l.odds, fmt)}`).join("\n")}><span className="inline-flex items-center gap-1.5"><BookBadge book={o.book} size="sm" iconOnly /></span></td>
+                        <td className="px-0.5 py-2 @[1040px]:px-1.5 text-center font-bold tabular-nums text-strong">{formatOdds(Math.round(o.odds), fmt)}</td>
+                        <td className={cx("px-0.5 py-2 @[1040px]:px-1.5 text-center font-bold tabular-nums", est ? "text-dim!" : o.ev <= 0 ? "text-neg" : o.ev >= 0.5 ? "text-up" : "text-pos")}>{est ? "–" : formatPct(o.ev)}</td>
+                        <td className="whitespace-nowrap px-0.5 py-2 @[1040px]:px-1.5 text-center">
                           <div className="font-semibold tabular-nums text-fg">{money(st)}</div>
-                          <div className="text-[11px] tabular-nums text-dim">to win {money(Math.round(st * (o.dec - 1)))}</div>
+                          <div className="text-[10px] tabular-nums text-dim @[1040px]:text-[11px]">to win {money(Math.round(st * (o.dec - 1)))}</div>
                         </td>
-                        <td className="px-1 py-2 text-center"><BetLink parlay p={{ book: o.book, stake: st, link: parlayLink(o.book, o.legs.map(linkOf)) ?? undefined }} /></td>
-                        <td className="px-1 py-2 text-center"><span className="inline-flex"><PlacedToggle k={offerKey(o.book)} /></span></td>
+                        <td className="px-0.5 py-2 @[1040px]:px-1.5 text-center"><BetLink parlay p={{ book: o.book, stake: st, link: parlayLink(o.book, o.legs.map(linkOf)) ?? undefined }} /></td>
+                        <td className="py-2 pl-0.5 pr-2 @[1040px]:pl-1.5 @[1040px]:pr-4 text-center"><span className="inline-flex"><PlacedToggle k={offerKey(o.book)} /></span></td>
                       </tr>
                     );
                   })}
