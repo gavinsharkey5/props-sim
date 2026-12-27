@@ -483,6 +483,9 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   );
 }
 
+/** The best price's box: a green outline, so the numbers inside can stay white. */
+const BEST_BOX = "outline-2 -outline-offset-2 outline-pos";
+
 function BookCell({ b, e, fmt, showEdge }: { b: EvalBook; e: EvalProp; fmt: OddsFormat; showEdge: boolean }) {
   const isBest = (side: "over" | "under") => (side === "over" ? e.best.over : e.best.under)?.odds === (side === "over" ? b.over : b.under) && b.line === e.line;
   const half = (side: "over" | "under") => {
@@ -491,10 +494,10 @@ function BookCell({ b, e, fmt, showEdge }: { b: EvalBook; e: EvalProp; fmt: Odds
     if (odds == null) return <div className="px-2 py-0.5 text-dim">—</div>;
     const lbl = e.market.binary ? (side === "over" ? "Y" : "N") : `${side === "over" ? "o" : "u"}${fmtLine(b.line)}`;
     return (
-      <div className="grid grid-cols-[48px_1fr_64px] items-center gap-2 px-3 py-1.5" style={{ background: edgeBg(edge) }}>
-        <span className={cx("text-[11px]", b.line !== e.line ? "text-warn" : edge != null && edge > 0 ? "text-fg/70" : "text-dim")}>{lbl}</span>
-        <span className={cx("text-right tabular-nums", isBest(side) ? "font-bold text-pos" : "font-medium")}>{showEdge ? (edge != null ? formatPct(edge) : "—") : formatOdds(odds, fmt)}</span>
-        <span className={cx("text-right text-[11px] tabular-nums", edge != null && edge > 0 ? "text-up" : "text-dim")}>{!showEdge && edge != null ? formatPct(edge) : ""}</span>
+      <div className={cx("grid grid-cols-[48px_1fr_64px] items-center gap-2 px-3 py-1.5", isBest(side) && BEST_BOX)} style={{ background: edgeBg(edge) }}>
+        <span className={cx("text-[11px]", b.line !== e.line ? "text-warn" : edge != null && edge > 0 ? "text-fg" : "text-muted")}>{lbl}</span>
+        <span className={cx("text-right tabular-nums", isBest(side) ? "font-bold text-strong" : edge != null && edge > 0 ? "font-semibold text-strong" : "font-medium")}>{showEdge ? (edge != null ? formatPct(edge) : "—") : formatOdds(odds, fmt)}</span>
+        <span className={cx("text-right text-[12px] tabular-nums", edge != null && edge > 0 ? "font-medium text-fg" : "text-dim")}>{!showEdge && edge != null ? formatPct(edge) : ""}</span>
       </div>
     );
   };
@@ -575,13 +578,14 @@ function LeanCells({ e, fmt, layout, bookCols, changed, now }: { e: EvalProp; fm
     const price = b ? priceOf(b) : null;
     const ed = b ? edgeOf(b) : null;
     const ch = changed[`${e.prop.id}|${k}`];
+    const isBest = !!(best && b && best.book === b.book && b.line === e.line), hot = ed != null && ed >= 0.03; // hot: a green box
     cells.push(
-      <td key={k} className={cx("border-b border-line px-2 text-center tabular-nums", ch && "changed", ch && now - ch < 2500 && "flash")} style={{ background: tint(ed) }} title={ed != null ? `Edge ${formatPct(ed)}` : undefined}>
+      <td key={k} className={cx("border-b border-line px-2 text-center tabular-nums", isBest && BEST_BOX, ch && "changed", ch && now - ch < 2500 && "flash")} style={{ background: tint(ed) }} title={ed != null ? `Edge ${formatPct(ed)}` : undefined}>
         {price == null ? <span className="text-dim">·</span> : (
           <div className="leading-tight">
-            <span className={cx(best && b && best.book === b.book && b.line === e.line ? "font-bold text-pos" : "")}>{formatOdds(price, fmt)}</span>
-            {b && b.line !== e.line && <div className="text-[10.5px] text-warn">{isOver ? "o" : "u"}{fmtLine(b.line)}</div>}
-            {ed != null && ed >= 0.03 && <div className="text-[10.5px] text-pos">{formatPct(ed)}</div>}
+            <span className={cx("text-[14px]", isBest ? "font-bold text-strong" : hot ? "font-semibold text-strong" : "text-muted")}>{formatOdds(price, fmt)}</span>
+            {b && b.line !== e.line && <div className="text-[11.5px] font-medium text-warn">{isOver ? "o" : "u"}{fmtLine(b.line)}</div>}
+            {hot && <div className="text-[12px] font-medium text-fg">{formatPct(ed)}</div>}
           </div>
         )}
       </td>,
