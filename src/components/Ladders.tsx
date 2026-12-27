@@ -97,9 +97,9 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
 
         <div className="mt-3 bar-cards flex flex-wrap items-center gap-2 sm:mt-5">
           <ToolbarTop tools={tools}>{search}</ToolbarTop>
-          <label className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
+          <label className="bar-sort hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
             <span className="bar-x1">Sort</span>
-            <select value={sortBy} onChange={(ev) => setSortBy(ev.target.value as SortKey)} className="bg-transparent font-semibold text-fg outline-none">
+            <select value={sortBy} onChange={(ev) => setSortBy(ev.target.value as SortKey)} className="min-w-0 bg-transparent font-semibold text-fg outline-none">
               {sorts.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
             </select>
           </label>

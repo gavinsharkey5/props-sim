@@ -96,10 +96,11 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .bar-only2 { display: none; }
 @container (min-width: 680px) { :is(.bar-cards, .bar-parlays) .bar-search { min-width: 6.5rem; } }
 @container (min-width: 804px) { .bar-cards { flex-wrap: nowrap; } }
-@container (min-width: 804px) and (max-width: 829px) { .bar-cards .bar-chevron { display: none; } } /* keeps 1440px laptops on one line */
+@container (min-width: 804px) { .bar-cards .bar-search { flex-shrink: 1000; } .bar-cards .bar-sort { flex-shrink: 1; min-width: 5.5rem; } } /* search gives up its room first, then Sort, so the bar never runs under the right panel */
+@container (min-width: 804px) and (max-width: 969px) { .bar-cards :is(.bar-chevron, .bar-min) { display: none; } } /* keeps 1440px laptops on one line */
 @container (max-width: 379px) { .bar-cards { column-gap: 0.375rem; } .bar-cards .bar-chevron { display: none; } } /* phones: Books, Edge, Filters and Fair share one row */
-@container (max-width: 959px) { .bar-cards .bar-x1 { display: none; } .bar-cards .bar-shrink { width: 7rem; } }
-@container (max-width: 799px) { .bar-cards .bar-x2 { display: none; } .bar-cards .bar-only2 { display: revert; } }
+@container (max-width: 1129px) { .bar-cards .bar-x1 { display: none; } .bar-cards .bar-shrink { width: 7rem; } }
+@container (max-width: 924px) { .bar-cards .bar-x2 { display: none; } .bar-cards .bar-only2 { display: revert; } }
 @container (min-width: 775px) { .bar-parlays { flex-wrap: nowrap; } }
 @container (max-width: 1359px) { .bar-parlays .bar-x1 { display: none; } .bar-parlays .bar-shrink { width: 7rem; } }
 @container (max-width: 1059px) { .bar-parlays .bar-x2 { display: none; } .bar-parlays .bar-only2 { display: revert; } }
