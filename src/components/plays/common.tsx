@@ -1,10 +1,11 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useApp } from "@/store/app";
 import type { EvalProp } from "@/lib/evaluate";
 import { BOOK_BY_KEY, type Team } from "@/lib/types";
 import { BookBadge, EdgeHandle, Headshot, TeamLogo, cx, fmtTime } from "../ui";
-import { IChevronDown, IFilter, IStar, IX } from "../icons";
+import { IChevronDown, IFilter, IInfo, IStar, IX } from "../icons";
 
 /** Headshot ringed in the team color, with the team logo at the bottom right (or left, in the Slip). */
 export function PlayerPic({ name, team, src, size = 52, left }: { name: string; team?: Team; src?: string; size?: number; left?: boolean }) {
@@ -107,30 +108,62 @@ export function FiltersButton({ count, phoneCount = count, label = "Filters", ch
       <button onClick={() => setOpen(!open)} aria-expanded={open} className={cx("flex h-9 items-center gap-2 rounded-lg px-2.5 text-[13px] font-semibold text-fg sm:px-3", open ? "bg-panel-2" : "bg-panel hover:bg-panel-2")}>
         <IFilter className="bar-x1 h-3.5 w-3.5 text-muted" /> <span className="whitespace-nowrap">{label}</span>{count > 0 && <span className="hidden rounded-full bg-strong px-1.5 text-[11px] text-bg sm:inline">{count}</span>}{phoneCount > 0 && <span className="rounded-full bg-strong px-1.5 text-[11px] text-bg sm:hidden">{phoneCount}</span>}
       </button>
-      {open && <div className="absolute inset-x-3 z-30 mt-2 max-h-[70vh] space-y-1 overflow-y-auto rounded-xl border border-line-2 bg-panel p-4 shadow-2xl sm:inset-x-auto sm:left-0 sm:w-80">{children}</div>}
+      {open && <div className="absolute inset-x-3 z-30 mt-2 max-h-[70vh] space-y-1 overflow-y-auto rounded-xl border border-line-2 bg-panel p-4 shadow-2xl sm:inset-x-auto sm:left-0 sm:w-[340px]">{children}</div>}
     </div>
   );
 }
 
-export const ROW = "flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted";
-export function NumberRow({ label, unit, before, value, step, title, onChange }: { label: string; unit: string; before?: boolean; value: number; step: number; title?: string; onChange: (v: number) => void }) {
+/** A small "i" that explains a filter on hover, focus or tap. Drawn on the page body so the scrolling Filters panel can't cut it off. */
+export function InfoTip({ label, text, className }: { label: string; text: string; className?: string }) {
+  const id = useId();
+  const [at, setAt] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
+  const show = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect(), left = Math.max(8, Math.min(r.left + r.width / 2 - 110, window.innerWidth - 228));
+    setAt(r.top > 90 ? { left, bottom: window.innerHeight - r.top + 6 } : { left, top: r.bottom + 6 });
+  };
+  const open = at != null, ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const hide = () => setAt(null);
+    const away = (ev: PointerEvent) => { if (!ref.current?.contains(ev.target as Node)) hide(); }; // iPhones don't blur a tapped button
+    document.addEventListener("pointerdown", away);
+    const scrolled = (ev: Event) => { if ((ev.target as Node).contains(ref.current)) hide(); }; // not the injury ticker, which scrolls all the time
+    window.addEventListener("scroll", scrolled, true);
+    window.addEventListener("resize", hide);
+    return () => { document.removeEventListener("pointerdown", away); window.removeEventListener("scroll", scrolled, true); window.removeEventListener("resize", hide); };
+  }, [open]);
   return (
-    <label className={ROW} title={title}>
-      {label}
+    <button ref={ref} type="button" aria-label={`About ${label}`} aria-describedby={open ? id : undefined} onClick={(ev) => { ev.preventDefault(); show(ev.currentTarget); }}
+      onPointerEnter={(ev) => { if (ev.pointerType === "mouse") show(ev.currentTarget); }} onPointerLeave={(ev) => { if (ev.pointerType === "mouse") setAt(null); }}
+      onFocus={(ev) => show(ev.currentTarget)} onBlur={() => setAt(null)}
+      className={cx("relative inline-flex shrink-0 cursor-help rounded-full text-dim after:absolute after:-inset-2 hover:text-fg", className)}>
+      <IInfo className="h-3.5 w-3.5" />
+      {at && createPortal(<span role="tooltip" id={id} style={at} className="pointer-events-none fixed z-[60] w-[220px] whitespace-normal rounded-lg border border-line-2 bg-panel px-3 py-2 text-left text-[12.5px] font-normal leading-snug text-fg shadow-2xl">{text}</span>, document.body)}
+    </button>
+  );
+}
+/** A filter's name, with its "i" when there is something to explain. */
+export const RowLabel = ({ label, info }: { label: string; info?: string }) => <span className="flex items-center gap-1.5">{label}{info && <InfoTip label={label} text={info} />}</span>;
+
+export const ROW = "flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted";
+export function NumberRow({ label, unit, before, value, step, info, onChange }: { label: string; unit: string; before?: boolean; value: number; step: number; info?: string; onChange: (v: number) => void }) {
+  return (
+    <label className={ROW}>
+      <RowLabel label={label} info={info} />
       <span className="flex h-8 items-center gap-1 rounded-lg border border-line bg-bg px-2.5">
         {before && unit}
-        <input type="number" step={step} min={0} value={value} onChange={(ev) => onChange(+ev.target.value || 0)} className="w-12 bg-transparent text-right font-semibold text-fg outline-none" />
+        <input aria-label={label} type="number" step={step} min={0} value={value} onChange={(ev) => onChange(+ev.target.value || 0)} className="w-12 bg-transparent text-right font-semibold text-fg outline-none" />
         {!before && unit}
       </span>
     </label>
   );
 }
 /** `phone`: only on phones, because wider screens show it as a ToggleButton. */
-export function CheckRow({ label, on, title, phone, onChange }: { label: string; on: boolean; title?: string; phone?: boolean; onChange: (v: boolean) => void }) {
+export function CheckRow({ label, on, info, phone, onChange }: { label: string; on: boolean; info?: string; phone?: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className={cx(ROW, "cursor-pointer", phone && "sm:hidden!")} title={title}>
-      {label}
-      <input type="checkbox" checked={on} onChange={(ev) => onChange(ev.target.checked)} className="h-4 w-4 accent-[var(--color-fg)]" />
+    <label className={cx(ROW, "cursor-pointer", phone && "sm:hidden!")}>
+      <RowLabel label={label} info={info} />
+      <input aria-label={label} type="checkbox" checked={on} onChange={(ev) => onChange(ev.target.checked)} className="h-4 w-4 accent-[var(--color-fg)]" />
     </label>
   );
 }
@@ -178,12 +211,12 @@ export function SortRow<K extends string>({ value, options, onChange }: { value:
 }
 
 /** A number that can be left blank for "no limit". */
-export function OptRow({ label, unit, value, step, title, onChange }: { label: string; unit?: string; value: number | null; step: number; title?: string; onChange: (v: number | null) => void }) {
+export function OptRow({ label, unit, value, step, info, onChange }: { label: string; unit?: string; value: number | null; step: number; info?: string; onChange: (v: number | null) => void }) {
   return (
-    <label className={ROW} title={title}>
-      {label}
+    <label className={ROW}>
+      <RowLabel label={label} info={info} />
       <span className="flex h-8 items-center gap-1 rounded-lg border border-line bg-bg px-2.5">
-        <input type="number" step={step} placeholder="Any" value={value ?? ""} onChange={(ev) => onChange(ev.target.value === "" ? null : +ev.target.value)} className="w-14 bg-transparent text-right font-semibold text-fg outline-none placeholder:text-dim" />
+        <input aria-label={label} type="number" step={step} placeholder="Any" value={value ?? ""} onChange={(ev) => onChange(ev.target.value === "" ? null : +ev.target.value)} className="w-14 bg-transparent text-right font-semibold text-fg outline-none placeholder:text-dim" />
         {unit}
       </span>
     </label>
@@ -231,10 +264,26 @@ export function BooksButton() {
   return (
     <div ref={ref} className="shrink-0 sm:relative">
       <button onClick={() => setOpen(!open)} aria-expanded={open} title={`Choose which sportsbooks count (${shown} of ${total} on)`} className={cx("flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[13px] text-muted sm:px-3", open ? "bg-panel-2" : "bg-panel hover:bg-panel-2")}>
-        Books <b className={cx("font-semibold", shown < total ? "text-warn" : "text-fg")}>{shown}</b> <IChevronDown className="h-3 w-3 text-dim" />
+        Books <b className={cx("font-semibold", shown < total ? "text-warn" : "text-fg")}>{shown}</b> <IChevronDown className="bar-chevron h-3 w-3 text-dim" />
       </button>
       {open && <div className="absolute inset-x-3 z-30 mt-2 max-h-[70vh] overflow-y-auto rounded-xl border border-line-2 bg-panel p-3 text-[13.5px] shadow-2xl sm:inset-x-auto sm:left-0 sm:w-56 sm:p-2">{list}</div>}
     </div>
+  );
+}
+
+/** Minimum edge on the toolbar. While it is being typed a blank box changes nothing, so clearing it doesn't list every bet; leaving it blank puts the old number back. */
+export function MinEdgeBox({ value, info, step = 0.5, onChange }: { value: number; info: string; step?: number; onChange: (v: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <label className="flex h-9 shrink-0 cursor-text items-center gap-1 sm:gap-1.5 whitespace-nowrap rounded-lg bg-panel px-2 text-[13px] text-muted focus-within:bg-panel-2 hover:bg-panel-2 sm:px-3">
+      <span><span className="hidden sm:inline">Min </span>Edge</span>
+      <InfoTip label="Min Edge" text={info} />
+      <span className="flex items-center gap-1 font-semibold text-fg sm:gap-1.5">
+        <input type="number" inputMode="decimal" min={0} step={step} aria-label="Minimum edge, percent" value={draft ?? value} style={{ width: `${Math.max(2, (draft ?? String(value)).length)}ch`, boxSizing: "content-box" }}
+          onChange={(ev) => { setDraft(ev.target.value); if (ev.target.value !== "") onChange(Math.max(0, +ev.target.value)); }} onBlur={() => setDraft(null)}
+          className="h-6 rounded-md bg-line px-0.5 text-center tabular-nums outline-none ring-inset ring-line-2 focus:ring-2 sm:px-1.5" />%
+      </span>
+    </label>
   );
 }
 
