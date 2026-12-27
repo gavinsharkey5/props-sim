@@ -83,8 +83,8 @@ export function groupLegs(legs: Leg[]): LegGroup[] {
  * Build your own parlay: pick legs from the best ones (sorted by chance x edge), and see what the parlay pays
  * at every book that offers all of them, with the chance to hit, fair odds, EV and a suggested stake.
  */
-export default function ParlayBuilder({ pool, priceFrom, books: myBooks, picks, setPicks, fmt, stakeOf, stars, legHitLabel, mixed, pricedAt }: {
-  pool: Leg[]; priceFrom: Leg[] /* your picked legs at every book, whatever the filters */; books: string[]; picks: string[]; setPicks: (ids: string[]) => void; fmt: OddsFormat;
+export default function ParlayBuilder({ pool: listed, findHidden, priceFrom, books: myBooks, picks, setPicks, fmt, stakeOf, stars, legHitLabel, mixed, pricedAt }: {
+  pool: Leg[]; findHidden?: (name: string) => Leg[] /* lines a name search finds outside the star, game and edge filters */; priceFrom: Leg[] /* your picked legs at every book, whatever the filters */; books: string[]; picks: string[]; setPicks: (ids: string[]) => void; fmt: OddsFormat;
   stakeOf: (odds: number, ev: number, legs?: Leg[]) => number; stars?: Set<string>; legHitLabel: string;
   pricedAt?: string; // when these prices were pulled
   mixed?: boolean; // legs from main lines, alt lines and Anytime TDs together: show the stat buttons and tags
@@ -109,6 +109,12 @@ export default function ParlayBuilder({ pool, priceFrom, books: myBooks, picks, 
     return () => cancelAnimationFrame(id);
   }, [back]);
 
+  // searching a name also finds players and markets the star, game or edge filters leave out
+  const pool = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    const extra = t.length >= 2 && findHidden ? findHidden(t) : [];
+    return extra.length ? [...listed, ...extra] : listed;
+  }, [listed, findHidden, q]);
   // rungs under the minimum hit chance come last, so they never become the bet a row suggests
   const groups = useMemo(() => {
     return groupLegs(pool).sort((a, b) => Number(!!a.first.long) - Number(!!b.first.long) || Number(!!a.first.est) - Number(!!b.first.est) || b.p * b.best.edge - a.p * a.best.edge);

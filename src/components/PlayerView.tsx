@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useApp } from "@/store/app";
 import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
@@ -104,7 +104,9 @@ function boardLegs(evals: EvalProp[], ladderMap: Map<string, LadderRow[]>, mainL
   return out;
 }
 
-export default function PlayerView({ evals, fmt, mode = "player", chrome, boardEvals = evals }: { evals: EvalProp[]; boardEvals?: EvalProp[] /* every game and market, whatever the filters: keeps your picked legs priced */; fmt: OddsFormat; mode?: "player" | "ladders" | "td" | "parlays"; chrome: CardsChrome }) {
+const NO_EVALS: EvalProp[] = [];
+
+export default function PlayerView({ evals, fmt, mode = "player", chrome, boardEvals = evals, searchEvals = NO_EVALS }: { evals: EvalProp[]; boardEvals?: EvalProp[] /* every game and market, whatever the filters: keeps your picked legs priced */; searchEvals?: EvalProp[] /* every game, in the markets shown: who a name search in the parlay builder can find */; fmt: OddsFormat; mode?: "player" | "ladders" | "td" | "parlays"; chrome: CardsChrome }) {
   const floor = useApp((st) => st.edgePrefs.threshold) / 100; // edge floor, e.g. 22.5%
   const atdFloor = useApp((st) => st.edgePrefs.atdThreshold ?? 0.5) / 100; // Anytime TD "Yes" has its own floor
   const floorOf = (r: { e: EvalProp; over: boolean }) => (isAtdYes(r.e.market.key, r.over ? "over" : "under") ? atdFloor : floor);
@@ -427,11 +429,17 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
     const mainLine = new Map(theirs.filter((e) => !e.prop.alt).map((e) => [`${e.player.id}|${e.market.key}`, e.line]));
     return boardLegs(theirs, ladderRows(theirs, myBooks), mainLine, myBooks);
   }, [mode, buildPicks, boardEvals, myBooks]);
+  /** Every line for the players a name search matches, even in games you haven't selected. */
+  const findLegs = useCallback((name: string): Leg[] => {
+    const theirs = searchEvals.filter((e) => e.player.name.toLowerCase().includes(name));
+    const mainLine = new Map(theirs.filter((e) => !e.prop.alt).map((e) => [`${e.player.id}|${e.market.key}`, e.line]));
+    return boardLegs(theirs, ladderRows(theirs, myBooks), mainLine, myBooks).filter((l) => inRange(l.odds)); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchEvals, myBooks, minOdds, maxOdds]);
   const ParlaysTab = () => (
     <>
-      {src === "atd" ? <ParlayBoard key="atd" kind="atd" sources={SOURCES} chrome={chrome} pool={atdPool} buildFrom={buildLegs} priceFrom={pickedLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} />
-        : src === "ladder" ? <ParlayBoard key="ladder" kind="ladder" sources={SOURCES} chrome={chrome} pool={ladderPool} buildFrom={buildLegs} priceFrom={pickedLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} stars={starIds} />
-        : <ParlayBoard key="main" kind="main" sources={SOURCES} chrome={chrome} pool={mainPool} buildFrom={buildLegs} priceFrom={pickedLegs} buildStars={sport === "NFL" ? starIds : undefined} playsPool={playsPool} playsHelp={`Only legs at your ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ Plays edge${sport === "NBA" ? "" : ` (ATD ${(atdFloor * 100).toFixed(1).replace(/\.0$/, "")}%+)`}`} books={myBooks} fmt={fmt} stars={sport === "NFL" ? starIds : undefined} />}
+      {src === "atd" ? <ParlayBoard key="atd" kind="atd" sources={SOURCES} chrome={chrome} pool={atdPool} buildFrom={buildLegs} priceFrom={pickedLegs} findLegs={findLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} />
+        : src === "ladder" ? <ParlayBoard key="ladder" kind="ladder" sources={SOURCES} chrome={chrome} pool={ladderPool} buildFrom={buildLegs} priceFrom={pickedLegs} findLegs={findLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} stars={starIds} />
+        : <ParlayBoard key="main" kind="main" sources={SOURCES} chrome={chrome} pool={mainPool} buildFrom={buildLegs} priceFrom={pickedLegs} findLegs={findLegs} buildStars={sport === "NFL" ? starIds : undefined} playsPool={playsPool} playsHelp={`Only legs at your ${(floor * 100).toFixed(1).replace(/\.0$/, "")}%+ Plays edge${sport === "NBA" ? "" : ` (ATD ${(atdFloor * 100).toFixed(1).replace(/\.0$/, "")}%+)`}`} books={myBooks} fmt={fmt} stars={sport === "NFL" ? starIds : undefined} />}
     </>
   );
 

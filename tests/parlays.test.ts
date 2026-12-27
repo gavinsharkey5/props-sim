@@ -133,3 +133,23 @@ describe("Star filter", () => {
     }
   });
 });
+
+describe("Build: searching a name", () => {
+  const leg = (player: string, key: string, label: string, edge = -0.1, p = 0.5, book = "draftkings") =>
+    ({ e: { player: { id: player }, market: { key } }, label, side: label[0] === "u" ? "under" : "over", p, edge, odds: 100, book }) as never;
+  const ids = (ls: { e: { player: { id: string } }; label: string }[]) => ls.map((l) => `${l.e.player.id} ${l.label}`);
+  it("finds players hidden by the star filter, with or without an edge", async () => {
+    const { builderLegs, hiddenLegs, DEFAULT_LADDER_PARLAY } = await import("@/components/ParlayBoard");
+    const pr = { ...DEFAULT_LADDER_PARLAY, starsOnly: true }; // how a new phone starts
+    const found = [leg("star", "rec", "o2.5", 0.1), leg("star", "rec", "u2.5"), leg("ridley", "rec", "o2.5"), leg("ridley", "rec", "u2.5", 0.1), leg("ridley", "rec", "o1.5", 0.1, 0.5, "notmine")];
+    const shown = builderLegs(found, ["draftkings"], pr, new Set(["star"]));
+    expect(ids(shown)).toEqual(["star o2.5"]);
+    expect(ids(hiddenLegs(found, shown, ["draftkings"], pr))).toEqual(["ridley o2.5", "ridley u2.5"]);
+  });
+  it("adds a listed player's missing markets, and long shots only when a market has nothing else", async () => {
+    const { hiddenLegs, DEFAULT_LADDER_PARLAY } = await import("@/components/ParlayBoard");
+    const shown = [leg("njoku", "rec", "u2.5", 0.1)];
+    const found = [...shown, leg("njoku", "rec", "o2.5"), leg("njoku", "rush_att", "o0.5"), leg("njoku", "rush_att", "o4.5", -0.1, 0.02), leg("njoku", "anytime_td", "Anytime TD", -0.1, 0.05)];
+    expect(ids(hiddenLegs(found, shown, ["draftkings"], DEFAULT_LADDER_PARLAY))).toEqual(["njoku o0.5", "njoku Anytime TD"]);
+  });
+});
