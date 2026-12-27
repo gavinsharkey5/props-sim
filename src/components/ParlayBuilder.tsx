@@ -7,7 +7,9 @@ import { americanToDecimal, decimalToAmerican, formatOdds, formatPct, probToAmer
 import { BookBadge, cx } from "./ui";
 import { ISearch, IX } from "./icons";
 import { PlayerPhoto, money } from "./plays/common";
-import { PlacedToggle, usePlaced } from "./edges/common";
+import { BetLink, PlacedToggle, usePlaced } from "./edges/common";
+import { parlayLink } from "@/lib/parlayLink";
+import { currentParlay, useParlaySlip } from "@/store/parlaySlip";
 import { SortTh, oddsKey, useSort, type SortState } from "./sortable";
 import { legText, type Leg, type LegType } from "./ParlayBoard";
 
@@ -35,6 +37,12 @@ type LegSide = "over" | "under";
 /** Over or under (Yes / No for binary markets). */
 const sideOf = (l: Leg): LegSide => l.side ?? (/^u\d|\sNo$/.test(l.label) ? "under" : "over");
 const lineOf = (l: Leg) => l.line ?? (parseFloat(l.label.slice(1)) || 0);
+/** The book's own link for one leg at its price. */
+const linkOf = (l: Leg) => {
+  const over = sideOf(l) === "over", atd = l.e.market.key === "anytime_td";
+  const b = l.e.books.find((x) => x.book === l.book && (over ? x.over : x.under) === l.odds && (atd || x.line === lineOf(l)));
+  return over ? b?.overLink : b?.underLink;
+};
 /** Estimated legs (no projection) have no edge, so they show a dash. */
 const edgeText = (l: Leg) => (l.est ? "–" : formatPct(l.edge));
 const legEdgeCls = (l: Leg) => (l.est ? "text-dim" : edgeCls(l.edge));
@@ -96,9 +104,10 @@ function PhoneSearch({ inputRef, listRef, q, setQ, onDone, footer, startY, child
  * Build your own parlay: pick legs from the best ones (sorted by chance x edge), and see what the parlay pays
  * at every book that offers all of them, with the chance to hit, fair odds, EV and a suggested stake.
  */
-export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, stars, legHitLabel, mixed }: {
+export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, stars, legHitLabel, mixed, pricedAt }: {
   pool: Leg[]; picks: string[]; setPicks: (ids: string[]) => void; fmt: OddsFormat;
   stakeOf: (odds: number, ev: number, legs?: Leg[]) => number; stars?: Set<string>; legHitLabel: string;
+  pricedAt?: string; // when these prices were pulled
   mixed?: boolean; // legs from main lines, alt lines and Anytime TDs together: show a Type filter and tags
 }) {
   const [back] = useState(leftAt); // set when you come back from a player's game log
@@ -111,6 +120,13 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
   /** iPhones only raise the keyboard when the box is focused during the tap itself. */
   const openSearch = () => { flushSync(() => setSearching(true)); searchInput.current?.focus(); };
   const showParlay = () => { flushSync(() => setSearching(false)); parlayBox.current?.scrollIntoView(); };
+  const [parlaySeen, setParlaySeen] = useState(false); // Your Parlay is on screen, so the phone bar isn't needed
+  useEffect(() => {
+    if (!parlayBox.current) return;
+    const o = new IntersectionObserver(([x]) => setParlaySeen(x.isIntersecting), { rootMargin: "0px 0px -80px 0px" });
+    o.observe(parlayBox.current);
+    return () => o.disconnect();
+  }, []);
   useEffect(() => {
     if (!back) return;
     leftAt = null;
@@ -158,6 +174,20 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
     }).sort((a, b) => b.ev - a.ev);
   })();
 
+  // keep the Slip button's copy of this parlay up to date
+  const slipCopy = picks.length > 0 && !chosen.length ? null : JSON.stringify({ // picks from another sport or hidden by filters: leave the saved copy alone
+    legs: chosen.map((g) => ({ id: g.id, name: g.first.e.player.name, text: phoneText(g.first) })), pricedAt,
+    offers: [...offers].sort((a, b) => b.dec - a.dec).map((o) => ({ book: o.book, odds: o.odds, dec: o.dec, stake: stakeOf(o.odds, o.ev, o.legs), link: parlayLink(o.book, o.legs.map(linkOf)) ?? undefined })),
+  });
+  useEffect(() => {
+    if (!slipCopy) return;
+    const { parlay, save } = useParlaySlip.getState();
+    const next = JSON.parse(slipCopy);
+    // a game or filter hides some of the legs here: keep the fuller copy rather than price part of the parlay
+    if (missing > 0 && (currentParlay(parlay, picks)?.legs.length ?? 0) > next.legs.length) return;
+    save(picks.length ? { ...next, savedAt: Date.now() } : null);
+  }, [slipCopy, picks, missing]);
+
   const isPlaced = usePlaced();
   const offerKey = (book: string) => `parlay|${book}|${[...picks].sort().join("+")}`;
   // group the legs by player + market; the first group seen is the family's best (groups come sorted by chance x edge)
@@ -197,6 +227,12 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
     setPicks([...picks.filter((x) => famOf(x) !== fam), id]);
   };
 
+  /** Phones: what's in the parlay, always in view while you add to it (the full list is far below). */
+  const bar = picks.length > 0 && (
+    <button type="button" onClick={showParlay} className="flex h-12 w-full shrink-0 items-center justify-between border-t border-line-2 bg-panel-2 px-4 text-[14px] font-semibold text-strong">
+      <span>Your Parlay <span className="font-normal text-muted">· {chosen.length} leg{chosen.length === 1 ? "" : "s"}{offers[0] && <> · {formatOdds(Math.round(Math.max(...offers.map((o) => o.odds))), fmt)}</>}</span></span><span>View ›</span>
+    </button>
+  );
   // the rows, shared by the page and the full-screen phone search
   const list = (
       <>
@@ -247,7 +283,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
                   <td className="px-2 py-2.5 text-right @[640px]:px-3">
                     <button type="button" onClick={(ev) => { ev.stopPropagation(); toggle(show.id); }} aria-pressed={!!picked} aria-label={`${picked ? "Remove" : "Add"} ${l.e.player.name} ${legText(show.first)}`}
                       title={picked ? "In your parlay: click to remove" : clash ? "Add to your parlay (this player already has a leg in it)" : "Add this bet to your parlay"}
-                      className={cx("inline-flex h-8 w-9 items-center justify-center rounded-md border text-[14px] font-semibold", picked ? "border-pos bg-pos text-on-accent" : clash ? "border-line text-dim hover:text-fg" : "border-pos/50 text-pos hover:bg-pos/10")}>{picked ? "✓" : "+"}</button>
+                      className={cx("relative inline-flex h-8 w-9 before:absolute before:-inset-2 before:content-[''] items-center justify-center rounded-md border text-[14px] font-semibold", picked ? "border-pos bg-pos text-on-accent" : clash ? "border-line text-dim hover:text-fg" : "border-pos/50 text-pos hover:bg-pos/10")}>{picked ? "✓" : "+"}</button>
                   </td>
                 </tr>
                 {isOpen && (
@@ -345,11 +381,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
 
       {searching && (
         <PhoneSearch inputRef={searchInput} listRef={searchList} q={q} setQ={search} onDone={() => setSearching(false)} startY={back?.search ? back.listY : 0}
-          footer={picks.length > 0 && (
-            <button type="button" onClick={showParlay} className="flex h-12 shrink-0 items-center justify-between border-t border-line-2 bg-panel-2 px-4 text-[14px] font-semibold text-strong">
-              <span>Your Parlay <span className="font-normal text-muted">· {chosen.length} leg{chosen.length === 1 ? "" : "s"}</span></span><span>View ›</span>
-            </button>
-          )}>
+          footer={bar}>
           {type !== "all" && (
             <button type="button" onClick={() => setType("all")} className="flex h-11 w-full items-center justify-between border-b border-line px-4 text-[13px] text-muted">
               <span>Showing <b className="text-strong">{TYPES.find(([k]) => k === type)![1]}</b> bets only</span><span className="font-semibold text-strong">Show all</span>
@@ -359,14 +391,16 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
         </PhoneSearch>
       )}
 
+      {bar && !searching && !parlaySeen && createPortal(<div className="fixed inset-x-0 bottom-0 z-40 shadow-2xl sm:hidden">{bar}</div>, document.body)}
+
       {/* your parlay */}
-      <div ref={parlayBox} className="scroll-mt-32 self-start rounded-xl bg-panel @[960px]:sticky @[960px]:top-[72px]">
+      <div id="your-parlay" ref={parlayBox} className="min-w-0 scroll-mt-32 self-start rounded-xl bg-panel @[960px]:sticky @[960px]:top-[72px]">
         <div className="flex items-center gap-3 border-b border-line px-4 py-3">
           <div className="text-[14px] font-semibold text-strong">Your Parlay <span className="font-normal text-muted">· {chosen.length} leg{chosen.length === 1 ? "" : "s"}</span></div>
           {picks.length > 0 && <button onClick={() => setPicks([])} className="ml-auto text-[12px] text-muted hover:text-fg">Clear</button>}
         </div>
         {chosen.length === 0 ? (
-          <div className="px-4 py-8 text-center text-[13px] text-muted">Add 2 or more legs from the list to price your parlay at every book.</div>
+          <div className="px-4 py-8 text-center text-[13px] text-muted">Add 2 or more legs from the list to price your parlay at every book.{missing > 0 && <span className="mt-2 block text-warn">{missing} leg{missing === 1 ? "" : "s"} you picked earlier {missing === 1 ? "isn't" : "aren't"} on the board with these games and filters.</span>}</div>
         ) : (
           <div className="flex flex-col gap-1.5 px-4 py-3">
             {chosen.map((g) => (
@@ -395,11 +429,12 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
               <table className="mt-2 w-full text-[13px]">
                 <thead className="whitespace-nowrap text-[11px] text-dim">
                   <tr className="border-y border-line">
-                    <SortTh label="Book" {...offerSort.props("book")} align="left" className="px-2 py-2 text-left font-semibold" />
-                    <SortTh label="Parlay" {...offerSort.props("parlay")} className="px-2 py-2 text-center font-semibold" />
-                    <SortTh label="EV" {...offerSort.props("ev")} className="px-2 py-2 text-center font-semibold" />
-                    <SortTh label="Stake" {...offerSort.props("stake")} className="px-2 py-2 text-center font-semibold" />
-                    <SortTh label="✓" {...offerSort.props("placed")} className="px-2 py-2 text-center font-semibold" title="Mark as placed" />
+                    <SortTh label="Book" {...offerSort.props("book")} align="left" className="pl-3 pr-1 py-2 text-left font-semibold" />
+                    <SortTh label="Parlay" {...offerSort.props("parlay")} className="px-1 py-2 text-center font-semibold" />
+                    <SortTh label="EV" {...offerSort.props("ev")} className="px-1 py-2 text-center font-semibold" />
+                    <SortTh label="Stake" {...offerSort.props("stake")} className="px-1 py-2 text-center font-semibold" />
+                    <th className="px-1 py-2 text-center font-semibold">Place</th>
+                    <SortTh label="✓" {...offerSort.props("placed")} className="px-1 py-2 text-center font-semibold" title="Mark as placed" />
                   </tr>
                 </thead>
                 <tbody>
@@ -407,14 +442,15 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
                     const st = stakeOf(o.odds, o.ev, o.legs);
                     return (
                       <tr key={o.book} className={cx("border-t border-line/50", o === offers[0] && "bg-pos/5")}>
-                        <td className="px-2 py-2" title={o.legs.map((l) => `${l.e.player.name} ${l.label} ${formatOdds(l.odds, fmt)}`).join("\n")}><span className="inline-flex items-center gap-1.5"><BookBadge book={o.book} size="sm" iconOnly /></span></td>
-                        <td className="px-2 py-2 text-center font-bold tabular-nums text-strong">{formatOdds(Math.round(o.odds), fmt)}</td>
-                        <td className={cx("px-2 py-2 text-center font-bold tabular-nums", est ? "text-dim!" : o.ev <= 0 ? "text-neg" : o.ev >= 0.5 ? "text-up" : "text-pos")}>{est ? "–" : formatPct(o.ev)}</td>
-                        <td className="whitespace-nowrap px-2 py-2 text-center">
+                        <td className="py-2 pl-3 pr-1" title={o.legs.map((l) => `${l.e.player.name} ${l.label} ${formatOdds(l.odds, fmt)}`).join("\n")}><span className="inline-flex items-center gap-1.5"><BookBadge book={o.book} size="sm" iconOnly /></span></td>
+                        <td className="px-1 py-2 text-center font-bold tabular-nums text-strong">{formatOdds(Math.round(o.odds), fmt)}</td>
+                        <td className={cx("px-1 py-2 text-center font-bold tabular-nums", est ? "text-dim!" : o.ev <= 0 ? "text-neg" : o.ev >= 0.5 ? "text-up" : "text-pos")}>{est ? "–" : formatPct(o.ev)}</td>
+                        <td className="whitespace-nowrap px-1 py-2 text-center">
                           <div className="font-semibold tabular-nums text-fg">{money(st)}</div>
                           <div className="text-[11px] tabular-nums text-dim">to win {money(Math.round(st * (o.dec - 1)))}</div>
                         </td>
-                        <td className="px-2 py-2 text-center"><span className="inline-flex"><PlacedToggle k={offerKey(o.book)} /></span></td>
+                        <td className="px-1 py-2 text-center"><BetLink parlay p={{ book: o.book, stake: st, link: parlayLink(o.book, o.legs.map(linkOf)) ?? undefined }} /></td>
+                        <td className="px-1 py-2 text-center"><span className="inline-flex"><PlacedToggle k={offerKey(o.book)} /></span></td>
                       </tr>
                     );
                   })}

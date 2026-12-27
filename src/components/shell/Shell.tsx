@@ -8,6 +8,7 @@ import NewsTicker from "../NewsTicker";
 import GamesList from "../GamesList";
 import SearchBox from "../SearchBox";
 import { Slip } from "../edges/common";
+import ParlaySlipCard, { useParlay } from "../ParlaySlipCard";
 import { EdgeHandle, cx } from "../ui";
 import { IChevronDown, IMenu, IStar } from "../icons";
 import { AppearanceMenu, Logo, SignOutButton, SportSwitch, useSections, type Section } from "./nav";
@@ -15,12 +16,14 @@ import { AppearanceMenu, Logo, SignOutButton, SportSwitch, useSections, type Sec
 /** Pages whose toolbar already has a search that filters the list in place. */
 const OWN_SEARCH = ["/", "/cards", "/ladders", "/td", "/parlays", "/odds"];
 
-/** Bet slip button in the header, on every page; opens the slip over the page. */
+/** Bet slip button in the header, on every page; opens your parlay and single bets over the page. */
 function SlipMenu() {
   const slip = useApp((s) => s.slip);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const n = Object.keys(slip).length;
+  const parlay = useParlay();
+  const singles = Object.keys(slip).length;
+  const n = singles + (parlay?.legs.length ?? 0);
   const total = Object.values(slip).reduce((a, p) => a + p.stake, 0);
   useEffect(() => {
     if (!open) return;
@@ -34,9 +37,9 @@ function SlipMenu() {
     <div ref={ref}>
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} title="Bet slip"
         className={cx("flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold", n ? "border-line-2 bg-panel-2 text-strong" : "border-line text-muted hover:text-fg")}>
-        Slip {n}{n ? <span className="hidden font-normal sm:inline">· ${total}</span> : null}
+        Slip {n}{singles ? <span className="hidden font-normal sm:inline">· ${total}</span> : null}
       </button>
-      {open && <div className="absolute right-3 top-14 z-50 max-h-[calc(var(--view-h,100vh)-72px)] w-[min(400px,calc(100vw-24px))] overflow-y-auto rounded-xl shadow-2xl sm:right-5"><Slip /></div>}
+      {open && <div className="absolute right-3 top-14 z-50 max-h-[calc(var(--view-h,100vh)-72px)] w-[min(400px,calc(100vw-24px))] overflow-y-auto rounded-xl shadow-2xl sm:right-5"><div className="space-y-2"><ParlaySlipCard onLeave={() => setOpen(false)} />{(singles > 0 || !parlay) && <Slip />}</div></div>}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { useApp } from "@/store/app";
+import { useData } from "@/store/data";
 import type { EvalProp } from "@/lib/evaluate";
 import { americanToDecimal, americanToProb, noVig, decimalToAmerican, formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { atdStake } from "@/lib/atd";
@@ -188,6 +189,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
   const stars = pr.build && buildFrom ? buildStars ?? listStars : listStars;
   const set = (patch: Partial<ParlayPrefs>) => setGrid({ [key]: { ...pr, ...patch } });
   const sport = useApp((st) => st.sport);
+  const pricedAt = useData((st) => st.odds[sport]?.updatedAt);
   const unit = useApp((st) => st.settings.flatStakes?.[sport] ?? 20);
   const stakeU = pr.stakeU ?? 0.5; // parlays default to half a unit
   /** Suggested stake: ATD parlays follow the ATD stake table; main and ladder parlays are a set number of units. */
@@ -321,7 +323,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
       <div className="mt-4">
         {!chrome.priced ? <LoadProjections /> : build ? (
           <ParlayBuilder pool={buildPool} picks={buildFrom ? buildPicks : pr.picks ?? []} setPicks={(ids) => (buildFrom ? setGrid({ pvBuildPicks: ids }) : set({ picks: ids }))} fmt={fmt} stakeOf={stakeFor} stars={stars}
-            legHitLabel={buildFrom ? "Hit" : kind === "atd" ? "Score" : "Leg hit"} mixed={!!buildFrom} />
+            legHitLabel={buildFrom ? "Hit" : kind === "atd" ? "Score" : "Leg hit"} mixed={!!buildFrom} pricedAt={pricedAt} />
         ) : (<>
           {oneGame && (
             <p className="mb-3 rounded-xl bg-warn/10 px-4 py-3 text-[13px] text-muted">

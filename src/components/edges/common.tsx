@@ -170,16 +170,16 @@ export function Slip() {
   );
 }
 
-export function BetLink({ p }: { p: { link?: string; book: string; stake: number } }) {
+export function BetLink({ p, parlay }: { p: { link?: string; book: string; stake: number }; parlay?: boolean }) {
   const state = useApp((s) => s.settings.betState);
   const b = betHref(p, state);
   if (!b) return null;
   if (b.needsState)
-    return <Link href={b.href} className="inline-flex h-7 w-[76px] shrink-0 items-center justify-center whitespace-nowrap rounded-md border border-warn/60 text-xs font-semibold text-warn" title="This book's bet links need your state. Set it in Settings.">Set State</Link>;
+    return <Link href={b.href} className={cx("inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-md border border-warn/60 text-xs font-semibold text-warn", parlay ? "h-9 w-[60px]" : "h-7 w-[76px]")} title="This book's bet links need your state. Set it in Settings.">Set State</Link>;
   return (
     <a href={b.href} target="_blank" rel="noopener noreferrer"
-      className={cx("inline-flex h-7 w-[76px] shrink-0 items-center justify-center whitespace-nowrap rounded-md text-xs font-semibold", b.exact ? "bg-pos text-on-accent" : "border border-line text-muted hover:text-fg")}
-      title={b.exact ? "Opens this exact bet in the book's bet slip" : "This book doesn't send bet links; opens the book's site"}>
+      className={cx(parlay ? "h-9 w-[60px]" : "h-7 w-[76px]", "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-md text-xs font-semibold", b.exact ? "bg-pos text-on-accent" : "border border-line text-muted hover:text-fg")}
+      title={parlay ? (b.exact ? "Opens the book with these legs in its bet slip. Check the legs and the price before you place it" : "This book can't be filled in from a link; opens the book's site") : b.exact ? "Opens this exact bet in the book's bet slip" : "This book doesn't send bet links; opens the book's site"}>
       {b.exact ? "Bet ↗" : "Open ↗"}
     </a>
   );
