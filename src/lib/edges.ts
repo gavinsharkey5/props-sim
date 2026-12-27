@@ -14,6 +14,7 @@ export interface EdgeOpp {
   odds: number;
   edge: number;
   p: number; // fair probability of winning
+  est?: boolean; // no projections: p is the price's own chance and the edge is unknown
   kelly: number; // fraction of bankroll (already multiplied by the user's Kelly fraction)
   altCount: number; // other lines for the same market/side that also clear the threshold
   label: string;

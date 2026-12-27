@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useApp } from "@/store/app";
 import Shell from "./shell/Shell";
+import { useLoadAccess } from "@/store/access";
 import { useDailyRollover, usePaperPing } from "@/lib/archive/client";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -38,6 +39,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     q.delete("placed");
     window.history.replaceState(null, "", window.location.pathname + (q.size ? `?${q}` : ""));
   }, [ready, onLogin]);
+  useLoadAccess(ready && !onLogin);
   useDailyRollover(ready && !onLogin);
   usePaperPing(ready && !onLogin);
   if (onLogin) return <>{children}</>;

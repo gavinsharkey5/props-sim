@@ -56,8 +56,8 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
     .sort((a, b) => b.odds - a.odds);
   const href = `/player/${e.player.id}?market=${e.market.key}&line=${line}`;
   const rows: [string, React.ReactNode][] = [
-    ["Edge", <span key="e" className={pl.edge > 0 ? "text-pos" : "text-muted"}>{formatPct(pl.edge)}</span>],
-    ["Fair Odds", formatOdds(probToAmerican(pl.p), fmt)],
+    ...(e.fair == null && pl.edge === 0 ? [] : [["Edge", <span key="e" className={pl.edge > 0 ? "text-pos" : "text-muted"}>{formatPct(pl.edge)}</span>],
+    ["Fair Odds", formatOdds(probToAmerican(pl.p), fmt)]] as [string, React.ReactNode][]), // no projections: neither is known
     ...(e.projection != null && !e.market.binary ? [["Projection", e.projection.toFixed(1)] as [string, React.ReactNode]] : []),
     ...(e.dvpRank != null ? [[`${e.opp.abbr} Defense vs ${e.player.pos}`, `${ordinal(e.dvpRank)} toughest`] as [string, React.ReactNode]] : []),
   ];

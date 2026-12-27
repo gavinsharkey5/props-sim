@@ -5,6 +5,7 @@
  * `bookmakers` parameter, which counts as TWO regions (every 10 books = 1 region; the user chose to add Novig and ProphetX), and cache responses (ODDS_TTL_MIN, default 60 min).
  * The /events list and /sports calls are free.
  */
+import { last10Csv } from "./last10";
 import { revalidateTag } from "next/cache";
 import { archiveEnabled, readJson, writeJson } from "../archive/server";
 import { normName, matchPlayer } from "../projections";
@@ -492,19 +493,7 @@ export const oddsApiProvider: DataProvider = {
   /** Demo projections for live mode: each player's average over his last 10 games. */
   async sampleProjectionsCsv(sport) {
     const { slate } = await getBuilt(sport);
-    const keys = Array.from(new Set(Object.values(slate.logs).flatMap((l) => l.flatMap((g) => Object.keys(g.stats)))));
-    const rows = Object.values(slate.players).map((p) => {
-      const l10 = (slate.logs[p.id] ?? []).slice(-10);
-      const row: Record<string, string | number> = { Player: p.name, Team: slate.teams[p.teamId]?.abbr ?? "", Pos: p.pos };
-      if (l10.length) {
-        const mins = l10.flatMap((g) => g.minutes ?? []);
-        if (mins.length) row.Minutes = +(mins.reduce((a, m) => a + m, 0) / mins.length).toFixed(1);
-        for (const k of keys) row[k] = +(l10.reduce((a, g) => a + (g.stats[k] ?? 0), 0) / l10.length).toFixed(2);
-      }
-      return row;
-    });
-    const cols = ["Player", "Team", "Pos", "Minutes", ...keys];
-    return [cols.join(","), ...rows.map((r) => cols.map((c) => JSON.stringify(r[c] ?? "")).join(","))].join("\n");
+    return last10Csv(slate);
   },
   async getLineHistory() {
     return []; // historical snapshots need the paid historical endpoint (10x credits); not wired yet

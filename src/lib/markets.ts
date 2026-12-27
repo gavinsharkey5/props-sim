@@ -172,6 +172,9 @@ export const isCardMarket = (sport: Sport, key: string): boolean => sport !== "N
 const BUILD_MARKETS = ["pass_cmp", "pass_yds", "rush_yds", "rec", "rec_yds", "anytime_td"];
 export const isBuildMarket = (sport: Sport, key: string): boolean => sport !== "NFL" || BUILD_MARKETS.includes(key);
 
+/** The site's market order, with receiving first for receivers. */
+export const marketOrder = (key: string, pos: string) => MARKETS.findIndex((m) => m.key === key) - ((pos === "WR" || pos === "TE") && key.startsWith("rec") ? 1000 : 0);
+
 export function marketsFor(sport: Sport): MarketDef[] {
   return MARKETS.filter((m) => m.sport.includes(sport) && !isHiddenMarket(sport, m.key));
 }

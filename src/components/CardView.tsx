@@ -1,5 +1,5 @@
 "use client";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useApp } from "@/store/app";
 import { applyFilters, activeFilterCount } from "@/lib/filter";
 import { marketsFor, MARKET_BY_KEY, MARKET_GROUPS } from "@/lib/markets";
@@ -12,11 +12,22 @@ import ProjectionPicker from "./ProjectionPicker";
 import PropTable from "./PropTable";
 import { FiltersButton } from "./plays/common";
 import { SportTitleLogo } from "./shell/nav";
+import { UploadHint } from "./LoadProjections";
+import { ISearch } from "./icons";
+import { TREND, isTrend, withoutEdgeFilters } from "@/lib/recent";
 
-/** Props: every main line with its recent games, matchup and edge. */
-export default function CardView({ slate, evals, hasProjections }: { slate: SlateBase; evals: EvalProp[]; hasProjections: boolean }) {
-  const { sport, filters, market, selectedGames, settings, set, resetFilters } = useApp();
-  const rows = useMemo(() => applyFilters(evals, filters, market, selectedGames), [evals, filters, market, selectedGames]);
+/** Props: every main line with its recent games, matchup and edge. `trends`: the Plays page without projections, only lines that have been hitting. */
+export default function CardView({ slate, evals: all, trends }: { slate: SlateBase; evals: EvalProp[]; trends?: boolean }) {
+  const { sport, filters: saved, market, selectedGames, settings, set, resetFilters } = useApp();
+  const hasSets = useApp((s) => s.projectionSets.some((x) => x.sport === s.sport && !x.sample)); // a file to switch to; if not, the bar above has Upload
+  const [q, setQ] = useState("");
+  const priced = useMemo(() => all.some((e) => e.fair), [all]);
+  const evals = useMemo(() => (trends ? all.filter(isTrend) : all), [all, trends]);
+  const filters = useMemo(() => (priced ? saved : withoutEdgeFilters(saved)), [priced, saved]);
+  const rows = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return applyFilters(evals, filters, market, selectedGames).filter((e) => !t || `${e.player.name} ${e.team.abbr} ${e.team.name}`.toLowerCase().includes(t));
+  }, [evals, filters, market, selectedGames, q]);
   const n = activeFilterCount(filters);
   const groups = useMemo(() => {
     const has = new Set(evals.filter((e) => !e.prop.alt).map((e) => e.market.key));
@@ -31,15 +42,24 @@ export default function CardView({ slate, evals, hasProjections }: { slate: Slat
     <div className="mx-auto max-w-[1400px] pb-6 pt-2">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
-          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {rows.length.toLocaleString("en-US")} {rows.length === 1 ? "Prop" : "Props"}</h1>
-          {source && <p className="mt-1 text-[14px] text-muted">{source}</p>}
+          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {rows.length.toLocaleString("en-US")} {trends ? (rows.length === 1 ? "Trend" : "Trends") : rows.length === 1 ? "Prop" : "Props"}</h1>
+          {trends && <p className="mt-1 text-[14px] text-muted">Lines that hit in {TREND.rate * 100}% or more of the last 10 games, at {TREND.minOdds} or better</p>}
+          {source && priced && <p className="mt-1 text-[14px] text-muted">{source}</p>}
         </div>
         <DataStatus sport={sport} />
       </div>
 
       <div className="mt-5"><GameStrip slate={slate} bare /></div>
 
+      <UploadHint />
+
       <div className="mt-5 flex flex-wrap items-center gap-2">
+        {trends && (
+          <div className="relative w-full sm:w-64">
+            <ISearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-dim" />
+            <input value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="Search players, teams…" aria-label="Search players, teams" className="h-9 w-full rounded-lg border border-line bg-panel pl-8 pr-3 text-[13px] text-fg outline-none placeholder:text-dim focus:border-pos/60" />
+          </div>
+        )}
         <label className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted">
           Market
           <select value={market} onChange={(ev) => set({ market: ev.target.value })} className="max-w-[11rem] truncate bg-transparent font-semibold text-fg outline-none">
@@ -48,17 +68,14 @@ export default function CardView({ slate, evals, hasProjections }: { slate: Slat
             {groups.map((g) => <optgroup key={g.label} label={g.label}>{g.keys.map((k) => <option key={k} value={k}>{MARKET_BY_KEY[k].label}</option>)}</optgroup>)}
           </select>
         </label>
-        <FiltersButton count={n}><FiltersPanel slate={slate} /></FiltersButton>
-        <div className="ml-auto flex items-center gap-2"><ProjectionPicker toolbar /></div>
+        <FiltersButton count={n}><FiltersPanel slate={slate} priced={priced} /></FiltersButton>
+        {(!trends || hasSets) && <div className="ml-auto flex items-center gap-2"><ProjectionPicker toolbar /></div>}
       </div>
 
-      {!hasProjections && settings.fairSource === "proj" && (
-        <p className="mt-4 rounded-lg bg-panel px-3 py-2 text-[13px] text-muted">Projection, fair odds and edge fill in once you upload projections, or switch the fair odds source to Sharp No-Vig in Settings.</p>
-      )}
       <div className="mt-4">
         {rows.length ? <PropTable rows={rows} dvpTeams={slate.dvpTeams} /> : (
           <div className="rounded-xl bg-panel p-10 text-center text-[14px] text-muted">
-            No props match. {n > 0 && <button onClick={resetFilters} className="font-semibold text-fg underline underline-offset-2">Reset Filters</button>}
+            No {trends ? "trends" : "props"} match. {n > 0 && <button onClick={resetFilters} className="font-semibold text-fg underline underline-offset-2">Reset Filters</button>}
           </div>
         )}
       </div>

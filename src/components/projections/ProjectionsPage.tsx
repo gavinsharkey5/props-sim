@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useAccess } from "@/store/access";
 import { useApp, type ProjectionRow, type ProjectionSet } from "@/store/app";
 import { useSportData } from "@/store/data";
-import { autoMap, buildRows, normName, parseCsvText, parseFile, targetFields, type ParsedFile } from "@/lib/projections";
+import { autoMap, buildRows, normName, parseFile, targetFields, type ParsedFile } from "@/lib/projections";
 import type { Sport } from "@/lib/types";
 import { cx } from "../ui";
 import { IArchive, ITrash, IUpload } from "../icons";
@@ -36,7 +37,8 @@ export default function ProjectionsPage() {
 
   const players = useMemo(() => (slate ? Object.values(slate.players) : []), [slate]);
   const fields = targetFields(sport);
-  const sets = projectionSets.filter((s) => s.sport === sport);
+  const sets = projectionSets.filter((s) => s.sport === sport && !s.sample);
+  const showSample = useAccess((s) => s.defaultEdges); // the sample is the last-10 averages, which would show edges
 
   const start = (p: ParsedFile, name: string) => {
     setParsed(p);
@@ -51,11 +53,6 @@ export default function ProjectionsPage() {
     try { start(await parseFile(f), f.name); } catch (e) { setErr(`Could not read file: ${e}`); }
   };
 
-  const loadSample = async () => {
-    const r = await fetch(`/api/sample-projections/${sport}`);
-    start(parseCsvText(await r.text()), `Sample ${sport}`);
-  };
-
   const toReview = () => {
     if (!parsed || !slate) return;
     if (!mapping.player && !(mapping.first_name && mapping.last_name)) { setErr("Map the Player column (or First + Last name)."); return; }
@@ -66,10 +63,9 @@ export default function ProjectionsPage() {
 
   const save = () => {
     const id = `set-${Date.now().toString(36)}`;
-    const sample = fileName.startsWith("Sample ");
-    const s: ProjectionSet = { id, name: setName || "Untitled", sport, createdAt: new Date().toISOString(), rows, fileName: sample ? undefined : fileName, sample };
+    const s: ProjectionSet = { id, name: setName || "Untitled", sport, createdAt: new Date().toISOString(), rows, fileName };
     app.upsertSet(s);
-    if (!sample) archiveNow(s);
+    archiveNow(s);
     app.set({ activeSet: { ...activeSet, [sport]: id } });
     // remember manual matches as aliases
     const al = { ...aliases };
@@ -105,7 +101,7 @@ export default function ProjectionsPage() {
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
           <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> Projections</h1>
-          <p className="mt-1 text-[14px] text-muted">{current ? <>Using <b className="font-semibold text-fg">{current.name}</b></> : "None in use"}</p>
+          <p className="mt-1 text-[14px] text-muted">{current ? <>Using <b className="font-semibold text-fg">{current.name}</b></> : "Using last 10 averages (the default)"}</p>
         </div>
         <Link href="/projections/archive" className={cx(QUIET, "inline-flex items-center gap-1.5")}><IArchive />Archive</Link>
       </div>
@@ -124,8 +120,7 @@ export default function ProjectionsPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={() => fileRef.current?.click()} className={PRIMARY}>Choose File</button>
-            <button onClick={loadSample} className={QUIET}>Try a Sample</button>
-            <a href={`/api/sample-projections/${sport}`} className="px-2 text-[13px] text-muted underline-offset-2 hover:text-fg hover:underline">Download sample CSV</a>
+            {showSample && <a href={`/api/sample-projections/${sport}`} className="px-2 text-[13px] text-muted underline-offset-2 hover:text-fg hover:underline">Download sample CSV</a>}
           </div>
           <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ""; }} />
           {err && <p className="w-full text-[13.5px] text-neg">{err}</p>}

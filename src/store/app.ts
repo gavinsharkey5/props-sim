@@ -98,6 +98,7 @@ export interface SlipPick {
   odds: number;
   edge: number;
   stake: number;
+  est?: boolean; // picked without projections: no edge is known
   sport: Sport;
   gameId: string;
   label: string; // e.g. "Luka Doncic U 41.5 Pts+Reb"
@@ -163,6 +164,7 @@ export interface GridPrefs {
   playsGroup?: string;
   playsFair?: boolean; // Plays list: show fair odds instead of edge
   navSmall?: boolean; // sidebar shrunk to icons
+  freeStars?: boolean; // Parlays without projections: only your stars
   railClosed?: boolean; // Plays, Player Cards, Ladders: right-hand panel (player details, bet slip) hidden
   pvBetTypes?: string[]; // Player / Ladders tabs: markets shown (empty = all)
 }

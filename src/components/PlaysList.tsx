@@ -16,7 +16,7 @@ import AltLadder from "./plays/AltLadder";
 import BookLines, { BookLinesToggle } from "./plays/BookLines";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import type { SlateBase } from "@/lib/data/provider";
-import LoadProjections from "./LoadProjections";
+import LoadProjections, { UploadHint } from "./LoadProjections";
 import ModelChips from "./model/ModelChips";
 import InjuryTag from "./InjuryTag";
 import { SportTitleLogo } from "./shell/nav";
@@ -165,6 +165,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
 
         <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare toRail={rail} /></div>
         {notice && <div className="mt-4">{notice}</div>}
+        {priced && <UploadHint />}
 
         <div className="bar-cards mt-3 flex flex-wrap items-center gap-2 sm:mt-5">
           <ToolbarTop tools={tools}>{search}</ToolbarTop>

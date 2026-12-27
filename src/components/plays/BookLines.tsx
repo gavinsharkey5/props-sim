@@ -18,6 +18,7 @@ export function BookLinesToggle({ open, id, label, ladder, onToggle }: { open: b
 /** Each book's own main line and prices, under a main-line row on Plays or Player Cards. `e` is the main prop. */
 export default function BookLines({ id, e, side, lines, fmt, showFair }: { id: string; e: EvalProp; side: Side; lines: BookLine[]; fmt: OddsFormat; showFair: boolean }) {
   const yesNo = e.market.binary;
+  const priced = lines.some((b) => b.edge != null); // no projections: no edge column
   const price = (s: Side, x: number | null) => <td className={cx("py-1 text-right", s === side ? "font-bold text-strong" : "text-muted")}>{x != null ? formatOdds(x, fmt) : "—"}</td>;
   return (
     <div id={id} onClick={(ev) => ev.stopPropagation()} className="col-span-full mt-1 cursor-default rounded-lg border border-line bg-bg px-3 py-2">
@@ -29,7 +30,7 @@ export default function BookLines({ id, e, side, lines, fmt, showFair }: { id: s
             {!yesNo && <th scope="col" className="w-[17%] pb-1 text-right font-medium">Line</th>}
             <th scope="col" className="w-[17%] pb-1 text-right font-medium">{yesNo ? "Yes" : "Over"}</th>
             <th scope="col" className="w-[17%] pb-1 text-right font-medium">{yesNo ? "No" : "Under"}</th>
-            <th scope="col" className="w-[21%] pb-1 text-right font-medium" title={`For the ${yesNo ? (side === "over" ? "yes" : "no") : side}, at each book's own line`}>{showFair ? "Fair" : "Edge"}</th>
+            {priced && <th scope="col" className="w-[21%] pb-1 text-right font-medium" title={`For the ${yesNo ? (side === "over" ? "yes" : "no") : side}, at each book's own line`}>{showFair ? "Fair" : "Edge"}</th>}
           </tr>
         </thead>
         <tbody>
@@ -39,7 +40,7 @@ export default function BookLines({ id, e, side, lines, fmt, showFair }: { id: s
               {!yesNo && <td className={cx("py-1 text-right font-semibold", b.line === e.line ? "text-fg" : "text-warn")} title={b.line === e.line ? undefined : `Most books have ${fmtLine(e.line)}`}>{fmtLine(b.line)}</td>}
               {price("over", b.over)}
               {price("under", b.under)}
-              <td className={cx("py-1 text-right font-semibold", showFair ? "text-strong" : (b.edge ?? 0) > 0 ? "text-pos" : "text-muted")}>{showFair ? (b.p != null ? formatOdds(probToAmerican(b.p), fmt) : "—") : b.edge != null ? formatPct(b.edge, 1) : "—"}</td>
+              {priced && <td className={cx("py-1 text-right font-semibold", showFair ? "text-strong" : (b.edge ?? 0) > 0 ? "text-pos" : "text-muted")}>{showFair ? (b.p != null ? formatOdds(probToAmerican(b.p), fmt) : "—") : b.edge != null ? formatPct(b.edge, 1) : "—"}</td>}
             </tr>
           ))}
         </tbody>

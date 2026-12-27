@@ -130,3 +130,6 @@ html[data-theme="daylight"] { --gold: #e09a10; --gold-text: #7a4a00; }
   .gold-shine { animation: none; }
   .gold-glow { animation: none; box-shadow: 0 0 18px color-mix(in srgb, var(--gold) 45%, transparent); }
 }
+/* the green light behind Upload Projections */
+.upload-glow { box-shadow: 0 0 22px 2px color-mix(in srgb, var(--color-pos) 50%, transparent); }
+.upload-glow:hover { box-shadow: 0 0 28px 5px color-mix(in srgb, var(--color-pos) 65%, transparent); }

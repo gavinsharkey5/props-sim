@@ -18,7 +18,7 @@ export function stakeFor(o: EdgeOpp, s: Settings): number {
 export function toPick(o: EdgeOpp, s: Settings): SlipPick {
   return {
     playerId: o.e.player.id, propId: o.e.prop.id, market: o.e.market.key, side: o.side, line: o.line,
-    book: o.book, odds: o.odds, edge: o.edge, stake: stakeFor(o, s),
+    book: o.book, odds: o.odds, edge: o.edge, stake: stakeFor(o, s), ...(o.est ? { est: true } : {}),
     sport: o.e.player.sport, gameId: o.e.game.id, label: `${o.e.player.name} ${o.label}`,
     link: (() => { const b = o.e.books.find((x) => x.book === o.book && x.line === o.line); return o.side === "over" ? b?.overLink : b?.underLink; })(),
   };
@@ -115,9 +115,9 @@ export function Slip() {
   const total = picks.reduce((a, p) => a + p.stake, 0);
   const byGame = new Map<string, number>();
   for (const p of picks) byGame.set(p.gameId, (byGame.get(p.gameId) ?? 0) + p.stake);
-  const ev = picks.reduce((a, p) => a + p.stake * p.edge, 0);
+  const ev = picks.reduce((a, p) => a + (p.est ? 0 : p.stake * p.edge), 0);
   const copy = () =>
-    navigator.clipboard?.writeText(picks.map((p) => `${p.label} ${formatOdds(p.odds)} @ ${p.book} — $${p.stake} (${formatPct(p.edge)})`).join("\n"));
+    navigator.clipboard?.writeText(picks.map((p) => `${p.label} ${formatOdds(p.odds)} @ ${p.book} — $${p.stake}${p.est ? "" : ` (${formatPct(p.edge)})`}`).join("\n"));
   return (
     <aside className="rounded-xl border border-line bg-panel">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
@@ -140,7 +140,7 @@ export function Slip() {
               <div className="mt-1.5 flex items-center gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
-                    <b className="text-fg">{formatOdds(p.odds, fmt)}</b> <span className="text-pos">{formatPct(p.edge)}</span>
+                    <b className="text-fg">{formatOdds(p.odds, fmt)}</b> {!p.est && <span className="text-pos">{formatPct(p.edge)}</span>}
                     {p.sport !== sport && <span className="rounded bg-line px-1 text-[10px]">{p.sport}</span>}
                   </div>
                 </div>
@@ -166,7 +166,7 @@ export function Slip() {
       {picks.length > 0 && (
         <div className="space-y-1 border-t border-line px-4 py-3 text-xs">
           <div className="flex justify-between"><span className="text-muted">Total Stake</span><b>${total.toLocaleString()} <span className="font-normal text-muted">({((total / Math.max(1, settings.bankroll)) * 100).toFixed(1)}% of bankroll)</span></b></div>
-          <div className="flex justify-between"><span className="text-muted">Expected Profit</span><b className="text-pos">+${ev.toFixed(2)}</b></div>
+          {picks.some((p) => !p.est) && <div className="flex justify-between"><span className="text-muted">Expected Profit</span><b className="text-pos">+${ev.toFixed(2)}</b></div>}
           <div className="flex justify-between"><span className="text-muted">Games</span><span>{byGame.size} · max ${Math.max(...byGame.values())} in one game</span></div>
           <div className="flex gap-2 pt-2">
             <button onClick={copy} className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md bg-pos text-xs font-semibold text-on-accent"><ICopy className="h-3.5 w-3.5" />Copy Slip</button>
