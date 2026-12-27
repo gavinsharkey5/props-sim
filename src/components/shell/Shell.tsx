@@ -91,7 +91,6 @@ function MobileMenu({ sections, onClose }: { sections: Section[]; onClose: () =>
       <div className="absolute inset-0 bg-black/60" />
       <aside className="absolute left-0 top-0 flex h-full w-72 flex-col border-r border-line bg-panel" onClick={(e) => e.stopPropagation()}>
         <Link href="/" onClick={onClose} className="flex h-14 shrink-0 items-center border-b border-line px-4"><Logo /></Link>
-        <div className="shrink-0 px-3 pt-3"><SportSwitch logos /></div>
         <div className="min-h-0 flex-1 overflow-y-auto pt-4">
           <nav className="space-y-4 px-2" aria-label="All pages">
             {MENU_GROUPS.map((g) => (

@@ -1,10 +1,11 @@
 "use client";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { Team } from "@/lib/types";
 
 /** The parlay you built, priced, so the Slip button can show it on any page without loading the whole board. */
 export interface ParlaySlip {
-  legs: { id: string; name: string; text: string }[];
+  legs: { id: string; name: string; text: string; photo?: string; team?: Team }[];
   /** Every book with all the legs, best payout first. `link` opens its bet slip with the legs in it. */
   offers: { book: string; odds: number; dec: number; stake: number; link?: string }[];
   pricedAt?: string; // ISO time of the prices

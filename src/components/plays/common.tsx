@@ -6,12 +6,12 @@ import type { Team } from "@/lib/types";
 import { BookBadge, EdgeHandle, Headshot, TeamLogo, cx, fmtTime } from "../ui";
 import { IFilter, IX } from "../icons";
 
-/** Headshot ringed in the team color, with the team logo at the bottom right. */
-export function PlayerPic({ name, team, src, size = 42 }: { name: string; team?: Team; src?: string; size?: number }) {
+/** Headshot ringed in the team color, with the team logo at the bottom right (or left, in the Slip). */
+export function PlayerPic({ name, team, src, size = 42, left }: { name: string; team?: Team; src?: string; size?: number; left?: boolean }) {
   return (
     <span className="relative flex shrink-0 rounded-full p-0.5" style={{ boxShadow: `0 0 0 2px ${team?.color ?? "var(--color-line-2)"}` }}>
       <Headshot name={name} color={team?.color} size={size} src={src} />
-      {team && <span className="absolute -bottom-1 -right-1.5 flex rounded-full bg-bg p-0.5"><TeamLogo team={team} size={size < 36 ? 14 : 18} /></span>}
+      {team && <span className={cx("absolute -bottom-1 flex rounded-full bg-bg p-0.5", left ? "-left-1.5" : "-right-1.5")}><TeamLogo team={team} size={size < 36 ? 14 : 18} /></span>}
     </span>
   );
 }

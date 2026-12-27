@@ -7,6 +7,8 @@ import { BookBadge, Headshot, TeamLogo, cx, edgeBg, fmtTime } from "../ui";
 import type { EvalProp } from "@/lib/evaluate";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { ICopy, ITrash } from "../icons";
+import { useData } from "@/store/data";
+import { PlayerPic } from "../plays/common";
 
 export function stakeFor(o: EdgeOpp, s: Settings): number {
   if (s.stakeMode === "flat") return isAtdYes(o.e.market.key, o.side) ? atdStake(o.odds, o.edge) : s.flatStakes?.[o.e.player.sport] ?? 20;
@@ -101,6 +103,12 @@ export function OppPrice({ o }: { o: EdgeOpp }) {
 
 export function Slip() {
   const { slip, unpick, set, settings, sport } = useApp();
+  const slates = useData((s) => s.slates);
+  /** Headshot for a pick, once its sport's players are loaded. */
+  const photo = (p: SlipPick) => {
+    const slate = slates[p.sport], pl = slate?.players[p.playerId];
+    return pl && <PlayerPic name={pl.name} team={slate.teams[pl.teamId]} src={pl.headshot} size={32} left />;
+  };
   const fmt = settings.oddsFormat;
   const picks = Object.values(slip).sort((a, b) => a.book.localeCompare(b.book) || b.edge - a.edge);
   const books = Array.from(new Set(picks.map((p) => p.book)));
@@ -128,7 +136,7 @@ export function Slip() {
               </div>
           {picks.filter((p) => p.book === bk).map((p) => (
             <div key={p.playerId} className={cx("px-4 py-2.5", p.sport !== sport && "opacity-60")}>
-              <div className="text-sm font-medium">{p.label}</div>
+              <div className="flex items-center gap-3.5 pl-0.5 text-sm font-medium">{photo(p)}<span className="min-w-0">{p.label}</span></div>
               <div className="mt-1.5 flex items-center gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
