@@ -276,7 +276,7 @@ export function MinEdgeBox({ value, info, step = 0.5, onChange }: { value: numbe
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <label className="flex h-9 shrink-0 cursor-text items-center gap-1 sm:gap-1.5 whitespace-nowrap rounded-lg bg-panel px-2 text-[13px] text-muted focus-within:bg-panel-2 hover:bg-panel-2 sm:px-3">
-      <span><span className="hidden sm:inline">Min </span>Edge</span>
+      <span><span className="bar-min hidden sm:inline">Min </span>Edge</span>
       <InfoTip label="Min Edge" text={info} />
       <span className="flex items-center gap-1 font-semibold text-fg sm:gap-1.5">
         <input type="number" inputMode="decimal" min={0} step={step} aria-label="Minimum edge, percent" value={draft ?? value} style={{ width: `${Math.max(2, (draft ?? String(value)).length)}ch`, boxSizing: "content-box" }}
