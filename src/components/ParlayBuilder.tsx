@@ -21,6 +21,11 @@ type LegSide = "over" | "under";
 /** Over or under (Yes / No for binary markets). */
 const sideOf = (l: Leg): LegSide => l.side ?? (/^u\d|\sNo$/.test(l.label) ? "under" : "over");
 const lineOf = (l: Leg) => l.line ?? (parseFloat(l.label.slice(1)) || 0);
+/** Estimated legs (no projection) have no edge, so they show a dash. */
+const edgeText = (l: Leg) => (l.est ? "–" : formatPct(l.edge));
+const legEdgeCls = (l: Leg) => (l.est ? "text-dim" : edgeCls(l.edge));
+const hitText = (l: Leg, p: number) => `${l.est ? "~" : ""}${(p * 100).toFixed(0)}%`;
+const EST_HELP = "No projection for this player. The chance comes from the books' prices, so there is no edge to show.";
 const edgeCls = (e: number) => (e <= 0 ? "font-semibold text-neg" : e >= 0.5 ? "font-bold text-up" : "font-semibold text-pos");
 /** One player + market with every rung (line and side) you can add. */
 interface Family { id: string; first: Leg; rows: LegGroup[]; best: LegGroup }
@@ -48,7 +53,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
       if (!cur || l.odds > cur.odds) g.byBook.set(l.book, l);
       if (l.odds > g.best.odds) g.best = l;
     }
-    return [...m.values()].sort((a, b) => b.p * b.best.edge - a.p * a.best.edge);
+    return [...m.values()].sort((a, b) => Number(!!a.first.est) - Number(!!b.first.est) || b.p * b.best.edge - a.p * a.best.edge);
   }, [pool]);
   const byId = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups]);
 
@@ -56,6 +61,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
   const missing = picks.length - chosen.length; // picked legs no longer on the board (line moved or edge gone)
   const players = new Set(chosen.map((g) => g.first.e.player.id));
   const sameGame = new Set(chosen.map((g) => g.first.e.game.id)).size < chosen.length;
+  const est = chosen.some((g) => g.first.est); // a leg without a projection: the chance is a guess and EV is unknown
   const pAll = parlayProb(chosen.map((g) => g.first)); // same-game legs allow for how they move together
 
   const filtered = useMemo(() => {
@@ -92,7 +98,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
   const famOf = (gid: string) => { const g = byId.get(gid); return g ? `${g.first.e.player.id}|${g.first.e.market.key}` : ""; };
   const pickedIn = (f: Family) => f.rows.find((g) => picks.includes(g.id));
   const famSort = useSort(families, {
-    player: (f) => f.first.e.player.name, market: (f) => f.first.e.market.label, best: (f) => f.best.best.edge, hit: (f) => f.best.p,
+    player: (f) => f.first.e.player.name, market: (f) => f.first.e.market.label, best: (f) => (f.best.first.est ? null : f.best.best.edge), hit: (f) => f.best.p,
     lines: (f) => f.rows.length, added: (f) => (pickedIn(f) ? 1 : 0),
   }, ["player", "market"]);
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -100,7 +106,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
   const flip = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const autoOpen = families.length <= 3 && q.trim() !== ""; // a narrow search opens its ladders
   const offerSort = useSort(offers, {
-    book: (o) => o.book, parlay: (o) => o.dec, ev: (o) => o.ev, stake: (o) => stakeOf(o.odds, o.ev, o.legs), placed: (o) => (isPlaced(offerKey(o.book)) ? 1 : 0),
+    book: (o) => o.book, parlay: (o) => o.dec, ev: (o) => (est ? null : o.ev), stake: (o) => stakeOf(o.odds, o.ev, o.legs), placed: (o) => (isPlaced(offerKey(o.book)) ? 1 : 0),
   }, ["book"]);
   /** Add or remove a rung; adding one replaces any other rung of the same player + market. */
   const toggle = (id: string) => {
@@ -167,9 +173,9 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
                     <span className="text-[11px] text-dim">{picked && !single ? "Picked " : ""}</span>
                     <span className="font-semibold text-strong">{shortText(show.first)}</span>
                     <span className="ml-2 inline-flex items-center gap-1 align-middle"><BookBadge book={show.best.book} size="xs" iconOnly /><b className="tabular-nums text-strong">{formatOdds(show.best.odds, fmt)}</b></span>
-                    <span className={cx("ml-2 tabular-nums", edgeCls(show.best.edge))}>{formatPct(show.best.edge)}</span>
+                    <span className={cx("ml-2 tabular-nums", legEdgeCls(show.best))} title={show.first.est ? EST_HELP : undefined}>{edgeText(show.best)}</span>
                   </td>
-                  <td className="px-2 py-2.5 text-center tabular-nums text-muted">{(show.p * 100).toFixed(0)}%</td>
+                  <td className="px-2 py-2.5 text-center tabular-nums text-muted" title={show.first.est ? EST_HELP : undefined}>{hitText(show.first, show.p)}</td>
                   <td className="px-2 py-2.5 text-center"><span className="rounded-full border border-line px-2 py-0.5 text-[11px] tabular-nums text-muted">{f.rows.length}</span></td>
                   <td className="px-3 py-2.5 text-right">
                     {picked ? <span className="inline-flex h-7 w-8 items-center justify-center rounded-md bg-pos text-[12px] font-semibold text-on-accent" title={single ? "In your parlay: click to remove" : "A rung of this market is in your parlay"}>✓</span>
@@ -206,11 +212,11 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
                                     {g.first.type === "alt" && mixed && <span className={cx("ml-1.5 rounded px-1 py-px text-[9px] font-bold", TAG.alt![1])}>ALT</span>}
                                   </td>
                                   <td className="py-1.5 pr-2 tabular-nums text-muted">
-                                    <span className="inline-flex items-center gap-2">{(g.p * 100).toFixed(0)}%<span className="h-1 w-16 overflow-hidden rounded bg-line"><span className="block h-full bg-pos" style={{ width: `${Math.min(100, g.p * 100)}%` }} /></span></span>
+                                    <span className="inline-flex items-center gap-2">{hitText(g.first, g.p)}<span className="h-1 w-16 overflow-hidden rounded bg-line"><span className="block h-full bg-pos" style={{ width: `${Math.min(100, g.p * 100)}%` }} /></span></span>
                                   </td>
                                   <td className="whitespace-nowrap py-1.5 text-center"><span className="inline-flex items-center gap-1.5"><BookBadge book={g.best.book} size="xs" iconOnly /><b className="tabular-nums text-strong">{formatOdds(g.best.odds, fmt)}</b></span></td>
                                   <td className="py-1.5 text-center tabular-nums text-dim">{g.byBook.size}</td>
-                                  <td className={cx("py-1.5 text-center tabular-nums", edgeCls(g.best.edge))}>{formatPct(g.best.edge)}</td>
+                                  <td className={cx("py-1.5 text-center tabular-nums", legEdgeCls(g.best))} title={g.first.est ? EST_HELP : undefined}>{edgeText(g.best)}</td>
                                   <td className="py-1.5 text-right">
                                     <span className={cx("inline-flex h-7 w-8 items-center justify-center rounded-md border text-[12px] font-semibold", on ? "border-pos bg-pos text-on-accent" : "border-pos/50 text-pos")}
                                       title={on ? "Remove from your parlay" : picked ? "Swap to this rung" : "Add to your parlay"}>{on ? "✓" : "+"}</span>
@@ -252,11 +258,12 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
               <div key={g.id} className="flex items-center gap-3.5 py-1 text-[13px]">
                 <PlayerPhoto e={g.first.e} size={28} />
                 <span className="min-w-0 flex-1 truncate"><span className="font-semibold text-fg">{g.first.e.player.name}</span> <span className="block truncate text-[12px] text-muted">{legText(g.first)}</span></span>
-                <span className="tabular-nums text-muted">{(g.p * 100).toFixed(0)}%</span>
+                <span className="tabular-nums text-muted">{hitText(g.first, g.p)}</span>
                 <button onClick={() => toggle(g.id)} className="px-1 text-dim hover:text-neg" title="Remove">×</button>
               </div>
             ))}
             {missing > 0 && <div className="text-[11px] text-warn">{missing} picked leg{missing === 1 ? " is" : "s are"} no longer on the board (line moved or edge gone).</div>}
+            {est && <div className="text-[11px] text-warn">A leg has no projection, so its chance is estimated from the odds and EV is unknown.</div>}
             {sameGame && <div className="text-[11px] text-warn">Same game: the book will reprice these legs, so the payout may be lower.</div>}
             {chosen.length !== players.size && <div className="text-[11px] text-warn">Two legs on one player are linked, so the chance to hit below is off.</div>}
           </div>
@@ -264,7 +271,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
         {chosen.length >= 2 && (
           <div className="border-t border-line">
             <div className="flex items-baseline gap-3 px-4 pt-3 text-[12px] text-muted">
-              <span>Hit <b className="text-[15px] tabular-nums text-strong">{(pAll * 100).toFixed(pAll < 0.1 ? 1 : 0)}%</b></span>
+              <span>Hit <b className="text-[15px] tabular-nums text-strong">{est ? "~" : ""}{(pAll * 100).toFixed(pAll < 0.1 ? 1 : 0)}%</b></span>
               <span>Fair <b className="tabular-nums text-fg">{formatOdds(Math.round(probToAmerican(pAll)), fmt)}</b></span>
             </div>
             {offers.length === 0 ? (
@@ -287,7 +294,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
                       <tr key={o.book} className={cx("border-t border-line/50", o === offers[0] && "bg-pos/5")}>
                         <td className="px-2 py-2" title={o.legs.map((l) => `${l.e.player.name} ${l.label} ${formatOdds(l.odds, fmt)}`).join("\n")}><span className="inline-flex items-center gap-1.5"><BookBadge book={o.book} size="sm" iconOnly /></span></td>
                         <td className="px-2 py-2 text-center font-bold tabular-nums text-strong">{formatOdds(Math.round(o.odds), fmt)}</td>
-                        <td className={cx("px-2 py-2 text-center font-bold tabular-nums", o.ev <= 0 ? "text-neg" : o.ev >= 0.5 ? "text-up" : "text-pos")}>{formatPct(o.ev)}</td>
+                        <td className={cx("px-2 py-2 text-center font-bold tabular-nums", est ? "text-dim!" : o.ev <= 0 ? "text-neg" : o.ev >= 0.5 ? "text-up" : "text-pos")}>{est ? "–" : formatPct(o.ev)}</td>
                         <td className="whitespace-nowrap px-2 py-2 text-center">
                           <div className="font-semibold tabular-nums text-fg">{money(st)}</div>
                           <div className="text-[11px] tabular-nums text-dim">to win {money(Math.round(st * (o.dec - 1)))}</div>

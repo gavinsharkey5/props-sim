@@ -4,7 +4,7 @@ import { useApp } from "@/store/app";
 import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import { BetLink, PickButton, PlacedToggle, placedKey, toPick, usePlaced } from "./edges/common";
-import ParlayBoard, { atdLegs, mainLegs, type Leg, type ParlayKind } from "./ParlayBoard";
+import ParlayBoard, { atdLegs, mainLegs, unpricedLegs, type Leg, type ParlayKind } from "./ParlayBoard";
 import { cardSide, collectPlays, ladderRungs, mainPrices } from "@/lib/plays";
 import { isNflStar } from "@/lib/stars";
 import type { EvalProp, Side } from "@/lib/evaluate";
@@ -434,9 +434,10 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
         out.push({ e: x.e, label, book: br.book, odds: x.odds, p: x.p, edge: x.edge, type, side, line: row.line });
       }
     }
+    for (const l of unpricedLegs(evals, (b) => myBooks.includes(b.book) && !(b.liquidity != null && b.liquidity < 10), mainLine)) if (inRange(l.odds)) out.push(l); // players without a projection
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ladderMap, players, sport, minOdds, maxOdds]);
+  }, [evals, myBooks, ladderMap, players, sport, minOdds, maxOdds]);
   const ParlaysTab = () => (
     <>
       {src === "atd" ? <ParlayBoard key="atd" kind="atd" sources={SOURCES} chrome={chrome} pool={atdPool} buildFrom={buildLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} />
