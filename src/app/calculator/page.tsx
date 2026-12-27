@@ -3,7 +3,8 @@ import { useState } from "react";
 import { useApp } from "@/store/app";
 import { americanToDecimal, americanToProb, edgeFromOdds, formatOdds, probToAmerican } from "@/lib/odds";
 import { OddsField } from "@/components/OddsField";
-import { cx, edgeTint } from "@/components/ui";
+import { BookBadge, cx, edgeTint } from "@/components/ui";
+import { parseContractPrice, predictionPayout, TAKER_FEE, type PredictionMarket } from "@/lib/predictionFees";
 
 /** American odds typed by hand: "+300", "300", "-120". Valid only at ±100 or beyond. */
 const parseAm = (s: string): number | null => {
@@ -27,13 +28,14 @@ const BOX = "mt-1.5 flex h-12 items-center rounded-lg border border-line bg-bg f
 const INPUT = "h-full w-full min-w-0 bg-transparent text-[20px] font-semibold tabular-nums text-strong outline-none";
 const HINT = "mt-1.5 block min-h-[18px] text-[12px] text-dim";
 
-function Field({ label, value, onChange, hint, prefix }: { label: string; value: string; onChange: (v: string) => void; hint?: string; prefix?: string }) {
+function Field({ label, value, onChange, hint, prefix, suffix }: { label: string; value: string; onChange: (v: string) => void; hint?: string; prefix?: string; suffix?: string }) {
   return (
     <label className="block min-w-0">
       <span className="text-[13px] text-muted">{label}</span>
       <span className={cx(BOX, "px-3")}>
         {prefix && <span className="mr-1 text-[18px] text-dim">{prefix}</span>}
         <input inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} className={INPUT} />
+        {suffix && <span className="ml-1 text-[18px] text-dim">{suffix}</span>}
       </span>
       <span className={HINT}>{hint}</span>
     </label>
@@ -60,13 +62,75 @@ function Result({ label, value, cls, note, chip }: { label: string; value: strin
   );
 }
 
-function Card({ title, sub, children }: { title: string; sub: string; children: React.ReactNode }) {
+function Card({ title, sub, action, children }: { title: string; sub: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="rounded-xl bg-panel p-5 pb-3">
-      <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-strong">{title}</h2>
+      <div className="relative">
+        <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-strong">{title}</h2>
+        {action && <div className="absolute -top-1 right-0">{action}</div>}
+      </div>
       <p className="mb-5 mt-0.5 text-[13px] text-muted">{sub}</p>
       {children}
     </section>
+  );
+}
+
+type Venue = "book" | PredictionMarket;
+const VENUES: [Venue, string][] = [["book", "Sportsbook"], ["kalshi", "Kalshi"], ["polymarket", "Polymarket"]];
+
+function PayoutCard({ unit }: { unit: number }) {
+  const [venue, setVenue] = useState<Venue>("book");
+  const [stake, setStake] = useState(String(unit));
+  const [odds, setOdds] = useState("104");
+  const [price, setPrice] = useState("49");
+  const s = Number(stake);
+
+  const toggle = (
+    <div role="group" aria-label="Where you're betting" className="flex h-8 rounded-lg border border-line bg-bg p-0.5 text-muted">
+      {VENUES.map(([k, l]) => (
+        <button key={k} type="button" aria-pressed={venue === k} aria-label={l} title={l} onClick={() => setVenue(k)}
+          className={cx("flex items-center rounded-md px-2.5 text-[13px]", venue === k ? "bg-panel-2 font-semibold text-strong" : "hover:text-fg")}>
+          {k === "book" ? l : <BookBadge book={k} size="md" iconOnly />}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (venue === "book") {
+    const o = parseAm(odds);
+    const win = o != null && s > 0 ? s * (americanToDecimal(o) - 1) : null;
+    return (
+      <Card title="Payout" sub="What a bet pays at American odds" action={toggle}>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Amount Wagered" value={stake} onChange={setStake} prefix="$" />
+          <OddsField label="Odds" value={odds} onChange={setOdds} />
+        </div>
+        <Result label="To Win" value={win != null ? money(win) : "—"} cls={win != null ? "text-strong" : "text-dim"} />
+        <Out label="Total Return" value={win != null ? money(win + s) : "—"} />
+        <Out label="Break-Even Win %" value={o != null ? pct(americanToProb(o), 1) : "—"} />
+      </Card>
+    );
+  }
+
+  const name = venue === "kalshi" ? "Kalshi" : "Polymarket";
+  const c = parseContractPrice(price);
+  const r = c != null ? predictionPayout(venue, s, c) : null;
+  const even = r ? r.cost / r.contracts : null; // each winning contract pays $1
+  const note = r ? `${r.contracts.toLocaleString("en-US")} contract${r.contracts === 1 ? "" : "s"}, after the fee`
+    : c == null ? "Enter a price from 1¢ to 99¢" : s > 0 ? "Not enough for one contract" : "Enter an amount";
+  return (
+    <Card title="Payout" sub={`What ${name} contracts pay`} action={toggle}>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Amount to Spend" value={stake} onChange={setStake} prefix="$" hint="Fee included" />
+        <Field label="Contract Price" value={price} onChange={setPrice} suffix="¢" hint="49 or 0.49" />
+      </div>
+      <Result label="To Win" value={r ? money(r.win) : "—"} cls={r ? "text-strong" : "text-dim"} note={note} />
+      <Out label={`${name} Fee (${TAKER_FEE[venue]} Rate)`} value={r ? money(r.fee) : "—"} />
+      <Out label="Total Cost" value={r ? money(r.cost) : "—"} />
+      <Out label="Total Return" value={r ? money(r.contracts) : "—"} />
+      <Out label="Break-Even Win %" value={even != null ? pct(even, 1) : "—"} />
+      <Out label="Odds after Fee" value={even != null && even < 1 ? formatOdds(probToAmerican(even)) : "—"} />
+    </Card>
   );
 }
 
@@ -77,8 +141,6 @@ export default function Calculator() {
   const [book, setBook] = useState("300");
   const [fair, setFair] = useState("229");
   const [prob, setProb] = useState("0.49");
-  const [stake, setStake] = useState(String(unit));
-  const [odds, setOdds] = useState("104");
 
   const b = parseAm(book);
   const f = parseAm(fair);
@@ -86,9 +148,6 @@ export default function Calculator() {
   const good = edge != null && edge >= floor / 100;
   const tint = edgeTint(edge, floor);
   const p = parseProb(prob);
-  const s = Number(stake);
-  const o = parseAm(odds);
-  const win = o != null && s > 0 ? s * (americanToDecimal(o) - 1) : null;
 
   return (
     <div className="mx-auto max-w-[1400px] pb-6 pt-2">
@@ -119,15 +178,7 @@ export default function Calculator() {
           <Out label="Decimal" value={p != null ? (1 / p).toFixed(3) : "—"} />
         </Card>
 
-        <Card title="Payout" sub="What a bet pays at American odds">
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Amount Wagered" value={stake} onChange={setStake} prefix="$" />
-            <OddsField label="Odds" value={odds} onChange={setOdds} />
-          </div>
-          <Result label="To Win" value={win != null ? money(win) : "—"} cls={win != null ? "text-strong" : "text-dim"} />
-          <Out label="Total Return" value={win != null ? money(win + s) : "—"} />
-          <Out label="Break-Even Win %" value={o != null ? pct(americanToProb(o), 1) : "—"} />
-        </Card>
+        <PayoutCard unit={unit} />
       </div>
     </div>
   );
