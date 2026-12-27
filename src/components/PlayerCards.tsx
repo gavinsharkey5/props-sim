@@ -140,7 +140,7 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
             </select>
           </label>
           <BooksButton />
-          {priced && <MinEdgeBox value={floorPct} info="Edge is how much a price beats the fair odds. Higher shows fewer, stronger bets." onChange={(v) => setEdgePrefs({ threshold: v })} />}
+          {priced && <MinEdgeBox value={floorPct} info="Edge is how much a price beats the fair odds. Higher shows stronger bets." onChange={(v) => setEdgePrefs({ threshold: v })} />}
           <FiltersButton count={nFilters} phoneCount={nFilters + (sport === "NFL" && unverified ? 1 : 0)}>
             <SortRow value={sortBy} options={sorts} onChange={setSortBy} />
             {filters}

@@ -175,7 +175,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
             </select>
           </label>
           <BooksButton />
-          <MinEdgeBox value={floorPct} info="Edge is how much a price beats the fair odds. Higher shows fewer, stronger bets." onChange={(v) => setEdgePrefs({ threshold: v })} />
+          <MinEdgeBox value={floorPct} info="Edge is how much a price beats the fair odds. Higher shows stronger bets." onChange={(v) => setEdgePrefs({ threshold: v })} />
           <FiltersButton count={nFilters} phoneCount={nFilters + (agree ? 1 : 0) + (alts ? 0 : 1)}>
             <SortRow value={sortBy} options={SORTS} onChange={setSortBy} />
             {filters}
