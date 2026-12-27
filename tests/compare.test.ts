@@ -1,12 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { bestOver, comparablePlayers, comparePlayers, compareType, higher, mainProps } from "@/lib/compare";
-import type { Player, Prop } from "@/lib/types";
+import { bestOver, comparablePlayers, comparePlayers, compareType, higher, mainProps, searchPlayers } from "@/lib/compare";
+import type { Player, Prop, Team } from "@/lib/types";
 
 const pl = (id: string, pos: string): Player => ({ id, sport: "NFL", name: id, teamId: "t", pos });
 const prop = (playerId: string, market: string, line: number, books: [string, number, number | null][], alt = false): Prop =>
   ({ id: `${playerId}:${market}:${line}`, playerId, gameId: "g", market, line, alt, books: books.map(([book, l, over]) => ({ book, line: l, over, under: null })) });
 
 describe("compare", () => {
+  it("finds players however a phone types the name, and by team", () => {
+    const named = (name: string, teamId: string): Player => ({ ...pl(name, "WR"), name, teamId });
+    const players = [named("A.J. Brown", "phi"), named("Ja'Marr Chase", "cin"), named("Amon-Ra St. Brown", "det"), named("Jerry Jeudy", "cle")];
+    const teams = Object.fromEntries([["phi", "Philadelphia Eagles"], ["cin", "Cincinnati Bengals"], ["det", "Detroit Lions"], ["cle", "Cleveland Browns"]]
+      .map(([id, name]) => [id, { id, sport: "NFL", abbr: id.toUpperCase(), name, color: "#000" } as Team]));
+    const find = (q: string) => searchPlayers(players, teams, q).map((p) => p.name);
+    expect(find("aj brown ")).toEqual(["A.J. Brown"]);
+    expect(find("Ja\u2019marr")).toEqual(["Ja'Marr Chase"]);
+    expect(find("amon ra")).toEqual(["Amon-Ra St. Brown"]);
+    expect(find("brown")).toEqual(["A.J. Brown", "Amon-Ra St. Brown"]); // not every Cleveland player
+    expect(find("browns")).toEqual(["Jerry Jeudy"]);
+    expect(find("cin")).toEqual(["Ja'Marr Chase"]);
+    expect(find(" ")).toHaveLength(4);
+    expect(find("?")).toEqual([]);
+  });
   it("groups positions: WR with TE, FB with RB, no kickers or unknowns", () => {
     expect(["QB", "RB", "FB", "WR", "TE", "K", ""].map((p) => compareType(pl("x", p)))).toEqual(["QB", "RB", "RB", "REC", "REC", null, null]);
   });

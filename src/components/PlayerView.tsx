@@ -324,19 +324,19 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
           <table className="w-full text-center text-[13px]">
             <thead className="text-[12px] text-muted">
               <tr className="border-b border-line">
-                <th className="px-4 py-3 text-left text-[15px] font-semibold text-strong sm:w-[31%] sm:whitespace-nowrap">Your Stake Table <span className="ml-1 hidden text-[13px] font-normal text-muted sm:inline">players and $ in each cell today</span></th>
+                <th rowSpan={2} title="Odds of the bet. Each cell shows your stake, then the players and $ in it today" className="border-r border-line px-2 py-2.5 text-[13px] font-semibold text-strong sm:w-[31%] sm:px-4">Odds</th>
                 <th colSpan={ATD_EDGE_BANDS.length} className="px-4 py-3 text-[13px] font-semibold text-strong">Edge</th>
               </tr>
-              <tr><th className="px-4 py-2 font-semibold">Odds</th>{ATD_EDGE_BANDS.map((b, j) => <th key={b} title={`Edge ${b}`} className="px-4 py-2 font-semibold sm:w-[23%]"><span className={cx("inline-block whitespace-nowrap rounded-md px-1.5 py-0.5 tabular-nums", TINTS[2 - j])}>{b}</span></th>)}</tr>
+              <tr>{ATD_EDGE_BANDS.map((b, j) => <th key={b} title={`Edge ${b}`} className="px-1 py-2 font-semibold sm:w-[23%] sm:px-4"><span className={cx("inline-block whitespace-nowrap rounded-md px-1.5 py-0.5 tabular-nums", TINTS[2 - j])}>{b}</span></th>)}</tr>
             </thead>
             <tbody>
               {ATD_TABLE.map((row, i) => (
                 <tr key={row.odds} className="border-t border-line">
-                  <td className="px-4 py-2.5 font-semibold text-strong">{row.odds}</td>
+                  <td className="whitespace-nowrap border-r border-line px-2 py-2.5 font-semibold text-strong sm:px-4">{row.odds}</td>
                   {row.stakes.map((st, j) => {
                     const c = cells.get(`${i}|${j}`);
                     return (
-                      <td key={j} className={cx("px-4 py-2.5", c && "bg-pos/10")}>
+                      <td key={j} className={cx("px-1 py-2.5 sm:px-4", c && "bg-pos/10")}>
                         <div className="font-bold tabular-nums text-strong">{st}</div>
                         <div className={cx("text-[11px]", c ? "text-pos" : "text-dim")}>{c ? `${c.n} player${c.n === 1 ? "" : "s"} · ${money(c.usd)}` : "—"}</div>
                       </td>

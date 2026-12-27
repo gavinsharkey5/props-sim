@@ -63,7 +63,7 @@ function SideLink({ t, small }: { small: boolean; t: { label: string; icon: Reac
 
 /** Phone menu groups. Any page not listed here lands in Model, so a new page can't go missing. */
 const MENU_GROUPS: { label: string; keys: string[] | null }[] = [
-  { label: "Today's Bets", keys: ["plays", "player", "ladders", "td", "parlays", "watchlist", "calculator"] },
+  { label: "Today's Bets", keys: ["plays", "player", "ladders", "td", "parlays", "compare", "watchlist", "calculator"] },
   { label: "Research", keys: ["props", "odds", "simulator"] },
   { label: "Model", keys: null },
 ];

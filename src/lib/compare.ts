@@ -1,7 +1,7 @@
 import { MARKET_BY_KEY, type MarketDef } from "./markets";
 import { americanToProb } from "./odds";
 import { posGroup } from "./positions";
-import { BOOKS, type BookPrice, type Player, type Prop } from "./types";
+import { BOOKS, type BookPrice, type Player, type Prop, type Team } from "./types";
 
 /** Only players of the same type can be compared, so both sides have the same markets. Receivers and tight ends share a type. */
 export type CompareType = "QB" | "RB" | "REC";
@@ -18,6 +18,17 @@ const YARDS: Record<CompareType, string> = { QB: "pass_yds", RB: "rush_yds", REC
 export function compareType(p: Player | undefined): CompareType | null {
   const g = p && posGroup("NFL", p.pos);
   return g === "QB" || g === "RB" ? g : g === "WR" || g === "TE" ? "REC" : null;
+}
+
+/** Letters and digits only, so "aj brown" finds A.J. Brown and a phone's curly apostrophe finds Ja'Marr. */
+const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
+
+/** Players whose name contains the text, or whose team it names ("BUF", "bills"). */
+export function searchPlayers(players: Player[], teams: Record<string, Team>, text: string): Player[] {
+  const s = plain(text);
+  if (!s) return text.trim() ? [] : players;
+  const onTeam = (t?: Team) => !!t && [t.abbr, t.name, ...t.name.split(" ")].some((x) => plain(x) === s);
+  return players.filter((p) => plain(p.name).includes(s) || onTeam(teams[p.teamId]));
 }
 
 /** Same order as the saved past lines (nflLines.ts), then every other book. */

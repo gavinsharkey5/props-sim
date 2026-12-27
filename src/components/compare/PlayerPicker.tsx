@@ -1,8 +1,12 @@
 "use client";
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState, type RefObject } from "react";
 import type { Player, Team } from "@/lib/types";
 import { Headshot, TeamLogo, cx } from "../ui";
 import { ISearch } from "../icons";
+import PhoneSearch from "../PhoneSearch";
+import { searchPlayers } from "@/lib/compare";
+
+const SHOWN = 30;
 
 /** Type a name to pick a player. Opens on the biggest names before you type. */
 export default function PlayerPicker({ label, players, teams, autoFocus, onPick, onCancel }: {
@@ -12,10 +16,7 @@ export default function PlayerPicker({ label, players, teams, autoFocus, onPick,
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState(0);
-  const list = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return players.filter((p) => !s || p.name.toLowerCase().includes(s) || teams[p.teamId]?.abbr.toLowerCase() === s).slice(0, 30);
-  }, [q, players, teams]);
+  const list = useMemo(() => searchPlayers(players, teams, q).slice(0, SHOWN), [q, players, teams]);
 
   const key = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -53,5 +54,30 @@ export default function PlayerPicker({ label, players, teams, autoFocus, onPick,
         </ul>
       )}
     </div>
+  );
+}
+
+/** Phones: the same search, filling the screen. `inputRef` lets the tap that opens it raise the keyboard. */
+export function PhonePlayerPicker({ label, players, teams, inputRef, onPick, onDone }: {
+  label: string; players: Player[]; teams: Record<string, Team>; inputRef: RefObject<HTMLInputElement | null>; onPick: (id: string) => void; onDone: () => void;
+}) {
+  const [q, setQ] = useState("");
+  const listRef = useRef<HTMLDivElement>(null);
+  const found = useMemo(() => searchPlayers(players, teams, q).slice(0, 2 * SHOWN), [q, players, teams]);
+  return (
+    <PhoneSearch label={label} placeholder={label} inputRef={inputRef} listRef={listRef} q={q} setQ={(text) => { setQ(text); listRef.current?.scrollTo(0, 0); }} onDone={onDone}>
+      <ul aria-label={label}>
+        {found.map((p) => (
+          <li key={p.id} className="border-b border-line/60">
+            <button type="button" onClick={() => onPick(p.id)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left active:bg-panel-2">
+              <Headshot name={p.name} color={teams[p.teamId]?.color} size={38} src={p.headshot} />
+              <span className="min-w-0 flex-1 text-[16px] font-semibold text-strong">{p.name}</span>
+              <span className="flex shrink-0 items-center gap-1.5 text-[13px] text-muted"><TeamLogo team={teams[p.teamId]} size={18} />{teams[p.teamId]?.abbr} · {p.pos}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {!found.length && <p className="px-4 py-6 text-center text-[14px] text-muted">No player with lines matches.</p>}
+    </PhoneSearch>
   );
 }

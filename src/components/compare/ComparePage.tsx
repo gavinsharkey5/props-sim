@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { COMPARE_TYPE_LABEL, bestOver, comparablePlayers, comparePlayers, compareType, mainProps, type CompareMarket, type Quote } from "@/lib/compare";
 import { formatOdds, type OddsFormat } from "@/lib/odds";
 import type { Game, Player, Team } from "@/lib/types";
@@ -10,8 +11,8 @@ import { useSportData } from "@/store/data";
 import DataStatus from "../DataStatus";
 import { when } from "../plays/common";
 import { BookBadge, Headshot, TeamLogo, cx, fmtLine } from "../ui";
-import { IChevronDown } from "../icons";
-import PlayerPicker from "./PlayerPicker";
+import { IChevronDown, ISearch } from "../icons";
+import PlayerPicker, { PhonePlayerPicker } from "./PlayerPicker";
 import { SportTitleLogo } from "@/components/shell/nav";
 
 type Side = "a" | "b";
@@ -34,6 +35,11 @@ function Compare() {
   const router = useRouter();
   const params = useSearchParams(); // the two players live in the address, so a refresh or the back button keeps them
   const [editing, setEditing] = useState<Side | null>(null);
+  const [phoneSide, setPhoneSide] = useState<Side | null>(null); // whose full-screen search is open on phones
+  const phoneInput = useRef<HTMLInputElement>(null);
+  /** iPhones only raise the keyboard when the box is focused during the tap itself. */
+  const openPhone = (side: Side) => { flushSync(() => setPhoneSide(side)); phoneInput.current?.focus(); };
+  const change = (side: Side) => (window.matchMedia("(max-width: 639px)").matches ? openPhone(side) : setEditing(side));
 
   const main = useMemo(() => mainProps([...(odds?.props ?? []), ...(odds?.hiddenProps ?? [])]), [odds]);
   const pool = useMemo(() => (slate ? comparablePlayers(slate.players, main) : []), [slate, main]);
@@ -49,23 +55,36 @@ function Compare() {
     const keep = picked[other(side)];
     const next = { [side]: id, ...(keep && { [other(side)]: keep.id }) };
     setEditing(null);
+    setPhoneSide(null);
     router.replace(`/compare?${new URLSearchParams(next)}`, { scroll: false });
   };
   const clear = () => { setEditing(null); router.replace("/compare", { scroll: false }); };
 
   if (!slate || !odds) return <div className="p-8 text-muted">Loading…</div>;
 
+  /** Who can go on this side: not the other player, and only the same type. */
+  const choicesFor = (side: Side) => {
+    const them = picked[other(side)], theirType = compareType(them);
+    return {
+      choices: pool.filter((p) => p.id !== them?.id && (!theirType || compareType(p) === theirType)),
+      label: theirType ? `Search ${COMPARE_TYPE_LABEL[theirType]}` : "Search players",
+    };
+  };
+
   const card = (side: Side) => {
-    const me = picked[side], them = picked[other(side)];
-    const theirType = compareType(them);
-    const choices = pool.filter((p) => p.id !== them?.id && (!theirType || compareType(p) === theirType));
-    const label = theirType ? `Search ${COMPARE_TYPE_LABEL[theirType]}` : "Search players";
+    const me = picked[side];
+    const { choices, label } = choicesFor(side);
     return (
       <section aria-label={me?.name ?? (side === "a" ? "First player" : "Second player")} className="min-w-0 rounded-xl bg-panel">
         <div className="flex h-[92px] items-center px-3 sm:h-[104px] sm:px-5">
           {me && editing !== side
-            ? <PlayerHead p={me} team={slate.teams[me.teamId]} teams={slate.teams} game={slate.games.find((g) => g.homeId === me.teamId || g.awayId === me.teamId)} onChange={() => setEditing(side)} />
-            : <PlayerPicker key={`${side}-${theirType}`} label={label} players={choices} teams={slate.teams} autoFocus={editing === side} onPick={(id) => pick(side, id)} onCancel={me ? () => setEditing(null) : undefined} />}
+            ? <PlayerHead p={me} team={slate.teams[me.teamId]} teams={slate.teams} game={slate.games.find((g) => g.homeId === me.teamId || g.awayId === me.teamId)} onChange={() => change(side)} />
+            : <>
+                <button type="button" onClick={() => openPhone(side)} aria-label={label} className="flex h-11 w-full items-center gap-2 rounded-lg border border-line-2 bg-bg px-3 text-left text-[14px] text-muted sm:hidden">
+                  <ISearch className="h-4 w-4 shrink-0" /><span className="truncate">Add player</span>
+                </button>
+                <div className="hidden w-full sm:block"><PlayerPicker key={`${side}-${label}`} label={label} players={choices} teams={slate.teams} autoFocus={editing === side} onPick={(id) => pick(side, id)} onCancel={me ? () => setEditing(null) : undefined} /></div>
+              </>}
         </div>
         {me && rows.map((r) => <MarketBlock key={r.market.key} r={r} side={side} fmt={fmt} open={!closed.includes(r.market.key)} onToggle={() => toggle(r.market.key)} />)}
       </section>
@@ -90,6 +109,7 @@ function Compare() {
               {(a || b) && <button onClick={clear} className="font-semibold text-muted hover:text-fg hover:underline">Clear Both</button>}
             </div>
           </>}
+      {phoneSide && <PhonePlayerPicker label={choicesFor(phoneSide).label} players={choicesFor(phoneSide).choices} teams={slate.teams} inputRef={phoneInput} onPick={(id) => pick(phoneSide, id)} onDone={() => setPhoneSide(null)} />}
     </div>
   );
 }
