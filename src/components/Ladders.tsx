@@ -10,7 +10,7 @@ import GameStrip from "./GameStrip";
 import LoadProjections from "./LoadProjections";
 import AllLines from "./plays/AllLines";
 import PlayDetails from "./plays/PlayDetails";
-import { BooksFilter, Drawer, FairOddsCheck, FiltersButton, NumberRow, SortRow, OptRow, PlayerPhoto, PosMatchup, SideRail, useRail, when } from "./plays/common";
+import { BooksButton, BooksRow, Drawer, FairOddsCheck, FiltersButton, NumberRow, SortRow, OptRow, PlayerPhoto, PosMatchup, SideRail, useRail, when } from "./plays/common";
 import type { CardsChrome } from "./PlayerCards";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
@@ -75,7 +75,7 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
       link={sim ? <Link href={sim} className="flex items-center gap-1.5 hover:text-fg hover:underline"><IFlask className="h-3.5 w-3.5" />Simulate</Link> : undefined} />
   );
 
-  const nFilters = filterCount + (minOdds != null || maxOdds != null ? 1 : 0) + (hidden.length ? 1 : 0);
+  const nFilters = filterCount + (minOdds != null || maxOdds != null ? 1 : 0);
   const TABS: [boolean, string, number, string][] = [
     [true, "Stars", starred.length, `${sport === "NFL" ? "Your NFL star list" : "Top 20% at each position by projection"}, plus players you star on Player Cards`],
     [false, "All Players", ladders.length, "Every ladder on the slate, stars first"],
@@ -94,21 +94,22 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
         <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare /></div>
         {notice && <div className="mt-4">{notice}</div>}
 
-        <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-5 @[880px]:flex-nowrap">
+        <div className="mt-3 bar-cards flex flex-wrap items-center gap-2 sm:mt-5">
           {search}
           <label className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
-            Sort
+            <span className="bar-x1">Sort</span>
             <select value={sortBy} onChange={(ev) => setSortBy(ev.target.value as SortKey)} className="bg-transparent font-semibold text-fg outline-none">
               {SORTS.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
             </select>
           </label>
-          <FiltersButton count={nFilters}>
+          <BooksButton />
+          <FiltersButton count={nFilters} phoneCount={nFilters + (hidden.length ? 1 : 0)}>
             <SortRow value={sortBy} options={SORTS} onChange={setSortBy} />
             {filters}
             <NumberRow label="Minimum Rung Edge" unit="%" step={2.5} value={min} title="Rungs also need at least an 8% chance to hit" onChange={(v) => setGrid({ pvLadderMin: Math.max(0, v) })} />
             <OptRow label="Shortest Odds" step={25} value={minOdds} title="Leave out prices below this" onChange={(v) => setGrid({ pvMinOdds: v })} />
             <OptRow label="Longest Odds" step={25} value={maxOdds} title="Leave out prices above this" onChange={(v) => setGrid({ pvMaxOdds: v })} />
-            <BooksFilter />
+            <BooksRow />
           </FiltersButton>
           <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />
           <div className="ml-auto flex items-center gap-2">{tools}</div>
