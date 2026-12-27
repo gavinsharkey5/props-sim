@@ -54,7 +54,7 @@ export interface LadderRow { line: number; over?: AltStep; under?: AltStep; all:
 
 export default function PlayerView({ evals, fmt, mode = "player", chrome }: { evals: EvalProp[]; fmt: OddsFormat; mode?: "player" | "ladders" | "td" | "parlays"; chrome: CardsChrome }) {
   const floor = useApp((st) => st.edgePrefs.threshold) / 100; // edge floor, e.g. 22.5%
-  const atdFloor = useApp((st) => st.edgePrefs.atdThreshold ?? 1) / 100; // Anytime TD "Yes" has its own floor
+  const atdFloor = useApp((st) => st.edgePrefs.atdThreshold ?? 0.5) / 100; // Anytime TD "Yes" has its own floor
   const floorOf = (r: { e: EvalProp; over: boolean }) => (isAtdYes(r.e.market.key, r.over ? "over" : "under") ? atdFloor : floor);
   const maxEdgePct = useApp((st) => st.grid.pvMaxEdge ?? null);
   const sport = useApp((st) => st.sport);

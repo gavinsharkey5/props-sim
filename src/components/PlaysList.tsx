@@ -68,7 +68,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   const maxEdgePct = useApp((s) => s.grid.pvMaxEdge ?? null);
   const kellyMult = useApp((s) => s.settings.kellyFraction);
   const sport = useApp((s) => s.sport);
-  const atdPct = useApp((s) => s.edgePrefs.atdThreshold ?? 1);
+  const atdPct = useApp((s) => s.edgePrefs.atdThreshold ?? 0.5);
   const showFair = useApp((s) => !!s.grid.playsFair);
   const football = sport !== "NBA";
   const flatStakes = useApp((s) => s.settings.flatStakes);

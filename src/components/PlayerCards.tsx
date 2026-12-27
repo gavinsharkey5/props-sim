@@ -56,7 +56,7 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
   const football = sport !== "NBA";
   const setGrid = useApp((s) => s.setGrid);
   const { threshold: floorPct, atdThreshold } = useApp((s) => s.edgePrefs);
-  const atdPct = atdThreshold ?? 1;
+  const atdPct = atdThreshold ?? 0.5;
   const setEdgePrefs = useApp((s) => s.setEdgePrefs);
   const ap = useApp((s) => s.altPrefs);
   const setAltPrefs = useApp((s) => s.setAltPrefs);
@@ -74,7 +74,7 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
   const linesOf = (e: EvalProp, side: Side) => bookLines(e, side, { myBooks: allMyBooks.filter((b) => !hidden.includes(b)), minLiquidity });
 
   const hot = (r: MarketRow) => inEdge(r) || r.alts.length > 0;
-  const withPlays = players.filter((rows) => rows.some(hot));
+  const withPlays = players.filter((rows) => rows.some(inEdge)); // main lines and Anytime TD only: a good alt line alone is not a play
   const stars = players.filter((rows) => starIds.has(rows[0].e.player.id));
   const tabPref = useApp((s) => (s.grid.pvCardTab ?? "plays") as Tab);
   const tab: Tab = priced ? tabPref : "all";
@@ -91,7 +91,7 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
   const [open, setOpen] = useState<Set<string>>(new Set());
   const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   /** What a closed card lists: its plays, plus smaller star edges on the Stars tab. */
-  const top = (rows: MarketRow[]) => rows.filter((r) => hot(r) || (tab === "stars" && !r.e.market.binary && r.edge != null && r.edge * 100 >= starMin && (maxEdge == null || r.edge * 100 <= maxEdge)));
+  const top = (rows: MarketRow[]) => rows.filter((r) => (tab === "plays" ? inEdge(r) : hot(r)) || (tab === "stars" && !r.e.market.binary && r.edge != null && r.edge * 100 >= starMin && (maxEdge == null || r.edge * 100 <= maxEdge)));
   const shownOf = (rows: MarketRow[]) => (open.has(rows[0].e.player.id) ? rows : top(rows));
 
   const { rail, wide } = useRail();
@@ -111,7 +111,7 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
   const nPlays = withPlays.reduce((n, rows) => n + rows.filter(inEdge).length, 0);
   const allOpen = list.length > 0 && list.every((rows) => open.has(rows[0].e.player.id));
   const TABS: [Tab, string, number, string][] = [
-    ["plays", "With Plays", withPlays.length, "Players with a main or alt line at your minimum edge"],
+    ["plays", "With Plays", withPlays.length, `Players with a main line at ${floorPct}%+ edge${football ? `, or Anytime TD at ${atdPct}%+` : ""}`],
     ["stars", "Stars", stars.length, `${sport === "NFL" ? "Your NFL star list" : "Top 20% at each position by projection"}, plus players you star. Also lists edges from ${starMin}%.`],
     ["all", "All Players", players.length, "Everyone with a posted line"],
   ];

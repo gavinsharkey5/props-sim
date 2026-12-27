@@ -234,7 +234,7 @@ export const useApp = create<AppState>()(
       grid: { betTypes: [], phase: "pregame", showEdge: false, hiddenBooks: [], bookOrder: [], collapsed: [] },
       slip: {},
       altPrefs: { threshold: 25, minOdds: -400, maxOdds: 600, minProb: 20, requireAgree: false },
-      edgePrefs: { threshold: 22.5, minLiquidity: 10, atdThreshold: 1 },
+      edgePrefs: { threshold: 22.5, minLiquidity: 10, atdThreshold: 0.5 },
 
       set: (p) => set(p),
       setSport: (sport) => set({ sport, market: "all", selectedGames: [], grid: { ...get().grid, betTypes: [] }, filters: { ...get().filters, team: "", position: "" } }),
@@ -286,7 +286,7 @@ export const useApp = create<AppState>()(
     }),
     {
       name: "propsim-v1",
-      version: 13,
+      version: 14,
       migrate: (persisted, version) => {
         const p = (persisted ?? {}) as Partial<AppState>;
         if (version < 2 && p.settings) {
@@ -314,6 +314,7 @@ export const useApp = create<AppState>()(
           if (p.market && !shown(p.market)) p.market = "all";
           if (p.grid) p.grid = { ...p.grid, betTypes: (p.grid.betTypes ?? []).filter(shown), pvBetTypes: (p.grid.pvBetTypes ?? []).filter(shown) };
         }
+        if (version < 14 && p.edgePrefs?.atdThreshold === 1) p.edgePrefs = { ...p.edgePrefs, atdThreshold: 0.5 }; // new Anytime TD floor, unless it was changed
         return p as AppState;
       },
       merge: (persisted, current) => {
