@@ -8,6 +8,8 @@ export interface ParlaySlip {
   legs: { id: string; name: string; text: string; photo?: string; team?: Team }[];
   /** Every book with all the legs, best payout first. `link` opens its bet slip with the legs in it. */
   offers: { book: string; odds: number; dec: number; stake: number; link?: string }[];
+  /** Your other books: which legs (ids) each one doesn't have, fewest first. */
+  partial?: { book: string; missing: string[] }[];
   pricedAt?: string; // ISO time of the prices
   savedAt: number;
 }
@@ -21,5 +23,5 @@ export function currentParlay(p: ParlaySlip | null, picks: string[], now = Date.
   if (!p || now - p.savedAt > DAY) return null;
   const legs = p.legs.filter((l) => picks.includes(l.id));
   if (!legs.length) return null;
-  return legs.length === p.legs.length ? p : { ...p, legs, offers: [] };
+  return legs.length === p.legs.length ? p : { ...p, legs, offers: [], partial: [] };
 }

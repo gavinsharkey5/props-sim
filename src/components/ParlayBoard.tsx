@@ -176,9 +176,9 @@ export function combineParlays(pool: Leg[], books: string[], pr: ParlayPrefs, st
 /** Anytime TD parlays (kept for tests). */
 export const buildParlays = (evals: EvalProp[], books: string[], pr: ParlayPrefs) => combineParlays(atdLegs(evals), books, pr);
 
-export default function ParlayBoard({ kind, sources, chrome, pool: allPool, books, fmt, stars: listStars, playsPool, playsHelp, buildFrom, buildStars }: {
+export default function ParlayBoard({ kind, sources, chrome, pool: allPool, books, fmt, stars: listStars, playsPool, playsHelp, buildFrom, priceFrom, buildStars }: {
   kind: ParlayKind; sources: [ParlayKind, string, string][] /* where legs come from: key, tab name, help */; chrome: CardsChrome; pool: Leg[]; books: string[]; fmt: OddsFormat; stars?: Set<string>;
-  buildStars?: Set<string> /* star list for Build mode, on every tab */; playsPool?: Leg[]; playsHelp?: string; buildFrom?: Leg[] /* Build mode: main, alt and ATD legs together */;
+  buildStars?: Set<string> /* star list for Build mode, on every tab */; playsPool?: Leg[]; playsHelp?: string; buildFrom?: Leg[] /* Build mode: main, alt and ATD legs together */; priceFrom?: Leg[] /* the same before the odds filter: prices a picked leg at every book */;
 }) {
   const setGrid = useApp((st) => st.setGrid);
   const key = PREFS[kind];
@@ -213,6 +213,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
     [build, pool, books, stars, pr.legs, pr.sort, pr.minHit, pr.minEv, pr.minLegHit, sameGame, pr.starsOnly, pr.anyEdge]);
   /** Build with "Allow Legs without an Edge": every player with a line, so the star list no longer narrows it. */
   const everyone = build && !!pr.anyEdge;
+  const parlayBooks = useMemo(() => books.filter((b) => !NO_PARLAY.has(b)), [books]);
   const buildPool = useMemo(() => (build ? (buildFrom ?? pool).filter((l) => legOk(l, books, pr, everyone ? undefined : stars, everyone)) : []), // eslint-disable-next-line react-hooks/exhaustive-deps
     [build, buildFrom, pool, books, stars, pr.minLegHit, pr.starsOnly, pr.anyEdge]);
   /** Lines left out only by the minimum hit chance, so nobody goes missing without a word. */
@@ -322,7 +323,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
 
       <div className="mt-4">
         {!chrome.priced ? <LoadProjections /> : build ? (
-          <ParlayBuilder pool={buildPool} picks={buildFrom ? buildPicks : pr.picks ?? []} setPicks={(ids) => (buildFrom ? setGrid({ pvBuildPicks: ids }) : set({ picks: ids }))} fmt={fmt} stakeOf={stakeFor} stars={stars}
+          <ParlayBuilder pool={buildPool} priceFrom={priceFrom ?? buildFrom ?? pool} books={parlayBooks} picks={buildFrom ? buildPicks : pr.picks ?? []} setPicks={(ids) => (buildFrom ? setGrid({ pvBuildPicks: ids }) : set({ picks: ids }))} fmt={fmt} stakeOf={stakeFor} stars={stars}
             legHitLabel={buildFrom ? "Hit" : kind === "atd" ? "Score" : "Leg hit"} mixed={!!buildFrom} pricedAt={pricedAt} />
         ) : (<>
           {oneGame && (
