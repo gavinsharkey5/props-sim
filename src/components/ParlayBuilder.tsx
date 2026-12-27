@@ -176,7 +176,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
 
   // keep the Slip button's copy of this parlay up to date
   const slipCopy = picks.length > 0 && !chosen.length ? null : JSON.stringify({ // picks from another sport or hidden by filters: leave the saved copy alone
-    legs: chosen.map((g) => ({ id: g.id, name: g.first.e.player.name, text: phoneText(g.first) })), pricedAt,
+    legs: chosen.map((g) => ({ id: g.id, name: g.first.e.player.name, text: phoneText(g.first), photo: g.first.e.player.headshot, team: g.first.e.team })), pricedAt,
     offers: [...offers].sort((a, b) => b.dec - a.dec).map((o) => ({ book: o.book, odds: o.odds, dec: o.dec, stake: stakeOf(o.odds, o.ev, o.legs), link: parlayLink(o.book, o.legs.map(linkOf)) ?? undefined })),
   });
   useEffect(() => {

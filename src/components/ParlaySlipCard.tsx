@@ -5,7 +5,7 @@ import { currentParlay, useParlaySlip } from "@/store/parlaySlip";
 import { formatOdds } from "@/lib/odds";
 import { BookBadge, fmtTime } from "./ui";
 import { BetLink } from "./edges/common";
-import { money } from "./plays/common";
+import { PlayerPic, money } from "./plays/common";
 import { IX } from "./icons";
 
 export function useParlay() {
@@ -28,8 +28,9 @@ export default function ParlaySlipCard({ onLeave }: { onLeave: () => void }) {
       </div>
       <ul className="px-4 py-2">
         {p.legs.map((l) => (
-          <li key={l.id} className="flex items-center gap-2 py-1">
-            <span className="min-w-0 flex-1 truncate text-[14px]"><b className="font-semibold text-strong">{l.name}</b> <span className="text-muted">{l.text}</span></span>
+          <li key={l.id} className="flex items-center gap-3.5 py-1.5">
+            <PlayerPic name={l.name} team={l.team} src={l.photo} size={32} left />
+            <span className="min-w-0 flex-1 leading-snug"><b className="block truncate text-[14px] font-semibold text-strong">{l.name}</b><span className="block truncate text-[13px] text-muted">{l.text}</span></span>
             <button type="button" onClick={() => setGrid({ pvBuildPicks: picks.filter((x) => x !== l.id) })} aria-label={`Remove ${l.name}`} className="-mr-2 flex h-9 w-9 shrink-0 items-center justify-center text-muted hover:text-neg"><IX className="h-4 w-4" /></button>
           </li>
         ))}
