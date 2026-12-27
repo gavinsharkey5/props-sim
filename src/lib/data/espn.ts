@@ -4,9 +4,9 @@
  */
 import type { GameLog, Sport } from "../types";
 
-const PATH: Record<Sport, string> = { NBA: "basketball/nba", NFL: "football/nfl", CFB: "football/college-football" };
+export const PATH: Record<Sport, string> = { NBA: "basketball/nba", NFL: "football/nfl", CFB: "football/college-football" };
 
-async function getJson<T>(url: string, revalidate: number): Promise<T | null> {
+export async function getJson<T>(url: string, revalidate: number): Promise<T | null> {
   try {
     const r = await fetch(url, { next: { revalidate, tags: ["espn"] }, headers: { Accept: "application/json" } });
     if (!r.ok) return null;

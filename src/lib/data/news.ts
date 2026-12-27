@@ -1,16 +1,18 @@
 import "server-only";
 import { fixAbbr } from "./espn";
+import { findStarters } from "./starters";
 import type { Injury } from "../injury";
 import type { Sport } from "../types";
 
 /** Latest injury / status news per sport from ESPN's public injuries feed, trimmed for the ticker. */
 /** skill: QB / RB / WR / TE (every NBA player); prop: positions with props (skill players and kickers). */
-export interface NewsItem { id: string; name: string; pos: string; team: string; status: string; text: string; long?: string; date: string; headshot?: string; espnId?: string; teamName?: string; injury?: string; back?: string; logo?: string; skill: boolean; prop: boolean }
+export interface NewsItem { id: string; name: string; pos: string; team: string; status: string; text: string; long?: string; date: string; headshot?: string; espnId?: string; teamName?: string; injury?: string; back?: string; logo?: string; skill: boolean; prop: boolean; starter?: boolean }
 
 const PATH: Record<Sport, string> = { NFL: "football/nfl", NBA: "basketball/nba", CFB: "football/college-football" };
 const SKILL: Record<Sport, RegExp | null> = { NFL: /^(QB|RB|WR|TE|FB)$/, CFB: /^(QB|RB|WR|TE|FB)$/, NBA: null };
 const PROP: Record<Sport, RegExp | null> = { NFL: /^(QB|RB|WR|TE|FB|K)$/, CFB: /^(QB|RB|WR|TE|FB|K)$/, NBA: null };
 const TTL = 10 * 60_000;
+const STARTERS_WAIT_MS = 6000;
 interface News { items: NewsItem[]; injuries: Record<string, Injury> }
 const cache = new Map<Sport, { at: number } & News>();
 
@@ -104,7 +106,11 @@ export async function getNews(sport: Sport): Promise<News> {
   const latest = items.filter((n) => { const k = n.espnId ?? `${n.name}|${n.team}`; if (seen.has(k)) return false; seen.add(k); return true; });
   // the bar shows prop positions league-wide; a selected game also shows its other injured players
   const out = [...latest.filter((n) => n.prop).slice(0, 60), ...latest.filter((n) => !n.prop)].sort((x, y) => y.date.localeCompare(x.date));
+  // starters get an S badge; the first lookup is slow, so the bar doesn't wait long for it
+  const ids = out.flatMap((n) => (n.skill && n.espnId ? [n.espnId] : []));
+  const starters = await Promise.race([findStarters(sport, ids).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), STARTERS_WAIT_MS))]);
+  for (const n of out) if (n.espnId && starters?.has(n.espnId)) n.starter = true;
   const news = { at: Date.now(), items: out, injuries: injuriesByPlayer(sport, (d.injuries ?? []).flatMap((t) => t.injuries ?? [])) };
-  cache.set(sport, news);
+  if (starters) cache.set(sport, news); // try again next time if the starters weren't ready
   return news;
 }
