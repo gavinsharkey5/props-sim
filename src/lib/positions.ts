@@ -1,3 +1,4 @@
+import { normName } from "./projections";
 import type { Sport } from "./types";
 
 /** Position groups used for defense vs position. ESPN's NBA box scores only give G / F / C. */
@@ -17,7 +18,32 @@ const FOOTBALL: Record<string, PosGroup> = { QB: "QB", RB: "RB", FB: "RB", HB: "
  * Position used for pricing. A player we can't match to a roster has no position, and is priced as a
  * forward (NBA) or receiver (football).
  */
-export const pricingPos = (sport: Sport, pos: string): string => pos || (sport === "NBA" ? "SF" : "WR");
+export const pricingPos = (sport: Sport, pos: string, filePos?: string, name = ""): string =>
+  (sport === "NBA" ? NBA_POS_FIX[normName(name)] ?? unabatedNbaPos(filePos) : null) ?? (pos || (sport === "NBA" ? "SF" : "WR"));
+
+/**
+ * Players Unabated prices at a different position than its own projection file lists, by normalized name. Compared on
+ * Dec 26, 2026. The Audit page shows when a player needs adding here, or no longer does.
+ */
+export const NBA_POS_FIX: Record<string, string> = {
+  "julius randle": "F-C", // file: F
+  "jordan goodwin": "G", // file: G-F
+};
+
+/** Whether two NBA positions get the same spreads: PG = G, SF = F, and F-C = C-F. */
+export function samePricing(a: string, b: string): boolean {
+  const key = (p: string) => [...new Set(p.toUpperCase().split(/[-/ ]/).map((x) => (x === "C" ? "C" : x.endsWith("G") ? "G" : "F")))].sort().join("");
+  return key(a) === key(b);
+}
+
+/**
+ * Unabated's own NBA position (G, F, C, G-F, F-C ...) when the projection file has one. ESPN lists many hybrids as a
+ * plain guard or forward, which changes the spread. DFS-site positions (PG/SG) are ignored: they aren't Unabated's.
+ */
+function unabatedNbaPos(p?: string): string | null {
+  const v = (p ?? "").trim().toUpperCase();
+  return /^[GFC](-[GFC])?$/.test(v) ? v : null;
+}
 
 /**
  * NBA: PG/SG -> G, SF/PF -> F, C -> C (anything else -> F).

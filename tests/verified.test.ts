@@ -19,7 +19,7 @@ describe("bets Unabated can't check", () => {
   const opts = { myBooks: ["dk"], floor: 0.1, alts: false };
   it("keeps NFL QB rushing yards off Plays, but not RB, CFB or Paper Trades", () => {
     expect(collectPlays([ev("QB", "rush_yds", 49.5, 45)], opts)).toHaveLength(0);
-    expect(collectPlays([ev("QB", "rush_yds", 49.5, 45)], { ...opts, qbRushYds: true })).toHaveLength(1);
+    expect(collectPlays([ev("QB", "rush_yds", 49.5, 45)], { ...opts, unchecked: true })).toHaveLength(1);
     expect(collectPlays([ev("RB", "rush_yds", 49.5, 45)], opts)).toHaveLength(1);
     expect(collectPlays([ev("QB", "rush_yds", 49.5, 45, "CFB")], opts)).toHaveLength(1);
   });
@@ -27,6 +27,20 @@ describe("bets Unabated can't check", () => {
     const att = ev("QB", "rush_att", 8.5, 8.3);
     att.books[0].edgeUnder = 0.12;
     expect(collectPlays([ev("QB", "rush_yds", 49.5, 45), att], opts).map((p) => p.e.market.key)).toEqual(["rush_att"]);
+  });
+  it("keeps NBA markets no audit has covered off Plays, but labels them and logs them in Paper Trades", () => {
+    for (const m of ["tov", "sb", "fga", "fg3a", "ftm", "q1pts", "q1reb", "q1ast"]) {
+      const e = ev("SF", m, 2.5, 2, "NBA");
+      expect(collectPlays([e], opts), m).toHaveLength(0);
+      expect(collectPlays([e], { ...opts, unchecked: true }), m).toHaveLength(1);
+      expect(unverified(e), m).toBeTruthy();
+    }
+    for (const m of ["dd", "td"]) expect(unverified(ev("SF", m, 0.5, 0.2, "NBA")), m).toBeTruthy();
+    for (const m of ["pts", "reb", "ast", "fg3m", "blk", "stl", "pa", "pr", "pra", "ra"]) {
+      const e = ev("SF", m, 2.5, 2, "NBA");
+      expect(collectPlays([e], opts), m).toHaveLength(1);
+      expect(unverified(e), m).toBeNull();
+    }
   });
   it("labels QB rushing yards and far-off WR/TE receiving lines only", () => {
     expect(unverified(ev("QB", "rush_yds", 49.5, 45))).toBeTruthy();

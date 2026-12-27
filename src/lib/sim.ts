@@ -12,12 +12,12 @@ export const REC_HURDLE = {
 /** Rushing yards: gamma on carries > 0, sd = sdK x mean^sdPow (fitted to Unabated, Dec 12-17 screenshots). */
 export const RUSH_HURDLE = { sdK: 3.06, sdPow: 0.55 };
 
-import { COMBOS, STATS, type MarketDef, type StatDef } from "./markets";
+import { COMBOS, STATS, type DispSlope, type MarketDef, type StatDef } from "./markets";
 import type { Sport } from "./types";
 import { PASS_YDS_PRICING, yardsCdf } from "./nflSim/engine";
 
 /** disp (variance ÷ mean), when set, sizes the spread instead of cv/minSd — e.g. NBA points ≈ 2.1. */
-export interface StatSetting { dist: DistKind; cv: number; minSd: number; disp?: number; dispByPos?: { G: number; F: number; C: number; centerHybrids?: boolean }; shift?: number; sdK?: number; sdPow?: number }
+export interface StatSetting { dist: DistKind; cv: number; minSd: number; disp?: number; dispByPos?: { G: number; F: number; C: number; centerHybrids?: boolean }; dispSlope?: DispSlope; shift?: number; sdK?: number; sdPow?: number }
 export interface SimSettings {
   stats: Record<string, StatSetting>; // keyed `${sport}:${stat}`
   correlation: number; // between combo components
@@ -29,7 +29,7 @@ export interface SimSettings {
 export function defaultStatSettings(): Record<string, StatSetting> {
   const out: Record<string, StatSetting> = {};
   for (const sport of ["NBA", "NFL", "CFB"] as Sport[]) {
-    for (const st of STATS[sport]) out[`${sport}:${st.key}`] = { dist: st.dist, cv: st.cv, minSd: st.minSd, ...(st.disp != null ? { disp: st.disp } : {}), ...(st.dispByPos ? { dispByPos: st.dispByPos } : {}), ...(st.shift ? { shift: st.shift } : {}), ...(st.sdK != null ? { sdK: st.sdK, sdPow: st.sdPow ?? 0.5 } : {}) };
+    for (const st of STATS[sport]) out[`${sport}:${st.key}`] = { dist: st.dist, cv: st.cv, minSd: st.minSd, ...(st.disp != null ? { disp: st.disp } : {}), ...(st.dispByPos ? { dispByPos: st.dispByPos } : {}), ...(st.dispSlope ? { dispSlope: st.dispSlope } : {}), ...(st.shift ? { shift: st.shift } : {}), ...(st.sdK != null ? { sdK: st.sdK, sdPow: st.sdPow ?? 0.5 } : {}) };
     for (const c of COMBOS[sport]) out[`${sport}:${c.key}`] = { dist: "negbin", cv: 0, minSd: 0, disp: c.disp, ...(c.shift ? { shift: c.shift } : {}), ...(c.dispByPos ? { dispByPos: c.dispByPos } : {}) };
   }
   return out;
@@ -125,7 +125,9 @@ function statDist(sport: Sport, stat: string, mean: number, sd: number | undefin
     return makeHurdleGamma(mean, rushAtt, RUSH_HURDLE.sdK, RUSH_HURDLE.sdPow);
   if (sd == null && st.shift) mean += st.shift;
   let kind = st.dist;
-  const disp = st.dispByPos ? posDisp(st.dispByPos, pos) ?? st.disp : st.disp;
+  const byPos = st.dispByPos ? posDisp(st.dispByPos, pos) : undefined;
+  const slope = byPos != null && st.dispSlope ? posDisp(st.dispSlope, pos)! * Math.min(mean, st.dispSlope.cap) : 0;
+  const disp = byPos != null ? Math.max(1, byPos + slope) : st.disp;
   const sdUse =
     sd ??
     (disp != null
@@ -312,7 +314,7 @@ export function buildModel(
     if (lambdas.every((x) => x == null)) return null;
   } else if (stats.some((k) => means[k] == null)) return null;
 
-  const key = JSON.stringify([sport, market.key, stats.map((k) => [means[k], sds[k]]), m.type === "single" || m.type === "atLeast" ? 0 : [settings.correlation, settings.mcRuns], stats.map((k) => settings.stats[`${sport}:${k}`]), seedKey, m.type === "atLeast" || stats.includes("rec_yds") || (stats.some((k) => settings.stats[`${sport}:${k}`]?.dispByPos) || settings.stats[`${sport}:${market.key}`]?.dispByPos) ? pos : "", stats.includes("rec_yds") ? means.rec : null, stats.includes("pass_yds") ? means.pass_cmp : null, stats.includes("rush_yds") ? means.rush_att : null]);
+  const key = JSON.stringify([sport, market.key, stats.map((k) => [means[k], sds[k]]), m.type === "single" || m.type === "atLeast" ? 0 : [settings.correlation, settings.mcRuns], stats.map((k) => settings.stats[`${sport}:${k}`]), m.type === "sum" ? settings.stats[`${sport}:${market.key}`] : 0, seedKey, m.type === "atLeast" || stats.includes("rec_yds") || (stats.some((k) => settings.stats[`${sport}:${k}`]?.dispByPos) || settings.stats[`${sport}:${market.key}`]?.dispByPos) ? pos : "", stats.includes("rec_yds") ? means.rec : null, stats.includes("pass_yds") ? means.pass_cmp : null, stats.includes("rush_yds") ? means.rush_att : null]);
   const hit = cache.get(key);
   if (hit) return hit;
 

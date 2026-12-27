@@ -38,7 +38,7 @@ async function projections(sport: Sport, now: Date): Promise<{ proj: Record<stri
     if (!r.playerId) continue;
     const values = { ...r.values };
     delete values.dd; delete values.td; // test the simulation, not the file's numbers
-    proj[r.playerId] = { values, sds: r.sds ?? {}, minutes: r.minutes };
+    proj[r.playerId] = { values, sds: r.sds ?? {}, minutes: r.minutes, pos: r.pos };
   }
   return { proj, file: entry.fileName ?? entry.name };
 }
@@ -103,7 +103,7 @@ function logAlts(sport: Sport, bets: PaperBet[], byId: Map<string, PaperBet>, ev
     }
     if (best) { b.close = { book: best.book, odds: best.odds, at: now.toISOString() }; updated++; }
   }
-  const plays = collectPlays(live, { myBooks: BOOKS, floor: PAPER_FLOOR, alts: false, altsOnly: true, maxOdds: ALT_MAX_ODDS, qbRushYds: true });
+  const plays = collectPlays(live, { myBooks: BOOKS, floor: PAPER_FLOOR, alts: false, altsOnly: true, maxOdds: ALT_MAX_ODDS, unchecked: true });
   for (const pl of plays) {
     const e = pl.e;
     const id = `${etDay(e.game.start)}|alt|${e.player.id}|${e.market.key}|${pl.side}`; // one alt per player, market and side per day

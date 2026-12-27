@@ -1,7 +1,7 @@
 import { marketStats } from "./markets";
 import type { EvalProp, Side } from "./evaluate";
 import { americanToProb } from "./odds";
-import { isQbRushYds } from "./verified";
+import { isUnchecked } from "./verified";
 
 export interface BookPx { book: string; odds: number; edge: number }
 export interface Play { e: EvalProp; side: Side; line: number; edge: number; p: number; books: BookPx[]; main?: number /* the main line, when this is an alt */ }
@@ -10,12 +10,12 @@ export interface Play { e: EvalProp; side: Side; line: number; edge: number; p: 
  * Every play at or above the edge floor, one per bet a player can make: when a player's markets share a stat
  * (Points vs Pts+Reb+Ast) or a bet group (Rush Yards vs Rush Attempts, Rec Yards vs Receptions, Pass Yards vs
  * Completions) only the highest edge survives; unrelated markets (Points and Steals, Rec Yards and ATD) both stay.
- * Anytime TD "Yes" uses its own floor (`atdFloor`; left out when null). Double/triple-doubles (not yet verified) are left out,
- * and so are NFL QB rushing yards unless `qbRushYds` is on (Paper Trades keeps logging them).
+ * Anytime TD "Yes" uses its own floor (`atdFloor`; left out when null). Double/triple-doubles are left out,
+ * and so are the other bets never checked against Unabated (see verified.ts) unless `unchecked` is on (Paper Trades keeps logging them).
  */
 export function collectPlays(
   evals: EvalProp[],
-  o: { myBooks: string[]; floor: number; alts: boolean; altsOnly?: boolean; minOdds?: number | null; maxOdds?: number | null; maxEdge?: number | null; atdFloor?: number | null; minLiquidity?: number; requireAgree?: boolean; qbRushYds?: boolean },
+  o: { myBooks: string[]; floor: number; alts: boolean; altsOnly?: boolean; minOdds?: number | null; maxOdds?: number | null; maxEdge?: number | null; atdFloor?: number | null; minLiquidity?: number; requireAgree?: boolean; unchecked?: boolean },
 ): Play[] {
   const best = new Map<string, Play>(); // player|market|side -> best line
   const mainLine = new Map<string, number>(); // player|market -> main line
@@ -23,7 +23,7 @@ export function collectPlays(
   for (const e of evals) {
     const atd = e.market.key === "anytime_td";
     if ((atd && o.atdFloor == null) || e.market.model.type === "multiDouble") continue; // DD/TD not yet verified against Unabated
-    if (!o.qbRushYds && isQbRushYds(e)) continue;
+    if (!o.unchecked && isUnchecked(e)) continue;
     if (!o.alts && !o.altsOnly && e.prop.alt) continue;
     const ml = mainLine.get(`${e.player.id}|${e.market.key}`) ?? (e.prop.alt ? null : e.line);
     for (const side of (atd ? ["over"] : ["over", "under"]) as Side[]) {

@@ -4,6 +4,8 @@ import { useApp } from "@/store/app";
 import { useSportData } from "@/store/data";
 import { band, runAudit, summarize, type AuditLine, type MarketSummary } from "@/lib/audit";
 import { auditPrompt } from "@/lib/auditPrompts";
+import { pricingPos, samePricing } from "@/lib/positions";
+import { normName, resolveSet } from "@/lib/projections";
 import type { Sport } from "@/lib/types";
 import { CHIP, TINTS, cx } from "@/components/ui";
 import { SortTh, oddsKey, useSort } from "@/components/sortable";
@@ -182,6 +184,39 @@ function Lines({ lines: raw, sport }: { lines: AuditLine[]; sport: Sport }) {
   );
 }
 
+/** NBA players the site prices at another position than the CSV shows. This page prices with the CSV's, so the misses alone would hide it. */
+function PositionCheck({ lines }: { lines: AuditLine[] }) {
+  const { slate } = useSportData("NBA");
+  const sets = useApp((s) => s.projectionSets);
+  const active = useApp((s) => s.activeSet.NBA);
+  const proj = useMemo(() => resolveSet(active, sets), [active, sets]);
+  const { diff, checked, total } = useMemo(() => {
+    const byName = new Map(Object.values(slate?.players ?? {}).map((p) => [normName(p.name), p]));
+    const csv = new Map(lines.filter((l) => l.pos).map((l) => [l.player, l.pos]));
+    const seen = [...csv].flatMap(([name, theirs]) => {
+      const p = byName.get(normName(name));
+      return p ? [{ name, theirs, ours: pricingPos("NBA", p.pos, proj[p.id]?.pos, p.name) }] : [];
+    });
+    return { diff: seen.filter((x) => !samePricing(x.theirs, x.ours)), checked: seen.length, total: csv.size };
+  }, [slate, proj, lines]);
+  if (!total) return null;
+  return (
+    <section className="rounded-xl bg-panel px-5 py-4">
+      <h2 className={H2}>Positions</h2>
+      <p className="mt-0.5 text-[13px] text-muted">
+        {!checked ? "None of these players are on the site's current NBA slate, so positions couldn't be compared."
+          : `${diff.length ? `${diff.length} of ${checked} players are priced at a different position on the site, so their live odds can be further off than shown here.` : `All ${checked} players we could compare are priced at the same position as Unabated.`}${checked < total ? ` ${total - checked} aren't on the current slate.` : ""}`}
+        {checked > 0 && !Object.keys(proj).length && " No NBA projections are loaded, so this uses roster positions."}
+      </p>
+      {diff.length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-[13.5px]">
+          {diff.map((x) => <li key={x.name}><b className="font-semibold text-strong">{x.name}</b> <span className="text-muted">Unabated {x.theirs}, site {x.ours}</span></li>)}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
     <div>
@@ -265,6 +300,8 @@ export default function AuditPage() {
               </ul>
             </>}
           </section>
+
+          {current.sport === "NBA" && <PositionCheck lines={current.lines} />}
 
           <div className="grid items-start gap-6 xl:grid-cols-[400px_minmax(0,1fr)] xl:gap-8">
             <Summary rows={summary} picked={market} onPick={setMarket} />
