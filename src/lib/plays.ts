@@ -86,7 +86,7 @@ export function mainPrices(e: Pick<EvalProp, "books" | "line">, side: Side, o: {
 }
 
 /**
- * Which side of a market NFL Player Cards lists, or null to leave it off. "No Anytime TD" is never listed: a market that leans No
+ * Which side of a market NFL Player Cards and TD Allocation list, or null to leave it off. "No Anytime TD" is never listed: a market that leans No
  * shows Yes when Yes clears its own minimum edge at your books (the No price can carry the bigger edge), and nothing otherwise.
  */
 export function cardSide(e: Pick<EvalProp, "books" | "line" | "side" | "market">, o: { myBooks: string[]; minLiquidity: number; atdFloor: number; maxEdge?: number | null; inRange?: (odds: number) => boolean }): Side | null {
