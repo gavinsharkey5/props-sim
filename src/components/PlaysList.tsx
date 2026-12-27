@@ -8,7 +8,7 @@ import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/co
 import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { BookBadge, cx } from "./ui";
-import { BooksButton, BooksRow, CheckRow, Drawer, FairOddsCheck, FiltersButton, NumberRow, SortRow, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail, when } from "./plays/common";
+import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, NumberRow, SortRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail, when } from "./plays/common";
 import { IChevronDown, ICollapseAll, IExpandAll, IFootball, IGoal, IHand, ILadder, IRun, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
@@ -173,7 +173,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
         {notice && <div className="mt-4">{notice}</div>}
 
         <div className="bar-cards mt-3 flex flex-wrap items-center gap-2 sm:mt-5">
-          {search}
+          <ToolbarTop tools={tools}>{search}</ToolbarTop>
           <label className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
             <span className="bar-x1">Sort</span>
             <select value={sortBy} onChange={(ev) => setSortBy(ev.target.value as SortKey)} className="bg-transparent font-semibold text-fg outline-none">
@@ -181,7 +181,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
             </select>
           </label>
           <BooksButton />
-          <FiltersButton count={nFilters} phoneCount={nFilters + (hidden.length ? 1 : 0) + (agree ? 1 : 0) + (alts ? 0 : 1)}>
+          <FiltersButton count={nFilters} phoneCount={nFilters + (agree ? 1 : 0) + (alts ? 0 : 1)}>
             <SortRow value={sortBy} options={SORTS} onChange={setSortBy} />
             {filters}
             <NumberRow label="Minimum Edge" unit="%" step={0.5} value={floorPct} onChange={(v) => setEdgePrefs({ threshold: Math.max(0, v) })} />
@@ -191,10 +191,8 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
             <CheckRow phone label="Projection Agrees" title="Only bets where your projection is on the bet's side of the line" on={agree} onChange={(v) => setGrid({ playsAgree: v })} />
             <CheckRow phone label="Show Alt Lines" on={alts} onChange={(v) => setGrid({ playsAlts: v })} />
             {alts && <NumberRow label="Longest Alt Odds" unit="+" before step={50} value={altMax} title="Leave out long ladder rungs priced above this" onChange={(v) => setGrid({ playsAltMax: Math.max(100, v || 100) })} />}
-            <BooksRow />
           </FiltersButton>
           <FairOddsCheck on={showFair} onChange={(v) => setGrid({ playsFair: v })} />
-          <div className="ml-auto flex items-center gap-2">{tools}</div>
         </div>
 
         <div className={cx("mt-4 items-center justify-between gap-3", football ? "flex" : "hidden sm:flex")}>

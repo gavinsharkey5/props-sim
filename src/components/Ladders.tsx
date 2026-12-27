@@ -10,7 +10,7 @@ import GameStrip from "./GameStrip";
 import LoadProjections from "./LoadProjections";
 import AllLines from "./plays/AllLines";
 import PlayDetails from "./plays/PlayDetails";
-import { BooksButton, BooksRow, Drawer, FairOddsCheck, FiltersButton, NumberRow, SortRow, OptRow, PlayerPhoto, PosMatchup, SideRail, useRail, when } from "./plays/common";
+import { BooksButton, Drawer, FairOddsCheck, FiltersButton, NumberRow, SortRow, ToolbarTop, OptRow, PlayerPhoto, PosMatchup, SideRail, useRail, when } from "./plays/common";
 import type { CardsChrome } from "./PlayerCards";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
@@ -25,7 +25,6 @@ export interface Ladder { r: MarketRow; rungs: AltStep[]; score: number }
 
 const SORTS = [["rungs", "Most Rungs"], ["edge", "Best Edge"], ["time", "Game Time"], ["player", "Player"], ["market", "Market"]] as const;
 type SortKey = (typeof SORTS)[number][0];
-const NONE: string[] = [];
 const SHOWN = 5; // rungs listed per ladder; the rest open with "more rungs"
 const ladderKey = (l: Ladder) => `${l.r.e.player.id}|${l.r.e.market.key}`;
 const bestOf = (l: Ladder) => l.rungs.reduce((a, b) => (b.edge > a.edge ? b : a));
@@ -48,7 +47,6 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
   const minOdds = useApp((s) => s.grid.pvMinOdds ?? null);
   const maxOdds = useApp((s) => s.grid.pvMaxOdds ?? null);
   const showFair = useApp((s) => !!s.grid.pvShowFair);
-  const hidden = useApp((s) => s.grid.pvHiddenBooksBy?.[s.sport] ?? s.grid.pvHiddenBooks) ?? NONE;
 
   const isStar = (l: Ladder) => starIds.has(l.r.e.player.id);
   const starred = ladders.filter(isStar);
@@ -95,7 +93,7 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
         {notice && <div className="mt-4">{notice}</div>}
 
         <div className="mt-3 bar-cards flex flex-wrap items-center gap-2 sm:mt-5">
-          {search}
+          <ToolbarTop tools={tools}>{search}</ToolbarTop>
           <label className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
             <span className="bar-x1">Sort</span>
             <select value={sortBy} onChange={(ev) => setSortBy(ev.target.value as SortKey)} className="bg-transparent font-semibold text-fg outline-none">
@@ -103,16 +101,14 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
             </select>
           </label>
           <BooksButton />
-          <FiltersButton count={nFilters} phoneCount={nFilters + (hidden.length ? 1 : 0)}>
+          <FiltersButton count={nFilters}>
             <SortRow value={sortBy} options={SORTS} onChange={setSortBy} />
             {filters}
             <NumberRow label="Minimum Rung Edge" unit="%" step={2.5} value={min} title="Rungs also need at least an 8% chance to hit" onChange={(v) => setGrid({ pvLadderMin: Math.max(0, v) })} />
             <OptRow label="Shortest Odds" step={25} value={minOdds} title="Leave out prices below this" onChange={(v) => setGrid({ pvMinOdds: v })} />
             <OptRow label="Longest Odds" step={25} value={maxOdds} title="Leave out prices above this" onChange={(v) => setGrid({ pvMaxOdds: v })} />
-            <BooksRow />
           </FiltersButton>
           <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />
-          <div className="ml-auto flex items-center gap-2">{tools}</div>
         </div>
 
         <div role="tablist" aria-label="Players shown" className="mt-4 flex gap-1">
