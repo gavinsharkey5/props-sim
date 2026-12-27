@@ -27,7 +27,7 @@ import { SportTitleLogo } from "./shell/nav";
 import { ICollapseAll, IExpandAll, IFlask, ILadder, IStar } from "./icons";
 
 /** The parts of the page GridView owns: search, projections, menu and the shared filters. */
-export interface CardsChrome { priced: boolean; slate: SlateBase; notice?: React.ReactNode; search: React.ReactNode; tools: React.ReactNode; filters: React.ReactNode; filterCount: number; clearSearch: () => void }
+export interface CardsChrome { priced: boolean; slate: SlateBase; notice?: React.ReactNode; search: React.ReactNode; tools: React.ReactNode; filters: React.ReactNode; filterCount: number; searching: boolean; clearSearch: () => void }
 
 interface Props extends CardsChrome {
   players: MarketRow[][]; // one list per player, best edge first
@@ -51,7 +51,7 @@ const UNVERIFIED_HELP = "Also list passing TDs, interceptions, longest plays, 2+
 const rowKey = (r: MarketRow) => `${r.e.player.id}|${r.e.market.key}`;
 
 /** Player Cards: each player's plays together, with every other market one click away. */
-export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, toOpp, altOpp, ladderFor, rungsFor, starIds, simulate, priced, slate, notice, search, tools, filters, filterCount }: Props) {
+export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, toOpp, altOpp, ladderFor, rungsFor, starIds, simulate, priced, slate, notice, search, searching, clearSearch, tools, filters, filterCount }: Props) {
   const sport = useApp((s) => s.sport);
   const football = sport !== "NBA";
   const setGrid = useApp((s) => s.setGrid);
@@ -77,7 +77,7 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
   const withPlays = players.filter((rows) => rows.some(inEdge)); // main lines and Anytime TD only: a good alt line alone is not a play
   const stars = players.filter((rows) => starIds.has(rows[0].e.player.id));
   const tabPref = useApp((s) => (s.grid.pvCardTab ?? "plays") as Tab);
-  const tab: Tab = priced ? tabPref : "all";
+  const tab: Tab = priced && !searching ? tabPref : "all"; // a search looks through every player, whichever tab was open
   const inTab = tab === "plays" ? withPlays : tab === "stars" ? stars : players;
 
   const [sortBy, setSortBy] = useState<SortKey>("edge");
@@ -91,7 +91,8 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
   const [open, setOpen] = useState<Set<string>>(new Set());
   const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   /** What a closed card lists: its plays, plus smaller star edges on the Stars tab. */
-  const top = (rows: MarketRow[]) => rows.filter((r) => (tab === "plays" ? inEdge(r) : hot(r)) || (tab === "stars" && !r.e.market.binary && r.edge != null && r.edge * 100 >= starMin && (maxEdge == null || r.edge * 100 <= maxEdge)));
+  const topRows = (rows: MarketRow[]) => rows.filter((r) => (tab === "plays" ? inEdge(r) : hot(r)) || (tab === "stars" && !r.e.market.binary && r.edge != null && r.edge * 100 >= starMin && (maxEdge == null || r.edge * 100 <= maxEdge)));
+  const top = (rows: MarketRow[]) => { const t = topRows(rows); return searching && !t.length ? rows : t; }; // a searched player without plays lists every market
   const shownOf = (rows: MarketRow[]) => (open.has(rows[0].e.player.id) ? rows : top(rows));
 
   const { rail, wide } = useRail();
@@ -108,6 +109,7 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
   );
 
   const nFilters = filterCount + (maxEdge != null ? 1 : 0) + (minOdds != null || maxOdds != null ? 1 : 0) + (hidden.length ? 1 : 0) + (ap.requireAgree ? 1 : 0);
+  const nPlayers = searching ? list.length : withPlays.length;
   const nPlays = withPlays.reduce((n, rows) => n + rows.filter(inEdge).length, 0);
   const allOpen = list.length > 0 && list.every((rows) => open.has(rows[0].e.player.id));
   const TABS: [Tab, string, number, string][] = [
@@ -121,7 +123,7 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
       <div className={cx("@container mx-auto min-w-0 flex-1 pt-2", rail && !wide ? "max-w-[1400px]" : "max-w-[1180px]")}>
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>
-            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {withPlays.length} {withPlays.length === 1 ? "Player" : "Players"}</h1>
+            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {nPlayers} {nPlayers === 1 ? "Player" : "Players"}</h1>
             <p className="mt-1 text-[14px] text-muted" title={`${floorPct}%+ edge${football ? `, ${atdPct}%+ on Anytime TD` : ""}, ${ap.threshold}%+ on alt lines. Change it in Filters.`}>{nPlays} Main-Line {nPlays === 1 ? "Edge" : "Edges"}</p>
           </div>
           <DataStatus sport={sport} />
@@ -160,7 +162,7 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
         <div className="mt-4 flex items-center justify-between gap-3">
           <div role="tablist" aria-label="Players shown" className="no-scrollbar flex gap-1 overflow-x-auto">
             {TABS.map(([k, l, n, t]) => (
-              <button key={k} role="tab" aria-selected={tab === k} title={t} onClick={() => setGrid({ pvCardTab: k })}
+              <button key={k} role="tab" aria-selected={tab === k} title={t} onClick={() => { clearSearch(); setGrid({ pvCardTab: k }); }}
                 className={cx("h-9 shrink-0 whitespace-nowrap rounded-lg px-3 text-[14px] font-semibold", tab === k ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>
                 {k === "stars" && <IStar className="-mt-0.5 mr-1.5 inline h-3.5 w-3.5 text-warn" filled />}{l} <span className={cx("ml-0.5 font-normal tabular-nums", tab === k ? "text-muted" : "text-dim")}>{n}</span>
               </button>

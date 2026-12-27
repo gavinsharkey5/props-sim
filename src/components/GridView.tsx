@@ -294,7 +294,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
 
   if (layout === "plays" || layout === "player" || layout === "ladders" || layout === "td" || layout === "parlays") {
     const chrome = {
-      priced, slate, notice, search, clearSearch: () => setQ(""),
+      priced, slate, notice, search, searching: !!q.trim(), clearSearch: () => setQ(""),
       tools: <><span className="hidden sm:inline-flex"><ProjectionPicker toolbar /></span>{pageMenu}</>,
       filterCount: (grid.phase !== "pregame" ? 1 : 0) + (!atdMode && curTypes.length !== allMarkets.length ? 1 : 0),
       filters: <>{!atdMode && <>
