@@ -379,7 +379,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
               {layout !== "full" ? (
                 <>
                   <th className={cx(th, "hidden text-right sm:table-cell")}><button onClick={() => toggleSort("proj")} className="ml-auto flex items-center gap-1">Proj <SortIcon col="proj" /></button></th>
-                  <th className={cx(th, "text-left")}>Bet</th>
+                  <th className={cx(th, "text-center")}>Bet</th>
                   <th className={cx(th, "text-center")}><button onClick={() => toggleSort("edge")} className="mx-auto flex items-center gap-1">Edge <SortIcon col="edge" /></button></th>
                   <th className={cx(th, "text-right")}>Fair</th>
                   <th className={cx(th, "text-left", layout === "compact" && "border-r")}>Best Price</th>
@@ -540,7 +540,7 @@ function LeanCells({ e, fmt, layout, bookCols, changed, now }: { e: EvalProp; fm
         </>
       )}
     </td>,
-    <td key="bet" className="whitespace-nowrap border-b border-line px-2">
+    <td key="bet" className="whitespace-nowrap border-b border-line px-2 text-center">
       <span className="text-[13px] font-medium text-fg">{leanLabel}</span>
       <Unverified e={e} className="block text-[11px] leading-tight" />
       {e.projection != null && <div className="text-[11.5px] tabular-nums text-dim sm:hidden">Proj {e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(1)}</div>}
