@@ -83,7 +83,8 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
 
   return (
     <div className="flex items-start gap-8">
-      <div className={cx("@container mx-auto min-w-0 flex-1 pt-2", rail && !wide ? "max-w-[1400px]" : "max-w-[1180px]")}>
+      <div className="@container min-w-0 flex-1">
+      <div className={cx("mx-auto pt-2", rail && !wide ? "max-w-[1400px]" : "max-w-[1180px]")}>
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>
             <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {list.length} {list.length === 1 ? "Ladder" : "Ladders"}</h1>
@@ -91,7 +92,7 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
           <DataStatus sport={sport} />
         </div>
 
-        <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare /></div>
+        <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare toRail={rail} /></div>
         {notice && <div className="mt-4">{notice}</div>}
 
         <div className="mt-3 bar-cards flex flex-wrap items-center gap-2 sm:mt-5">
@@ -140,6 +141,7 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
             </div>
           )}
         </div>
+      </div>
       </div>
 
       {rail && (

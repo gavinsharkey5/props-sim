@@ -5,7 +5,8 @@ import { refreshGame, useData } from "@/store/data";
 import type { SlateBase } from "@/lib/data/provider";
 import { TeamLogo, cx, fmtDay, fmtTime } from "./ui";
 
-export default function GameStrip({ slate, bare }: { slate: SlateBase; bare?: boolean }) {
+/** `toRail`: run past the page column to the side panel's edge, so games slide under it. Needs a centered column inside an `@container`, with a gap-8 before the panel. */
+export default function GameStrip({ slate, bare, toRail }: { slate: SlateBase; bare?: boolean; toRail?: boolean }) {
   const { selectedGames, toggleGame, set } = useApp();
   const gameAt = useData((s) => s.odds[slate.sport]?.gameAt);
   const live = useData((s) => s.odds[slate.sport]?.meta?.provider === "oddsapi");
@@ -43,7 +44,7 @@ export default function GameStrip({ slate, bare }: { slate: SlateBase; bare?: bo
   if (!slate.games.length)
     return <div className={cx("flex items-center text-[13px] text-muted", !bare && "px-1")}>No games found for this slate. Press Refresh to pull again.</div>;
   return (
-    <div className={cx("no-scrollbar flex items-stretch gap-4 overflow-x-auto", !bare && "-mx-3 px-3 sm:-mx-5 sm:px-5")}>
+    <div className={cx("no-scrollbar flex items-stretch gap-4 overflow-x-auto", !bare && "-mx-3 px-3 sm:-mx-5 sm:px-5", toRail && "mr-[calc(-2rem-(100cqw-100%)/2)] pr-8")}>
       {byDay.map((grp, gi) => (
         // each day is its own group: a divider and space before the next day's label
         <div key={grp.day} className={cx("flex shrink-0 items-stretch gap-2", gi > 0 && "border-l border-line pl-4")}>
