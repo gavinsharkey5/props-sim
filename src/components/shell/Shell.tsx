@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useApp } from "@/store/app";
+import { usePinchFit } from "@/lib/usePinchFit";
 import NewsTicker from "../NewsTicker";
 import GamesList from "../GamesList";
 import SearchBox from "../SearchBox";
@@ -35,7 +36,7 @@ function SlipMenu() {
         className={cx("flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold", n ? "border-line-2 bg-panel-2 text-strong" : "border-line text-muted hover:text-fg")}>
         Slip {n}{n ? <span className="hidden font-normal sm:inline">· ${total}</span> : null}
       </button>
-      {open && <div className="absolute right-3 top-14 z-50 max-h-[calc(100vh-72px)] w-[min(400px,calc(100vw-24px))] overflow-y-auto rounded-xl shadow-2xl sm:right-5"><Slip /></div>}
+      {open && <div className="absolute right-3 top-14 z-50 max-h-[calc(var(--view-h,100vh)-72px)] w-[min(400px,calc(100vw-24px))] overflow-y-auto rounded-xl shadow-2xl sm:right-5"><Slip /></div>}
     </div>
   );
 }
@@ -123,6 +124,7 @@ function MobileMenu({ sections, onClose }: { sections: Section[]; onClose: () =>
 export default function Shell({ children }: { children: React.ReactNode }) {
   const sections = useSections();
   const path = usePathname();
+  usePinchFit();
   const [menu, setMenu] = useState(false);
   const small = useApp((s) => !!s.grid.navSmall);
   const setGrid = useApp((s) => s.setGrid);
@@ -135,8 +137,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     if (row && on) row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2;
   }, [path]);
   return (
-    <div className="flex min-h-screen">
-      <aside className={cx("sticky top-0 z-30 hidden h-screen shrink-0 flex-col border-r border-line px-2.5 py-3 lg:flex", small ? "w-[60px]" : "w-52")}>
+    <div className="ml-[var(--view-x,0px)] flex min-h-screen w-[var(--view-w,auto)]">
+      <aside className={cx("sticky top-[var(--view-y,0px)] z-30 hidden h-[var(--view-h,100vh)] shrink-0 flex-col border-r border-line px-2.5 py-3 lg:flex", small ? "w-[60px]" : "w-52")}>
         <EdgeHandle label={small ? "Expand sidebar" : "Shrink sidebar to icons"} expanded={!small} points={small ? "right" : "left"} className="-right-3.5 top-[76px]" onClick={() => setGrid({ navSmall: !small })} />
         <Link href="/" className={cx("mb-1 flex h-9 shrink-0 items-center", small ? "justify-center" : "px-2")} aria-label="BetPropsRight home"><Logo small mark={small} /></Link>
         <nav className={cx("min-h-0 flex-1 overflow-y-auto", small && "no-scrollbar")} aria-label="All pages">
@@ -154,7 +156,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       </aside>
       {menu && <MobileMenu sections={sections} onClose={() => setMenu(false)} />}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 border-b border-line bg-bg/95 backdrop-blur">
+        <header className="sticky top-[var(--view-y,0px)] z-40 border-b border-line bg-bg/95 backdrop-blur">
           {/* small screens: the page tabs (and, on phones, search) get their own row */}
           <div className="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:gap-x-3 sm:px-5">
             <button className="rounded-lg p-2 text-muted hover:bg-panel-2 lg:hidden" onClick={() => setMenu(true)} aria-label="Menu"><IMenu className="h-5 w-5" /></button>

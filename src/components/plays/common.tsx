@@ -54,7 +54,7 @@ export function useRail() {
 export function SideRail({ open, onClose, children }: { open: boolean; onClose: () => void; children: React.ReactNode }) {
   const setGrid = useApp((s) => s.setGrid);
   return (
-    <aside aria-label="Player details and bet slip" className={cx("sticky top-14 -my-6 -mr-5 h-[calc(100vh-56px)] shrink-0 border-l border-line", open ? "w-[372px]" : "w-5")}>
+    <aside aria-label="Player details and bet slip" className={cx("sticky top-[calc(3.5rem+var(--view-y,0px))] -my-6 -mr-5 h-[calc(var(--view-h,100vh)-56px)] shrink-0 border-l border-line", open ? "w-[372px]" : "w-5")}>
       <EdgeHandle label={open ? "Hide player details and bet slip" : "Show player details and bet slip"} expanded={open} points={open ? "right" : "left"} className="-left-3.5 top-5" onClick={() => { if (open) onClose(); setGrid({ railClosed: open }); }} />
       {open && <div className="h-full overflow-y-auto px-5 py-6">{children}</div>}
     </aside>
