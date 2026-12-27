@@ -24,7 +24,7 @@ function SlipMenu() {
   const ref = useRef<HTMLDivElement>(null);
   const parlay = useParlay();
   const singles = Object.keys(slip).length;
-  const n = singles + (parlay?.legs.length ?? 0);
+  const legs = parlay?.legs.length ?? 0;
   const total = Object.values(slip).reduce((a, p) => a + p.stake, 0);
   useEffect(() => {
     if (!open) return;
@@ -36,11 +36,11 @@ function SlipMenu() {
   }, [open]);
   return (
     <div ref={ref}>
-      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} title="Bet slip"
-        className={cx("flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold", parlay && "gold-slip", n ? "border-line-2 bg-panel-2 text-strong" : "border-line text-muted hover:text-fg")}>
-        <Shine n={parlay?.legs.length ?? 0} />Slip {n}{singles ? <span className="hidden font-normal sm:inline">· ${total}</span> : null}
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} title={legs ? `Your parlay: ${legs} leg${legs === 1 ? "" : "s"}${singles ? `, plus ${singles} single bet${singles === 1 ? "" : "s"}` : ""}` : "Bet slip"}
+        className={cx("flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold", legs > 0 && "gold-slip", legs > 1 && "gold-glow", legs || singles ? "border-line-2 bg-panel-2 text-strong" : "border-line text-muted hover:text-fg")}>
+        <Shine n={legs} />{legs ? <>Your Parlay {legs}{singles > 0 && ` +${singles}`}</> : <>Bet Slip {singles}</>}{singles ? <span className="hidden font-normal sm:inline">· ${total}</span> : null}
       </button>
-      {open && <div className="absolute right-3 top-14 z-50 max-h-[calc(var(--view-h,100vh)-72px)] w-[min(400px,calc(100vw-24px))] overflow-y-auto rounded-xl shadow-2xl sm:right-5"><div className="space-y-2"><ParlaySlipCard onLeave={() => setOpen(false)} />{(singles > 0 || !parlay) && <Slip />}</div></div>}
+      {open && <div className={cx("absolute right-3 top-14 z-50 max-h-[calc(var(--view-h,100vh)-72px)] w-[min(400px,calc(100vw-24px))] overflow-y-auto rounded-xl shadow-2xl sm:right-5", legs > 1 && "gold-glow")}><div className="space-y-2"><ParlaySlipCard onLeave={() => setOpen(false)} />{(singles > 0 || !parlay) && <Slip />}</div></div>}
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { ISearch, IX } from "./icons";
 interface Props {
   label: string; placeholder: string;
   inputRef: RefObject<HTMLInputElement | null>; listRef: RefObject<HTMLDivElement | null>; q: string; setQ: (q: string) => void;
-  onDone: () => void; footer?: ReactNode; startY?: number; children: ReactNode;
+  onDone: () => void; picked?: number /* how many you have added, shown on Done */; startY?: number; children: ReactNode;
 }
 
 /** The keyboard is up when it covers a good part of the page. */
@@ -24,10 +24,10 @@ export default function PhoneSearch({ open = true, ...props }: Props & { open?: 
   if (open && !shown) setShown(true);
   if (open && kept.children !== props.children) setKept(props);
   if (!open && !shown) return null;
-  return <Panel {...(open ? props : { ...props, q: kept.q, footer: kept.footer, children: kept.children })} leaving={!open} onGone={() => setShown(false)} />;
+  return <Panel {...(open ? props : { ...props, q: kept.q, children: kept.children })} leaving={!open} onGone={() => setShown(false)} />;
 }
 
-function Panel({ label, placeholder, inputRef, listRef, q, setQ, onDone, footer, startY = 0, children, leaving, onGone }: Props & { leaving: boolean; onGone: () => void }) {
+function Panel({ label, placeholder, inputRef, listRef, q, setQ, onDone, picked = 0, startY = 0, children, leaving, onGone }: Props & { leaving: boolean; onGone: () => void }) {
   const cover = useRef<HTMLDivElement>(null);
   const gone = useRef(onGone);
   useEffect(() => { gone.current = onGone; });
@@ -74,14 +74,13 @@ function Panel({ label, placeholder, inputRef, listRef, q, setQ, onDone, footer,
             className="h-11 w-full rounded-lg border border-line-2 bg-panel pl-10 pr-11 text-[16px] text-strong outline-none placeholder:text-dim focus:border-muted" />
           {q && <button type="button" onClick={() => { setQ(""); inputRef.current?.focus(); }} aria-label="Clear search" className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-muted"><IX className="h-[18px] w-[18px]" /></button>}
         </div>
-        <button type="button" onClick={onDone} className="h-11 shrink-0 rounded-lg bg-strong px-4 text-[15px] font-bold text-bg">Done</button>
+        <button type="button" onClick={onDone} className="h-11 shrink-0 rounded-lg bg-strong px-4 text-[15px] font-bold text-bg">Done{picked > 0 && ` · ${picked}`}</button>
       </div>
       <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-panel"
         onTouchStart={(ev) => { touchY.current = ev.touches[0].clientY; }}
         onTouchMove={(ev) => { if (Math.abs(ev.touches[0].clientY - touchY.current) > 10) inputRef.current?.blur(); }}>
         {children}
       </div>
-      {footer}
     </div>
     </div>, document.body);
 }

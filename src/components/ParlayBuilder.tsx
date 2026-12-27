@@ -1,12 +1,11 @@
 "use client";
 import { parlayProb } from "@/lib/sgpCorr";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal, flushSync } from "react-dom";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { americanToDecimal, decimalToAmerican, formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { BookBadge, cx } from "./ui";
 import { ISearch, IX } from "./icons";
-import Shine from "./Shine";
 import PhoneSearch from "./PhoneSearch";
 import { PlayerPhoto, money } from "./plays/common";
 import { MissingBooks } from "./ParlaySlipCard";
@@ -89,21 +88,13 @@ export default function ParlayBuilder({ pool, priceFrom, books: myBooks, picks, 
   const [type, setType] = useState<LegType | "all">(back?.type ?? "all");
   const [limit, setLimit] = useState(back?.limit ?? PAGE);
   const [searching, setSearching] = useState(back?.search ?? false); // the full-screen search on phones
-  const searchInput = useRef<HTMLInputElement>(null), searchList = useRef<HTMLDivElement>(null), parlayBox = useRef<HTMLDivElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null), searchList = useRef<HTMLDivElement>(null);
   const [onPhone, setOnPhone] = useState(back?.onPhone ?? false); // the search was typed in the full-screen search
   const pageList = useRef<HTMLDivElement>(null);
   const [holdHeight, setHoldHeight] = useState<number>(); // keeps the page as tall as it was while the search covers it
   const search = (text: string) => { setQ(text); setLimit(PAGE); searchList.current?.scrollTo(0, 0); };
   /** iPhones only raise the keyboard when the box is focused during the tap itself. */
   const openSearch = () => { flushSync(() => { setHoldHeight(pageList.current?.offsetHeight); setOnPhone(true); setSearching(true); }); searchInput.current?.focus(); };
-  const showParlay = () => { flushSync(() => setSearching(false)); parlayBox.current?.scrollIntoView(); };
-  const [parlaySeen, setParlaySeen] = useState(false); // Your Parlay is on screen, so the phone bar isn't needed
-  useEffect(() => {
-    if (!parlayBox.current) return;
-    const o = new IntersectionObserver(([x]) => setParlaySeen(x.isIntersecting), { rootMargin: "0px 0px -80px 0px" });
-    o.observe(parlayBox.current);
-    return () => o.disconnect();
-  }, []);
   useEffect(() => {
     if (!back) return;
     leftAt = null;
@@ -202,13 +193,6 @@ export default function ParlayBuilder({ pool, priceFrom, books: myBooks, picks, 
     setPicks([...picks.filter((x) => famOf(x) !== fam), id]);
   };
 
-  /** Phones: what's in the parlay, always in view while you add to it (the full list is far below). */
-  const bar = picks.length > 0 && (
-    <button type="button" onClick={showParlay} className="flex h-12 w-full shrink-0 items-center justify-between border-t border-line-2 bg-panel-2 px-4 text-[14px] font-semibold text-strong gold-slip">
-      <Shine n={picks.length} />
-      <span>Your Parlay <span className="font-normal opacity-80">· {chosen.length} leg{chosen.length === 1 ? "" : "s"}{offers[0] && <> · {formatOdds(Math.round(Math.max(...offers.map((o) => o.odds))), fmt)}</>}</span></span><span>View ›</span>
-    </button>
-  );
   // the rows, shared by the page and the full-screen phone search
   const list = (
       <>
@@ -356,7 +340,7 @@ export default function ParlayBuilder({ pool, priceFrom, books: myBooks, picks, 
       </div>
 
       <PhoneSearch open={searching} label="Search legs" placeholder="Player, team or market" inputRef={searchInput} listRef={searchList} q={q} setQ={search} onDone={() => setSearching(false)} startY={back?.search ? back.listY : 0}
-          footer={bar}>
+          picked={chosen.length}>
           {searching && <>
           {type !== "all" && (
             <button type="button" onClick={() => setType("all")} className="flex h-11 w-full items-center justify-between border-b border-line px-4 text-[13px] text-muted">
@@ -367,10 +351,8 @@ export default function ParlayBuilder({ pool, priceFrom, books: myBooks, picks, 
           </>}
       </PhoneSearch>
 
-      {bar && !searching && !parlaySeen && createPortal(<div className="fixed inset-x-0 bottom-0 z-40 shadow-2xl sm:hidden">{bar}</div>, document.body)}
-
       {/* your parlay */}
-      <div id="your-parlay" ref={parlayBox} className={cx("min-w-0 scroll-mt-32 self-start rounded-xl border border-transparent bg-panel @[960px]:sticky @[960px]:top-[72px]", chosen.length > 0 && "gold-chest")}>
+      <div id="your-parlay" className={cx("min-w-0 scroll-mt-32 self-start rounded-xl border border-transparent bg-panel @[960px]:sticky @[960px]:top-[72px]", chosen.length > 0 && "gold-chest", chosen.length > 1 && "gold-glow")}>
         <div className="flex items-center gap-3 border-b border-line px-4 py-3">
           <div className="text-[14px] font-semibold text-strong">Your Parlay <span className="font-normal text-muted">· {chosen.length} leg{chosen.length === 1 ? "" : "s"}</span></div>
           {picks.length > 0 && <button onClick={() => setPicks([])} className="ml-auto text-[12px] text-muted hover:text-fg">Clear</button>}

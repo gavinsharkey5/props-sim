@@ -170,7 +170,7 @@ export function Slip() {
           <div className="flex justify-between"><span className="text-muted">Games</span><span>{byGame.size} · max ${Math.max(...byGame.values())} in one game</span></div>
           <div className="flex gap-2 pt-2">
             <button onClick={copy} className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md bg-pos text-xs font-semibold text-on-accent"><ICopy className="h-3.5 w-3.5" />Copy Slip</button>
-            <button onClick={() => { if (confirm(`Clear all ${picks.length} ${picks.length === 1 ? "pick" : "picks"} from your slip?`)) set({ slip: {} }); }} aria-label="Clear slip" title="Clear slip" className="flex h-8 w-8 items-center justify-center rounded-md border border-line text-muted hover:text-neg"><ITrash /></button>
+            <button onClick={() => { if (confirm(`Clear all ${picks.length} ${picks.length === 1 ? "pick" : "picks"} from your bet slip?`)) set({ slip: {} }); }} aria-label="Clear slip" title="Clear slip" className="flex h-8 w-8 items-center justify-center rounded-md border border-line text-muted hover:text-neg"><ITrash /></button>
           </div>
         </div>
       )}
