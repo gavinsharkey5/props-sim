@@ -57,11 +57,11 @@ const SPORT_LOGO: Record<Sport, string> = {
   CFB: "https://a.espncdn.com/redesign/assets/img/icons/NCAASports_Football.png",
 };
 
-function SportLogo({ sport, always }: { sport: Sport; always?: boolean }) {
+function SportLogo({ sport }: { sport: Sport }) {
   const [bad, setBad] = useState(false);
-  if (bad) return null;
+  if (bad) return <>{sport}</>;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={SPORT_LOGO[sport]} alt="" width={18} height={18} className={cx("h-[18px] w-[18px] shrink-0 object-contain", !always && "hidden sm:block")} onError={() => setBad(true)} />;
+  return <img src={SPORT_LOGO[sport]} alt="" width={22} height={22} className="h-[22px] w-[22px] shrink-0 object-contain" onError={() => setBad(true)} />;
 }
 
 /** The league logo in place of its name inside a heading. Falls back to the name if the image fails. */
@@ -72,8 +72,8 @@ export function SportTitleLogo({ sport }: { sport: Sport }) {
   return <img src={SPORT_LOGO[sport]} alt={sport} title={sport} className="inline-block h-[1.1em] w-[1.1em] object-contain align-[-0.2em]" onError={() => setBad(sport)} />;
 }
 
-/** `logos`: show the league logos on phones too (the phone menu has room for them). */
-export function SportSwitch({ logos }: { logos?: boolean }) {
+/** The leagues as logos, in the top bar on every page. */
+export function SportSwitch() {
   const path = usePathname();
   const router = useRouter();
   const { sport, setSport } = useApp();
@@ -90,10 +90,10 @@ export function SportSwitch({ logos }: { logos?: boolean }) {
         <button
           key={s}
           onClick={() => pick(s)}
-          aria-checked={sport === s} role="radio"
-          className={cx("flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-bold transition-colors", sport === s ? "bg-panel text-strong ring-1 ring-line-2" : "text-muted hover:bg-panel hover:text-fg")}
+          aria-checked={sport === s} role="radio" aria-label={s} title={s}
+          className={cx("flex h-8 w-11 items-center justify-center rounded-md text-xs font-bold transition-colors", sport === s ? "bg-panel text-strong ring-1 ring-line-2" : "text-muted hover:bg-panel hover:text-fg")}
         >
-          <SportLogo sport={s} always={logos} />{s}
+          <SportLogo sport={s} />
         </button>
       ))}
     </div>

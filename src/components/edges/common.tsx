@@ -7,6 +7,8 @@ import { BookBadge, Headshot, TeamLogo, cx, edgeBg, fmtTime } from "../ui";
 import type { EvalProp } from "@/lib/evaluate";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { ICopy, ITrash } from "../icons";
+import { useData } from "@/store/data";
+import { PlayerPic } from "../plays/common";
 
 export function stakeFor(o: EdgeOpp, s: Settings): number {
   if (s.stakeMode === "flat") return isAtdYes(o.e.market.key, o.side) ? atdStake(o.odds, o.edge) : s.flatStakes?.[o.e.player.sport] ?? 20;
@@ -101,6 +103,12 @@ export function OppPrice({ o }: { o: EdgeOpp }) {
 
 export function Slip() {
   const { slip, unpick, set, settings, sport } = useApp();
+  const slates = useData((s) => s.slates);
+  /** Headshot for a pick, once its sport's players are loaded. */
+  const photo = (p: SlipPick) => {
+    const slate = slates[p.sport], pl = slate?.players[p.playerId];
+    return pl && <PlayerPic name={pl.name} team={slate.teams[pl.teamId]} src={pl.headshot} size={32} left />;
+  };
   const fmt = settings.oddsFormat;
   const picks = Object.values(slip).sort((a, b) => a.book.localeCompare(b.book) || b.edge - a.edge);
   const books = Array.from(new Set(picks.map((p) => p.book)));
@@ -128,7 +136,7 @@ export function Slip() {
               </div>
           {picks.filter((p) => p.book === bk).map((p) => (
             <div key={p.playerId} className={cx("px-4 py-2.5", p.sport !== sport && "opacity-60")}>
-              <div className="text-sm font-medium">{p.label}</div>
+              <div className="flex items-center gap-3.5 pl-0.5 text-sm font-medium">{photo(p)}<span className="min-w-0">{p.label}</span></div>
               <div className="mt-1.5 flex items-center gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
@@ -170,16 +178,16 @@ export function Slip() {
   );
 }
 
-export function BetLink({ p }: { p: { link?: string; book: string; stake: number } }) {
+export function BetLink({ p, parlay }: { p: { link?: string; book: string; stake: number }; parlay?: boolean }) {
   const state = useApp((s) => s.settings.betState);
   const b = betHref(p, state);
   if (!b) return null;
   if (b.needsState)
-    return <Link href={b.href} className="inline-flex h-7 w-[76px] shrink-0 items-center justify-center whitespace-nowrap rounded-md border border-warn/60 text-xs font-semibold text-warn" title="This book's bet links need your state. Set it in Settings.">Set State</Link>;
+    return <Link href={b.href} className={cx("inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-md border border-warn/60 text-xs font-semibold text-warn", parlay ? "h-9 w-[60px]" : "h-7 w-[76px]")} title="This book's bet links need your state. Set it in Settings.">Set State</Link>;
   return (
     <a href={b.href} target="_blank" rel="noopener noreferrer"
-      className={cx("inline-flex h-7 w-[76px] shrink-0 items-center justify-center whitespace-nowrap rounded-md text-xs font-semibold", b.exact ? "bg-pos text-on-accent" : "border border-line text-muted hover:text-fg")}
-      title={b.exact ? "Opens this exact bet in the book's bet slip" : "This book doesn't send bet links; opens the book's site"}>
+      className={cx(parlay ? "h-9 w-[60px]" : "h-7 w-[76px]", "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-md text-xs font-semibold", b.exact ? "bg-pos text-on-accent" : "border border-line text-muted hover:text-fg")}
+      title={parlay ? (b.exact ? "Opens the book with these legs in its bet slip. Check the legs and the price before you place it" : "This book can't be filled in from a link; opens the book's site") : b.exact ? "Opens this exact bet in the book's bet slip" : "This book doesn't send bet links; opens the book's site"}>
       {b.exact ? "Bet ↗" : "Open ↗"}
     </a>
   );
