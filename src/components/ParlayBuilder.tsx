@@ -214,7 +214,7 @@ export default function ParlayBuilder({ pool, priceFrom, books: myBooks, picks, 
               <SortTh label="Market" {...famSort.props("market")} align="left" className="hidden @[640px]:table-cell px-2 py-2 text-left font-semibold" />
               <SortTh label="Bet" {...famSort.props("bet")} align="left" className="hidden @[640px]:table-cell px-2 py-2 text-left font-semibold" title="The line with the best chance × edge (or the one you picked)" />
               <SortTh label="Best Price" {...famSort.props("price")} align="right" className="px-2 py-2 text-right font-semibold" />
-              <SortTh label="Edge" {...famSort.props("edge")} align="right" className="hidden @[640px]:table-cell px-2 py-2 text-right font-semibold" />
+              <SortTh label="Edge" {...famSort.props("edge")} className="hidden @[640px]:table-cell pl-5 pr-2 py-2 text-center font-semibold" />
               <SortTh label={legHitLabel} {...famSort.props("hit")} className="hidden @[640px]:table-cell px-2 py-2 text-center font-semibold" />
               <SortTh label="Lines" {...famSort.props("lines")} className="hidden px-2 @[640px]:table-cell py-2 text-center font-semibold" />
               <SortTh label="Add" {...famSort.props("added")} align="right" className="w-12 px-2 py-2 text-right @[640px]:w-16 @[640px]:px-3 font-semibold" />
@@ -248,7 +248,7 @@ export default function ParlayBuilder({ pool, priceFrom, books: myBooks, picks, 
                   <td className="hidden whitespace-nowrap px-2 py-2.5 text-[14px] font-semibold text-strong @[640px]:table-cell">{atd ? "Yes" : shortText(show.first)}</td>
                   <td className="whitespace-nowrap px-2 py-2.5 text-right"><span className="inline-flex items-center gap-1.5"><BookBadge book={show.best.book} size="xs" iconOnly /><b className="tabular-nums text-strong">{formatOdds(show.best.odds, fmt)}</b></span>
                     <span className={cx("block text-[12px] tabular-nums @[640px]:hidden", legEdgeCls(show.best))}>{edgeText(show.best)}{!show.first.est && " edge"}</span></td>
-                  <td className={cx("hidden whitespace-nowrap px-2 py-2.5 text-right tabular-nums @[640px]:table-cell", legEdgeCls(show.best))} title={show.first.est ? EST_HELP : undefined}>{edgeText(show.best)}</td>
+                  <td className={cx("hidden whitespace-nowrap px-2 py-2.5 text-center tabular-nums @[640px]:table-cell", legEdgeCls(show.best))} title={show.first.est ? EST_HELP : undefined}>{edgeText(show.best)}</td>
                   <td className="hidden px-2 py-2.5 text-center tabular-nums text-muted @[640px]:table-cell" title={show.first.est ? EST_HELP : undefined}>{hitText(show.first, show.p)}</td>
                   <td className="hidden px-2 py-2.5 text-center @[640px]:table-cell"><span className="rounded-full border border-line px-2 py-0.5 text-[11px] tabular-nums text-muted">{f.rows.length}</span></td>
                   <td className="px-2 py-2.5 text-right @[640px]:px-3">

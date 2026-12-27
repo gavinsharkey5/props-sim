@@ -13,8 +13,7 @@ import GameStrip from "./GameStrip";
 import LoadProjections from "./LoadProjections";
 import ParlayBuilder from "./ParlayBuilder";
 import type { CardsChrome } from "./PlayerCards";
-import { BooksFilter, CheckRow, FiltersButton, NumberRow, OptRow, PlayerPhoto, ROW, money } from "./plays/common";
-import { IStar } from "./icons";
+import { BooksFilter, CheckRow, FiltersButton, NumberRow, OptRow, PlayerPhoto, ROW, StarsCheck, money } from "./plays/common";
 import { SportTitleLogo } from "./shell/nav";
 
 /** Exchanges don't take parlays. */
@@ -319,12 +318,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
           <input type="checkbox" checked={!!pr.anyEdge} onChange={(ev) => set({ anyEdge: ev.target.checked, ...(build && ev.target.checked ? { starsOnly: false } : {}) })} className="h-4 w-4 accent-[var(--color-fg)]" />
           Allow Legs without an Edge
         </label>
-        {stars && (
-          <label title="Only your star players, overs only" className="flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-1.5 hover:bg-panel sm:px-2.5">
-            <input type="checkbox" aria-label="Only your star players, overs only" checked={!!pr.starsOnly} onChange={(ev) => set({ starsOnly: ev.target.checked })} className="h-4 w-4 accent-[var(--color-fg)]" />
-            <span aria-hidden className="flex items-end text-warn"><IStar className="h-[18px] w-[18px]" filled /><span className="mb-[0.5px] ml-0.5 text-[13px] font-bold leading-none">s</span></span>
-          </label>
-        )}
+        {stars && <StarsCheck on={!!pr.starsOnly} onChange={(v) => set({ starsOnly: v })} />}
         <div className="ml-auto flex items-center gap-2">{chrome.tools}</div>
       </div>
 
