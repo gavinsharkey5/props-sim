@@ -5,7 +5,7 @@ import { americanToDecimal, decimalToAmerican, formatOdds, formatPct, probToAmer
 import { BookBadge, cx } from "./ui";
 import { PlayerPhoto, money } from "./plays/common";
 import { PlacedToggle, usePlaced } from "./edges/common";
-import { SortTh, useSort } from "./sortable";
+import { SortTh, oddsKey, useSort } from "./sortable";
 import { legText, type Leg, type LegType } from "./ParlayBoard";
 
 /** One bet (player + label) with every book's price for it. */
@@ -98,7 +98,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
   const famOf = (gid: string) => { const g = byId.get(gid); return g ? `${g.first.e.player.id}|${g.first.e.market.key}` : ""; };
   const pickedIn = (f: Family) => f.rows.find((g) => picks.includes(g.id));
   const famSort = useSort(families, {
-    player: (f) => f.first.e.player.name, market: (f) => f.first.e.market.label, best: (f) => (f.best.first.est ? null : f.best.best.edge), hit: (f) => f.best.p,
+    player: (f) => f.first.e.player.name, market: (f) => f.first.e.market.label, bet: (f) => lineOf((pickedIn(f) ?? f.best).first), price: (f) => oddsKey((pickedIn(f) ?? f.best).best.odds), edge: (f) => { const g = pickedIn(f) ?? f.best; return g.first.est ? null : g.best.edge; }, hit: (f) => f.best.p,
     lines: (f) => f.rows.length, added: (f) => (pickedIn(f) ? 1 : 0),
   }, ["player", "market"]);
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -132,7 +132,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
                 ))}
               </div>
             )}
-            <div className="whitespace-nowrap text-[14px] font-semibold text-strong" title="One row per player and market, best first. Open a row to see every rung and add the one you want.">Legs <span className="font-normal text-muted">· {families.length} markets · {filtered.length} lines</span></div>
+            <div className="whitespace-nowrap text-[14px] font-semibold text-strong" title="One row per player and market, best first. Click + to add the bet shown, or click a row to see every line and pick another.">Legs <span className="font-normal text-muted">· {families.length} markets · {filtered.length} lines</span></div>
           </div>
           <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} placeholder="Search player, team or market…"
             className="h-8 w-full rounded-md border border-line bg-bg px-3 text-[13px] text-fg outline-none placeholder:text-dim focus:border-pos/60" />
@@ -140,12 +140,14 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
         <div className="overflow-x-auto"><table className="w-full text-[13px]">
           <thead className="whitespace-nowrap text-[12px] text-dim">
             <tr className="border-b border-line">
-              <SortTh label="Player" {...famSort.props("player")} align="left" className="px-4 py-2 text-left font-semibold" />
-              <SortTh label="Market" {...famSort.props("market")} align="left" className="px-2 py-2 text-left font-semibold" />
-              <SortTh label="Best Rung" {...famSort.props("best")} align="right" className="px-2 py-2 text-right font-semibold" title="The rung with the best chance × edge (or the one you picked)" />
-              <SortTh label={legHitLabel} {...famSort.props("hit")} className="px-2 py-2 text-center font-semibold" />
-              <SortTh label="Lines" {...famSort.props("lines")} className="px-2 py-2 text-center font-semibold" />
-              <SortTh label="Added" {...famSort.props("added")} align="right" className="w-16 px-3 py-2 text-right font-semibold" />
+              <SortTh label="Player" {...famSort.props("player")} align="left" className="px-2 py-2 text-left @[640px]:px-4 font-semibold" />
+              <SortTh label="Market" {...famSort.props("market")} align="left" className="hidden @[640px]:table-cell px-2 py-2 text-left font-semibold" />
+              <SortTh label="Bet" {...famSort.props("bet")} align="left" className="hidden @[640px]:table-cell px-2 py-2 text-left font-semibold" title="The line with the best chance × edge (or the one you picked)" />
+              <SortTh label="Best Price" {...famSort.props("price")} align="right" className="px-2 py-2 text-right font-semibold" />
+              <SortTh label="Edge" {...famSort.props("edge")} align="right" className="px-2 py-2 text-right font-semibold" />
+              <SortTh label={legHitLabel} {...famSort.props("hit")} className="hidden @[640px]:table-cell px-2 py-2 text-center font-semibold" />
+              <SortTh label="Lines" {...famSort.props("lines")} className="hidden px-2 @[640px]:table-cell py-2 text-center font-semibold" />
+              <SortTh label="Add" {...famSort.props("added")} align="right" className="w-12 px-2 py-2 text-right @[640px]:w-16 @[640px]:px-3 font-semibold" />
             </tr>
           </thead>
           {famSort.sorted.slice(0, limit).map((f) => {
@@ -160,33 +162,33 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
             return (
               <tbody key={f.id} className="border-t border-line/60">
                 <tr onClick={() => (single ? toggle(f.rows[0].id) : flip(f.id))} aria-expanded={single ? undefined : isOpen} className={cx("cursor-pointer", isOpen ? "bg-panel-2/70" : "hover:bg-panel-2/50", picked && "bg-pos/5")}>
-                  <td className="px-4 py-2.5">
+                  <td className="py-2.5 pl-2 @[640px]:px-4">
                     <span className="flex min-w-0 items-center gap-2" title={`${l.e.player.name} · ${l.e.player.pos ? `${l.e.player.pos} · ` : ""}${l.e.team.abbr} ${l.e.game.homeId === l.e.team.id ? "vs" : "@"} ${l.e.opp.abbr}`}>
                       <span className={cx("w-3 shrink-0 text-[11px] text-dim transition-transform", isOpen && "rotate-90")}>{single ? "" : "›"}</span>
                       <PlayerPhoto e={l.e} size={28} />
-                      <span className="ml-1.5 truncate text-[14px] font-semibold text-strong">{l.e.player.name}</span>
-                      {stars?.has(l.e.player.id) && <span className="text-[12px] text-warn" title="On your star list">★</span>}
+                      <span className="ml-1.5 min-w-0">
+                        <span className="text-[14px] font-semibold text-strong">{l.e.player.name}</span>
+                        {stars?.has(l.e.player.id) && <span className="ml-1.5 text-[12px] text-warn" title="On your star list">★</span>}
+                        <span className="block text-[12px] text-muted @[640px]:hidden">{legText(show.first)} · {hitText(show.first, show.p)}</span>
+                      </span>
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-2 py-2.5 text-muted">{l.e.market.label}{atd && mixed && <span className={cx("ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-bold", TAG.atd![1])}>ATD</span>}</td>
-                  <td className="whitespace-nowrap px-2 py-2.5 text-right">
-                    <span className="text-[11px] text-dim">{picked && !single ? "Picked " : ""}</span>
-                    <span className="font-semibold text-strong">{shortText(show.first)}</span>
-                    <span className="ml-2 inline-flex items-center gap-1 align-middle"><BookBadge book={show.best.book} size="xs" iconOnly /><b className="tabular-nums text-strong">{formatOdds(show.best.odds, fmt)}</b></span>
-                    <span className={cx("ml-2 tabular-nums", legEdgeCls(show.best))} title={show.first.est ? EST_HELP : undefined}>{edgeText(show.best)}</span>
-                  </td>
-                  <td className="px-2 py-2.5 text-center tabular-nums text-muted" title={show.first.est ? EST_HELP : undefined}>{hitText(show.first, show.p)}</td>
-                  <td className="px-2 py-2.5 text-center"><span className="rounded-full border border-line px-2 py-0.5 text-[11px] tabular-nums text-muted">{f.rows.length}</span></td>
-                  <td className="px-3 py-2.5 text-right">
-                    {picked ? <span className="inline-flex h-7 w-8 items-center justify-center rounded-md bg-pos text-[12px] font-semibold text-on-accent" title={single ? "In your parlay: click to remove" : "A rung of this market is in your parlay"}>✓</span>
-                      : single ? <span className={cx("inline-flex h-7 w-8 items-center justify-center rounded-md border text-[12px] font-semibold", clash ? "border-line text-dim" : "border-pos/50 text-pos")} title={clash ? "This player already has a leg in your parlay" : "Add to your parlay"}>+</span>
-                      : <span className={cx("text-[11px]", clash ? "text-dim" : "text-muted")} title={clash ? "This player already has a leg in your parlay" : "Open to pick a rung"}>{clash ? "in parlay" : "Open"}</span>}
+                  <td className="hidden whitespace-nowrap px-2 py-2.5 text-muted @[640px]:table-cell">{l.e.market.label}{atd && mixed && <span className={cx("ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-bold", TAG.atd![1])}>ATD</span>}</td>
+                  <td className="hidden whitespace-nowrap px-2 py-2.5 text-[14px] font-semibold text-strong @[640px]:table-cell">{atd ? "Yes" : shortText(show.first)}</td>
+                  <td className="whitespace-nowrap px-2 py-2.5 text-right"><span className="inline-flex items-center gap-1.5"><BookBadge book={show.best.book} size="xs" iconOnly /><b className="tabular-nums text-strong">{formatOdds(show.best.odds, fmt)}</b></span></td>
+                  <td className={cx("whitespace-nowrap px-2 py-2.5 text-right tabular-nums", legEdgeCls(show.best))} title={show.first.est ? EST_HELP : undefined}>{edgeText(show.best)}</td>
+                  <td className="hidden px-2 py-2.5 text-center tabular-nums text-muted @[640px]:table-cell" title={show.first.est ? EST_HELP : undefined}>{hitText(show.first, show.p)}</td>
+                  <td className="hidden px-2 py-2.5 text-center @[640px]:table-cell"><span className="rounded-full border border-line px-2 py-0.5 text-[11px] tabular-nums text-muted">{f.rows.length}</span></td>
+                  <td className="px-2 py-2.5 text-right @[640px]:px-3">
+                    <button type="button" onClick={(ev) => { ev.stopPropagation(); toggle(show.id); }} aria-pressed={!!picked} aria-label={`${picked ? "Remove" : "Add"} ${l.e.player.name} ${legText(show.first)}`}
+                      title={picked ? "In your parlay: click to remove" : clash ? "Add to your parlay (this player already has a leg in it)" : "Add this bet to your parlay"}
+                      className={cx("inline-flex h-8 w-9 items-center justify-center rounded-md border text-[14px] font-semibold", picked ? "border-pos bg-pos text-on-accent" : clash ? "border-line text-dim hover:text-fg" : "border-pos/50 text-pos hover:bg-pos/10")}>{picked ? "✓" : "+"}</button>
                   </td>
                 </tr>
                 {isOpen && (
                   <tr className="bg-panel-2/40">
-                    <td colSpan={6} className="px-4 pb-3 pt-1">
-                      <div className="ml-5 flex flex-col gap-2">
+                    <td colSpan={8} className="px-2 pb-3 pt-1 @[640px]:px-4">
+                      <div className="flex flex-col gap-2 @[640px]:ml-5">
                         {!atd && sides.size > 1 && (
                           <div className="flex gap-1.5" role="tablist" aria-label={`${l.e.player.name} ${l.e.market.label} side`}>
                             {(["over", "under"] as LegSide[]).map((sd) => (
@@ -199,7 +201,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
                         )}
                         <table className="w-full text-[13px]">
                           <thead className="text-[10px] text-dim">
-                            <tr><th className="py-1 text-left font-semibold">Line</th><th className="py-1 text-left font-semibold">{legHitLabel}</th><th className="py-1 text-center font-semibold">Best Price</th><th className="py-1 text-center font-semibold">Books</th><th className="py-1 text-center font-semibold">Edge</th><th className="w-12 py-1" /></tr>
+                            <tr><th className="py-1 text-left font-semibold">Line</th><th className="py-1 text-left font-semibold">{legHitLabel}</th><th className="py-1 text-center font-semibold">Best Price</th><th className="hidden py-1 text-center font-semibold @[640px]:table-cell">Books</th><th className="py-1 text-center font-semibold">Edge</th><th className="w-12 py-1" /></tr>
                           </thead>
                           <tbody>
                             {rungs.map((g) => {
@@ -212,10 +214,10 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
                                     {g.first.type === "alt" && mixed && <span className={cx("ml-1.5 rounded px-1 py-px text-[9px] font-bold", TAG.alt![1])}>ALT</span>}
                                   </td>
                                   <td className="py-1.5 pr-2 tabular-nums text-muted">
-                                    <span className="inline-flex items-center gap-2">{hitText(g.first, g.p)}<span className="h-1 w-16 overflow-hidden rounded bg-line"><span className="block h-full bg-pos" style={{ width: `${Math.min(100, g.p * 100)}%` }} /></span></span>
+                                    <span className="inline-flex items-center gap-2">{hitText(g.first, g.p)}<span className="hidden h-1 w-16 overflow-hidden @[640px]:block rounded bg-line"><span className="block h-full bg-pos" style={{ width: `${Math.min(100, g.p * 100)}%` }} /></span></span>
                                   </td>
                                   <td className="whitespace-nowrap py-1.5 text-center"><span className="inline-flex items-center gap-1.5"><BookBadge book={g.best.book} size="xs" iconOnly /><b className="tabular-nums text-strong">{formatOdds(g.best.odds, fmt)}</b></span></td>
-                                  <td className="py-1.5 text-center tabular-nums text-dim">{g.byBook.size}</td>
+                                  <td className="hidden py-1.5 text-center tabular-nums text-dim @[640px]:table-cell">{g.byBook.size}</td>
                                   <td className={cx("py-1.5 text-center tabular-nums", legEdgeCls(g.best))} title={g.first.est ? EST_HELP : undefined}>{edgeText(g.best)}</td>
                                   <td className="py-1.5 text-right">
                                     <span className={cx("inline-flex h-7 w-8 items-center justify-center rounded-md border text-[12px] font-semibold", on ? "border-pos bg-pos text-on-accent" : "border-pos/50 text-pos")}
@@ -233,7 +235,7 @@ export default function ParlayBuilder({ pool, picks, setPicks, fmt, stakeOf, sta
               </tbody>
             );
           })}
-          {families.length === 0 && <tbody><tr><td colSpan={6} className="px-4 py-8 text-center text-muted">No legs match.</td></tr></tbody>}
+          {families.length === 0 && <tbody><tr><td colSpan={8} className="px-4 py-8 text-center text-muted">No legs match.</td></tr></tbody>}
         </table></div>
         {families.length > limit && (
           <div className="border-t border-line px-4 py-3 text-center">
