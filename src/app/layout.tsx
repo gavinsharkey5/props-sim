@@ -11,6 +11,8 @@ const themeScript = `try{var st=JSON.parse(localStorage.getItem("propsim-v1")||"
 export const metadata: Metadata = {
   title: "BetPropsRight — Player Prop Research & Simulator",
   description: "Research player props and turn your projections into fair odds and edge.",
+  // name iPhones and iPads fill in for Add to Home Screen
+  other: { "apple-mobile-web-app-title": "BetPropsRight" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
