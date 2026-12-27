@@ -17,7 +17,7 @@ import AltLadder from "./plays/AltLadder";
 import BookLines, { BookLinesToggle } from "./plays/BookLines";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import AllLines from "./plays/AllLines";
-import { BooksFilter, CheckRow, Drawer, FairOddsCheck, FiltersButton, NumberRow, SortRow, OptRow, PlayerPhoto, PosMatchup, SideRail, money, useRail, when } from "./plays/common";
+import { BooksButton, BooksRow, CheckRow, Drawer, FairOddsCheck, FiltersButton, NumberRow, SortRow, OptRow, PlayerPhoto, PosMatchup, SideRail, money, useRail, when } from "./plays/common";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
 import Unverified from "./Unverified";
@@ -107,7 +107,7 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
       link={sim ? <Link href={sim} className="flex items-center gap-1.5 hover:text-fg hover:underline"><IFlask className="h-3.5 w-3.5" />Simulate</Link> : undefined} />
   );
 
-  const nFilters = filterCount + (maxEdge != null ? 1 : 0) + (minOdds != null || maxOdds != null ? 1 : 0) + (hidden.length ? 1 : 0) + (ap.requireAgree ? 1 : 0);
+  const nFilters = filterCount + (maxEdge != null ? 1 : 0) + (minOdds != null || maxOdds != null ? 1 : 0) + (ap.requireAgree ? 1 : 0);
   const allOpen = list.length > 0 && list.every((rows) => open.has(rows[0].e.player.id));
   const TABS: [Tab, string, number, string][] = [
     ["plays", "With Plays", withPlays.length, `Players with a main line at ${floorPct}%+ edge${football ? `, or Anytime TD at ${atdPct}%+` : ""}`],
@@ -124,15 +124,16 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
         <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare /></div>
         {notice && <div className="mt-4">{notice}</div>}
 
-        <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-5 @[880px]:flex-nowrap">
+        <div className="mt-3 bar-cards flex flex-wrap items-center gap-2 sm:mt-5">
           {search}
           <label className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
-            Sort
+            <span className="bar-x1">Sort</span>
             <select value={sortBy} onChange={(ev) => setSortBy(ev.target.value as SortKey)} className="bg-transparent font-semibold text-fg outline-none">
               {SORTS.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
             </select>
           </label>
-          <FiltersButton count={nFilters} phoneCount={nFilters + (sport === "NFL" && unverified ? 1 : 0)}>
+          <BooksButton />
+          <FiltersButton count={nFilters} phoneCount={nFilters + (hidden.length ? 1 : 0) + (sport === "NFL" && unverified ? 1 : 0)}>
             <SortRow value={sortBy} options={SORTS} onChange={setSortBy} />
             {filters}
             {sport === "NFL" && <CheckRow phone label="Include Unverified Markets" title={UNVERIFIED_HELP} on={unverified} onChange={(v) => setGrid({ pvUnverified: v })} />}
@@ -145,7 +146,7 @@ export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, to
             <NumberRow label="Minimum Alt Line Hit Chance" unit="%" step={5} value={ap.minProb} onChange={(v) => setAltPrefs({ minProb: v })} />
             <CheckRow label="Projection Agrees with Alt Line" on={ap.requireAgree} onChange={(v) => setAltPrefs({ requireAgree: v })} />
             <NumberRow label="Minimum Edge for Stars" unit="%" step={1} value={starMin} title="On the Stars tab, also list main lines from this edge up" onChange={(v) => setGrid({ pvStarMin: Math.max(0, v) })} />
-            <BooksFilter />
+            <BooksRow />
           </FiltersButton>
           <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />
           <div className="ml-auto flex items-center gap-2">{tools}</div>

@@ -13,7 +13,7 @@ import GameStrip from "./GameStrip";
 import LoadProjections from "./LoadProjections";
 import ParlayBuilder from "./ParlayBuilder";
 import type { CardsChrome } from "./PlayerCards";
-import { BooksFilter, CheckRow, FiltersButton, NumberRow, OptRow, PlayerPhoto, ROW, StarsCheck, money } from "./plays/common";
+import { BooksButton, BooksRow, CheckRow, FiltersButton, NumberRow, OptRow, PlayerPhoto, ROW, StarsCheck, money } from "./plays/common";
 import { SportTitleLogo } from "./shell/nav";
 
 /** Exchanges don't take parlays. */
@@ -267,7 +267,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
   const minOdds = grid.pvMinOdds ?? null, maxOdds = grid.pvMaxOdds ?? null;
   const hidden = (grid.pvHiddenBooksBy?.[sport] ?? grid.pvHiddenBooks ?? []).length;
   const nFilters = chrome.filterCount + [
-    pr.minLegHit !== defaults.minLegHit, minOdds != null || maxOdds != null, hidden > 0,
+    pr.minLegHit !== defaults.minLegHit, minOdds != null || maxOdds != null,
     ...(build ? [] : [pr.minHit !== HIT_FLOOR[kind][pr.legs], pr.minEv !== defaults.minEv, pr.maxPerPlayer !== defaults.maxPerPlayer, pr.sameGame, playsOnly]),
   ].filter(Boolean).length;
   const stakeEach = Math.round(unit * stakeU * 100) / 100;
@@ -286,18 +286,19 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
       <div className="mt-5"><GameStrip slate={chrome.slate} bare /></div>
       {chrome.notice && <div className="mt-4">{chrome.notice}</div>}
 
-      <div className="mt-5 flex flex-wrap items-center gap-2">
+      <div className="bar-parlays mt-5 flex flex-wrap items-center gap-2">
         {!build && chrome.search}
         {!build && (
           <label className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted" title="Balanced ranks by EV × chance to hit">
-            Sort
+            <span className="bar-x1">Sort</span>
             <select value={pr.sort} onChange={(ev) => set({ sort: ev.target.value as ParlaySort })} className="bg-transparent font-semibold text-fg outline-none">
               {SORTS.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
             </select>
           </label>
         )}
         {chrome.market}
-        <FiltersButton label="More Filters" count={nFilters}>
+        <BooksButton />
+        <FiltersButton label={<><span className="bar-x2">More </span>Filters</>} count={nFilters} phoneCount={nFilters + (hidden > 0 ? 1 : 0)}>
           {chrome.filters}
           <NumberRow label={atdUi ? "Minimum Chance to Score" : "Minimum Leg Hit Chance"} unit="%" step={5} value={pr.minLegHit} onChange={(v) => set({ minLegHit: Math.max(0, v) })} />
           {lowHit > 0 && <button onClick={() => set({ minLegHit: 0 })} title={`Their chance to hit is under your ${pr.minLegHit}% minimum. Click to remove that minimum.`} className={MORE}>Show {lowHit.toLocaleString("en-US")} Long Shots</button>}
@@ -311,12 +312,12 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
           {!build && !oneGame && <CheckRow label="Allow same-game legs" on={pr.sameGame} title="Books reprice these, so the payout may be lower" onChange={(v) => set({ sameGame: v })} />}
           {atdUi ? <div className={ROW}>Stake <span className="text-fg">From your ATD table</span></div>
             : <NumberRow label={`Stake each (${money(stakeEach)})`} unit="u" step={0.25} value={stakeU} title={`Your 1u for ${sport} is ${money(unit)}`} onChange={(v) => set({ stakeU: Math.max(0, v) })} />}
-          <BooksFilter />
+          <BooksRow />
           <button onClick={reset} className="h-9 w-full rounded-lg border border-line text-[13px] font-semibold text-muted hover:text-fg">Reset Parlay Filters</button>
         </FiltersButton>
         <label title={build ? "List every player with a line, not just your stars or lines with an edge" : "The parlay still has to clear your hit chance and EV minimums"} className="flex h-9 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-1.5 text-[13px] font-semibold text-muted hover:text-fg sm:px-2.5">
-          <input type="checkbox" checked={!!pr.anyEdge} onChange={(ev) => set({ anyEdge: ev.target.checked, ...(build && ev.target.checked ? { starsOnly: false } : {}) })} className="h-4 w-4 accent-[var(--color-fg)]" />
-          Allow Legs without an Edge
+          <input type="checkbox" aria-label="Allow Legs without an Edge" checked={!!pr.anyEdge} onChange={(ev) => set({ anyEdge: ev.target.checked, ...(build && ev.target.checked ? { starsOnly: false } : {}) })} className="h-4 w-4 accent-[var(--color-fg)]" />
+          <span className="bar-x2"><span className="bar-x1">Allow </span>Legs without an Edge</span><span className="bar-only2">No Edge</span>
         </label>
         {stars && <StarsCheck on={!!pr.starsOnly} onChange={(v) => set({ starsOnly: v })} />}
         <div className="ml-auto flex items-center gap-2">{chrome.tools}</div>
