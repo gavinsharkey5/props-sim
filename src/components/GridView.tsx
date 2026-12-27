@@ -17,7 +17,7 @@ import DataStatus from "./DataStatus";
 import PlaysList from "./PlaysList";
 import PlayerView from "./PlayerView";
 import { parlayBuildOpen } from "./ParlayBoard";
-import { FiltersButton, PlayerPhoto } from "./plays/common";
+import { FiltersButton, PlayerPhoto, RowLabel } from "./plays/common";
 import Unverified from "./Unverified";
 import { BookBadge, cx, edgeBg, fmtDay, fmtLine, fmtTime } from "./ui";
 import { IChevron, IChevronDown, IDownload, ISearch, IArrowDown, IArrowUp } from "./icons";
@@ -311,10 +311,10 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
       filterCount: (grid.phase !== "pregame" ? 1 : 0) + (!atdMode && !marketOut && curTypes.length !== allMarkets.length ? 1 : 0),
       market: marketOut ? <label className="flex h-9 min-w-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted"><span className="bar-x1 hidden sm:inline">Market</span>{marketSelect}</label> : undefined,
       filters: <>{!atdMode && <>
-          {!marketOut && <label className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted">Market <span className="flex h-8 items-center rounded-lg border border-line bg-bg px-2">{marketSelect}</span></label>}
-          <details className="text-[13.5px] text-muted"><summary className="flex min-h-9 cursor-pointer items-center justify-between">Choose several markets <b className="font-semibold text-fg">{curTypes.length} of {allMarkets.length}</b></summary><div className="max-h-56 overflow-y-auto rounded-lg border border-line bg-bg p-1.5">{typeList}</div></details>
+          {!marketOut && <label className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted"><RowLabel label="Market" info="The type of bet to show." /> <span className="flex h-8 items-center rounded-lg border border-line bg-bg px-2">{marketSelect}</span></label>}
+          <details className="text-[13.5px] text-muted"><summary className="flex min-h-9 cursor-pointer items-center justify-between"><RowLabel label="Choose several markets" info="Show more than one type of bet at once." /> <b className="font-semibold text-fg">{curTypes.length} of {allMarkets.length}</b></summary><div className="max-h-56 overflow-y-auto rounded-lg border border-line bg-bg p-1.5">{typeList}</div></details>
           </>}
-          <div className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted">Games {phase}</div>
+          <div className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted"><RowLabel label="Games" info="Games that haven't started, are live now, or both." /> {phase}</div>
         </>,
     };
     return layout === "plays" ? <PlaysList evals={playerEvals} fmt={fmt} {...chrome} /> : <PlayerView evals={playerEvals} boardEvals={boardEvals} searchEvals={searchEvals} fmt={fmt} mode={layout} chrome={chrome} />;
@@ -359,8 +359,8 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
           </div>
         )}
         <FiltersButton count={(grid.phase !== "pregame" ? 1 : 0) + (curSingle === "custom" ? 1 : 0)}>
-          <details className="text-[13.5px] text-muted"><summary className="flex min-h-9 cursor-pointer items-center justify-between">Choose several markets <b className="font-semibold text-fg">{curTypes.length} of {allMarkets.length}</b></summary><div className="max-h-56 overflow-y-auto rounded-lg border border-line bg-bg p-1.5">{typeList}</div></details>
-          <div className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted">Games {phase}</div>
+          <details className="text-[13.5px] text-muted"><summary className="flex min-h-9 cursor-pointer items-center justify-between"><RowLabel label="Choose several markets" info="Show more than one type of bet at once." /> <b className="font-semibold text-fg">{curTypes.length} of {allMarkets.length}</b></summary><div className="max-h-56 overflow-y-auto rounded-lg border border-line bg-bg p-1.5">{typeList}</div></details>
+          <div className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted"><RowLabel label="Games" info="Games that haven't started, are live now, or both." /> {phase}</div>
         </FiltersButton>
         {layout !== "best" && (
           <div role="radiogroup" aria-label="Grid detail" className="flex gap-1">

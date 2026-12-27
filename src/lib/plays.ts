@@ -15,7 +15,7 @@ export interface Play { e: EvalProp; side: Side; line: number; edge: number; p: 
  */
 export function collectPlays(
   evals: EvalProp[],
-  o: { myBooks: string[]; floor: number; alts: boolean; altsOnly?: boolean; minOdds?: number | null; maxOdds?: number | null; maxEdge?: number | null; atdFloor?: number | null; minLiquidity?: number; requireAgree?: boolean; unchecked?: boolean; overStars?: (name: string, id: string) => boolean /* only these players, overs only */ },
+  o: { myBooks: string[]; floor: number; alts: boolean; altsOnly?: boolean; minOdds?: number | null; maxOdds?: number | null; atdFloor?: number | null; minLiquidity?: number; requireAgree?: boolean; unchecked?: boolean; overStars?: (name: string, id: string) => boolean /* only these players, overs only */ },
 ): Play[] {
   const best = new Map<string, Play>(); // player|market|side -> best line
   const mainLine = new Map<string, number>(); // player|market -> main line
@@ -41,7 +41,7 @@ export function collectPlays(
         const odds = side === "over" ? b.over : b.under, edge = side === "over" ? b.edgeOver : b.edgeUnder;
         const pp = side === "over" ? b.pOver : b.pUnder;
         if (odds == null || edge == null || pp == null) continue;
-        if (edge < floor || (o.maxEdge != null && edge > o.maxEdge)) continue;
+        if (edge < floor) continue;
         if ((o.minOdds != null && odds < o.minOdds) || (!atd && o.maxOdds != null && odds > o.maxOdds)) continue; // long-shot ATD prices are the point
         byLine.set(b.line, [...(byLine.get(b.line) ?? []), { book: b.book, odds, edge }]);
         p = { ...p, [b.line]: pp };
@@ -91,10 +91,10 @@ export function mainPrices(e: Pick<EvalProp, "books" | "line">, side: Side, o: {
  * Which side of a market NFL Player Cards and TD Allocation list, or null to leave it off. "No Anytime TD" is never listed: a market that leans No
  * shows Yes when Yes clears its own minimum edge at your books (the No price can carry the bigger edge), and nothing otherwise.
  */
-export function cardSide(e: Pick<EvalProp, "books" | "line" | "side" | "market">, o: { myBooks: string[]; minLiquidity: number; atdFloor: number; maxEdge?: number | null; inRange?: (odds: number) => boolean }): Side | null {
+export function cardSide(e: Pick<EvalProp, "books" | "line" | "side" | "market">, o: { myBooks: string[]; minLiquidity: number; atdFloor: number; inRange?: (odds: number) => boolean }): Side | null {
   if (e.market.key !== "anytime_td" || e.side === "over") return e.side;
   const yes = mainPrices(e, "over", o).filter((b) => b.line === e.line && (!o.inRange || o.inRange(b.odds)))[0];
-  return yes?.edge != null && yes.edge >= o.atdFloor && (o.maxEdge == null || yes.edge <= o.maxEdge) ? "over" : null;
+  return yes?.edge != null && yes.edge >= o.atdFloor ? "over" : null;
 }
 
 /** How far an alt price's win chance can be from the other books' middle price before the dropdown drops it. */

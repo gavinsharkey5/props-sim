@@ -323,18 +323,18 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
         <FiltersButton label={<><span className="bar-x2">More </span>Filters</>} count={nFilters}>
           {!build && <SortRow value={pr.sort} options={SORTS} onChange={(k) => set({ sort: k })} />}
           {chrome.filters}
-          {!free && <NumberRow label={atdUi ? "Minimum Chance to Score" : "Minimum Leg Hit Chance"} unit="%" step={5} value={pr.minLegHit} onChange={(v) => set({ minLegHit: Math.max(0, v) })} />}
+          {!free && <NumberRow label={atdUi ? "Minimum Chance to Score" : "Minimum Leg Hit Chance"} info={atdUi ? "Hides players less likely to score than this." : "Hides legs less likely to hit than this."} unit="%" step={5} value={pr.minLegHit} onChange={(v) => set({ minLegHit: Math.max(0, v) })} />}
           {lowHit > 0 && <button onClick={() => set({ minLegHit: 0 })} title={`Their chance to hit is under your ${pr.minLegHit}% minimum. Click to remove that minimum.`} className={MORE}>Show {lowHit.toLocaleString("en-US")} Long Shots</button>}
-          {!build && <NumberRow label="Minimum Parlay Hit Chance" unit="%" step={1} value={pr.minHit} title="Chance every leg hits" onChange={(v) => set({ minHit: Math.max(0, v) })} />}
-          {!build && <NumberRow label="Minimum EV" unit="%" step={5} value={pr.minEv} title="Expected profit per $1 staked" onChange={(v) => set({ minEv: Math.max(0, v) })} />}
-          {!build && <NumberRow label="Most Parlays per Player" unit="" step={1} value={pr.maxPerPlayer} title="0 = no limit" onChange={(v) => set({ maxPerPlayer: Math.max(0, v) })} />}
+          {!build && <NumberRow label="Minimum Parlay Hit Chance" unit="%" step={1} value={pr.minHit} info="Hides parlays less likely to hit than this." onChange={(v) => set({ minHit: Math.max(0, v) })} />}
+          {!build && <NumberRow label="Minimum EV" unit="%" step={5} value={pr.minEv} info="Expected profit, as a percent of your bet." onChange={(v) => set({ minEv: Math.max(0, v) })} />}
+          {!build && <NumberRow label="Most Parlays per Player" unit="" step={1} value={pr.maxPerPlayer} info="How many parlays one player can be in. 0 means no limit." onChange={(v) => set({ maxPerPlayer: Math.max(0, v) })} />}
           {!build && capped > 0 && <button onClick={() => set({ maxPerPlayer: 0 })} title={`Each player is in at most ${pr.maxPerPlayer} parlays. Click to remove that limit.`} className={MORE}>Show {capped.toLocaleString("en-US")} More with Repeat Players</button>}
-          <OptRow label="Shortest Leg Odds" step={25} value={minOdds} title="Leave out prices below this. Shared with your other Bet pages." onChange={(v) => setGrid({ pvMinOdds: v })} />
-          <OptRow label="Longest Leg Odds" step={25} value={maxOdds} title="Leave out prices above this. Shared with your other Bet pages." onChange={(v) => setGrid({ pvMaxOdds: v })} />
-          {playsPool && !build && <CheckRow label="Only legs on your Plays list" on={playsOnly} title={playsHelp} onChange={(v) => set({ playsOnly: v })} />}
-          {!build && !oneGame && <CheckRow label="Allow same-game legs" on={pr.sameGame} title="Books reprice these, so the payout may be lower" onChange={(v) => set({ sameGame: v })} />}
+          <OptRow label="Shortest Leg Odds" step={25} value={minOdds} info="Hides bigger favorites. At -200, a -250 bet is hidden." onChange={(v) => setGrid({ pvMinOdds: v })} />
+          <OptRow label="Longest Leg Odds" step={25} value={maxOdds} info="Hides bigger long shots. At +300, a +400 bet is hidden." onChange={(v) => setGrid({ pvMaxOdds: v })} />
+          {playsPool && !build && <CheckRow label="Only legs on your Plays list" on={playsOnly} info={playsHelp} onChange={(v) => set({ playsOnly: v })} />}
+          {!build && !oneGame && <CheckRow label="Allow same-game legs" on={pr.sameGame} info="Allows two legs from one game. The payout may be lower." onChange={(v) => set({ sameGame: v })} />}
           {atdUi ? <div className={ROW}>Stake <span className="text-fg">From your ATD table</span></div>
-            : <NumberRow label={`Stake each (${money(stakeEach)})`} unit="u" step={0.25} value={stakeU} title={`Your 1u for ${sport} is ${money(unit)}`} onChange={(v) => set({ stakeU: Math.max(0, v) })} />}
+            : <NumberRow label={`Stake each (${money(stakeEach)})`} unit="u" step={0.25} value={stakeU} info={`Units to bet on each parlay. 1 unit is ${money(unit)}.`} onChange={(v) => set({ stakeU: Math.max(0, v) })} />}
           <button onClick={reset} className="h-9 w-full rounded-lg border border-line text-[13px] font-semibold text-muted hover:text-fg">Reset Parlay Filters</button>
         </FiltersButton>
         {!free && <label title={build ? "List every player with a line, not just your stars or lines with an edge" : "The parlay still has to clear your hit chance and EV minimums"} className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-0.5 text-[13px] font-semibold text-muted hover:text-fg sm:gap-2 sm:px-2.5">
