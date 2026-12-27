@@ -19,7 +19,8 @@ const STRIP: Record<PosGroup, [string, string][]> = {
   RB: [["rush_yds", "Rush Yds"], ["rush_att", "Rush Att"], ["rec_yds", "Rec Yds"], ["td", "TD"]],
   WR: CATCHER_STRIP, TE: CATCHER_STRIP,
 };
-const PAGE = 20;
+const PAGE = 20; // games the summary counts
+const FIRST = 8; // rows listed before "Show more"
 
 /** NFL: did the player have a chance in this market? (a carry for rushing, a target for receiving, a pass for passing) */
 function hadChance(stats: string[], s: Record<string, number>) {
@@ -47,10 +48,11 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line, sid
   const [rows, setRows] = useState<Row[] | null>(null);
   const [err, setErr] = useState(false);
   const [limit, setLimit] = useState(PAGE);
+  const [open, setOpen] = useState(false);
   const [srt, setSrt] = useState<SortState>({ key: null, dir: -1 });
   const sp = sortControl(srt, setSrt, ["player"]);
   useEffect(() => setGroup(own), [own]);
-  useEffect(() => setLimit(PAGE), [opp.id, group, market.key]);
+  useEffect(() => { setLimit(PAGE); setOpen(false); }, [opp.id, group, market.key]);
   useEffect(() => {
     if (!group) return;
     let live = true;
@@ -173,7 +175,7 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line, sid
               </tr>
             </thead>
             <tbody>
-              {sortRows(shown, { player: (r) => r.name, val: (r) => val(r.stats), avg: (r) => val(r.avg), line: (r) => faced(r)?.line ?? null, odds: (r) => oddsKey(faced(r)?.odds), min: (r) => r.min ?? 0, date: (r) => r.date }, srt).map((r) => {
+              {sortRows(shown, { player: (r) => r.name, val: (r) => val(r.stats), avg: (r) => val(r.avg), line: (r) => faced(r)?.line ?? null, odds: (r) => oddsKey(faced(r)?.odds), min: (r) => r.min ?? 0, date: (r) => r.date }, srt).slice(0, open ? undefined : FIRST).map((r) => {
                 const v = val(r.stats), a = val(r.avg), goal = target(r), f = faced(r);
                 return (
                   <tr key={r.date + r.athleteId} className="border-b border-line/50 last:border-0">
@@ -192,8 +194,8 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line, sid
               {!shown.length && <tr><td colSpan={6} className="px-4 py-4 text-center text-dim">No games yet.</td></tr>}
             </tbody>
           </table>
-          {pool.length > shown.length && nfl && (
-            <button onClick={() => setLimit(limit + PAGE)} className="-mb-2 h-11 w-full border-t border-line text-[13px] font-semibold text-muted hover:bg-panel-2 hover:text-fg">Show {Math.min(PAGE, pool.length - shown.length)} more</button>
+          {(open ? nfl && pool.length > shown.length : shown.length > FIRST) && (
+            <button onClick={() => (open ? setLimit(limit + PAGE) : setOpen(true))} className="-mb-2 h-11 w-full border-t border-line text-[13px] font-semibold text-muted hover:bg-panel-2 hover:text-fg">Show {open ? Math.min(PAGE, pool.length - shown.length) : shown.length - FIRST} More</button>
           )}
         </div>
       )}

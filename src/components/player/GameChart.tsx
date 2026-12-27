@@ -12,7 +12,7 @@ export default function GameChart({ games, values, line, teams, side, unit }: { 
   const y = (v: number) => padT + (H - padT - padB) * (1 - v / max);
   const W = Math.max(cw, n * 9);
   const per = W / Math.max(n, 1);
-  const bw = Math.min(30, per * 0.7);
+  const bw = Math.min(56, per * (n > 12 ? 0.7 : 0.55));
   const showVals = per >= 20;
   const labelEvery = Math.max(1, Math.ceil(36 / per));
   if (!n) return <div ref={ref} className="flex h-[260px] items-center justify-center text-sm text-muted">No games match these filters.</div>;
