@@ -1,10 +1,10 @@
 /**
- * NFL stars, as chosen by the user (Dec 13 2026; added to Dec 20). Used for the ★ Stars list and the
+ * NFL stars, as chosen by the user (Dec 13 2026; added to Dec 20 and Dec 27). Used for the ★ Stars list and the
  * "Stars only" parlay filter. Players can still be added on the cards with ☆.
  * Matched by name (case, punctuation and Jr./Sr./II suffixes ignored).
  */
 export const NFL_STARS: Record<string, string[]> = {
-  ARI: ["Trey McBride"],
+  ARI: ["Trey McBride", "Jeremiyah Love"],
   ATL: ["Bijan Robinson", "Drake London"],
   BAL: ["Derrick Henry", "Zay Flowers"],
   BUF: ["Josh Allen", "James Cook", "DJ Moore"],
