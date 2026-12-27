@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useApp } from "@/store/app";
 import { useData } from "@/store/data";
 import type { EvalProp } from "@/lib/evaluate";
@@ -143,6 +143,18 @@ export function builderLegs(from: Leg[], books: string[], pr: ParlayPrefs, stars
   return [...out, ...long.filter((l) => shown.has(fam(l)))];
 }
 
+/**
+ * Lines a name search finds that the list leaves out: players hidden by the star or game filter, and markets with no edge.
+ * The minimum hit chance only gives way for a market that would otherwise be missing. Your books and odds range still apply.
+ */
+export function hiddenLegs(found: Leg[], shown: Leg[], books: string[], pr: ParlayPrefs): Leg[] {
+  const fam = (l: Leg) => `${l.e.player.id}|${l.e.market.key}`;
+  const without = (ls: Leg[], have: Leg[]) => { const ids = new Set(have.map(fam)); return ls.filter((l) => !ids.has(fam(l))); };
+  const rest = without(found, shown), open = { ...pr, starsOnly: false };
+  const likely = builderLegs(rest, books, open, undefined, true);
+  return [...likely, ...builderLegs(without(rest, likely), books, { ...open, minLegHit: 0 }, undefined, true)];
+}
+
 export function combineParlays(pool: Leg[], books: string[], pr: ParlayPrefs, stars?: Set<string>): Parlay[] {
   const byBook = new Map<string, Leg[]>();
   for (const l of pool) {
@@ -196,9 +208,10 @@ export const buildParlays = (evals: EvalProp[], books: string[], pr: ParlayPrefs
 /** A button inside More Filters that lifts the limit above it. */
 const MORE = "h-9 w-full rounded-lg border border-line text-[13px] font-semibold text-fg hover:bg-panel-2";
 
-export default function ParlayBoard({ kind, sources, chrome, pool: allPool, books, fmt, stars: listStars, playsPool, playsHelp, buildFrom, priceFrom, buildStars }: {
+export default function ParlayBoard({ kind, sources, chrome, pool: allPool, books, fmt, stars: listStars, playsPool, playsHelp, buildFrom, priceFrom, findLegs, buildStars }: {
   kind: ParlayKind; sources: [ParlayKind, string, string][] /* where legs come from: key, tab name, help */; chrome: CardsChrome; pool: Leg[]; books: string[]; fmt: OddsFormat; stars?: Set<string>;
   buildStars?: Set<string> /* star list for Build mode, on every tab */; playsPool?: Leg[]; playsHelp?: string; buildFrom?: Leg[] /* Build mode: main, alt and ATD legs together */; priceFrom?: Leg[] /* your picked legs at every book, whatever the filters */;
+  findLegs?: (name: string) => Leg[] /* every line for the players a name matches, in any game */;
 }) {
   const setGrid = useApp((st) => st.setGrid);
   const key = PREFS[kind];
@@ -236,6 +249,8 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
   const parlayBooks = useMemo(() => books.filter((b) => !NO_PARLAY.has(b)), [books]);
   const buildPool = useMemo(() => (build ? builderLegs(buildFrom ?? pool, books, pr, stars, everyone) : []), // eslint-disable-next-line react-hooks/exhaustive-deps
     [build, buildFrom, pool, books, stars, pr.minLegHit, pr.starsOnly, pr.anyEdge]);
+  const findHidden = useCallback((name: string) => (findLegs ? hiddenLegs(findLegs(name), buildPool, books, pr) : []), // eslint-disable-next-line react-hooks/exhaustive-deps
+    [findLegs, buildPool, books, pr.minLegHit]);
   const shownIds = useMemo(() => new Set(buildPool.map((l) => `${l.e.player.id}|${l.label}`)), [buildPool]);
   /** Lines left out only by the minimum hit chance, so nobody goes missing without a word. */
   const lowHit = useMemo(() => (everyone ? new Set((buildFrom ?? pool).filter((l) => l.p * 100 < pr.minLegHit && legOk(l, books, { ...pr, minLegHit: 0 }, stars, true)).map((l) => `${l.e.player.id}|${l.label}`).filter((id) => !shownIds.has(id))).size : 0), // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -342,7 +357,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
 
       <div className="mt-4">
         {!chrome.priced ? <LoadProjections /> : build ? (
-          <ParlayBuilder pool={buildPool} priceFrom={priceFrom ?? buildFrom ?? pool} books={parlayBooks} picks={buildFrom ? buildPicks : pr.picks ?? []} setPicks={(ids) => (buildFrom ? setGrid({ pvBuildPicks: ids }) : set({ picks: ids }))} fmt={fmt} stakeOf={stakeFor} stars={stars}
+          <ParlayBuilder pool={buildPool} findHidden={findHidden} priceFrom={priceFrom ?? buildFrom ?? pool} books={parlayBooks} picks={buildFrom ? buildPicks : pr.picks ?? []} setPicks={(ids) => (buildFrom ? setGrid({ pvBuildPicks: ids }) : set({ picks: ids }))} fmt={fmt} stakeOf={stakeFor} stars={stars}
             legHitLabel={buildFrom ? "Hit" : kind === "atd" ? "Score" : "Leg hit"} mixed={!!buildFrom} pricedAt={pricedAt} />
         ) : (<>
           {oneGame && (
