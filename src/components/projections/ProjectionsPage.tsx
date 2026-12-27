@@ -6,6 +6,7 @@ import { useSportData } from "@/store/data";
 import { autoMap, buildRows, normName, parseFile, targetFields, type ParsedFile } from "@/lib/projections";
 import type { Sport } from "@/lib/types";
 import { cx } from "../ui";
+import { TemplateButton } from "../LoadProjections";
 import { IArchive, ITrash, IUpload } from "../icons";
 import { MARKET_BY_KEY } from "@/lib/markets";
 import Link from "next/link";
@@ -120,6 +121,7 @@ export default function ProjectionsPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={() => fileRef.current?.click()} className={PRIMARY}>Choose File</button>
+            <TemplateButton />
             {showSample && <a href={`/api/sample-projections/${sport}`} className="px-2 text-[13px] text-muted underline-offset-2 hover:text-fg hover:underline">Download sample CSV</a>}
           </div>
           <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ""; }} />
