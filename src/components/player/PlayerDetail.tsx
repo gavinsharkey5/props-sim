@@ -9,6 +9,7 @@ import { MARKETS } from "@/lib/markets";
 import { SPORTS, type Sport } from "@/lib/types";
 import { formatOdds, formatPct } from "@/lib/odds";
 import GameChart, { type Matchup } from "./GameChart";
+import { mergeCareer, useCareer } from "@/lib/career";
 import SimHistogram from "./SimHistogram";
 import LineHistory from "./LineHistory";
 import DefensePanel from "./DefensePanel";
@@ -62,6 +63,8 @@ export default function PlayerDetail() {
   );
   const e = lines.find((x) => String(x.line) === lineParam) ?? main;
 
+  const career = useCareer(sport, id, e?.opp.id);
+
   // phones: the market tabs scroll sideways, so bring the chosen one into view
   const tabs = useRef<HTMLDivElement>(null);
   const ready = !loading && !!e;
@@ -80,7 +83,7 @@ export default function PlayerDetail() {
   const side: Side = sideOverride ?? (sideParam === "over" || sideParam === "under" ? sideParam : e.side);
   const isOver = side === "over";
   const team = slate.teams[player.teamId];
-  const logs = slate.logs[id] ?? [];
+  const { logs, older } = mergeCareer(slate.logs[id] ?? [], career?.games ?? []);
   const allVals = marketSeries(logs, e.market);
   const teammates = Object.values(slate.players).filter((p) => p.teamId === player.teamId && p.id !== id && logs.some((g) => g.without?.includes(p.id)));
   const cs = slate.currentSeason;
@@ -91,13 +94,14 @@ export default function PlayerDetail() {
   if (without) base = base.filter((i) => logs[i].without?.includes(without));
   const hasMin = logs.some((g) => g.minutes != null); // snaps aren't known for every sport
   if (minMin && hasMin) base = base.filter((i) => (logs[i].minutes ?? -1) >= minMin);
+  const recent = base.filter((i) => !older.has(logs[i])); // older games are only loaded against this opponent
   const pick = (r: Range) => {
-    const cur = base.filter((i) => logs[i].season === cs);
+    const cur = recent.filter((i) => logs[i].season === cs);
     switch (r) {
       case "season": return cur;
-      case "last": return base.filter((i) => logs[i].season === cs - 1);
+      case "last": return recent.filter((i) => logs[i].season === cs - 1);
       case "h2h": return base.filter((i) => logs[i].oppId === e.opp.id);
-      default: return base.slice(-({ l5: 5, l10: 10, l20: 20, l30: 30 } as Record<string, number>)[r]);
+      default: return recent.slice(-({ l5: 5, l10: 10, l20: 20, l30: 30 } as Record<string, number>)[r]);
     }
   };
   const RANGES: [Range, string][] = [["l5", "Last 5"], ["l10", "Last 10"], ["l20", "Last 20"], ["l30", "Last 30"], ["season", "This Season"], ["last", "Last Season"], ["h2h", `vs ${e.opp.abbr}`]];
@@ -113,6 +117,10 @@ export default function PlayerDetail() {
   });
   const avg = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
   const chartAvg = avg(chartVals);
+  // say so when the career history isn't all there
+  const careerNote = career === undefined ? "Loading older games…"
+    : career === null ? "Older games couldn't be loaded, so this shows this season and last. Reload to try again."
+    : career.missing.length ? `Some seasons couldn't be loaded (${career.missing.join(", ")}). Reload to try again.` : "";
   const showNum = (v: number | null | undefined) => (v == null ? "—" : e.market.binary ? `${Math.round(v * 100)}%` : v.toFixed(1));
 
   // price/edge on the chosen side at this line
@@ -283,11 +291,12 @@ export default function PlayerDetail() {
             </div>
           </div>
           <div className="px-3 pt-3">
-            <GameChart games={chartGames} values={chartVals} line={e.line} teams={slate.teams} side={side} unit={sport === "NBA" ? "min" : "snaps"} matchups={chartMatchups} />
+            <GameChart games={chartGames} values={chartVals} line={e.line} teams={slate.teams} side={side} unit={sport === "NBA" ? "min" : "snaps"} matchups={chartMatchups} years={range === "h2h"} />
+            {range === "h2h" && careerNote && <p role="status" className="mt-2 px-2 text-[12px] text-dim">{careerNote}</p>}
             {chartMatchups.some(Boolean) && (
               <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-2 text-[12px] text-dim">
                 Matchup for {lean(side)}: hard <span aria-hidden className="h-1.5 w-20 rounded-full bg-gradient-to-r from-neg via-warn to-pos" /> easy
-                {chartMatchups.some((m) => !m) && <span>· no color = last season or no rank</span>}
+                {chartMatchups.some((m) => !m) && <span>· no color = past season or no rank</span>}
               </p>
             )}
           </div>

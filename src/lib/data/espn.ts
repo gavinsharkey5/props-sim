@@ -98,17 +98,47 @@ function num(s: string | undefined): number {
   return isFinite(x) ? x : 0;
 }
 
-/** A player's game logs for the current (and optionally previous) season, oldest first. */
-export async function espnGameLog(sport: Sport, athleteId: string, teamIdToOurs: (espnTeamId: string) => string | null, season?: number): Promise<GameLog[]> {
-  type Ev = { gameDate: string; atVs: string; opponent: { id: string }; homeTeamId?: string; team?: { id: string } };
-  type R = {
-    names?: string[];
-    events?: Record<string, Ev>;
-    seasonTypes?: { displayName: string; categories?: { events?: { eventId: string; stats: string[] }[] }[] }[];
-  };
-  const q = season ? `?season=${season}` : "";
-  const d = await getJson<R>(`https://site.web.api.espn.com/apis/common/v3/sports/${PATH[sport]}/athletes/${athleteId}/gamelog${q}`, 21600);
-  if (!d?.names || !d.events) return [];
+type RawGameLog = {
+  filters?: { name: string; value?: string; options?: { value: string }[] }[];
+  names?: string[];
+  events?: Record<string, { gameDate: string; atVs: string; opponent: { id: string } }>;
+  seasonTypes?: { displayName: string; categories?: { events?: { eventId: string; stats: string[] }[] }[] }[];
+};
+type ToOurs = (espnTeamId: string) => string | null;
+
+const rawGameLog = (sport: Sport, athleteId: string, season?: number, revalidate = 21600) =>
+  getJson<RawGameLog>(`https://site.web.api.espn.com/apis/common/v3/sports/${PATH[sport]}/athletes/${athleteId}/gamelog${season ? `?season=${season}` : ""}`, revalidate);
+
+/** A player's game logs for one season (the current one unless given), oldest first. */
+export async function espnGameLog(sport: Sport, athleteId: string, teamIdToOurs: ToOurs, season?: number): Promise<GameLog[]> {
+  const d = await rawGameLog(sport, athleteId, season);
+  return d ? parseGameLog(d, teamIdToOurs) : [];
+}
+
+/**
+ * Every game of a player's career against one team, oldest first, whichever team he was on. `missing` lists
+ * seasons ESPN didn't return, so a gap is never passed off as the full history. Null when nothing loaded.
+ */
+export async function espnCareerVs(sport: Sport, athleteId: string, oppId: string): Promise<{ games: GameLog[]; missing: number[] } | null> {
+  const [teams, cur] = await Promise.all([espnTeams(sport), rawGameLog(sport, athleteId)]);
+  const opp = teams.find((t) => `${sport}-${t.abbr}` === oppId);
+  const seasons = cur?.filters?.find((f) => f.name === "season");
+  if (!opp || !cur) return null;
+  if (!seasons?.options?.length) return { games: [], missing: [] }; // hasn't played a game yet
+  const toOurs: ToOurs = (id) => (id === opp.id ? oppId : null);
+  const missing: number[] = [];
+  // finished seasons don't change, so they're kept for a month
+  const past = seasons.options.map((o) => Number(o.value)).filter((y) => y && String(y) !== seasons.value);
+  const logs = await pool(past, 8, async (y) => {
+    const d = (await rawGameLog(sport, athleteId, y, 30 * 86400)) ?? (await rawGameLog(sport, athleteId, y, 30 * 86400));
+    if (!d) missing.push(y);
+    return d ? parseGameLog(d, toOurs) : [];
+  });
+  return { games: [...logs.flat(), ...parseGameLog(cur, toOurs)].sort((a, b) => a.date.localeCompare(b.date)), missing: missing.sort() };
+}
+
+export function parseGameLog(d: RawGameLog, teamIdToOurs: ToOurs): GameLog[] {
+  if (!d.names || !d.events) return [];
   const names = d.names;
   const out: GameLog[] = [];
   for (const st of d.seasonTypes ?? []) {

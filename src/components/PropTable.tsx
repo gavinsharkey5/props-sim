@@ -85,7 +85,7 @@ export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTea
               <th className="px-2 pb-2.5 text-left font-medium">Bet</th>
               <H k="l10" title="Last 10 games. Green bars beat the line">Last 10</H>
               <H k="season" right>Season</H>
-              <H k="h2h" right title="Games against this opponent">Vs Opp</H>
+              <H k="h2h" right title="Games against this opponent, this season and last. The player page has the full career.">Vs Opp</H>
               <H k="dvp" right title={`Defense against the position: 1 = toughest, ${dvpTeams} = softest. Green is good for this bet, red is bad`}>Defense</H>
               <H k="grade" right title="Defense, recent form and history combined, A to F">Matchup</H>
               <H k="proj" right>Proj</H>
