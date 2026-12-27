@@ -5,7 +5,7 @@ import type { Sport } from "../types";
 
 /** Latest injury / status news per sport from ESPN's public injuries feed, trimmed for the ticker. */
 /** skill: QB / RB / WR / TE (every NBA player); prop: positions with props (skill players and kickers). */
-export interface NewsItem { id: string; name: string; pos: string; team: string; status: string; text: string; long?: string; date: string; headshot?: string; espnId?: string; url?: string; injury?: string; back?: string; logo?: string; skill: boolean; prop: boolean }
+export interface NewsItem { id: string; name: string; pos: string; team: string; status: string; text: string; long?: string; date: string; headshot?: string; espnId?: string; teamName?: string; injury?: string; back?: string; logo?: string; skill: boolean; prop: boolean }
 
 const PATH: Record<Sport, string> = { NFL: "football/nfl", NBA: "basketball/nba", CFB: "football/college-football" };
 const SKILL: Record<Sport, RegExp | null> = { NFL: /^(QB|RB|WR|TE|FB)$/, CFB: /^(QB|RB|WR|TE|FB)$/, NBA: null };
@@ -16,7 +16,7 @@ const cache = new Map<Sport, { at: number } & News>();
 
 export interface EspnInjury {
   id: string; shortComment?: string; longComment?: string; status?: string; date?: string;
-  athlete?: { id?: string; displayName?: string; headshot?: { href?: string }; position?: { abbreviation?: string }; team?: { abbreviation?: string; logos?: { href?: string }[] }; links?: { href?: string; rel?: string[] }[] };
+  athlete?: { id?: string; displayName?: string; headshot?: { href?: string }; position?: { abbreviation?: string }; team?: { abbreviation?: string; name?: string; logos?: { href?: string }[] }; links?: { href?: string; rel?: string[] }[] };
   details?: { type?: string; detail?: string; side?: string; returnDate?: string };
 }
 
@@ -91,12 +91,10 @@ export async function getNews(sport: Sport): Promise<News> {
     const a = i.athlete ?? {};
     const pos = a.position?.abbreviation ?? "";
     if (!i.shortComment || !i.date || Date.parse(i.date) < cutoff) continue;
-    // ESPN's player news page: the injury history and latest notes
-    const desk = (r: string) => a.links?.find((l) => l.rel?.includes(r) && l.rel.includes("desktop") && l.href?.startsWith("https://"))?.href;
     items.push({
       id: i.id, name: a.displayName ?? "", pos, team: fixAbbr(sport, a.team?.abbreviation ?? ""), status: i.status ?? "",
       skill: !SKILL[sport] || SKILL[sport]!.test(pos), prop: !PROP[sport] || PROP[sport]!.test(pos),
-      text: cleanNote(i.shortComment), long: i.longComment, date: i.date, headshot: a.headshot?.href, espnId: athleteId(a), url: desk("news") ?? desk("playercard"),
+      text: cleanNote(i.shortComment), long: i.longComment, date: i.date, headshot: a.headshot?.href, espnId: athleteId(a), teamName: a.team?.name,
       injury: shortInjury(i.details), back: backDate(i.details?.returnDate), logo: a.team?.logos?.[0]?.href,
     });
   }
