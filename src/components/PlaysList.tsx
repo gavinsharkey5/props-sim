@@ -8,7 +8,7 @@ import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/co
 import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { BookBadge, cx } from "./ui";
-import { CheckRow, Drawer, FairOddsCheck, FiltersButton, NumberRow, SortRow, PlayerPhoto, SideRail, ToggleButton, money, useRail, when } from "./plays/common";
+import { CheckRow, Drawer, FairOddsCheck, FiltersButton, NumberRow, SortRow, PlayerPhoto, PosMatchup, SideRail, ToggleButton, money, useRail, when } from "./plays/common";
 import { IFootball, IGoal, IHand, ILadder, IRun, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
@@ -281,7 +281,7 @@ function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected
           <Unverified e={e} line={pl.line} className="text-[12px]" />
         </div>
         <div className="text-[13px] leading-snug text-muted">
-          <span className="text-fg">{e.player.name}</span> <InjuryTag player={e.player} /> · {e.player.pos ? `${e.player.pos} ` : ""}{e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "at"} {e.opp.abbr}
+          <span className="text-fg">{e.player.name}</span> <InjuryTag player={e.player} /> <PosMatchup e={e} />
           <span className="hidden text-dim @[520px]:inline"> · <span className="whitespace-nowrap">{when(e.game.start)}</span></span>
           {e.projection != null && !e.market.binary && <span className="hidden text-dim @[900px]:inline"> · Proj {e.projection.toFixed(1)}</span>}
         </div>

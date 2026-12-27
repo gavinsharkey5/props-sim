@@ -70,7 +70,7 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
   const nFilters = filterCount + (minOdds != null || maxOdds != null ? 1 : 0) + (hidden.length ? 1 : 0);
   const TABS: [boolean, string, number, string][] = [
     [true, "Stars", starred.length, `${sport === "NFL" ? "Your NFL star list" : "Top 20% at each position by projection"}, plus players you star on Player Cards`],
-    [false, "All players", ladders.length, "Every ladder on the slate, stars first"],
+    [false, "All Players", ladders.length, "Every ladder on the slate, stars first"],
   ];
 
   return (

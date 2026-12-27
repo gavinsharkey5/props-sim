@@ -7,7 +7,8 @@ import { formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/od
 import { useData } from "@/store/data";
 import InjuryTag from "../InjuryTag";
 import Unverified from "../Unverified";
-import { BookBadge, Headshot, TeamLogo, cx, fmtDay, fmtLine, fmtTime } from "../ui";
+import { PlayerPhoto, PosMatchup } from "./common";
+import { BookBadge, cx, fmtDay, fmtLine, fmtTime } from "../ui";
 import { IUser } from "../icons";
 
 /** "Over 31.5 Completions" ("o31.5 Completions" when short), "Anytime TD", "No Anytime TD". */
@@ -62,12 +63,12 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
   ];
   return (
     <section aria-label={`${e.player.name} details`}>
-      <div className="flex items-center gap-3">
-        <Headshot name={e.player.name} color={e.team.color} size={52} src={e.player.headshot} />
+      <div className="flex items-center gap-4">
+        <PlayerPhoto e={e} size={50} />
         <div className="min-w-0 flex-1">
           <Link href={href} className="block truncate text-[18px] font-bold tracking-tight text-strong hover:underline">{e.player.name}</Link>
           <div className="flex items-center gap-1.5 text-[13px] text-muted">
-            <TeamLogo team={e.team} size={16} />{e.player.pos} {e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "at"} {e.opp.abbr}
+            <PosMatchup e={e} />
           </div>
           <div className="text-[12px] text-dim">{fmtDay(e.game.start)} {fmtTime(e.game.start)}</div>
           <InjuryTag player={e.player} full className="mt-1 block whitespace-normal!" />
