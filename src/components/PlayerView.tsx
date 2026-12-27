@@ -12,7 +12,7 @@ import { ATD_EDGE_BANDS, ATD_TABLE, atdCell, atdStake, isAtdYes } from "@/lib/at
 import { resolveSet } from "@/lib/projections";
 import { nflSimulatorHref } from "@/lib/nflSim/link";
 import { simulatorHref } from "@/lib/nbaSim/link";
-import { BookBadge, TeamLogo, cx, fmtLine } from "./ui";
+import { BookBadge, TINTS, TeamLogo, cx, fmtLine } from "./ui";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
 import LoadProjections from "./LoadProjections";
@@ -321,15 +321,18 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
 
         {!c.priced ? <div className="mt-4"><LoadProjections /></div> : (<div className="mt-4 flex flex-col gap-4">
         <div className="overflow-x-auto rounded-xl bg-panel">
-          <div className="border-b border-line px-4 py-3 text-[15px] font-semibold text-strong">Your Stake Table <span className="ml-1 text-[13px] font-normal text-muted">players and $ in each cell today</span></div>
           <table className="w-full text-center text-[13px]">
             <thead className="text-[12px] text-muted">
-              <tr><th className="px-4 py-2 text-left font-semibold">Odds</th>{ATD_EDGE_BANDS.map((b) => <th key={b} className="px-4 py-2 font-semibold">Edge {b}</th>)}</tr>
+              <tr className="border-b border-line">
+                <th className="px-4 py-3 text-left text-[15px] font-semibold text-strong sm:w-[31%] sm:whitespace-nowrap">Your Stake Table <span className="ml-1 hidden text-[13px] font-normal text-muted sm:inline">players and $ in each cell today</span></th>
+                <th colSpan={ATD_EDGE_BANDS.length} className="px-4 py-3 text-[13px] font-semibold text-strong">Edge</th>
+              </tr>
+              <tr><th className="px-4 py-2 font-semibold">Odds</th>{ATD_EDGE_BANDS.map((b, j) => <th key={b} title={`Edge ${b}`} className="px-4 py-2 font-semibold sm:w-[23%]"><span className={cx("inline-block whitespace-nowrap rounded-md px-1.5 py-0.5 tabular-nums", TINTS[2 - j])}>{b}</span></th>)}</tr>
             </thead>
             <tbody>
               {ATD_TABLE.map((row, i) => (
                 <tr key={row.odds} className="border-t border-line">
-                  <td className="px-4 py-2.5 text-left font-semibold text-strong">{row.odds}</td>
+                  <td className="px-4 py-2.5 font-semibold text-strong">{row.odds}</td>
                   {row.stakes.map((st, j) => {
                     const c = cells.get(`${i}|${j}`);
                     return (
