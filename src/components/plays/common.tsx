@@ -17,6 +17,17 @@ export function PlayerPic({ name, team, src, size = 42 }: { name: string; team?:
 }
 export const PlayerPhoto = ({ e, size }: { e: EvalProp; size?: number }) => <PlayerPic name={e.player.name} team={e.team} src={e.player.headshot} size={size} />;
 
+/** The player's position as a small badge, then the opponent's logo: "vs" at home, "@" on the road. */
+export function PosMatchup({ e, size = 18 }: { e: EvalProp; size?: number }) {
+  const home = e.game.homeId === e.team.id;
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap align-middle">
+      {e.player.pos && <span className="rounded bg-line px-1.5 text-[11px] font-bold leading-[18px] text-fg">{e.player.pos}</span>}
+      <span role="img" aria-label={`${e.team.abbr} ${home ? "vs" : "at"} ${e.opp.abbr}`} title={`${e.team.name} ${home ? "vs" : "at"} ${e.opp.name}`} className="inline-flex items-center gap-1">{home ? "vs" : "@"}<TeamLogo team={e.opp} size={size} /></span>
+    </span>
+  );
+}
+
 export const money = (x: number) => `$${x.toLocaleString("en-US", { minimumFractionDigits: x % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 export const when = (iso: string) => `${new Date(iso).toLocaleDateString([], { weekday: "short" })} ${fmtTime(iso)}`;
 
