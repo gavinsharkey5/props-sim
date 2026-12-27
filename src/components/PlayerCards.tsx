@@ -3,24 +3,28 @@ import { useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useApp } from "@/store/app";
 import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
+import { edgeFade } from "@/lib/edgeFade";
 import type { EdgeOpp } from "@/lib/edges";
 import type { EvalProp, Side } from "@/lib/evaluate";
-import { bookLines, type BookLine } from "@/lib/plays";
+import { bookLines, type BookLine, type Rung } from "@/lib/plays";
 import type { SlateBase } from "@/lib/data/provider";
 import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/common";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
 import LoadProjections from "./LoadProjections";
 import ModelChips from "./model/ModelChips";
+import AltLadder from "./plays/AltLadder";
 import BookLines, { BookLinesToggle } from "./plays/BookLines";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import AllLines from "./plays/AllLines";
-import { BooksFilter, CheckRow, Drawer, FiltersButton, NumberRow, SortRow, OptRow, PlayerPhoto, money, useWide, when } from "./plays/common";
+import { BooksFilter, CheckRow, Drawer, FairOddsCheck, FiltersButton, NumberRow, SortRow, OptRow, PlayerPhoto, PosMatchup, SideRail, money, useRail, when } from "./plays/common";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
 import Unverified from "./Unverified";
-import { BookBadge, cx } from "./ui";
+import { IChevronDown } from "./icons";
+import { BookBadge, cx, TINTS } from "./ui";
 import { SportTitleLogo } from "./shell/nav";
+import { ICollapseAll, IExpandAll, IFlask, ILadder, IStar } from "./icons";
 
 /** The parts of the page GridView owns: search, projections, menu and the shared filters. */
 export interface CardsChrome { priced: boolean; slate: SlateBase; notice?: React.ReactNode; search: React.ReactNode; tools: React.ReactNode; filters: React.ReactNode; filterCount: number; clearSearch: () => void }
@@ -29,22 +33,25 @@ interface Props extends CardsChrome {
   players: MarketRow[][]; // one list per player, best edge first
   fmt: OddsFormat;
   inEdge: (r: MarketRow) => boolean;
+  floorOf: (r: MarketRow) => number; // minimum edge for this market, as a fraction
   stakeOf: (r: MarketRow) => { amt: number; atd: boolean } | null;
   toOpp: (r: MarketRow) => EdgeOpp | null;
   altOpp: (a: AltStep) => EdgeOpp;
+  rungsFor: (e: EvalProp, side: Side, line: number) => Rung[];
   ladderFor: (playerId: string, marketKey: string) => LadderRow[];
   starIds: Set<string>;
   simulate: (r: MarketRow) => string | null | undefined;
 }
 
 type Tab = "plays" | "stars" | "all";
-const SORTS = [["edge", "Best edge"], ["count", "Most plays"], ["time", "Game time"], ["player", "Player"], ["team", "Team"]] as const;
+const SORTS = [["edge", "Best Edge"], ["count", "Most Plays"], ["time", "Game Time"], ["player", "Player"], ["team", "Team"]] as const;
 type SortKey = (typeof SORTS)[number][0];
 const NONE: string[] = [];
+const UNVERIFIED_HELP = "Also list passing TDs, interceptions, longest plays, 2+ TDs, kicking and other markets";
 const rowKey = (r: MarketRow) => `${r.e.player.id}|${r.e.market.key}`;
 
 /** Player Cards: each player's plays together, with every other market one click away. */
-export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altOpp, ladderFor, starIds, simulate, priced, slate, notice, search, tools, filters, filterCount }: Props) {
+export default function PlayerCards({ players, fmt, inEdge, floorOf, stakeOf, toOpp, altOpp, ladderFor, rungsFor, starIds, simulate, priced, slate, notice, search, tools, filters, filterCount }: Props) {
   const sport = useApp((s) => s.sport);
   const football = sport !== "NBA";
   const setGrid = useApp((s) => s.setGrid);
@@ -57,6 +64,7 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
   const minOdds = useApp((s) => s.grid.pvMinOdds ?? null);
   const maxOdds = useApp((s) => s.grid.pvMaxOdds ?? null);
   const showFair = useApp((s) => !!s.grid.pvShowFair);
+  const unverified = useApp((s) => !!s.grid.pvUnverified);
   const starMin = useApp((s) => s.grid.pvStarMin ?? 2);
   const myStars = useApp((s) => s.grid.pvStars) ?? NONE;
   const hidden = useApp((s) => s.grid.pvHiddenBooksBy?.[s.sport] ?? s.grid.pvHiddenBooks) ?? NONE; // per sport, shared with Plays
@@ -86,35 +94,35 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
   const top = (rows: MarketRow[]) => rows.filter((r) => hot(r) || (tab === "stars" && !r.e.market.binary && r.edge != null && r.edge * 100 >= starMin && (maxEdge == null || r.edge * 100 <= maxEdge)));
   const shownOf = (rows: MarketRow[]) => (open.has(rows[0].e.player.id) ? rows : top(rows));
 
-  const wide = useWide();
+  const { rail, wide } = useRail();
   const [selKey, setSelKey] = useState<string | null>(null);
   const visible = list.flatMap(shownOf);
   const sel = visible.find((r) => rowKey(r) === selKey && toOpp(r)) ?? (wide ? visible.find((r) => toOpp(r)) : undefined);
   const selOpp = sel && toOpp(sel);
   const sim = sel && simulate(sel);
   const details = sel && selOpp && (
-    <PlayDetails key={rowKey(sel)} fmt={fmt} action={<PickButton o={selOpp} />}
+    <PlayDetails key={rowKey(sel)} short fmt={fmt} action={<PickButton o={selOpp} />}
       pl={{ e: sel.e, side: selOpp.side, line: selOpp.line, edge: selOpp.edge, p: selOpp.p, books: [{ book: selOpp.book, odds: selOpp.odds, edge: selOpp.edge }] }}
       lines={sel.e.market.binary ? undefined : <AllLines rows={ladderFor(sel.e.player.id, sel.e.market.key).filter((l) => l.line >= sel.e.line || sel.alts.some((a) => a.line === l.line))} main={sel.e.line} side0={selOpp.side} fmt={fmt} showFair={showFair} altOpp={altOpp} />}
-      link={sim ? <Link href={sim} className="hover:text-fg hover:underline">Simulate</Link> : undefined} />
+      link={sim ? <Link href={sim} className="flex items-center gap-1.5 hover:text-fg hover:underline"><IFlask className="h-3.5 w-3.5" />Simulate</Link> : undefined} />
   );
 
   const nFilters = filterCount + (maxEdge != null ? 1 : 0) + (minOdds != null || maxOdds != null ? 1 : 0) + (hidden.length ? 1 : 0) + (ap.requireAgree ? 1 : 0);
   const nPlays = withPlays.reduce((n, rows) => n + rows.filter(inEdge).length, 0);
   const allOpen = list.length > 0 && list.every((rows) => open.has(rows[0].e.player.id));
   const TABS: [Tab, string, number, string][] = [
-    ["plays", "With plays", withPlays.length, "Players with a main or alt line at your minimum edge"],
+    ["plays", "With Plays", withPlays.length, "Players with a main or alt line at your minimum edge"],
     ["stars", "Stars", stars.length, `${sport === "NFL" ? "Your NFL star list" : "Top 20% at each position by projection"}, plus players you star. Also lists edges from ${starMin}%.`],
-    ["all", "All players", players.length, "Everyone with a posted line"],
+    ["all", "All Players", players.length, "Everyone with a posted line"],
   ];
 
   return (
     <div className="flex items-start gap-8">
-      <div className="@container mx-auto min-w-0 max-w-[1180px] flex-1 pt-2">
+      <div className={cx("@container mx-auto min-w-0 flex-1 pt-2", rail && !wide ? "max-w-[1400px]" : "max-w-[1180px]")}>
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>
             <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {withPlays.length} {withPlays.length === 1 ? "Player" : "Players"}</h1>
-            <p className="mt-1 text-[14px] text-muted">{nPlays} main-line {nPlays === 1 ? "edge" : "edges"}<span className="hidden sm:inline"> · {floorPct}%+ edge{football ? `, ${atdPct}%+ on Anytime TD` : ""}, {ap.threshold}%+ on alt lines</span></p>
+            <p className="mt-1 text-[14px] text-muted" title={`${floorPct}%+ edge${football ? `, ${atdPct}%+ on Anytime TD` : ""}, ${ap.threshold}%+ on alt lines. Change it in Filters.`}>{nPlays} Main-Line {nPlays === 1 ? "Edge" : "Edges"}</p>
           </div>
           <DataStatus sport={sport} />
         </div>
@@ -122,7 +130,7 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
         <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare /></div>
         {notice && <div className="mt-4">{notice}</div>}
 
-        <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-5 @[680px]:flex-nowrap">
+        <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-5 @[880px]:flex-nowrap">
           {search}
           <label className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
             Sort
@@ -130,21 +138,22 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
               {SORTS.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
             </select>
           </label>
-          <FiltersButton count={nFilters}>
+          <FiltersButton count={nFilters} phoneCount={nFilters + (sport === "NFL" && unverified ? 1 : 0)}>
             <SortRow value={sortBy} options={SORTS} onChange={setSortBy} />
             {filters}
-            <NumberRow label="Minimum edge" unit="%" step={0.5} value={floorPct} onChange={(v) => setEdgePrefs({ threshold: Math.max(0, v) })} />
-            <OptRow label="Maximum edge" unit="%" step={5} value={maxEdge} onChange={(v) => setGrid({ pvMaxEdge: v == null ? null : Math.max(0, v) })} />
-            {football && <NumberRow label="Minimum Anytime TD edge" unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}
-            <OptRow label="Shortest odds" step={25} value={minOdds} title="Leave out prices below this" onChange={(v) => setGrid({ pvMinOdds: v })} />
-            <OptRow label="Longest odds" step={25} value={maxOdds} title="Leave out prices above this" onChange={(v) => setGrid({ pvMaxOdds: v })} />
-            <NumberRow label="Minimum alt line edge" unit="%" step={2.5} value={ap.threshold} onChange={(v) => setAltPrefs({ threshold: v })} />
-            <NumberRow label="Minimum alt line hit chance" unit="%" step={5} value={ap.minProb} onChange={(v) => setAltPrefs({ minProb: v })} />
-            <CheckRow label="Projection agrees with alt line" on={ap.requireAgree} onChange={(v) => setAltPrefs({ requireAgree: v })} />
-            <NumberRow label="Minimum edge for stars" unit="%" step={1} value={starMin} title="On the Stars tab, also list main lines from this edge up" onChange={(v) => setGrid({ pvStarMin: Math.max(0, v) })} />
-            <CheckRow label="Show fair odds instead of edge" on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />
+            {sport === "NFL" && <CheckRow phone label="Include Unverified Markets" title={UNVERIFIED_HELP} on={unverified} onChange={(v) => setGrid({ pvUnverified: v })} />}
+            <NumberRow label="Minimum Edge" unit="%" step={0.5} value={floorPct} onChange={(v) => setEdgePrefs({ threshold: Math.max(0, v) })} />
+            <OptRow label="Maximum Edge" unit="%" step={5} value={maxEdge} onChange={(v) => setGrid({ pvMaxEdge: v == null ? null : Math.max(0, v) })} />
+            {football && <NumberRow label="Minimum Anytime TD Edge" unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}
+            <OptRow label="Shortest Odds" step={25} value={minOdds} title="Leave out prices below this" onChange={(v) => setGrid({ pvMinOdds: v })} />
+            <OptRow label="Longest Odds" step={25} value={maxOdds} title="Leave out prices above this" onChange={(v) => setGrid({ pvMaxOdds: v })} />
+            <NumberRow label="Minimum Alt Line Edge" unit="%" step={2.5} value={ap.threshold} onChange={(v) => setAltPrefs({ threshold: v })} />
+            <NumberRow label="Minimum Alt Line Hit Chance" unit="%" step={5} value={ap.minProb} onChange={(v) => setAltPrefs({ minProb: v })} />
+            <CheckRow label="Projection Agrees with Alt Line" on={ap.requireAgree} onChange={(v) => setAltPrefs({ requireAgree: v })} />
+            <NumberRow label="Minimum Edge for Stars" unit="%" step={1} value={starMin} title="On the Stars tab, also list main lines from this edge up" onChange={(v) => setGrid({ pvStarMin: Math.max(0, v) })} />
             <BooksFilter />
           </FiltersButton>
+          <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />
           <div className="ml-auto flex items-center gap-2">{tools}</div>
         </div>
 
@@ -153,11 +162,19 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
             {TABS.map(([k, l, n, t]) => (
               <button key={k} role="tab" aria-selected={tab === k} title={t} onClick={() => setGrid({ pvCardTab: k })}
                 className={cx("h-9 shrink-0 whitespace-nowrap rounded-lg px-3 text-[14px] font-semibold", tab === k ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>
-                {l} <span className={cx("ml-0.5 font-normal tabular-nums", tab === k ? "text-muted" : "text-dim")}>{n}</span>
+                {k === "stars" && <IStar className="-mt-0.5 mr-1.5 inline h-3.5 w-3.5 text-warn" filled />}{l} <span className={cx("ml-0.5 font-normal tabular-nums", tab === k ? "text-muted" : "text-dim")}>{n}</span>
               </button>
             ))}
           </div>
-          {list.length > 0 && <button onClick={() => setOpen(allOpen ? new Set() : new Set(list.map((rows) => rows[0].e.player.id)))} className="hidden shrink-0 text-[13px] font-medium text-muted hover:text-fg @[520px]:block">{allOpen ? "Collapse all" : "Expand all"}</button>}
+          <div className="flex shrink-0 items-center gap-1">
+          {sport === "NFL" && (
+            <label title={UNVERIFIED_HELP} className="hidden h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-semibold text-muted hover:text-fg sm:flex">
+              <input type="checkbox" checked={unverified} onChange={(ev) => setGrid({ pvUnverified: ev.target.checked })} className="h-4 w-4 accent-[var(--color-fg)]" />
+              Include Unverified Markets
+            </label>
+          )}
+          {list.length > 0 && <button onClick={() => setOpen(allOpen ? new Set() : new Set(list.map((rows) => rows[0].e.player.id)))} aria-label={allOpen ? "Collapse All" : "Expand All"} title={allOpen ? "Collapse All" : "Expand All"} className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-panel hover:text-fg @[520px]:flex">{allOpen ? <ICollapseAll /> : <IExpandAll />}</button>}
+          </div>
         </div>
 
         <div className="mt-4 space-y-3">
@@ -166,7 +183,7 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
             const id = rows[0].e.player.id;
             return <Card key={id} rows={rows} shown={shownOf(rows)} closedCount={top(rows).length} open={open.has(id)} onToggle={() => toggle(id)} star={starIds.has(id)} pinned={myStars.includes(id)}
               onStar={() => setGrid({ pvStars: myStars.includes(id) ? myStars.filter((x) => x !== id) : [...myStars, id] })}
-              fmt={fmt} showFair={showFair} linesOf={linesOf} inEdge={inEdge} stakeOf={stakeOf} toOpp={toOpp} selected={sel ? rowKey(sel) : null} onSelect={(r) => setSelKey(rowKey(r))} />;
+              fmt={fmt} showFair={showFair} linesOf={linesOf} rungsFor={rungsFor} altOpp={altOpp} inEdge={inEdge} floorOf={floorOf} stakeOf={stakeOf} toOpp={toOpp} selected={sel ? rowKey(sel) : null} onSelect={(r) => setSelKey(rowKey(r))} />;
           })}
           {!list.length && (
             <div className="rounded-xl bg-panel px-6 py-10 text-center text-sm text-muted">
@@ -176,18 +193,22 @@ export default function PlayerCards({ players, fmt, inEdge, stakeOf, toOpp, altO
         </div>
       </div>
 
-      {wide && (
-        <aside aria-label="Player details and bet slip" className="sticky top-14 -my-6 -mr-5 h-[calc(100vh-56px)] w-[372px] shrink-0 overflow-y-auto border-l border-line px-5 py-6">
+      {rail && (
+        <SideRail open={wide} onClose={() => setSelKey(null)}>
           {details && <div className="mb-6">{details}</div>}
           <Slip />
-        </aside>
+        </SideRail>
       )}
       {!wide && details && <Drawer onClose={() => setSelKey(null)}>{details}</Drawer>}
     </div>
   );
 }
 
-interface CardProps extends Pick<Props, "fmt" | "inEdge" | "stakeOf" | "toOpp"> {
+/** Bet, edge, best price, stake, buttons. Phones stack these on two lines instead. The edge has extra room on its right. */
+const COLS = "@[640px]:grid-cols-[minmax(0,1fr)_84px_176px_44px_96px] @[760px]:grid-cols-[minmax(0,1fr)_116px_176px_44px_96px] @[900px]:grid-cols-[minmax(0,1fr)_148px_192px_52px_98px]";
+const EDGE_GAP = "@[760px]:pr-8 @[900px]:pr-14";
+
+interface CardProps extends Pick<Props, "fmt" | "inEdge" | "floorOf" | "stakeOf" | "toOpp" | "altOpp" | "rungsFor"> {
   rows: MarketRow[]; shown: MarketRow[]; closedCount: number; open: boolean; onToggle: () => void; star: boolean; pinned: boolean; onStar: () => void;
   showFair: boolean; linesOf: (e: EvalProp, side: Side) => BookLine[]; selected: string | null; onSelect: (r: MarketRow) => void;
 }
@@ -203,54 +224,88 @@ function Card({ rows, shown, closedCount, open, onToggle, star, pinned, onStar, 
         <PlayerPhoto e={e} />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[17px] font-bold leading-snug tracking-[-0.015em] text-strong"><Link href={`/player/${e.player.id}`} className="hover:underline">{e.player.name}</Link> <InjuryTag player={e.player} className="ml-1 align-middle" /></h2>
-          <div className="text-[13px] leading-snug text-muted">{e.player.pos ? `${e.player.pos} ` : ""}{e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "at"} {e.opp.abbr} · <span className="whitespace-nowrap text-dim">{when(e.game.start)}</span></div>
+          <div className="text-[13px] leading-snug text-muted"><PosMatchup e={e} /> · <span className="whitespace-nowrap text-dim">{when(e.game.start)}</span></div>
           {e.game.sport === "NFL" && <ModelChips name={e.player.name} team={e.team.abbr} pos={e.player.pos} opp={e.opp.abbr} className="mt-0.5" />}
         </div>
         {placed && <span className="shrink-0 text-[12px] font-semibold text-up">✓ Bet placed</span>}
         <button onClick={onStar} aria-pressed={pinned} aria-label={pinned ? `Remove ${e.player.name} from your stars` : `Star ${e.player.name}`} title={pinned ? "Remove from your stars" : star ? "Already a star. Click to keep it on your list" : "Mark as a star"}
           className={cx("shrink-0 rounded-lg px-2 py-1 text-[17px] leading-none", pinned ? "text-warn" : star ? "text-warn/50" : "text-dim hover:text-warn")}>{star ? "★" : "☆"}</button>
       </header>
-      <ul>{shown.map((r) => <MarketLine key={r.e.prop.id} r={r} {...row} selected={selected === rowKey(r)} onSelect={() => onSelect(r)} />)}</ul>
-      {more > 0 && <button onClick={onToggle} aria-expanded={open} className="w-full border-t border-line py-2.5 text-left text-[13px] font-medium text-muted hover:text-fg">{open ? "Show fewer" : closedCount ? `${more} more ${more === 1 ? "market" : "markets"}` : `No plays. Show ${more} ${more === 1 ? "market" : "markets"}`}</button>}
+      {shown.length > 0 && <div aria-hidden className={cx("-mx-2 hidden gap-x-3.5 px-2 pb-1 text-[11px] font-medium leading-none text-dim @[640px]:grid", COLS)}>
+        <span>Bet</span><span className={cx("text-right", EDGE_GAP)}>{row.showFair ? "Fair Odds" : "Edge"}</span><span>Best Price</span><span className="text-right">Stake</span>
+      </div>}
+      <ul>{shown.map((r) => <MarketLine star={star} key={r.e.prop.id} r={r} {...row} selected={selected === rowKey(r)} onSelect={() => onSelect(r)} />)}</ul>
+      {more > 0 && <button onClick={onToggle} aria-expanded={open} className="w-full border-t border-line py-2.5 text-left text-[13px] font-medium text-muted hover:text-fg">{open ? "Show Fewer" : closedCount ? `${more} More ${more === 1 ? "Market" : "Markets"}` : `No Plays. Show ${more} ${more === 1 ? "Market" : "Markets"}`}</button>}
     </section>
   );
 }
 
+/** Color of the best alt edge: strong green from 50%, light green from 35%, yellow below that. */
+const altTint = (edge: number) => TINTS[edge >= 0.5 ? 0 : edge >= 0.35 ? 1 : 2];
+
+/** The ladder under a card row. It opens on the side with the best alt line; Over and Under show only when both have one. */
+function CardLadder({ id, r, fmt, showFair, rungsFor, altOpp }: { id: string; r: MarketRow } & Pick<CardProps, "fmt" | "showFair" | "rungsFor" | "altOpp">) {
+  const best = (alts: AltStep[]) => alts.reduce((a, b) => (b.edge > a.edge ? b : a));
+  const [side, setSide] = useState<Side>(() => best(r.alts).side);
+  const both = r.alts.some((a) => a.side === "over") && r.alts.some((a) => a.side === "under");
+  const at = both ? side : r.alts[0].side; // a refresh can drop one side's alt lines
+  const alts = r.alts.filter((a) => a.side === at);
+  const shortest = at === "over" ? Math.min(...alts.map((a) => a.line)) : Math.max(...alts.map((a) => a.line)); // so every counted alt line is on the ladder
+  return (
+    <div className="col-span-full">
+      {both && (
+        <div role="tablist" aria-label="Side" className="flex gap-1 pt-1" onClick={(ev) => ev.stopPropagation()}>
+          {(["over", "under"] as Side[]).map((s) => <button key={s} role="tab" aria-selected={at === s} onClick={() => setSide(s)} className={cx("h-7 rounded-md px-2.5 text-[13px] font-semibold capitalize", at === s ? "bg-line text-strong" : "text-muted hover:text-fg")}>{s}</button>)}
+        </div>
+      )}
+      <AltLadder key={at} id={id} rungs={rungsFor(r.e, at, shortest)} side={at} line={best(alts).line} main={r.e.line} fmt={fmt} showFair={showFair}
+        toOpp={(pl) => altOpp({ e: pl.e, side: pl.side, line: pl.line, book: pl.books[0].book, odds: pl.books[0].odds, edge: pl.edge, p: pl.p, books: 1 })} />
+    </div>
+  );
+}
+
 /** One market on a card, laid out like a row on Plays. */
-function MarketLine({ r, fmt, showFair, linesOf, inEdge, stakeOf, toOpp, selected, onSelect }: { r: MarketRow; selected: boolean; onSelect: () => void } & Pick<CardProps, "fmt" | "showFair" | "linesOf" | "inEdge" | "stakeOf" | "toOpp">) {
+function MarketLine({ r, star, fmt, showFair, linesOf, rungsFor, altOpp, inEdge, floorOf, stakeOf, toOpp, selected, onSelect }: { r: MarketRow; selected: boolean; onSelect: () => void } & Pick<CardProps, "star" | "fmt" | "showFair" | "linesOf" | "rungsFor" | "altOpp" | "inEdge" | "floorOf" | "stakeOf" | "toOpp">) {
   const o = toOpp(r), st = stakeOf(r), good = inEdge(r);
+  const fade = showFair || good || r.offLine ? undefined : edgeFade(r.edge, floorOf(r)); // amber to green as it nears the minimum
   const isPlaced = usePlaced();
   const key = o && placedKey(r.e.prop.id, o.side, o.line);
   const side: Side = r.over ? "over" : "under";
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<"books" | "ladder" | null>(null); // one at a time
   const id = useId();
   const lines = linesOf(r.e, side);
   const fair = r.fair != null ? formatOdds(r.fair, fmt) : "—";
-  const bet = betText({ e: r.e, side, line: r.best?.line ?? r.e.line, edge: 0, p: 0, books: [] });
+  const bestAlt = Math.max(...r.alts.map((a) => a.edge));
+  const pl = { e: r.e, side, line: r.best?.line ?? r.e.line, edge: 0, p: 0, books: [] };
+  const bet = betText(pl, true), betFull = betText(pl); // "o26.5 …" on screen, "Over 26.5 …" on hover and for screen readers
   return (
     <li onClick={o ? onSelect : undefined}
-      className={cx("-mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1 border-t border-line px-2 py-2.5 @[640px]:grid-cols-[minmax(0,1fr)_84px_176px_44px_96px] @[900px]:grid-cols-[minmax(0,1fr)_92px_192px_52px_98px]",
+      className={cx("-mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1 border-t border-line px-2 py-2.5", COLS,
         o && "cursor-pointer", selected ? "rounded-lg bg-panel-2" : o && "hover:bg-panel-2/50")}>
       <div className="min-w-0">
-        {o ? <button className={cx("text-left text-[15px] font-semibold leading-snug", good ? "text-strong" : "text-fg")}>{bet}</button> : <span className="text-[15px] font-semibold text-fg">{bet}</span>}
+        {o ? <button aria-label={betFull} title={betFull} className={cx("text-left text-[15px] font-semibold leading-snug", good ? "text-strong" : "text-fg")}>{bet}</button> : <span title={betFull} className="text-[15px] font-semibold text-fg">{bet}</span>}
         <Unverified e={r.e} line={r.best?.line} className="ml-2 text-[12px]" />
         <div className="text-[12.5px] leading-snug text-dim">
           {r.e.projection != null && <>Proj {r.e.market.binary ? `${(r.e.projection * 100).toFixed(0)}%` : r.e.projection.toFixed(1)}</>}
-          {r.alts.length > 0 && <span className="whitespace-nowrap font-medium text-warn">{r.e.projection != null && " · "}{r.alts.length} alt {r.alts.length === 1 ? "line" : "lines"}, best {formatPct(Math.max(...r.alts.map((a) => a.edge)), 1)}</span>}
+          {r.alts.length > 0 && <>{r.e.projection != null && " · "}<button aria-expanded={open === "ladder"} aria-controls={open === "ladder" ? id : undefined} aria-label={`${open === "ladder" ? "Hide" : "Show"} the alt line ladder for ${r.e.player.name} ${r.e.market.label}: ${r.alts.length} at your minimum, best edge ${formatPct(bestAlt, 1)}`} title={`${r.alts.length} Alt ${r.alts.length === 1 ? "Line" : "Lines"}, best edge ${formatPct(bestAlt, 1)}. Click to ${open === "ladder" ? "hide" : "see"} the ladder`}
+            onClick={(ev) => { ev.stopPropagation(); setOpen(open === "ladder" ? null : "ladder"); }} className="ml-0.5 inline-flex items-center gap-1 whitespace-nowrap rounded-md py-0.5 align-middle font-semibold text-muted hover:text-fg">
+            <ILadder className={cx("h-5 w-5", star && "text-warn drop-shadow-[0_0_4px_var(--color-warn)]")} />{r.alts.length}<span className={cx("rounded-md px-1.5 tabular-nums", altTint(bestAlt))}>{formatPct(bestAlt, 1)}</span><IChevronDown className={cx("h-3.5 w-3.5 transition-transform", open === "ladder" && "rotate-180")} />
+          </button></>}
         </div>
       </div>
-      <div className={cx("text-right text-[18px] font-bold tabular-nums tracking-[-0.02em]", showFair ? "text-strong" : good ? "text-pos" : "text-muted")} title={showFair ? `${formatPct(r.edge)} edge` : `Fair ${fair}`}>
+      <div className={cx("text-right text-[18px] font-bold tabular-nums tracking-[-0.02em]", EDGE_GAP, showFair ? "text-strong" : good ? "text-pos" : "text-muted")} style={fade ? { color: fade } : undefined} title={showFair ? `${formatPct(r.edge)} edge` : `Fair ${fair}`}>
         {showFair ? fair : r.edge != null ? formatPct(r.edge, 1) : "—"}
       </div>
       <div className="flex min-w-0 items-center gap-2">
         {r.best ? <><b className="text-[16px] font-bold tabular-nums text-strong">{formatOdds(r.best.odds, fmt)}</b><BookBadge book={r.best.book} size="sm" className="text-[13px]! text-fg" /></> : <span className="text-dim">No price</span>}
-        {lines.length > 0 && <BookLinesToggle open={open} id={id} label={`${r.e.player.name} ${r.e.market.label}`} onToggle={() => setOpen(!open)} />}
+        {lines.length > 0 && <BookLinesToggle open={open === "books"} id={id} label={`${r.e.player.name} ${r.e.market.label}`} onToggle={() => setOpen(open === "books" ? null : "books")} />}
       </div>
       <div className="hidden text-right text-[14px] font-semibold tabular-nums text-muted @[640px]:block" title={st ? (st.atd ? "From your Anytime TD stake table" : "1 unit") : "Below your minimum edge, so no stake is suggested"}>{st ? money(st.amt) : ""}</div>
       <div className="flex items-center justify-end gap-1.5" onClick={(ev) => ev.stopPropagation()}>
         {o && key && <>{((r.edge ?? 0) > 0 || isPlaced(key)) && <PickButton o={o} compact />}<PlacedToggle k={key} /></>}
       </div>
-      {open && lines.length > 0 && <BookLines id={id} e={r.e} side={side} lines={lines} fmt={fmt} showFair={showFair} />}
+      {open === "ladder" && r.alts.length > 0 && <CardLadder id={id} r={r} fmt={fmt} showFair={showFair} rungsFor={rungsFor} altOpp={altOpp} />}
+      {open === "books" && lines.length > 0 && <BookLines id={id} e={r.e} side={side} lines={lines} fmt={fmt} showFair={showFair} />}
     </li>
   );
 }

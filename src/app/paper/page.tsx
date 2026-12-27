@@ -8,6 +8,7 @@ import { nflTeam } from "@/components/model/common";
 import { useSportData } from "@/store/data";
 import { useApp } from "@/store/app";
 import type { Team } from "@/lib/types";
+import { SportTitleLogo } from "@/components/shell/nav";
 
 const PAGE = 50; // bets shown before "Show more"
 const FLOOR = Math.round(PAPER_FLOOR * 100);
@@ -59,7 +60,7 @@ const TITLE = "text-[17px] font-bold tracking-[-0.01em] text-strong";
 const CLV_HELP = "Closing line value: how much better the logged price was than the last price before the start";
 const SPLIT_COLS: [string, string, (x: [string, PaperSummary]) => SortVal, string?][] = [
   ["k", "", (x) => x[0]], ["bets", "Bets", (x) => x[1].bets], ["rec", "Record", (x) => x[1].won - x[1].lost], ["profit", "Profit", (x) => x[1].profit],
-  ["roi", "ROI", (x) => x[1].roi], ["clv", "CLV", (x) => x[1].avgClv, CLV_HELP], ["staked", "Staked", (x) => x[1].staked], ["edge", "Avg edge", (x) => x[1].avgEdge],
+  ["roi", "ROI", (x) => x[1].roi], ["clv", "CLV", (x) => x[1].avgClv, CLV_HELP], ["staked", "Staked", (x) => x[1].staked], ["edge", "Avg Edge", (x) => x[1].avgEdge],
 ];
 function SplitTable({ title, first, rows: raw }: { title: string; first: string; rows: [string, PaperSummary][] }) {
   const { sorted: rows, props } = useSort(raw, Object.fromEntries(SPLIT_COLS.map(([k, , g]) => [k, g])), ["k"]);
@@ -105,7 +106,7 @@ export default function PaperPage() {
   useEffect(() => { if (sport === "NFL") setKind("alt"); }, [sport]); // NFL has no double-double market
   const pickKind = (k: "doubles" | "alt") => { setKind(k); try { localStorage.setItem("propsim-paper-kind", k); } catch { /* ignore */ } };
   const sportOf = (b: PaperBet) => b.sport ?? "NBA";
-  const kinds = sport === "NBA" ? ([["doubles", "Double-doubles"], ["alt", "Alt lines"]] as const) : ([["alt", "Alt lines"]] as const);
+  const kinds = sport === "NBA" ? ([["doubles", "Double-doubles"], ["alt", "Alt Lines"]] as const) : ([["alt", "Alt Lines"]] as const);
   const load = () => fetch("/api/paper", { cache: "no-store" }).then((r) => r.json()).then((d) => { setEnabled(d.enabled !== false); setBets(d.bets ?? []); }).catch(() => setBets([]));
   useEffect(() => { void fetch("/api/paper/run", { cache: "no-store" }).catch(() => null).finally(load); }, []);
 
@@ -145,13 +146,13 @@ export default function PaperPage() {
     <div className="@container mx-auto max-w-[1400px] space-y-6 pb-6 pt-2">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
-          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{sport} Paper Trades</h1>
-          <p className="mt-1 text-[14px] text-muted">
-            Practice bets, never placed. The site logs {kind === "doubles" ? "double-doubles and triple-doubles" : `alt lines up to +${ALT_MAX_ODDS}`} at {FLOOR}%+ edge, ${STAKE[sport]} each.
-            {appSport === "CFB" && " College football has no paper trades, so this shows NBA."}
+          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> Paper Trades</h1>
+          <p className="mt-1 text-[14px] text-muted" title="Practice bets the site logs by itself. Nothing is ever placed.">
+            Practice {kind === "doubles" ? "double-doubles and triple-doubles" : `alt lines up to +${ALT_MAX_ODDS}`} at {FLOOR}%+ edge · ${STAKE[sport]} each
+            {appSport === "CFB" && " · No CFB paper trades, showing NBA"}
           </p>
         </div>
-        {kinds.length > 1 && <Tabs label="Bet type" value={kind} items={kinds.map(([k, l]) => [k, l, bets ? count(k) : undefined] as const)} onPick={pickKind} />}
+        {kinds.length > 1 && <Tabs label="Bet Type" value={kind} items={kinds.map(([k, l]) => [k, l, bets ? count(k) : undefined] as const)} onPick={pickKind} />}
       </div>
       {!enabled && <div className="rounded-xl bg-neg/12 px-4 py-3 text-[14px] text-neg">Storage isn&apos;t configured, so nothing can be logged.</div>}
       {bets == null ? <div className="text-muted">Loading…</div> : (
@@ -171,15 +172,15 @@ export default function PaperPage() {
 
           {total.bets > 0 && (
             <div className="grid gap-6 @[1240px]:grid-cols-2 @[1240px]:gap-4">
-              <SplitTable title="By market" first="Market" rows={byMarket} />
-              <SplitTable title="By edge" first="Edge" rows={byEdge} />
+              <SplitTable title="By Market" first="Market" rows={byMarket} />
+              <SplitTable title="By Edge" first="Edge" rows={byEdge} />
             </div>
           )}
 
           <section>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className={TITLE}>Bets</h2>
-              <Tabs label="Bets shown" value={filter} items={[["all", "All", total.bets], ["open", "Open", total.open], ["settled", "Settled", total.bets - total.open]]} onPick={setFilter} />
+              <Tabs label="Bets Shown" value={filter} items={[["all", "All", total.bets], ["open", "Open", total.open], ["settled", "Settled", total.bets - total.open]]} onPick={setFilter} />
             </div>
             {shown.length === 0 ? (
               <div className="mt-2.5 rounded-xl bg-panel px-6 py-10 text-center text-[14px] text-muted">
@@ -267,7 +268,7 @@ export default function PaperPage() {
           </section>
 
           <section className="max-w-[760px] text-[13px] leading-relaxed text-muted">
-            <h2 className="text-[14px] font-semibold text-fg">How it works</h2>
+            <h2 className="text-[14px] font-semibold text-fg">How It Works</h2>
             <p className="mt-1">
               {kind === "doubles"
                 ? "Bets are priced by our simulation, not the projection file's double-double numbers, and logged at the best book. Projection and Actual show points / rebounds / assists."

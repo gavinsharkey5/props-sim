@@ -7,7 +7,7 @@ import { BookBadge, cx } from "./ui";
 
 const NBA_POS = ["PG", "SG", "SF", "PF", "C"];
 const FB_POS = ["QB", "RB", "WR", "TE", "K", "LB", "DL", "DB"];
-const WINDOWS: [HitWindow, string][] = [["l5", "Last 5"], ["l10", "Last 10"], ["l20", "Last 20"], ["season", "Season"], ["h2h", "Vs opponent"]];
+const WINDOWS: [HitWindow, string][] = [["l5", "Last 5"], ["l10", "Last 10"], ["l20", "Last 20"], ["season", "Season"], ["h2h", "Vs Opponent"]];
 const box = "h-8 rounded-lg border border-line bg-bg px-2.5 font-semibold text-fg outline-none placeholder:font-normal placeholder:text-dim";
 
 /** Lowest and highest allowed value on one row; blank means no limit. */
@@ -32,7 +32,7 @@ export default function PropFilters({ slate }: { slate: SlateBase }) {
     <>
       <label className={ROW}>Team
         <select className={cx(box, "max-w-44")} value={f.team} onChange={(ev) => setFilters({ team: ev.target.value })}>
-          <option value="">All teams</option>
+          <option value="">All Teams</option>
           {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
       </label>
@@ -64,11 +64,11 @@ export default function PropFilters({ slate }: { slate: SlateBase }) {
           </span>
         </span>
       </div>
-      <RangeRow label="Defense rank" title={`1 = toughest defense against the position, ${slate.dvpTeams} = softest`} min={f.dvpMin} max={f.dvpMax} onMin={(v) => setFilters({ dvpMin: v })} onMax={(v) => setFilters({ dvpMax: v })} />
+      <RangeRow label="Defense Rank" title={`1 = toughest defense against the position, ${slate.dvpTeams} = softest`} min={f.dvpMin} max={f.dvpMax} onMin={(v) => setFilters({ dvpMin: v })} onMax={(v) => setFilters({ dvpMax: v })} />
       <RangeRow label="Line" min={f.lineMin} max={f.lineMax} onMin={(v) => setFilters({ lineMin: v })} onMax={(v) => setFilters({ lineMax: v })} />
       <RangeRow label="Odds" title="For example -200 to +300" min={f.oddsMin} max={f.oddsMax} onMin={(v) => setFilters({ oddsMin: v.replace("+", "") })} onMax={(v) => setFilters({ oddsMax: v.replace("+", "") })} />
-      <CheckRow label="Include alternate lines" on={f.includeAlts} onChange={(v) => setFilters({ includeAlts: v })} />
-      <CheckRow label="Only props with a projection" on={f.onlyProjected} onChange={(v) => setFilters({ onlyProjected: v })} />
+      <CheckRow label="Include Alternate Lines" on={f.includeAlts} onChange={(v) => setFilters({ includeAlts: v })} />
+      <CheckRow label="Only Props with a Projection" on={f.onlyProjected} onChange={(v) => setFilters({ onlyProjected: v })} />
       <details className="text-[13.5px] text-muted">
         <summary className="flex min-h-9 cursor-pointer items-center justify-between">Priced at <b className="font-semibold text-fg">{f.books.length ? `${f.books.length} ${f.books.length === 1 ? "book" : "books"}` : "Any book"}</b></summary>
         <div className="rounded-lg border border-line bg-bg p-1.5">
@@ -80,7 +80,7 @@ export default function PropFilters({ slate }: { slate: SlateBase }) {
           ))}
         </div>
       </details>
-      <button onClick={resetFilters} className="h-9 w-full rounded-lg border border-line text-[13px] font-semibold text-muted hover:text-fg">Reset filters</button>
+      <button onClick={resetFilters} className="h-9 w-full rounded-lg border border-line text-[13px] font-semibold text-muted hover:text-fg">Reset Filters</button>
     </>
   );
 }

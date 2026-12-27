@@ -25,7 +25,7 @@ export default function DataStatus({ sport }: { sport: Sport }) {
     <div className="flex flex-wrap items-center gap-2 text-[11px]">
       <span className={cx("inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-semibold", live ? "bg-pos/15 text-pos" : "bg-warn/15 text-warn")}>
         <span className={cx("h-1.5 w-1.5 rounded-full", live ? "bg-pos" : "bg-warn")} />
-        {live ? "Live odds" : "Sample data"}
+        {live ? "Live Odds" : "Sample Data"}
       </span>
       {live && (
         <>

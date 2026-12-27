@@ -5,7 +5,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useApp } from "@/store/app";
 import { useData } from "@/store/data";
 import { activeFilterCount, applyFilters } from "@/lib/filter";
-import { marketsFor, MARKET_BY_KEY, MARKET_GROUPS } from "@/lib/markets";
+import { isCardMarket, marketsFor, MARKET_BY_KEY, MARKET_GROUPS } from "@/lib/markets";
 import { BOOKS, BOOK_BY_KEY } from "@/lib/types";
 import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
 import type { EvalBook, EvalProp } from "@/lib/evaluate";
@@ -19,6 +19,7 @@ import { FiltersButton, PlayerPhoto } from "./plays/common";
 import Unverified from "./Unverified";
 import { BookBadge, cx, edgeBg, fmtDay, fmtLine, fmtTime } from "./ui";
 import { IChevron, IChevronDown, IDownload, ISearch, IArrowDown, IArrowUp } from "./icons";
+import { SportTitleLogo } from "./shell/nav";
 
 type Row =
   | { kind: "group"; market: string; count: number }
@@ -41,7 +42,8 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   const [menu, setMenu] = useState<null | "books" | "more">(null);
   const fmt = settings.oddsFormat;
 
-  const allMarkets = useMemo(() => marketsFor(sport).filter((m) => evals.some((e) => e.market.key === m.key)), [sport, evals]);
+  const cardsOnly = page === "player" && !grid.pvUnverified; // Player Cards starts with the main NFL markets
+  const allMarkets = useMemo(() => marketsFor(sport).filter((m) => (!cardsOnly || isCardMarket(sport, m.key)) && evals.some((e) => e.market.key === m.key)), [sport, evals, cardsOnly]);
   // default: one market at a time (Points first), like Unabated's market sections
   const betTypes = useMemo(() => {
     const avail = new Set(allMarkets.map((m) => m.key));
@@ -161,7 +163,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((k) => b.includes(k));
   const curGroup = groups.find((g) => g.keys.length > 1 && sameSet(g.keys, curTypes));
   const curSingle = curTypes.length === allMarkets.length ? "all" : curGroup ? `g:${curGroup.label}` : curTypes.length === 1 ? curTypes[0] : "custom";
-  const setTypes = (list: string[]) => { setGrid(isPV ? { pvBetTypes: list } : { betTypes: list }); app.set({ market: "all" }); };
+  const setTypes = (list: string[]) => { setGrid(isPV ? { pvBetTypes: list.length === allMarkets.length ? [] : list } : { betTypes: list }); /* empty = all, so "all" on Player Cards doesn't narrow Plays */ app.set({ market: "all" }); };
   const colCount = layout === "best" ? 8 : layout === "compact" ? 7 + bookCols.length : 5 + bookCols.length;
 
   const [now, setNow] = useState(Date.now());
@@ -208,7 +210,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
             onChange={(e) => { const v = e.target.value; setTypes(v === "all" ? allMarkets.map((m) => m.key) : v.startsWith("g:") ? groups.find((g) => `g:${g.label}` === v)?.keys ?? [] : [v]); }}
             className="max-w-[11rem] truncate bg-transparent pr-1 font-semibold text-fg outline-none"
           >
-            <option value="all">All markets</option>
+            <option value="all">All Markets</option>
             {groups.map((g) => (
               <optgroup key={g.label} label={g.label}>
                 {g.keys.length > 1 && <option value={`g:${g.label}`}>All {g.label}</option>}
@@ -235,13 +237,13 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
                     <ProjectionPicker toolbar />
                   </div>
                 )}
-                <div className="px-2 pb-1 pt-1 text-[10px] font-bold uppercase tracking-wider text-dim">Odds format</div>
+                <div className="px-2 pb-1 pt-1 text-[10px] font-bold uppercase tracking-wider text-dim">Odds Format</div>
                 <div className="mb-1 flex gap-1 px-2">
                   {(["american", "decimal", "implied"] as OddsFormat[]).map((f) => (
                     <button key={f} onClick={() => setSettings({ oddsFormat: f })} className={cx("flex-1 rounded-md border px-2 py-1 text-xs", fmt === f ? "border-pos/50 bg-pos/10 font-semibold text-pos" : "border-line text-muted hover:text-fg")}>{f === "american" ? "US" : f === "decimal" ? "Dec" : "%"}</button>
                   ))}
                 </div>
-                <button onClick={() => setGrid({ showEdge: !grid.showEdge })} className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2">Show Edge % in cells <span className={grid.showEdge ? "text-pos" : "text-dim"}>{grid.showEdge ? "On" : "Off"}</span></button>
+                <button onClick={() => setGrid({ showEdge: !grid.showEdge })} className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2">Show Edge % in Cells <span className={grid.showEdge ? "text-pos" : "text-dim"}>{grid.showEdge ? "On" : "Off"}</span></button>
                 <button onClick={() => { clearUpdates(); setMenu(null); }} className="block w-full rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2">Clear updates{nChanged ? ` (${nChanged})` : ""}</button>
                 <div className="my-1 border-t border-line" />
                 <button onClick={() => { exportGrid("csv"); setMenu(null); }} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2"><IDownload className="h-3.5 w-3.5 text-dim" /> Export CSV</button>
@@ -308,7 +310,6 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   const nProps = evals.length ? new Set(rows.flatMap((x) => (x.kind === "prop" ? [x.e.prop.id] : []))).size : 0;
   const hiddenGroups = rows.reduce((n, x) => n + (x.kind === "group" && grid.collapsed.includes(x.market) ? x.count : 0), 0);
   const total = nProps + hiddenGroups;
-  const marketName = curSingle === "all" ? "All markets" : curGroup ? `All ${curGroup.label}` : curTypes.length === 1 ? MARKET_BY_KEY[curTypes[0]].label : `${curTypes.length} markets`;
   const soft = "flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted";
   const th = "border-b border-line bg-bg px-2.5 py-2.5 font-medium";
 
@@ -316,8 +317,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
     <div className="pt-2">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
-          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{total.toLocaleString("en-US")} {sport} {total === 1 ? "Prop" : "Props"}</h1>
-          <p className="mt-1 text-[14px] text-muted">{marketName}{layout !== "best" && ` · ${bookCols.length} ${bookCols.length === 1 ? "book" : "books"}`}</p>
+          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {total.toLocaleString("en-US")} {total === 1 ? "Prop" : "Props"}</h1>
         </div>
         <DataStatus sport={sport} />
       </div>
@@ -375,7 +375,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
                   <th className={cx(th, "text-left")}>Bet</th>
                   <th className={cx(th, "text-center")}><button onClick={() => toggleSort("edge")} className="mx-auto flex items-center gap-1">Edge <SortIcon col="edge" /></button></th>
                   <th className={cx(th, "text-right")}>Fair</th>
-                  <th className={cx(th, "text-left", layout === "compact" && "border-r")}>Best price</th>
+                  <th className={cx(th, "text-left", layout === "compact" && "border-r")}>Best Price</th>
                   {layout === "best" && <th className={cx(th, "text-left")}>Other books (best → worst)</th>}
                 </>
               ) : (
@@ -425,7 +425,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
                             <span className="truncate">{e.player.pos && <span className="hidden sm:inline">{e.player.pos} · </span>}{e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "at"} {e.opp.abbr}</span>
                             {r.kind === "prop" && r.alts.length > 0 && (
                               <button aria-expanded={expanded.has(e.prop.id)} title="Show this player's other lines" onClick={() => setExpanded((s) => { const n = new Set(s); if (n.has(e.prop.id)) n.delete(e.prop.id); else n.add(e.prop.id); return n; })} className="shrink-0 font-semibold text-muted underline decoration-dim underline-offset-2 hover:text-fg">
-                                {expanded.has(e.prop.id) ? "Hide alts" : `${r.alts.length} ${r.alts.length === 1 ? "alt" : "alts"}`}
+                                {expanded.has(e.prop.id) ? "Hide Alts" : `${r.alts.length} ${r.alts.length === 1 ? "Alt" : "Alts"}`}
                               </button>
                             )}
                           </div>

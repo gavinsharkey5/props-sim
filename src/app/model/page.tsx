@@ -36,7 +36,7 @@ function Detail({ t }: { t: MTeam }) {
         <Item k="All TEs / all RBs" v={`${pct(t.pass?.teGroup)} / ${pct(t.pass?.rbGroup)}`} />
         <Item k="Seasons calling plays" v={t.pass?.seasons ?? "—"} />
       </Group>
-      <Group title="Run game" note={t.rush?.example && <>Peak: {t.rush.example}</>}>
+      <Group title="Run Game" note={t.rush?.example && <>Peak: {t.rush.example}</>}>
         <Item k="Lead back's carries" v={pct(t.rush?.leadShare)} />
         <Item k="Second back's carries" v={pct(t.rush?.rank2)} />
         <Item k="Lead back inside the 5" v={pct(t.rush?.inside5)} />
@@ -44,7 +44,7 @@ function Detail({ t }: { t: MTeam }) {
         <Item k="Neutral run rate" v={pct(t.rush?.neutralRush)} title="How often they run when the score is close" />
         <Item k="Lead back yards per carry" v={n1(t.rush?.ypc, 2)} />
       </Group>
-      <Group title="Players and schedule" note={t.pace && <>Pace, pass rate, plays and points are from {oc}&apos;s {t.pace.season} season ({t.pace.team}).</>}>
+      <Group title="Players and Schedule" note={t.pace && <>Pace, pass rate, plays and points are from {oc}&apos;s {t.pace.season} season ({t.pace.team}).</>}>
         <Item k="WRs" v={t.rooms?.topWR || "—"} />
         <Item k="RBs" v={t.rooms?.topRB || "—"} />
         <Item k="TEs" v={t.rooms?.topTE || "—"} />
@@ -72,7 +72,7 @@ export default function ModelTeams() {
   }, ["team", "oc_name", "oc", "pace", "ol", "rooms", "wr", "rb", "te", "dc", "sos"]); // ranks start with 1 on top
   return (
     <div className="mx-auto max-w-[1400px] space-y-5 pb-6 pt-2">
-      <ModelHeader title="NFL Teams" sub="Ranks from your Mastersheet. 1 is best, except Schedule, where 1 is hardest. Select a team for more." />
+      <ModelHeader title="Teams" sub="1 is best (Schedule: 1 is hardest) · Select a team for more" />
       {!model ? <NoModel /> : (
         <div className="overflow-auto rounded-xl bg-panel lg:max-h-[calc(100dvh-215px)]">
           <table className="w-full min-w-[980px] border-separate border-spacing-0 text-[13.5px]">
@@ -81,7 +81,7 @@ export default function ModelTeams() {
                 <th className={cx(FIRST, "bg-panel")} /><th className="hidden sm:table-cell" />
                 <th colSpan={6} className={cx(EDGE, "pt-3 font-medium")}>Offense</th>
                 <th colSpan={5} className={cx(EDGE, "pt-3 font-medium")}>Players</th>
-                <th colSpan={2} className={cx(EDGE, "pt-3 font-medium")}>Defense and schedule</th>
+                <th colSpan={2} className={cx(EDGE, "pt-3 font-medium")}>Defense and Schedule</th>
               </tr>
               <tr>
                 <SortTh quiet label="Team" {...props("team")} align="left" className={cx(H, FIRST, "bg-panel pl-4 !text-left")} />

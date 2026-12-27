@@ -72,7 +72,7 @@ export default function ProjectionPicker({ compact, toolbar }: { compact?: boole
         {sets.length > 0 && (
           <select value={active} onChange={(e) => set({ activeSet: { ...activeSet, [sport]: e.target.value || null } })} title="Projection file in use"
             className="h-9 w-36 shrink-0 truncate rounded-lg border border-line bg-panel px-2 text-[13px] text-fg outline-none hover:border-muted/50">
-            <option value="">No projections</option>
+            <option value="">No Projections</option>
             {[...sets].reverse().map((s) => <option key={s.id} value={s.id}>{s.name}{s.blend ? " (blend)" : ""}</option>)}
           </select>
         )}
@@ -100,7 +100,7 @@ export default function ProjectionPicker({ compact, toolbar }: { compact?: boole
         className={cx("inline-flex items-center gap-1.5 rounded-lg border border-dashed border-pos/50 px-3 text-xs font-medium text-pos hover:bg-pos/10", compact ? "h-8" : "h-9")}
         title="Upload a RotoGrinders / FantasyPros / Unabated CSV — columns are detected automatically"
       >
-        <IUpload className="h-3.5 w-3.5" /> {sets.length ? "Upload new" : "Upload projections"}
+        <IUpload className="h-3.5 w-3.5" /> {sets.length ? "Upload New" : "Upload Projections"}
       </button>
       {up.input}
       {up.toast}

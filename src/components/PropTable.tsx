@@ -13,7 +13,7 @@ import { IArrowDown, IArrowUp, IStar } from "./icons";
 type SortKey = "player" | "odds" | "season" | "h2h" | "l10" | "dvp" | "grade" | "proj" | "fair" | "edge";
 
 const PAGE = 60;
-const SORTS: [SortKey, string][] = [["edge", "Best edge"], ["l10", "Last 10"], ["season", "Season"], ["h2h", "Vs opponent"], ["dvp", "Defense"], ["grade", "Matchup"], ["odds", "Longest odds"], ["player", "Player"]];
+const SORTS: [SortKey, string][] = [["edge", "Best Edge"], ["l10", "Last 10"], ["season", "Season"], ["h2h", "Vs Opponent"], ["dvp", "Defense"], ["grade", "Matchup"], ["odds", "Longest Odds"], ["player", "Player"]];
 
 export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTeams: number }) {
   const { watchlist, toggleWatch, settings } = useApp();
@@ -85,13 +85,13 @@ export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTea
               <th className="px-2 pb-2.5 text-left font-medium">Bet</th>
               <H k="l10" title="Last 10 games. Green bars beat the line">Last 10</H>
               <H k="season" right>Season</H>
-              <H k="h2h" right title="Games against this opponent">Vs opp</H>
+              <H k="h2h" right title="Games against this opponent">Vs Opp</H>
               <H k="dvp" right title={`Defense against the position: 1 = toughest, ${dvpTeams} = softest. Green is good for this bet, red is bad`}>Defense</H>
               <H k="grade" right title="Defense, recent form and history combined, A to F">Matchup</H>
               <H k="proj" right>Proj</H>
               <H k="fair" right>Fair</H>
               <H k="edge" right>Edge</H>
-              <H k="odds">Best price</H>
+              <H k="odds">Best Price</H>
             </tr>
           </thead>
           <tbody>

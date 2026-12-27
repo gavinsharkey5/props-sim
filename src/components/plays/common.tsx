@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/store/app";
 import type { EvalProp } from "@/lib/evaluate";
 import type { Team } from "@/lib/types";
-import { BookBadge, Headshot, TeamLogo, cx, fmtTime } from "../ui";
+import { BookBadge, EdgeHandle, Headshot, TeamLogo, cx, fmtTime } from "../ui";
 import { IFilter, IX } from "../icons";
 
 /** Headshot ringed in the team color, with the team logo at the bottom right. */
@@ -16,6 +16,17 @@ export function PlayerPic({ name, team, src, size = 42 }: { name: string; team?:
   );
 }
 export const PlayerPhoto = ({ e, size }: { e: EvalProp; size?: number }) => <PlayerPic name={e.player.name} team={e.team} src={e.player.headshot} size={size} />;
+
+/** The player's position as a small badge, then the opponent's logo: "vs" at home, "@" on the road. */
+export function PosMatchup({ e, size = 18 }: { e: EvalProp; size?: number }) {
+  const home = e.game.homeId === e.team.id;
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap align-middle">
+      {e.player.pos && <span className="rounded bg-line px-1.5 text-[11px] font-bold leading-[18px] text-fg">{e.player.pos}</span>}
+      <span role="img" aria-label={`${e.team.abbr} ${home ? "vs" : "at"} ${e.opp.abbr}`} title={`${e.team.name} ${home ? "vs" : "at"} ${e.opp.name}`} className="inline-flex items-center gap-1">{home ? "vs" : "@"}<TeamLogo team={e.opp} size={size} /></span>
+    </span>
+  );
+}
 
 export const money = (x: number) => `$${x.toLocaleString("en-US", { minimumFractionDigits: x % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 export const when = (iso: string) => `${new Date(iso).toLocaleDateString([], { weekday: "short" })} ${fmtTime(iso)}`;
@@ -30,6 +41,24 @@ export function useWide() {
     return () => m.removeEventListener("change", on);
   }, []);
   return wide;
+}
+
+/** The right-hand panel: `rail` when the screen has room for it, `wide` when it is also open. */
+export function useRail() {
+  const rail = useWide();
+  const closed = useApp((s) => !!s.grid.railClosed);
+  return { rail, wide: rail && !closed };
+}
+
+/** Right-hand panel with player details and the bet slip. Closed, only its edge and the button to reopen it stay. `onClose` clears the selected bet, which would otherwise reopen in the drawer. */
+export function SideRail({ open, onClose, children }: { open: boolean; onClose: () => void; children: React.ReactNode }) {
+  const setGrid = useApp((s) => s.setGrid);
+  return (
+    <aside aria-label="Player details and bet slip" className={cx("sticky top-14 -my-6 -mr-5 h-[calc(100vh-56px)] shrink-0 border-l border-line", open ? "w-[372px]" : "w-5")}>
+      <EdgeHandle label={open ? "Hide player details and bet slip" : "Show player details and bet slip"} expanded={open} points={open ? "right" : "left"} className="-left-3.5 top-5" onClick={() => { if (open) onClose(); setGrid({ railClosed: open }); }} />
+      {open && <div className="h-full overflow-y-auto px-5 py-6">{children}</div>}
+    </aside>
+  );
 }
 
 /** Player details on screens too narrow for the side panel. */
@@ -55,7 +84,8 @@ export function Drawer({ children, onClose }: { children: React.ReactNode; onClo
 }
 
 /** Everything that rarely changes, behind one button. */
-export function FiltersButton({ count, children }: { count: number; children: React.ReactNode }) {
+/** `phoneCount`: the count on phones, when some filters sit outside the panel on wider screens. */
+export function FiltersButton({ count, phoneCount = count, children }: { count: number; phoneCount?: number; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -69,7 +99,7 @@ export function FiltersButton({ count, children }: { count: number; children: Re
   return (
     <div ref={ref} className="sm:relative">
       <button onClick={() => setOpen(!open)} aria-expanded={open} className={cx("flex h-9 items-center gap-2 rounded-lg px-3 text-[13px] font-semibold text-fg", open ? "bg-panel-2" : "bg-panel hover:bg-panel-2")}>
-        <IFilter className="h-3.5 w-3.5 text-muted" /> Filters{count > 0 && <span className="rounded-full bg-strong px-1.5 text-[11px] text-bg">{count}</span>}
+        <IFilter className="h-3.5 w-3.5 text-muted" /> Filters{count > 0 && <span className="hidden rounded-full bg-strong px-1.5 text-[11px] text-bg sm:inline">{count}</span>}{phoneCount > 0 && <span className="rounded-full bg-strong px-1.5 text-[11px] text-bg sm:hidden">{phoneCount}</span>}
       </button>
       {open && <div className="absolute inset-x-3 z-30 mt-2 max-h-[70vh] space-y-1 overflow-y-auto rounded-xl border border-line-2 bg-panel p-4 shadow-2xl sm:inset-x-auto sm:left-0 sm:w-80">{children}</div>}
     </div>
@@ -89,12 +119,33 @@ export function NumberRow({ label, unit, before, value, step, title, onChange }:
     </label>
   );
 }
-export function CheckRow({ label, on, title, onChange }: { label: string; on: boolean; title?: string; onChange: (v: boolean) => void }) {
+/** `phone`: only on phones, because wider screens show it as a ToggleButton. */
+export function CheckRow({ label, on, title, phone, onChange }: { label: string; on: boolean; title?: string; phone?: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className={cx(ROW, "cursor-pointer")} title={title}>
+    <label className={cx(ROW, "cursor-pointer", phone && "sm:hidden!")} title={title}>
       {label}
       <input type="checkbox" checked={on} onChange={(ev) => onChange(ev.target.checked)} className="h-4 w-4 accent-[var(--color-fg)]" />
     </label>
+  );
+}
+
+/** "Fair Odds" checkbox beside the Filters button: shows each bet's fair odds in place of its edge. */
+export function FairOddsCheck({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label title="Show fair odds instead of edge" className="flex h-9 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-1.5 text-[13px] font-semibold text-muted hover:text-fg sm:px-2.5">
+      <input type="checkbox" aria-label="Show fair odds instead of edge" checked={on} onChange={(ev) => onChange(ev.target.checked)} className="h-4 w-4 accent-[var(--color-fg)]" />
+      <span>Fair<span className="hidden sm:inline"> Odds</span></span>
+    </label>
+  );
+}
+
+/** A one-click on/off button. `compact` hides the word until the page is wide enough for it. */
+export function ToggleButton({ icon, label, title, on, compact, onChange }: { icon: React.ReactNode; label: string; title: string; on: boolean; compact?: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button aria-pressed={on} aria-label={label} title={`${title} (${on ? "on" : "off"})`} onClick={() => onChange(!on)}
+      className={cx("flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold", on ? "bg-panel-2 text-strong ring-1 ring-inset ring-line-2" : "text-dim hover:bg-panel hover:text-fg")}>
+      {icon}<span className={compact ? "hidden @[1000px]:inline" : undefined}>{label}</span>
+    </button>
   );
 }
 
@@ -142,7 +193,7 @@ export function BooksFilter() {
             <BookBadge book={k} size="sm" className="text-fg" />
           </label>
         ))}
-        {hidden.length > 0 && <button onClick={() => setHidden([])} className="px-1.5 py-1 text-[12px] font-semibold text-fg hover:underline">Show all books</button>}
+        {hidden.length > 0 && <button onClick={() => setHidden([])} className="px-1.5 py-1 text-[12px] font-semibold text-fg hover:underline">Show All Books</button>}
       </div>
     </details>
   );

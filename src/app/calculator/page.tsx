@@ -93,13 +93,13 @@ export default function Calculator() {
   return (
     <div className="mx-auto max-w-[1400px] pb-6 pt-2">
       <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">Calculator</h1>
-      <p className="mt-1 text-[14px] text-muted">The same math the site uses for every sport. Edge = fair win % × book decimal odds − 1.</p>
+      <p className="mt-1 text-[14px] text-muted">Edge = fair win % × book decimal odds − 1</p>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-3">
         <Card title="Edge" sub="A book's price against your fair odds">
           <div className="grid grid-cols-2 gap-3">
-            <OddsField label="Sportsbook odds" value={book} onChange={setBook} />
-            <OddsField label="Fair odds" value={fair} onChange={setFair} hint="ETR or model implied" />
+            <OddsField label="Sportsbook Odds" value={book} onChange={setBook} />
+            <OddsField label="Fair Odds" value={fair} onChange={setFair} hint="ETR or model implied" />
           </div>
           <Result
             label="Edge"
@@ -107,26 +107,26 @@ export default function Calculator() {
             cls={tint} chip={edge != null}
             note={edge == null ? "Enter odds of 100 or more on both" : good ? `At or above your ${floor}% floor` : `Below your ${floor}% floor`}
           />
-          <Out label={`Expected profit on 1u ($${unit})`} value={edge != null ? `${edge >= 0 ? "+" : "-"}${money(Math.abs(edge * unit))}` : "—"} cls={edge != null && edge > 0 ? "text-pos" : edge != null && edge < 0 ? "text-neg" : undefined} />
-          <Out label="Fair win %" value={f != null ? pct(americanToProb(f), 1) : "—"} />
-          <Out label="Book implied %" value={b != null ? pct(americanToProb(b), 1) : "—"} />
+          <Out label={`Expected Profit on 1u ($${unit})`} value={edge != null ? `${edge >= 0 ? "+" : "-"}${money(Math.abs(edge * unit))}` : "—"} cls={edge != null && edge > 0 ? "text-pos" : edge != null && edge < 0 ? "text-neg" : undefined} />
+          <Out label="Fair Win %" value={f != null ? pct(americanToProb(f), 1) : "—"} />
+          <Out label="Book Implied %" value={b != null ? pct(americanToProb(b), 1) : "—"} />
         </Card>
 
-        <Card title="Win % to odds" sub="Turn a win % into fair American odds">
-          <Field label="Win probability" value={prob} onChange={setProb} hint="0.49, 49 or 49%" />
-          <Result label="Fair odds" value={p != null ? formatOdds(probToAmerican(p)) : "—"} cls={p != null ? "text-strong" : "text-dim"} />
+        <Card title="Win % to Odds" sub="Turn a win % into fair American odds">
+          <Field label="Win Probability" value={prob} onChange={setProb} hint="0.49, 49 or 49%" />
+          <Result label="Fair Odds" value={p != null ? formatOdds(probToAmerican(p)) : "—"} cls={p != null ? "text-strong" : "text-dim"} />
           <Out label="Exact" value={p != null ? `${probToAmerican(p) > 0 ? "+" : ""}${probToAmerican(p).toFixed(2)}` : "—"} />
           <Out label="Decimal" value={p != null ? (1 / p).toFixed(3) : "—"} />
         </Card>
 
         <Card title="Payout" sub="What a bet pays at American odds">
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Amount wagered" value={stake} onChange={setStake} prefix="$" />
+            <Field label="Amount Wagered" value={stake} onChange={setStake} prefix="$" />
             <OddsField label="Odds" value={odds} onChange={setOdds} />
           </div>
-          <Result label="To win" value={win != null ? money(win) : "—"} cls={win != null ? "text-strong" : "text-dim"} />
-          <Out label="Total return" value={win != null ? money(win + s) : "—"} />
-          <Out label="Break-even win %" value={o != null ? pct(americanToProb(o), 1) : "—"} />
+          <Result label="To Win" value={win != null ? money(win) : "—"} cls={win != null ? "text-strong" : "text-dim"} />
+          <Out label="Total Return" value={win != null ? money(win + s) : "—"} />
+          <Out label="Break-Even Win %" value={o != null ? pct(americanToProb(o), 1) : "—"} />
         </Card>
       </div>
     </div>

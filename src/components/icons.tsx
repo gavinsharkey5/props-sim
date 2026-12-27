@@ -39,3 +39,16 @@ export const ILink = (p: P) => base(<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 
 export const ICoins = (p: P) => base(<><ellipse cx="9" cy="7" rx="6" ry="3" /><path d="M3 7v5c0 1.7 2.7 3 6 3s6-1.3 6-3V7" /><path d="M9 15v2c0 1.7 2.7 3 6 3s6-1.3 6-3v-5c0-1.7-2.7-3-6-3" /></>, p);
 export const ICard = (p: P) => base(<><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="M6 16c.6-1.6 1.8-2.4 3-2.4s2.4.8 3 2.4M14 9h4M14 13h4" /></>, p);
 export const IReceipt = (p: P) => base(<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6M9 16h3" />, p);
+// Plays market tabs: passing, rushing, receiving, touchdowns
+export const IFootball = (p: P) => base(<path d="M4 20C3 12 6 4 20 4c1 14-7 17-16 16zM9 15l6-6M10.3 11.2l2.5 2.5M12.8 8.7l2.5 2.5" />, p);
+export const IRun = (p: P) => base(<><circle cx="15.5" cy="4" r="1.8" /><path d="M13.5 8.5 10.5 14l4 3 .5 5M10.5 14l-2 4.5h-4M13.5 8.5 9 8l-2.5 3.5M13.5 8.5l2 3.5H19" /></>, p);
+export const IHand = (p: P) => base(<path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.9L7 15" />, p);
+export const IGoal = (p: P) => base(<path d="M5 3v9h14V3M12 12v9M9 21h6" />, p);
+export const IThumb = (p: P) => base(<path d="M7 10v12M15 5.9 14 10h5.8a2 2 0 0 1 2 2.6l-2.4 8a2 2 0 0 1-1.9 1.4H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.8a2 2 0 0 0 1.8-1.1L12 2a3.1 3.1 0 0 1 3 3.9z" />, p);
+// Small actions
+export const ICopy = (p: P) => base(<><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></>, p);
+export const ITrash = (p: P) => base(<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />, p);
+export const IArchive = (p: P) => base(<><rect x="3" y="4" width="18" height="5" rx="1.5" /><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4" /></>, p);
+export const IUser = (p: P) => base(<><circle cx="12" cy="8" r="4" /><path d="M5 20a7 7 0 0 1 14 0" /></>, p);
+export const IExpandAll = (p: P) => base(<path d="m8 8 4-4 4 4M12 4v16M8 16l4 4 4-4" />, p);
+export const ICollapseAll = (p: P) => base(<path d="m8 5 4 4 4-4M12 2v7M12 22v-7M8 19l4-4 4 4M4 12h16" />, p);

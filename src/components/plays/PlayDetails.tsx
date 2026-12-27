@@ -7,17 +7,20 @@ import { formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/od
 import { useData } from "@/store/data";
 import InjuryTag from "../InjuryTag";
 import Unverified from "../Unverified";
-import { BookBadge, Headshot, TeamLogo, cx, fmtDay, fmtLine, fmtTime } from "../ui";
+import { PlayerPhoto, PosMatchup } from "./common";
+import { BookBadge, cx, fmtDay, fmtLine, fmtTime } from "../ui";
+import { IUser } from "../icons";
 
-/** "Over 31.5 Completions", "Anytime TD", "No Anytime TD". */
-export function betText(pl: Play): string {
+/** "Over 31.5 Completions" ("o31.5 Completions" when short), "Anytime TD", "No Anytime TD". */
+export function betText(pl: Play, short = false): string {
   if (pl.e.market.binary) return pl.side === "over" ? pl.e.market.label : `No ${pl.e.market.label}`;
-  return `${pl.side === "over" ? "Over" : "Under"} ${fmtLine(pl.line)} ${pl.e.market.label}`;
+  const side = pl.side === "over" ? (short ? "o" : "Over ") : short ? "u" : "Under ";
+  return `${side}${fmtLine(pl.line)} ${pl.e.market.label}`;
 }
 
 const ordinal = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 
-/** Last 10 games against this play's own line and side (an alt line differs from the prop's main line). */
+/** Last 10 games against this play's own line and side (an alt line differs from the prop's main line). Green games win the bet, red lose it (so an under is green below the line), gray lands on the line. */
 function Last10({ pl }: { pl: Play }) {
   const logs = useData((s) => s.slates[pl.e.player.sport]?.logs[pl.e.player.id]);
   const vals = (logs ?? []).slice(-10).map((g) => marketValue(pl.e.market, g.stats));
@@ -30,7 +33,7 @@ function Last10({ pl }: { pl: Play }) {
     <div className="mt-5">
       <div className="relative flex h-24 items-end gap-1.5" role="img" aria-label={`Hit in ${n} of the last ${vals.length} games: ${vals.join(", ")}`}>
         {vals.map((v, i) => (
-          <span key={i} title={String(v)} className={cx("flex-1 rounded-t-[3px]", hit(v) ? "bg-fg" : "bg-line-2")} style={{ height: `${Math.max(3, (v / max) * 100)}%` }} />
+          <span key={i} title={String(v)} className={cx("flex-1 rounded-t-[3px]", v === line ? "bg-line-2" : hit(v) ? "bg-pos" : "bg-neg")} style={{ height: `${Math.max(3, (v / max) * 100)}%` }} />
         ))}
         <span className="absolute inset-x-0 border-t border-dashed border-muted" style={{ bottom: `${(line / max) * 100}%` }} />
       </div>
@@ -42,7 +45,7 @@ function Last10({ pl }: { pl: Play }) {
 const PRICES = 5;
 
 /** One play up close: recent games, our numbers, and every book's price at this line. */
-export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "bet" }: { pl: Play; fmt: OddsFormat; action: React.ReactNode; lines?: React.ReactNode /* adds an "All lines" tab */; link?: React.ReactNode; firstTab?: "bet" | "lines" }) {
+export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "bet", short }: { pl: Play; fmt: OddsFormat; action: React.ReactNode; lines?: React.ReactNode /* adds an "All lines" tab */; link?: React.ReactNode; firstTab?: "bet" | "lines"; short?: boolean /* "o31.5" title */ }) {
   const [tab, setTab] = useState<"bet" | "lines">(firstTab);
   const [all, setAll] = useState(false);
   const { e, side, line } = pl;
@@ -54,30 +57,30 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
   const href = `/player/${e.player.id}?market=${e.market.key}&line=${line}`;
   const rows: [string, React.ReactNode][] = [
     ["Edge", <span key="e" className={pl.edge > 0 ? "text-pos" : "text-muted"}>{formatPct(pl.edge)}</span>],
-    ["Fair odds", formatOdds(probToAmerican(pl.p), fmt)],
+    ["Fair Odds", formatOdds(probToAmerican(pl.p), fmt)],
     ...(e.projection != null && !e.market.binary ? [["Projection", e.projection.toFixed(1)] as [string, React.ReactNode]] : []),
-    ...(e.dvpRank != null ? [[`${e.opp.abbr} defense vs ${e.player.pos}`, `${ordinal(e.dvpRank)} toughest`] as [string, React.ReactNode]] : []),
+    ...(e.dvpRank != null ? [[`${e.opp.abbr} Defense vs ${e.player.pos}`, `${ordinal(e.dvpRank)} toughest`] as [string, React.ReactNode]] : []),
   ];
   return (
     <section aria-label={`${e.player.name} details`}>
-      <div className="flex items-center gap-3">
-        <Headshot name={e.player.name} color={e.team.color} size={52} src={e.player.headshot} />
+      <div className="flex items-center gap-4">
+        <PlayerPhoto e={e} size={50} />
         <div className="min-w-0 flex-1">
           <Link href={href} className="block truncate text-[18px] font-bold tracking-tight text-strong hover:underline">{e.player.name}</Link>
           <div className="flex items-center gap-1.5 text-[13px] text-muted">
-            <TeamLogo team={e.team} size={16} />{e.player.pos} {e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "at"} {e.opp.abbr}
+            <PosMatchup e={e} />
           </div>
           <div className="text-[12px] text-dim">{fmtDay(e.game.start)} {fmtTime(e.game.start)}</div>
           <InjuryTag player={e.player} full className="mt-1 block whitespace-normal!" />
         </div>
       </div>
       <div className="mt-4 flex items-center justify-between gap-3">
-        <div className="text-[16px] font-semibold text-strong">{betText(pl)}<Unverified e={e} line={line} className="block text-[12px]" /></div>
+        <div className="text-[16px] font-semibold text-strong"><span title={short ? betText(pl) : undefined}>{betText(pl, short)}</span><Unverified e={e} line={line} className="block text-[12px]" /></div>
         {action}
       </div>
       {lines && (
         <div role="tablist" aria-label="Details" className="mt-4 grid grid-cols-2 rounded-lg bg-panel-2 p-0.5 text-[13px]">
-          {([["bet", "This bet"], ["lines", "All lines"]] as const).map(([k, l]) => (
+          {([["bet", "This Bet"], ["lines", "All Lines"]] as const).map(([k, l]) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cx("h-8 rounded-md font-semibold", tab === k ? "bg-bg text-strong" : "text-muted hover:text-fg")}>{l}</button>
           ))}
         </div>
@@ -87,7 +90,7 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
       <dl className="mt-4 space-y-2 text-[13.5px]">
         {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-muted">{k}</dt><dd className="font-semibold tabular-nums text-strong">{v}</dd></div>)}
       </dl>
-      <h3 className="mb-2 mt-5 text-[13px] font-semibold text-strong">Prices at this line</h3>
+      <h3 className="mb-2 mt-5 text-[13px] font-semibold text-strong">Prices at This Line</h3>
       <ul className="space-y-1.5 text-[13.5px]">
         {(all ? prices : prices.slice(0, PRICES)).map((b) => (
           <li key={b.book} className="flex items-center gap-3">
@@ -99,9 +102,9 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
       </ul>
       </>)}
       <div className="mt-3 flex justify-between gap-3 text-[13px] font-medium text-muted">
-        <Link href={href} className="hover:text-fg hover:underline">Full player page</Link>
+        <Link href={href} className="flex items-center gap-1.5 hover:text-fg hover:underline"><IUser className="h-3.5 w-3.5" />Full Player Page</Link>
         {link}
-        {tab === "bet" && prices.length > PRICES && <button onClick={() => setAll(!all)} className="hover:text-fg hover:underline">{all ? "Fewer books" : `${prices.length - PRICES} more books`}</button>}
+        {tab === "bet" && prices.length > PRICES && <button onClick={() => setAll(!all)} className="hover:text-fg hover:underline">{all ? "Fewer Books" : `${prices.length - PRICES} More Books`}</button>}
       </div>
     </section>
   );

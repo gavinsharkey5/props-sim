@@ -82,15 +82,15 @@ export default function NflSimulatorPage() {
   const choosePos = (p: NflPosition) => { setPos(p); setStat(NFL_POSITION_STATS[p][0]); };
 
   return (
-    <SimLayout
-      sub={<>{player && <><b className="font-semibold text-fg">{player}</b> · </>}{what} · {SIM_CONFIG.iterations.toLocaleString()} simulated games{college && " · college uses the NFL model"}</>}
+    <SimLayout sport={college ? "CFB" : "NFL"}
+      sub={<>{player && <><b className="font-semibold text-fg">{player}</b> · </>}{what} · {SIM_CONFIG.iterations.toLocaleString()} sims{college && " · NFL model"}</>}
       inputs={
         <>
           <Seg fill label="Position" value={pos} options={NFL_POSITIONS.map((p) => ({ key: p, label: p }))} onChange={choosePos} />
           {NFL_POSITION_STATS[pos].length > 1 && (
             <div className="mt-3"><Seg fill label="Stat" value={stat} options={NFL_POSITION_STATS[pos].map((s) => ({ key: s, label: s }))} onChange={setStat} /></div>
           )}
-          <h2 className="mb-3 mt-5 text-[15px] font-semibold text-strong">Your projection</h2>
+          <h2 className="mb-3 mt-5 text-[15px] font-semibold text-strong">Your Projection</h2>
           <div className="grid grid-cols-2 gap-3">
             <NumberField label={cfg.countLabel} value={count} onChange={setCount} />
             <NumberField label={cfg.yardsLabel} value={yards} onChange={setYards} />
@@ -98,7 +98,7 @@ export default function NflSimulatorPage() {
           {c != null && y != null && y / c > 60 && <p className="mt-2 text-[12.5px] text-warn">Yards per {cfg.countLabel.toLowerCase().replace(/s$/, "")} can&apos;t be more than 60.</p>}
           <InputButtons onClear={() => { setCount(""); setYards(""); }} onExample={() => { const [a, b] = EXAMPLES[`${pos}:${stat}`]; setCount(a); setYards(b); }} />
           <details className="mt-4 text-[13px] text-muted">
-            <summary className="cursor-pointer font-medium hover:text-fg">How it works</summary>
+            <summary className="cursor-pointer font-medium hover:text-fg">How It Works</summary>
             <div className="mt-2 space-y-2 leading-relaxed">
               <p>Each game draws a {cfg.countLabel.toLowerCase()} count around your projection, then a yardage value for every one of them. More {cfg.countLabel.toLowerCase()} means more yards, as in real games.</p>
               <p>A few long plays pull the average (your projection) above the median. Books set lines near the median, so that gap is where edges show up.</p>

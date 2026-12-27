@@ -292,7 +292,7 @@ async function build(sport: Sport, only?: Set<string>): Promise<Built> {
         if (ml === line) {
           const p = mainProps.get(pm);
           // alt-ladder quotes at the main line fill books missing from the main market
-          if (p) { for (const bp of q.alt.values()) if (!p.books.some((b) => b.book === bp.book)) p.books.push(bp); continue; }
+          if (p) { for (const bp of q.alt.values()) if (!p.books.some((b) => b.book === bp.book)) p.books.push({ ...bp, altFill: true }); continue; }
         }
         const isAltLine = ml != null || (ladderMain.has(pm) && ladderMain.get(pm) !== line);
         props.push({ id: `${pid}:${market}:${line}`, playerId: pid, gameId, market, line, alt: isAltLine, books: [...q.alt.values()] });

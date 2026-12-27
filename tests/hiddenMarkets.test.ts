@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { MARKET_BY_KEY, isHiddenMarket, marketsFor } from "@/lib/markets";
+import { MARKET_BY_KEY, isCardMarket, isHiddenMarket, marketsFor } from "@/lib/markets";
 
 describe("hidden markets", () => {
   const nfl = marketsFor("NFL");
@@ -11,6 +11,11 @@ describe("hidden markets", () => {
     expect(marketsFor("CFB").map((m) => m.key)).toEqual(expect.arrayContaining(["pass_att", "rush_rec_yds", "pass_rush_yds"]));
     expect(isHiddenMarket("NBA", "pra")).toBe(false);
     expect(MARKET_BY_KEY.pass_att).toBeDefined(); // still priced elsewhere (audit, paper trades)
+  });
+  it("lists only the main NFL markets on Player Cards, and every CFB and NBA one", () => {
+    const main = ["anytime_td", "pass_cmp", "pass_yds", "rec", "rec_yds", "rush_att", "rush_yds"];
+    expect(marketsFor("NFL").map((m) => m.key).filter((k) => isCardMarket("NFL", k)).sort()).toEqual(main);
+    for (const s of ["CFB", "NBA"] as const) expect(marketsFor(s).every((m) => isCardMarket(s, m.key))).toBe(true);
   });
   it("clears a saved choice of a hidden market", async () => {
     vi.stubGlobal("window", { localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } });

@@ -53,6 +53,7 @@ export interface BookPrice {
   overLink?: string; // deep link that adds the bet to the book's slip
   underLink?: string;
   updated?: string; // ISO time the book last changed this market
+  altFill?: boolean; // an alt-ladder price at the main line, from a book whose own main line is missing or at another number
 }
 
 export interface Prop {

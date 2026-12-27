@@ -5,7 +5,7 @@ import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat }
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import { BetLink, PickButton, PlacedToggle, placedKey, toPick, usePlaced } from "./edges/common";
 import ParlayBoard, { atdLegs, mainLegs, type Leg, type ParlayKind } from "./ParlayBoard";
-import { collectPlays, mainPrices } from "@/lib/plays";
+import { cardSide, collectPlays, ladderRungs, mainPrices } from "@/lib/plays";
 import { isNflStar } from "@/lib/stars";
 import type { EvalProp, Side } from "@/lib/evaluate";
 import { ATD_EDGE_BANDS, ATD_TABLE, atdCell, atdStake, isAtdYes } from "@/lib/atd";
@@ -21,6 +21,7 @@ import InjuryTag from "./InjuryTag";
 import Ladders from "./Ladders";
 import PlayerCards, { type CardsChrome } from "./PlayerCards";
 import { SortTh, oddsKey, sortControl, sortRows, type SortState } from "./sortable";
+import { SportTitleLogo } from "./shell/nav";
 
 export interface MarketRow {
   e: EvalProp;
@@ -108,8 +109,10 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
     const by = new Map<string, MarketRow[]>();
     for (const e of evals) {
       if (e.prop.alt) continue;
-      const over = e.side === "over";
-      const bks = mainPrices(e, e.side, { myBooks, minLiquidity }).filter((b) => inRange(b.odds));
+      const side = mode === "td" || (mode === "player" && sport === "NFL") ? cardSide(e, { myBooks, minLiquidity, atdFloor, maxEdge: maxEdgePct == null ? null : maxEdgePct / 100, inRange }) : e.side;
+      if (!side) continue;
+      const over = side === "over";
+      const bks = mainPrices(e, side, { myBooks, minLiquidity }).filter((b) => inRange(b.odds));
       if (!bks.length && (minOdds != null || maxOdds != null) && !altsBy.get(`${e.player.id}|${e.market.key}`)?.length) continue; // nothing inside the odds range
       const row: MarketRow = {
         e, over,
@@ -129,7 +132,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
       .map((rows) => rows.sort((a, b) => (b.edge ?? -9) - (a.edge ?? -9)))
       .sort((a, b) => (b[0].edge ?? -9) - (a[0].edge ?? -9));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [evals, minOdds, maxOdds, altsBy, myBooks, minLiquidity]);
+  }, [evals, minOdds, maxOdds, altsBy, myBooks, minLiquidity, mode, sport, atdFloor, maxEdgePct]);
 
   const kellyMult = useApp((st) => st.settings.kellyFraction);
   const toOpp = (r: MarketRow): EdgeOpp | null => {
@@ -147,6 +150,13 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
     key: `${a.e.prop.id}|${a.side}|${a.line}`, e: a.e, side: a.side, line: a.line, book: a.book, odds: a.odds, edge: a.edge, p: a.p,
     kelly: kellyFraction(a.odds, a.p) * kellyMult, altCount: 0, label: oppLabel(a.e, a.side, a.line), bookCount: a.books,
   });
+  const evalsByMarket = useMemo(() => {
+    const m = new Map<string, EvalProp[]>();
+    for (const e of evals) { const k = `${e.player.id}|${e.market.key}`; const l = m.get(k); if (l) l.push(e); else m.set(k, [e]); }
+    return m;
+  }, [evals]);
+  /** The ladder under a Player Cards row, the same one Plays shows under an alt line. */
+  const rungsFor = (e: EvalProp, side: Side, line: number) => ladderRungs(evalsByMarket.get(`${e.player.id}|${e.market.key}`) ?? [], side, line, { myBooks, minLiquidity });
   const atdRows = useMemo(
     () => players.flatMap((rows) => rows.filter((r) => r.e.market.key === "anytime_td" && r.over && r.best && r.edge != null && inEdge(r)))
       .sort((a, b) => atdStake(b.best!.odds, b.edge!) - atdStake(a.best!.odds, a.edge!) || b.edge! - a.edge!),
@@ -285,7 +295,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
       <div className="@container mx-auto max-w-[1400px] pb-6 pt-2">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>
-            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{rows.length} Anytime TD {rows.length === 1 ? "Play" : "Plays"}</h1>
+            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {rows.length} Anytime TD {rows.length === 1 ? "Play" : "Plays"}</h1>
             <p className="mt-1 text-[14px] text-muted"><b className="text-strong">{money(total)}</b> to allocate · <b className="text-pos">+{money(Math.round(ev * 100) / 100)}</b> expected profit</p>
           </div>
           <DataStatus sport={sport} />
@@ -311,7 +321,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
 
         {!c.priced ? <div className="mt-4"><LoadProjections /></div> : (<div className="mt-4 flex flex-col gap-4">
         <div className="overflow-x-auto rounded-xl bg-panel">
-          <div className="border-b border-line px-4 py-3 text-[15px] font-semibold text-strong">Your stake table <span className="ml-1 text-[13px] font-normal text-muted">players and $ in each cell today</span></div>
+          <div className="border-b border-line px-4 py-3 text-[15px] font-semibold text-strong">Your Stake Table <span className="ml-1 text-[13px] font-normal text-muted">players and $ in each cell today</span></div>
           <table className="w-full text-center text-[13px]">
             <thead className="text-[12px] text-muted">
               <tr><th className="px-4 py-2 text-left font-semibold">Odds</th>{ATD_EDGE_BANDS.map((b) => <th key={b} className="px-4 py-2 font-semibold">Edge {b}</th>)}</tr>
@@ -401,8 +411,8 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
       label: pl.e.market.binary ? `${pl.e.market.label} ${pl.side === "over" ? "Yes" : "No"}` : `${pl.side === "over" ? "o" : "u"}${fmtLine(pl.line)} ${pl.e.market.short}`,
     }))), [evals, myBooks, floor, minOdds, maxOdds, maxEdgePct, sport, atdFloor]);
   const SOURCES: [ParlayKind, string, string][] = [
-    ["main", "Main lines", "Every main line with a positive edge, either side, at each book's own line."],
-    ["ladder", "Alt lines", "Overs above the main line from the Ladders list."],
+    ["main", "Main Lines", "Every main line with a positive edge, either side, at each book's own line."],
+    ["ladder", "Alt Lines", "Overs above the main line from the Ladders list."],
     ...(sport === "NBA" ? [] : [["atd", "Anytime TD", "Anytime TD Yes at each book."] as [ParlayKind, string, string]]),
   ];
   /** Build mode: main lines, alt lines and Anytime TDs in one list, so a parlay can mix them. */
@@ -440,7 +450,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome }: { ev
   if (mode === "ladders")
     return <Ladders {...chrome} ladders={ladderTargets} fmt={fmt} altOpp={altOpp} ladderFor={ladderFor} starIds={starIds} simulate={simulate} />;
   if (mode === "player")
-    return <PlayerCards {...chrome} players={players} fmt={fmt} inEdge={inEdge} stakeOf={stakeOf} toOpp={toOpp} altOpp={altOpp} ladderFor={ladderFor} starIds={starIds} simulate={simulate} />;
+    return <PlayerCards {...chrome} players={players} fmt={fmt} inEdge={inEdge} floorOf={floorOf} stakeOf={stakeOf} toOpp={toOpp} altOpp={altOpp} ladderFor={ladderFor} rungsFor={rungsFor} starIds={starIds} simulate={simulate} />;
 
   if (mode === "td")
     return sport !== "NBA" ? AtdTable(chrome) : (

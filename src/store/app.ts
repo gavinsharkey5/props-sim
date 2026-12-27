@@ -126,6 +126,7 @@ export interface GridPrefs {
   pvStarMin?: number; // Star Plays: lowest main-line edge shown, %
   pvStars?: string[]; // players you've starred as stars
   pvCardTab?: "plays" | "stars" | "all"; // Player Cards: which players are listed
+  pvUnverified?: boolean; // Player Cards (NFL): also list the markets outside isCardMarket
   pvShowFair?: boolean;
   pvAllBooks?: boolean; // ladder panel: every book under each line
   pvMode?: "cards" | "atd" | "parlays";
@@ -158,6 +159,8 @@ export interface GridPrefs {
   /** Plays tab market group (football): all, pass, rush, rec, td, other */
   playsGroup?: string;
   playsFair?: boolean; // Plays list: show fair odds instead of edge
+  navSmall?: boolean; // sidebar shrunk to icons
+  railClosed?: boolean; // Plays, Player Cards, Ladders: right-hand panel (player details, bet slip) hidden
   pvBetTypes?: string[]; // Player / Ladders tabs: markets shown (empty = all)
 }
 

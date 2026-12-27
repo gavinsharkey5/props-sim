@@ -8,6 +8,7 @@ import type { AltStep, LadderRow } from "../PlayerView";
 import { PickButton } from "../edges/common";
 import Unverified from "../Unverified";
 import { BookBadge, cx, fmtLine } from "../ui";
+import { IArrowDown, IArrowUp } from "../icons";
 
 /** Every posted line for one market, from the main line up. Click a line for each book's price. */
 export default function AllLines({ rows, main, side0, fmt, showFair, altOpp }: { rows: LadderRow[]; main: number; side0: Side; fmt: OddsFormat; showFair: boolean; altOpp: (a: AltStep) => EdgeOpp }) {
@@ -21,7 +22,7 @@ export default function AllLines({ rows, main, side0, fmt, showFair, altOpp }: {
     <div>
       <div className="flex items-center justify-between text-[12px] text-dim">
         <div role="tablist" aria-label="Side" className="flex gap-1">
-          {(["over", "under"] as Side[]).map((s) => <button key={s} role="tab" aria-selected={side === s} onClick={() => setSide(s)} className={cx("h-7 rounded-md px-2.5 text-[13px] font-semibold capitalize", side === s ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>{s}</button>)}
+          {(["over", "under"] as Side[]).map((s) => <button key={s} role="tab" aria-selected={side === s} onClick={() => setSide(s)} className={cx("flex h-7 items-center gap-1 rounded-md px-2.5 text-[13px] font-semibold capitalize", side === s ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>{s === "over" ? <IArrowUp className="h-3.5 w-3.5" /> : <IArrowDown className="h-3.5 w-3.5" />}{s}</button>)}
         </div>
         Chance · Price · {showFair ? "Fair" : "Edge"}
       </div>

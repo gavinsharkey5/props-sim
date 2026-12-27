@@ -10,17 +10,19 @@ import GameStrip from "./GameStrip";
 import LoadProjections from "./LoadProjections";
 import AllLines from "./plays/AllLines";
 import PlayDetails from "./plays/PlayDetails";
-import { BooksFilter, CheckRow, Drawer, FiltersButton, NumberRow, SortRow, OptRow, PlayerPhoto, useWide, when } from "./plays/common";
+import { BooksFilter, Drawer, FairOddsCheck, FiltersButton, NumberRow, SortRow, OptRow, PlayerPhoto, SideRail, useRail, when } from "./plays/common";
 import type { CardsChrome } from "./PlayerCards";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
 import Unverified from "./Unverified";
 import { BookBadge, cx, fmtLine } from "./ui";
+import { SportTitleLogo } from "./shell/nav";
+import { IFlask, IStar } from "./icons";
 
 /** A player's market with two or more overs above the main line at the rung floor. */
 export interface Ladder { r: MarketRow; rungs: AltStep[]; score: number }
 
-const SORTS = [["rungs", "Most rungs"], ["edge", "Best edge"], ["time", "Game time"], ["player", "Player"], ["market", "Market"]] as const;
+const SORTS = [["rungs", "Most Rungs"], ["edge", "Best Edge"], ["time", "Game Time"], ["player", "Player"], ["market", "Market"]] as const;
 type SortKey = (typeof SORTS)[number][0];
 const NONE: string[] = [];
 const SHOWN = 5; // rungs listed on a card; the rest open with "more rungs"
@@ -53,7 +55,7 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ladders, starIds, starsOnly, sortBy]);
 
-  const wide = useWide();
+  const { rail, wide } = useRail();
   const [selKey, setSelKey] = useState<{ key: string; line?: number } | null>(null);
   const sel = list.find((l) => ladderKey(l) === selKey?.key) ?? (wide ? list[0] : undefined);
   const rung = sel && (sel.rungs.find((x) => x.line === selKey?.line && ladderKey(sel) === selKey?.key) ?? bestOf(sel));
@@ -62,22 +64,22 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
     <PlayDetails key={ladderKey(sel)} fmt={fmt} firstTab="lines" action={<PickButton o={altOpp(rung)} />}
       pl={{ e: rung.e, side: rung.side, line: rung.line, edge: rung.edge, p: rung.p, books: [{ book: rung.book, odds: rung.odds, edge: rung.edge }] }}
       lines={<AllLines rows={ladderFor(sel.r.e.player.id, sel.r.e.market.key).filter((l) => l.line >= sel.r.e.line)} main={sel.r.e.line} side0="over" fmt={fmt} showFair={showFair} altOpp={altOpp} />}
-      link={sim ? <Link href={sim} className="hover:text-fg hover:underline">Simulate</Link> : undefined} />
+      link={sim ? <Link href={sim} className="flex items-center gap-1.5 hover:text-fg hover:underline"><IFlask className="h-3.5 w-3.5" />Simulate</Link> : undefined} />
   );
 
   const nFilters = filterCount + (minOdds != null || maxOdds != null ? 1 : 0) + (hidden.length ? 1 : 0);
   const TABS: [boolean, string, number, string][] = [
     [true, "Stars", starred.length, `${sport === "NFL" ? "Your NFL star list" : "Top 20% at each position by projection"}, plus players you star on Player Cards`],
-    [false, "All players", ladders.length, "Every ladder on the slate, stars first"],
+    [false, "All Players", ladders.length, "Every ladder on the slate, stars first"],
   ];
 
   return (
     <div className="flex items-start gap-8">
-      <div className="@container mx-auto min-w-0 max-w-[1180px] flex-1 pt-2">
+      <div className={cx("@container mx-auto min-w-0 flex-1 pt-2", rail && !wide ? "max-w-[1400px]" : "max-w-[1180px]")}>
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>
-            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{list.length} {sport} {list.length === 1 ? "Ladder" : "Ladders"}</h1>
-            <p className="mt-1 text-[14px] text-muted">Two or more overs above the main line at {min}%+ edge</p>
+            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {list.length} {list.length === 1 ? "Ladder" : "Ladders"}</h1>
+            <p className="mt-1 text-[14px] text-muted">2+ alt overs at {min}%+ edge</p>
           </div>
           <DataStatus sport={sport} />
         </div>
@@ -85,7 +87,7 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
         <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare /></div>
         {notice && <div className="mt-4">{notice}</div>}
 
-        <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-5 @[680px]:flex-nowrap">
+        <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-5 @[880px]:flex-nowrap">
           {search}
           <label className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
             Sort
@@ -96,12 +98,12 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
           <FiltersButton count={nFilters}>
             <SortRow value={sortBy} options={SORTS} onChange={setSortBy} />
             {filters}
-            <NumberRow label="Minimum rung edge" unit="%" step={2.5} value={min} title="Rungs also need at least an 8% chance to hit" onChange={(v) => setGrid({ pvLadderMin: Math.max(0, v) })} />
-            <OptRow label="Shortest odds" step={25} value={minOdds} title="Leave out prices below this" onChange={(v) => setGrid({ pvMinOdds: v })} />
-            <OptRow label="Longest odds" step={25} value={maxOdds} title="Leave out prices above this" onChange={(v) => setGrid({ pvMaxOdds: v })} />
-            <CheckRow label="Show fair odds instead of edge" on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />
+            <NumberRow label="Minimum Rung Edge" unit="%" step={2.5} value={min} title="Rungs also need at least an 8% chance to hit" onChange={(v) => setGrid({ pvLadderMin: Math.max(0, v) })} />
+            <OptRow label="Shortest Odds" step={25} value={minOdds} title="Leave out prices below this" onChange={(v) => setGrid({ pvMinOdds: v })} />
+            <OptRow label="Longest Odds" step={25} value={maxOdds} title="Leave out prices above this" onChange={(v) => setGrid({ pvMaxOdds: v })} />
             <BooksFilter />
           </FiltersButton>
+          <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />
           <div className="ml-auto flex items-center gap-2">{tools}</div>
         </div>
 
@@ -109,7 +111,7 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
           {TABS.map(([k, l, n, t]) => (
             <button key={l} role="tab" aria-selected={starsOnly === k} title={t} onClick={() => setGrid({ pvLadStarsOnly: k })}
               className={cx("h-9 whitespace-nowrap rounded-lg px-3 text-[14px] font-semibold", starsOnly === k ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>
-              {l} <span className={cx("ml-0.5 font-normal tabular-nums", starsOnly === k ? "text-muted" : "text-dim")}>{n}</span>
+              {k && <IStar className="-mt-0.5 mr-1.5 inline h-3.5 w-3.5 text-warn" filled />}{l} <span className={cx("ml-0.5 font-normal tabular-nums", starsOnly === k ? "text-muted" : "text-dim")}>{n}</span>
             </button>
           ))}
         </div>
@@ -128,11 +130,11 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
         </div>
       </div>
 
-      {wide && (
-        <aside aria-label="Player details and bet slip" className="sticky top-14 -my-6 -mr-5 h-[calc(100vh-56px)] w-[372px] shrink-0 overflow-y-auto border-l border-line px-5 py-6">
+      {rail && (
+        <SideRail open={wide} onClose={() => setSelKey(null)}>
           {details && <div className="mb-6">{details}</div>}
           <Slip />
-        </aside>
+        </SideRail>
       )}
       {!wide && details && <Drawer onClose={() => setSelKey(null)}>{details}</Drawer>}
     </div>
@@ -165,7 +167,7 @@ function LadderCard({ l, star, fmt, showFair, altOpp, selected, onSelect }: { l:
           </li>
         ))}
       </ul>
-      {more > 0 && <button aria-expanded={open} onClick={() => setOpen(!open)} className="w-full border-t border-line py-2 text-left text-[13px] font-medium text-muted hover:text-fg">{open ? "Show fewer" : `${more} more ${more === 1 ? "rung" : "rungs"}`}</button>}
+      {more > 0 && <button aria-expanded={open} onClick={() => setOpen(!open)} className="w-full border-t border-line py-2 text-left text-[13px] font-medium text-muted hover:text-fg">{open ? "Show Fewer" : `${more} More ${more === 1 ? "Rung" : "Rungs"}`}</button>}
     </section>
   );
 }

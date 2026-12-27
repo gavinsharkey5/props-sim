@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectPlays } from "@/lib/plays";
+import { cardSide, collectPlays } from "@/lib/plays";
 import { MARKET_BY_KEY } from "@/lib/markets";
 import { DEFAULT_SIM_SETTINGS, buildModel, noPushProbs } from "@/lib/sim";
 import { runAudit, summarize } from "@/lib/audit";
@@ -49,6 +49,25 @@ describe("bets Unabated can't check", () => {
     expect(unverified(ev("TE", "rec_yds", 9.5, 43.2))).toBeTruthy();
     expect(unverified(ev("RB", "rec_yds", 60.5, 26.6))).toBeNull();
     expect(unverified(ev("WR", "rec_yds", 149.5, 101.9, "CFB"))).toBeNull();
+  });
+});
+
+describe("No Anytime TD on NFL Player Cards", () => {
+  const o = { myBooks: ["dk"], minLiquidity: 10, atdFloor: 0.01 };
+  const atd = (edgeOver: number, side: "over" | "under" = "under") => {
+    const e = ev("RB", "anytime_td", 0.5, 0.4);
+    e.side = side; e.books[0].edgeOver = edgeOver;
+    return e;
+  };
+  it("leaves it off when Yes has no edge, and shows Yes when it does", () => {
+    expect(cardSide(atd(-0.05), o)).toBeNull();
+    expect(cardSide(atd(0.03), o)).toBe("over");
+    expect(cardSide(atd(0.03), { ...o, myBooks: ["fd"] })).toBeNull();
+    expect(cardSide(atd(0.6), { ...o, maxEdge: 0.5 })).toBeNull();
+  });
+  it("keeps every Yes row, and unders on other markets", () => {
+    expect(cardSide(atd(-0.05, "over"), o)).toBe("over");
+    expect(cardSide(ev("RB", "rush_yds", 49.5, 45), o)).toBe("under");
   });
 });
 
