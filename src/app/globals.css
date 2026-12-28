@@ -28,9 +28,8 @@ html, body { background: var(--color-bg); color: var(--color-fg); }
 .page-title { display: none; }
 
 /* ---------- looks ---------- */
-/* Slate: dense trader screen — blue-grey, square corners, tighter spacing, IBM Plex */
+/* Slate: trader screen — blue-grey, square corners, IBM Plex. Same size as the other looks, so switching never moves the page. */
 html[data-theme="slate"] {
-  font-size: 15px;
   --font-sans: var(--font-plex-ext), var(--font-plex), ui-sans-serif, system-ui, sans-serif;
   --color-bg: #0a0e15;
   --color-panel: #0f1520;
@@ -48,10 +47,9 @@ html[data-theme="slate"] {
   --color-neg: #f43f5e;
   --radius-sm: 2px; --radius-md: 3px; --radius-lg: 4px; --radius-xl: 5px; --radius-2xl: 6px;
 }
-/* Daylight: light, airy, soft shadows, Manrope */
+/* Daylight: light, airy, soft shadows, default font (Inter) */
 html[data-theme="daylight"] {
   color-scheme: light;
-  --font-sans: var(--font-manrope-ext), var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
   --color-bg: #f3f5f8;
   --color-panel: #ffffff;
   --color-panel-2: #eef1f5;
