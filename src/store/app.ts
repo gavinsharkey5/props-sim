@@ -81,7 +81,7 @@ export interface Settings {
   betState?: string; // two-letter state for BetMGM / BetRivers bet links, e.g. "nj"
   stakeMode: "flat" | "kelly";
   flatStakes: Record<Sport, number>;
-  /** site look: midnight (default), slate (dense trader), daylight (light) */
+  /** site look: midnight (default), slate (trader screen), daylight (light) */
   theme?: Theme;
   hideNews?: boolean; // hide the injury news ticker
 }
