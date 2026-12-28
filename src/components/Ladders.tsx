@@ -20,6 +20,7 @@ import { unverified } from "@/lib/verified";
 import { BookBadge, cx, fmtLine } from "./ui";
 import { SportTitleLogo } from "./shell/nav";
 import { IFlask, IStar } from "./icons";
+import { hasStarList } from "@/lib/stars";
 
 /** A player's market with two or more overs above the main line at the rung floor. */
 export interface Ladder { r: MarketRow; rungs: AltStep[]; score: number }
@@ -77,7 +78,7 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
 
   const nFilters = filterCount + (minOdds != null || maxOdds != null ? 1 : 0);
   const TABS: [boolean, string, number, string][] = [
-    [true, "Stars", starred.length, `${sport === "NFL" ? "Your NFL star list" : "Top 20% at each position by projection"}, plus players you star on Player Cards`],
+    [true, "Stars", starred.length, `${hasStarList(sport) ? `Your ${sport} star list` : "Top 20% at each position by projection"}, plus players you star on Player Cards`],
     [false, "All Players", ladders.length, "Every ladder on the slate, stars first"],
   ];
 

@@ -157,7 +157,7 @@ export interface GridPrefs {
   parlaySource?: "main" | "plays" | "ladder" | "atd"; // Parlays page: where the legs come from
   playsAlts?: boolean; // Plays list: include alt lines
   playsOpen?: string[]; // Plays list: expanded market sections, all collapsed by default ("main:pass", "alt:rush")
-  playsAltStars?: boolean; // Plays list (NFL): alt lines show only your star players, overs only
+  playsAltStars?: boolean; // Plays list (NFL and NBA): alt lines show only your star players, overs only
   playsAltMax?: number; // Plays list: highest alt price shown (American, e.g. 400)
   /** Plays tab market group (football): all, pass, rush, rec, td, other */
   playsGroup?: string;
