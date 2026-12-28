@@ -35,7 +35,9 @@ export interface PaperBet {
   result?: Record<string, number>; // box score stats used to grade (min: minutes; 0 = did not play)
   actual?: number; // alt: the stat total that was graded
   profit?: number;
-  scratched?: string[]; // teammates the projections counted on who didn't play; empty = checked, none
+  scratched?: string[]; // teammates the projections counted on whose absence made this one wrong; empty = checked, none
+  surprise?: string[]; // NBA teammates who started with next to nothing projected
+  scratchRule?: number; // which version of the rule tagged it; older ones are checked again
 }
 
 export const kindOf = (b: PaperBet) => b.kind ?? "doubles";
@@ -70,8 +72,8 @@ export function clv(b: PaperBet): number | null {
   return americanToDecimal(b.odds) / americanToDecimal(b.close.odds) - 1;
 }
 
-/** A teammate the projections counted on didn't play, so the bet was priced for the wrong game. */
-export const scratchHit = (b: PaperBet) => !!b.scratched?.length;
+/** The lineup wasn't the one the projections were made for, so the bet was priced for the wrong game. */
+export const scratchHit = (b: PaperBet) => !!b.scratched?.length || !!b.surprise?.length;
 
 export interface PaperSummary { bets: number; won: number; lost: number; voided: number; open: number; staked: number; profit: number; roi: number | null; avgEdge: number | null; avgClv: number | null }
 

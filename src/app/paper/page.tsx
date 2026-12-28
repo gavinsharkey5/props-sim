@@ -29,11 +29,11 @@ const marketOf = (b: PaperBet) => (isDouble(b) ? DOUBLES[b.market] : b.label) ??
 const projText = (b: PaperBet) => (isDouble(b) ? [b.proj.pts, b.proj.reb, b.proj.ast].map((x) => (x == null ? "–" : x.toFixed(1))).join(" / ") : b.proj.mean != null ? b.proj.mean.toFixed(1) : "—");
 const actualText = (b: PaperBet) => (b.status === "open" ? "—" : b.status === "void" ? "Did not play" : isDouble(b) ? `${b.result?.pts ?? 0} / ${b.result?.reb ?? 0} / ${b.result?.ast ?? 0}` : `${b.actual ?? "—"}`);
 
-/** Names the teammate whose absence threw the projection off. */
+/** Names the teammates who made the projection wrong: out when he was counted on, or starting when he wasn't. */
 function ScratchTag({ b }: { b: PaperBet }) {
-  if (!scratchHit(b)) return null;
-  const names = b.scratched!.join(", ");
-  return <span title={`Projected as if ${names} would play. He didn't, so this bet was priced wrong.`} className="mt-1 block w-fit max-w-56 truncate rounded bg-warn/20 px-1.5 py-0.5 text-[11.5px] font-semibold text-warn">Scratch: {names}</span>;
+  return ([["Scratch", b.scratched, "was projected to play and didn't"], ["Started", b.surprise, "started with almost nothing projected"]] as const).map(([l, who, why]) => who?.length ? (
+    <span key={l} title={`${who.join(", ")} ${why}, so this bet was priced wrong.`} className="mt-1 block w-fit max-w-56 truncate rounded bg-warn/20 px-1.5 py-0.5 text-[11.5px] font-semibold text-warn">{l}: {who.join(", ")}</span>
+  ) : null);
 }
 
 /** Profit or loss once graded; until then, where the bet stands. */
@@ -182,7 +182,7 @@ export default function PaperPage() {
       {bets == null ? <div className="text-muted">Loading…</div> : (
         <>
           {hit > 0 && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1" title="Bets priced as if a teammate would play who then didn't. This changes every number on this page; nothing is deleted.">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1" title="Bets priced for the wrong lineup. NFL: a starter ahead of him at his position was out. NBA: a teammate was out, or started unexpectedly. This changes every number on this page; nothing is deleted.">
               <span className="text-[14px] text-muted">Late Scratches</span>
               <Tabs label="Late Scratches" value={scratch} items={[["all", "Include"], ["hide", "Leave Out"], ["only", "Only These", hit]]} onPick={setScratch} />
             </div>
@@ -312,7 +312,7 @@ export default function PaperPage() {
               {kind === "doubles"
                 ? "Bets are priced by our simulation, not the projection file's double-double numbers, and logged at the best book. Projection and Actual show points / rebounds / assists."
                 : "Bets are picked like the alt lines on Plays: the best line for each player and market, logged at the best book."}
-              {" "}The price is tracked until the start, then each bet is graded from the ESPN box score. The site checks every 15 minutes. New bets wait until every injury in the game is final, and until the projections leave out any key teammate who is ruled out.
+              {" "}The price is tracked until the start, then each bet is graded from the ESPN box score. The site checks every 15 minutes. New bets wait until every injury in the game is final{sport === "NBA" ? ", both lineups are confirmed, and the projections match who is playing" : ", and until the projections leave out any ruled-out starter ahead of the player at his position"}.
             </p>
           </section>
         </>
