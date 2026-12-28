@@ -21,7 +21,7 @@ import ModelChips from "./model/ModelChips";
 import InjuryTag from "./InjuryTag";
 import { SportTitleLogo } from "./shell/nav";
 import Unverified from "./Unverified";
-import { isNflStar } from "@/lib/stars";
+import { hasStarList, isStar } from "@/lib/stars";
 
 const NONE: string[] = [];
 
@@ -76,15 +76,15 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   const minLiquidity = useApp((s) => s.edgePrefs.minLiquidity ?? 10);
   const altMax = useApp((s) => s.grid.playsAltMax ?? 400);
   const myStars = useApp((s) => s.grid.pvStars) ?? NONE;
-  /** ★ beside Alt Lines: your star list plus players you starred, overs only. NFL only, like the star list. */
-  const altStars = useApp((s) => !!s.grid.playsAltStars) && sport === "NFL";
+  /** ★ beside Alt Lines: your star list plus players you starred, overs only. Only for sports with a star list. */
+  const altStars = useApp((s) => !!s.grid.playsAltStars) && hasStarList(sport);
   const plays = useMemo(
     () => collectPlays(evals, { myBooks, floor: floorPct / 100, alts: false, minOdds, maxOdds, minLiquidity, requireAgree: agree, atdFloor: football ? atdPct / 100 : null }),
     [evals, myBooks, floorPct, minOdds, maxOdds, football, atdPct, minLiquidity, agree],
   );
   const altPlays = useMemo(
-    () => (alts ? collectPlays(evals, { myBooks, floor: floorPct / 100, alts: false, altsOnly: true, minOdds, maxOdds: Math.min(maxOdds ?? Infinity, altMax), minLiquidity, requireAgree: agree, overStars: altStars ? (name, id) => isNflStar(name) || myStars.includes(id) : undefined }) : []),
-    [evals, altStars, myStars, myBooks, floorPct, alts, minOdds, maxOdds, altMax, minLiquidity, agree],
+    () => (alts ? collectPlays(evals, { myBooks, floor: floorPct / 100, alts: false, altsOnly: true, minOdds, maxOdds: Math.min(maxOdds ?? Infinity, altMax), minLiquidity, requireAgree: agree, overStars: altStars ? (name, id) => isStar(sport, name) || myStars.includes(id) : undefined }) : []),
+    [evals, sport, altStars, myStars, myBooks, floorPct, alts, minOdds, maxOdds, altMax, minLiquidity, agree],
   );
   const groupPref = useApp((s) => (s.grid.playsGroup ?? "all") as PlayGroup);
   const counts = useMemo(() => {
@@ -233,7 +233,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
                   <div className="mt-10 border-t border-line pt-6">
                     <div className="flex items-center gap-2">
                       <h2 className="text-[22px] font-bold tracking-[-0.02em] text-strong">Alt Lines</h2>
-                      {sport === "NFL" && <StarsCheck on={altStars} onChange={(v) => setGrid({ playsAltStars: v })} />}
+                      {hasStarList(sport) && <StarsCheck on={altStars} onChange={(v) => setGrid({ playsAltStars: v })} />}
                     </div>
                     <p className="mt-0.5 text-[13px] text-muted">{shownAlts.length === 0 ? "None of your stars have an alt over right now. Uncheck the star to see every alt line." : <>{plural(shownAlts.length, "play")} priced up to +{altMax}, the best one per player and bet.</>}</p>
                   </div>

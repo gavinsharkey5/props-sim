@@ -1,3 +1,5 @@
+import type { Sport } from "./types";
+
 /**
  * NFL stars, as chosen by the user (Dec 13 2026; added to Dec 20 and Dec 27). Used for the ★ Stars list and the
  * "Stars only" parlay filter. Players can still be added on the cards with ☆.
@@ -37,8 +39,43 @@ export const NFL_STARS: Record<string, string[]> = {
   WAS: ["Stefon Diggs", "Jayden Daniels"],
 };
 
-export const starKey = (name: string) =>
-  name.toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z]/g, "");
+/** NBA stars, as chosen by the user (Dec 27 2026). Teams are only for reading; players match by name, so a trade changes nothing. */
+export const NBA_STARS: Record<string, string[]> = {
+  ATL: ["Jalen Johnson"],
+  BKN: ["Julius Randle"],
+  BOS: ["Jayson Tatum", "Paul George"],
+  CLE: ["Donovan Mitchell"],
+  DAL: ["Cooper Flagg", "Kyrie Irving"],
+  DEN: ["Nikola Jokic", "Jamal Murray"],
+  DET: ["Cade Cunningham"],
+  GS: ["Stephen Curry"],
+  HOU: ["Alperen Sengun", "Kevin Durant"],
+  IND: ["Pascal Siakam", "Tyrese Haliburton"],
+  LAL: ["Luka Doncic", "Austin Reaves"],
+  MIA: ["Giannis Antetokounmpo", "Bam Adebayo"],
+  MIL: ["Tyler Herro"],
+  MIN: ["Anthony Edwards", "LaMelo Ball"],
+  NO: ["Zion Williamson", "Michael Porter Jr."],
+  NY: ["Karl-Anthony Towns", "Jalen Brunson"],
+  OKC: ["Shai Gilgeous-Alexander"],
+  ORL: ["Franz Wagner", "Paolo Banchero"],
+  PHI: ["LeBron James", "Tyrese Maxey", "Joel Embiid", "Jaylen Brown"],
+  PHX: ["Devin Booker"],
+  POR: ["Deni Avdija", "Damian Lillard"],
+  SA: ["Victor Wembanyama", "Stephon Castle", "Dylan Harper"],
+  SAC: ["Darius Acuff Jr.", "Domantas Sabonis"],
+  TOR: ["Scottie Barnes", "Kawhi Leonard"],
+  UTAH: ["Keyonte George", "Lauri Markkanen"],
+  WSH: ["Anthony Davis"],
+};
 
-const NFL_STAR_KEYS = new Set(Object.values(NFL_STARS).flat().map(starKey));
-export const isNflStar = (name: string) => NFL_STAR_KEYS.has(starKey(name));
+/** Accents are dropped first, so "Nikola Jokić" and "Nikola Jokic" match. */
+export const starKey = (name: string) =>
+  name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z]/g, "");
+
+const keys = (list: Record<string, string[]>) => new Set(Object.values(list).flat().map(starKey));
+const STAR_KEYS: Partial<Record<Sport, Set<string>>> = { NFL: keys(NFL_STARS), NBA: keys(NBA_STARS) };
+
+/** Sports with a hand-picked star list. The rest (CFB) use the top projections. */
+export const hasStarList = (sport: Sport) => sport in STAR_KEYS;
+export const isStar = (sport: Sport, name: string) => !!STAR_KEYS[sport]?.has(starKey(name));
