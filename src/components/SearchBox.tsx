@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useApp } from "@/store/app";
 import { useSportData } from "@/store/data";
 import { marketsFor } from "@/lib/markets";
-import { Headshot, TeamLogo, cx } from "./ui";
+import { Headshot, TeamLogo, TeamMark, cx } from "./ui";
 import { ISearch } from "./icons";
 
 /** Header search: players open their page; teams and markets open the Odds Grid filtered to them. */
@@ -43,7 +43,7 @@ export default function SearchBox({ className }: { className?: string }) {
               <button key={p.id} onMouseDown={() => go(`/player/${p.id}`)} className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-panel-2">
                 <Headshot name={p.name} color={slate!.teams[p.teamId].color} size={28} />
                 <span className="flex-1">{p.name}</span>
-                <span className="text-xs text-muted">{slate!.teams[p.teamId].abbr}{p.pos && ` · ${p.pos}`}</span>
+                <span className="flex items-center gap-1.5 text-xs text-muted">{p.pos}<TeamMark team={slate!.teams[p.teamId]} size={18} /></span>
               </button>
             ))}
             {results.teams.map((t) => (

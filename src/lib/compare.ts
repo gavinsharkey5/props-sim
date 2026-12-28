@@ -5,7 +5,7 @@ import { BOOKS, type BookPrice, type Player, type Prop, type Team } from "./type
 
 /** Only players of the same type can be compared, so both sides have the same markets. Receivers and tight ends share a type. */
 export type CompareType = "QB" | "RB" | "REC";
-export const COMPARE_TYPE_LABEL: Record<CompareType, string> = { QB: "quarterbacks", RB: "running backs", REC: "receivers and tight ends" };
+export const COMPARE_TYPE_LABEL: Record<CompareType, string> = { QB: "QBs", RB: "RBs", REC: "WRs and TEs" };
 
 /** pass_att is hidden everywhere else (Unabated can't sim it). Compare shows lines and prices only, never an edge, so it is safe here. */
 export const COMPARE_MARKETS: Record<CompareType, string[]> = {

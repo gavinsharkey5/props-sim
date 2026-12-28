@@ -103,7 +103,7 @@ export default function PlayerDetail() {
       default: return recent.slice(-({ l5: 5, l10: 10, l20: 20, l30: 30 } as Record<string, number>)[r]);
     }
   };
-  const RANGES: [Range, string][] = [["l5", "Last 5"], ["l10", "Last 10"], ["l20", "Last 20"], ["l30", "Last 30"], ["season", "This Season"], ["last", "Last Season"], ["h2h", `vs ${e.opp.abbr}`]];
+  const RANGES: [Range, string][] = [["l5", "Last 5"], ["l10", "Last 10"], ["l20", "Last 20"], ["l30", "Last 30"], ["season", "Season"], ["last", "Last Yr"], ["h2h", `vs ${e.opp.abbr}`]];
   const idx = pick(range);
   const chartGames = idx.map((i) => logs[i]);
   const chartVals = idx.map((i) => allVals[i]);
@@ -215,7 +215,7 @@ export default function PlayerDetail() {
             <button onClick={() => navigator.clipboard?.writeText(window.location.href)} className="shrink-0 rounded-md p-1.5 text-dim hover:bg-panel-2 hover:text-fg" aria-label="Copy link" title="Copy link"><IShare className="h-[18px] w-[18px]" /></button>
           </div>
           <p className="mt-1 text-[14px] text-muted">
-            {player.pos && `${player.pos} · `}<span className="max-sm:hidden">{team.name}</span><span className="sm:hidden">{team.abbr}</span> · {fmtDay(e.game.start)} {fmtTime(e.game.start)}
+            {player.pos && `${player.pos} · `}<span className="max-sm:hidden">{team.name} · </span>{fmtDay(e.game.start)} {fmtTime(e.game.start)}
           </p>
         </div>
         </div>
@@ -223,7 +223,7 @@ export default function PlayerDetail() {
           <span className="text-[13px] text-dim">{e.game.homeId === team.id ? "vs" : "at"}</span>
           <TeamLogo team={e.opp} size={36} />
           <div className="min-w-0">
-            <div className="truncate text-[15px] font-semibold text-strong"><span className="max-sm:hidden">{e.opp.name}</span><span className="sm:hidden">{e.opp.abbr}</span></div>
+            <div className="truncate text-[15px] font-semibold text-strong max-sm:hidden">{e.opp.name}</div>
             <p className="whitespace-nowrap text-[13px] text-muted">{e.opp.record}{e.opp.confRank ? <span className="max-sm:hidden"> · #{e.opp.confRank} in {e.opp.conference}</span> : ""}</p>
           </div>
           {!!e.opp.recent?.length && (
@@ -280,7 +280,7 @@ export default function PlayerDetail() {
           <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
             <div>
               <h2 className="text-[16px] font-semibold text-strong">Hit in {shownHit.hits} of {chartVals.length} games</h2>
-              <p className="mt-0.5 text-[13px] text-muted">{e.market.binary ? `${side === "over" ? "" : "No "}${e.market.label}` : `${lean(side)} ${fmtLine(e.line)} ${e.market.label}`} · average {showNum(chartAvg)}</p>
+              <p className="mt-0.5 text-[13px] text-muted">{e.market.binary ? `${side === "over" ? "" : "No "}${e.market.label}` : `${lean(side)} ${fmtLine(e.line)} ${e.market.label}`} · avg {showNum(chartAvg)}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <select aria-label="Home or away" value={venue} onChange={(ev) => setVenue(ev.target.value as typeof venue)} className={FIELD}>
@@ -303,8 +303,8 @@ export default function PlayerDetail() {
             {range === "h2h" && careerNote && <p role="status" className="mt-2 px-2 text-[12px] text-dim">{careerNote}</p>}
             {chartMatchups.some(Boolean) && (
               <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-2 text-[12px] text-dim">
-                Matchup for {lean(side)}: hard <span aria-hidden className="h-1.5 w-20 rounded-full bg-gradient-to-r from-neg via-warn to-pos" /> easy
-                {chartMatchups.some((m) => !m) && <span>· no color = past season or no rank</span>}
+                {lean(side)}: hard <span aria-hidden className="h-1.5 w-20 rounded-full bg-gradient-to-r from-neg via-warn to-pos" /> easy
+                {chartMatchups.some((m) => !m) && <span>· no color = no rank</span>}
               </p>
             )}
           </div>
@@ -358,7 +358,7 @@ export default function PlayerDetail() {
 
         {/* ---------- matchup ---------- */}
         <aside id="matchup" className="min-w-0 scroll-mt-40 grid gap-4 lg:scroll-mt-20 xl:col-start-2 xl:row-span-2 xl:row-start-1 min-[106rem]:col-start-3 min-[106rem]:row-span-1">
-          {sport === "NFL" && <ModelPanel name={player.name} team={team.abbr} pos={player.pos} opp={e.opp.abbr} />}
+          {sport === "NFL" && <ModelPanel name={player.name} team={team.abbr} pos={player.pos} opp={e.opp.abbr} teams={[team, e.opp]} />}
           <DefensePanel sport={sport} slate={slate} opp={e.opp} pos={player.pos} market={e.market} line={e.line} side={side} fmt={fmt} />
           {simulation("min-[106rem]:hidden")}
         </aside>

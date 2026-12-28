@@ -3,6 +3,7 @@ import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
 import { BOOK_BY_KEY, type Team } from "@/lib/types";
 import { useState } from "react";
 import type { Hit } from "@/lib/evaluate";
+import { useApp } from "@/store/app";
 import { IChevron } from "./icons";
 
 export function cx(...a: (string | false | null | undefined | 0)[]) {
@@ -10,11 +11,14 @@ export function cx(...a: (string | false | null | undefined | 0)[]) {
 }
 
 export function TeamLogo({ team, size = 20 }: { team?: Team; size?: number }) {
-  const [bad, setBad] = useState(false);
+  const dark = useApp((s) => s.settings.theme !== "daylight");
+  const [bad, setBad] = useState<string[]>([]); // files that didn't load
   if (!team) return null;
-  if (team.logo && !bad) {
+  // ESPN has versions for dark backgrounds, where logos like the Giants' would disappear
+  const src = [dark && team.logo?.replace("/500/", "/500-dark/"), team.logo].find((u) => u && !bad.includes(u));
+  if (src) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={team.logo} alt="" width={size} height={size} className="shrink-0 object-contain" style={{ width: size, height: size }} onError={() => setBad(true)} />;
+    return <img src={src} alt="" width={size} height={size} className="shrink-0 object-contain" style={{ width: size, height: size }} onError={() => setBad((b) => [...b, src])} />;
   }
   return (
     <span
@@ -25,6 +29,17 @@ export function TeamLogo({ team, size = 20 }: { team?: Team; size?: number }) {
       {team.abbr.slice(0, 4)}
     </span>
   );
+}
+
+/** A team's logo standing in for its name in text: hover and screen readers get the name. */
+export function TeamMark({ team, size = 18, className }: { team?: Team; size?: number; className?: string }) {
+  if (!team) return null;
+  return <span role="img" aria-label={team.name} title={team.name} className={cx("inline-flex shrink-0 align-middle", className)}><TeamLogo team={team} size={size} /></span>;
+}
+
+/** "[logo] @ [logo]", away team first. */
+export function GameMark({ away, home, size = 16 }: { away?: Team; home?: Team; size?: number }) {
+  return <span className="inline-flex items-center gap-1 whitespace-nowrap align-middle"><TeamMark team={away} size={size} /><span className="font-normal text-dim">@</span><TeamMark team={home} size={size} /></span>;
 }
 
 /** ESPN headshots are all 600x436 with the head in the same spot. This is the square around the face, in those pixels. */

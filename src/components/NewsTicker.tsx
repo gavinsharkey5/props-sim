@@ -4,7 +4,7 @@ import { useApp } from "@/store/app";
 import { useData } from "@/store/data";
 import { useNews, useNewsPolling, type NewsItem } from "@/store/news";
 import { injuryBadge } from "@/lib/injury";
-import { cx } from "./ui";
+import { GameMark, cx } from "./ui";
 
 const NONE: NewsItem[] = [];
 const SPEED = 40; // px per second
@@ -34,7 +34,7 @@ export default function NewsTicker() {
   const slate = useData((s) => s.slates[sport]);
   const games = (slate?.games ?? []).filter((g) => selected.includes(g.id));
   const teams = new Set(games.flatMap((g) => [slate!.teams[g.homeId]?.abbr, slate!.teams[g.awayId]?.abbr]));
-  const label = games.length === 1 ? `${slate!.teams[games[0].awayId]?.abbr} @ ${slate!.teams[games[0].homeId]?.abbr}` : games.length ? `${games.length} games` : "";
+  const label = games.length === 1 ? <GameMark away={slate!.teams[games[0].awayId]} home={slate!.teams[games[0].homeId]} /> : games.length ? `${games.length} games` : "";
   const items = all.filter((n) => n.skill !== false && (!games.length || teams.has(n.team))); // QB / RB / WR / TE only
 
   // Scrolls itself left; hover pauses it so you can scroll at your own pace (trackpad swipe or mouse wheel).
@@ -90,7 +90,7 @@ export default function NewsTicker() {
   return (
     <div className="-mx-3 -mt-4 mb-3 flex h-9 items-center gap-6 border-b border-line bg-panel/60 px-3 sm:-mx-5 sm:px-5">
       <span className="shrink-0 text-[12px] font-bold uppercase tracking-wider text-warn">Injuries{label && <span className="ml-2 normal-case tracking-normal text-fg">· {label}</span>}</span>
-      {!items.length ? <span className="text-[12px] text-muted">No injury updates for {label} in the last 4 days.</span> :
+      {!items.length ? <span className="text-[12px] text-muted">No injury news in the last 4 days.</span> :
       <div ref={box} onMouseEnter={() => { hover.current = true; }} onMouseLeave={() => { hover.current = false; }}
         className="news-ticker no-scrollbar relative min-w-0 flex-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="news-track flex w-max">

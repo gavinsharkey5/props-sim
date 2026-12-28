@@ -2,7 +2,7 @@
 import { SortTh, oddsKey, useSort, type SortVal } from "@/components/sortable";
 import { useEffect, useMemo, useState } from "react";
 import { clv, kindOf, summarizePaper, ALT_MAX_ODDS, PAPER_FLOOR, STAKE, type PaperBet, type PaperSummary } from "@/lib/paper/types";
-import { BookBadge, CHIP, TINTS, cx } from "@/components/ui";
+import { BookBadge, CHIP, TINTS, TeamMark, cx } from "@/components/ui";
 import { PlayerPic } from "@/components/plays/common";
 import { nflTeam } from "@/components/model/common";
 import { useSportData } from "@/store/data";
@@ -131,7 +131,9 @@ export default function PaperPage() {
   // photos and team colors for players in the current slate; anyone else shows initials
   const { slate } = useSportData(sport);
   const teams = useMemo(() => new Map(Object.values(slate?.teams ?? {}).map((t) => [t.abbr, t])), [slate]);
-  const teamOf = (b: PaperBet): Team | undefined => teams.get(b.team) ?? (sport === "NFL" ? nflTeam(b.team) : undefined);
+  const teamFor = (abbr: string): Team | undefined => teams.get(abbr) ?? (sport === "NFL" ? nflTeam(abbr) : undefined);
+  const teamOf = (b: PaperBet) => teamFor(b.team);
+  const versus = (b: PaperBet) => <>vs {teamFor(b.opp) ? <TeamMark team={teamFor(b.opp)} size={16} /> : b.opp}</>;
   const photo = (b: PaperBet, size: number) => <PlayerPic name={b.player} team={teamOf(b)} src={slate?.players[b.playerId]?.headshot} size={size} />;
   const main = (b: PaperBet) => b.main != null && <span className="text-dim"> · main line {b.main}</span>;
   const settled = total.won + total.lost;
@@ -202,7 +204,7 @@ export default function PaperPage() {
                             {photo(b, 32)}
                             <span className="min-w-0">
                               <span className="block max-w-44 truncate font-semibold text-strong">{b.player}</span>
-                              <span className="block whitespace-nowrap text-[12px] text-dim">{b.team} vs {b.opp}</span>
+                              <span className="block whitespace-nowrap text-[12px] text-dim">{versus(b)}</span>
                             </span>
                           </span>
                         </td>
@@ -242,7 +244,7 @@ export default function PaperPage() {
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[15px] font-semibold text-strong">{b.player}</span>
                           <span className="block text-[14px] font-medium leading-snug text-fg">{isDouble(b) ? `${pickText(b)}: ${marketText(b)}` : `${pickText(b)} ${marketText(b)}`}</span>
-                          <span className="block text-[12px] text-dim">{day(b)} · {b.team} vs {b.opp}{main(b)}</span>
+                          <span className="block text-[12px] text-dim">{day(b)} · {versus(b)}{main(b)}</span>
                         </span>
                         <span className="shrink-0 text-right">
                           <span className="block text-[16px] font-bold text-pos">{pct(b.edge)}</span>

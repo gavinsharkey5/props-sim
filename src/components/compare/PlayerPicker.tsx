@@ -72,7 +72,7 @@ export function PhonePlayerPicker({ label, players, teams, inputRef, onPick, onD
             <button type="button" onClick={() => onPick(p.id)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left active:bg-panel-2">
               <Headshot name={p.name} color={teams[p.teamId]?.color} size={38} src={p.headshot} />
               <span className="min-w-0 flex-1 text-[16px] font-semibold text-strong">{p.name}</span>
-              <span className="flex shrink-0 items-center gap-1.5 text-[13px] text-muted"><TeamLogo team={teams[p.teamId]} size={18} />{teams[p.teamId]?.abbr} · {p.pos}</span>
+              <span className="flex shrink-0 items-center gap-1.5 text-[13px] text-muted"><TeamLogo team={teams[p.teamId]} size={18} />{p.pos}</span>
             </button>
           </li>
         ))}

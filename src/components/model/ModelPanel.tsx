@@ -2,15 +2,16 @@
 import { ord, pct, playerModel, rankTone } from "@/lib/model/lookup";
 import { useModel } from "@/lib/model/useModel";
 import Link from "next/link";
-import { cx } from "../ui";
+import type { Team } from "@/lib/types";
+import { TeamMark, cx } from "../ui";
 
 /** Model context card for the player page (NFL WR/RB/TE in the Mastersheet). */
-export default function ModelPanel({ name, team, pos, opp }: { name: string; team: string; pos?: string; opp?: string }) {
+export default function ModelPanel({ name, team, pos, opp, teams }: { name: string; team: string; pos?: string; opp?: string; teams: [own: Team, opp: Team] }) {
   const { model } = useModel();
   const pm = playerModel(model, name, team, pos, opp);
   if (!pm) return null;
   const { p, team: t, opp: o, role, usual } = pm;
-  const Row = ({ k, v, cls, title }: { k: string; v: React.ReactNode; cls?: string; title?: string }) => (
+  const Row = ({ k, v, cls, title }: { k: React.ReactNode; v: React.ReactNode; cls?: string; title?: string }) => (
     <div title={title} className="flex items-baseline justify-between gap-3 py-1 text-[13.5px]"><span className="text-muted">{k}</span><span className={cx("tabular-nums", cls ?? "text-fg")}>{v}</span></div>
   );
   return (
@@ -25,7 +26,7 @@ export default function ModelPanel({ name, team, pos, opp }: { name: string; tea
           <div className="text-[12px] text-muted">Talent</div>
         </div>
         <div className="text-[13px] leading-relaxed text-muted">
-          {p.pos} #{p.posRank} · {role} on {team}{p.rookie ? " · Rookie" : ""}<br />
+          {p.pos} #{p.posRank} · {role} <TeamMark team={teams[0]} size={16} />{p.rookie ? " · Rookie" : ""}<br />
           Madden {p.madden ?? "—"} · Age {p.age?.toFixed(1) ?? "—"}
         </div>
       </div>
@@ -41,7 +42,7 @@ export default function ModelPanel({ name, team, pos, opp }: { name: string; tea
       <Row k="Offensive line" v={ord(t?.olRank)} cls={rankTone(t?.olRank)} />
       {o && <>
         <div className="my-2 border-t border-line" />
-        <Row k={`${o.abbr} defensive play-caller`} v={<>{o.dc?.name ?? "—"} <span className={rankTone(33 - (o.dc?.rank ?? 16))}>{ord(o.dc?.rank)}</span></>} title="1 = toughest defense" />
+        <Row k={<span className="inline-flex items-center gap-1.5"><TeamMark team={teams[1]} size={16} />DC</span>} v={<>{o.dc?.name ?? "—"} <span className={rankTone(33 - (o.dc?.rank ?? 16))}>{ord(o.dc?.rank)}</span></>} title="Opposing defensive play-caller (1 = toughest)" />
       </>}
     </section>
   );

@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 import { defenseStats, type MarketDef } from "@/lib/markets";
 import { dvpRankFor, type Side } from "@/lib/evaluate";
 import { POS_GROUP_LABEL, posGroup, posGroupsFor, type PosGroup } from "@/lib/positions";
+import { shortName } from "@/lib/names";
 import type { Slate, Sport, Team } from "@/lib/types";
 import { formatOdds, type OddsFormat } from "@/lib/odds";
-import { CHIP, TeamLogo, cx, favorTint, fmtLine } from "../ui";
+import { CHIP, TeamLogo, TeamMark, cx, favorTint, fmtLine } from "../ui";
 import { SortTh, oddsKey, sortControl, sortRows, type SortState } from "../sortable";
 
 interface Row { date: string; athleteId: string; name: string; teamId: string; min?: number; stats: Record<string, number>; avg: Record<string, number>; lines?: Record<string, { line: number; odds: number | null }> }
@@ -37,8 +38,8 @@ function rankCls(rank: number | undefined | null, n: number, side: Side) {
   const soft = (rank - 1) / Math.max(1, n - 1);
   return favorTint(side === "over" ? soft : 1 - soft);
 }
-/** "Kenneth Walker III" -> "K. Walker III", to leave room for the other columns. */
-const shortName = (n: string) => n.replace(/^(\S)\S*\s+/, "$1. ");
+/** Longest full name that fits on a computer. Longer ones, and all names on phones, get a first initial. */
+const LONG_NAME = 20;
 const ord = (n: number) => `${n}${["th", "st", "nd", "rd"][(n % 100 >= 11 && n % 100 <= 13) || n % 10 > 3 ? 0 : n % 10]}`;
 
 export default function DefensePanel({ sport, slate, opp, pos, market, line, side, fmt }: { sport: Sport; slate: Omit<Slate, "props">; opp: Team; pos: string; market: MarketDef; line: number; side: Side; fmt: OddsFormat }) {
@@ -67,7 +68,7 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line, sid
   if (!groups.length) {
     return (
       <section className="rounded-xl bg-panel p-5 text-[14px] text-muted">
-        Defense vs position isn&apos;t available for {sport} yet.
+        No {sport} defense ranks yet.
       </section>
     );
   }
@@ -75,10 +76,10 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line, sid
   const nfl = sport === "NFL";
   const head = (
     <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-5">
-      <h2 className="text-[16px] font-semibold text-strong">{opp.abbr} defense vs</h2>
+      <h2 className="flex items-center gap-2 text-[16px] font-semibold text-strong"><TeamMark team={opp} size={24} />Defense</h2>
       <div role="group" aria-label="Position" className="flex rounded-lg bg-bg p-1 text-[13px]">
         {groups.map((g) => (
-          <button key={g} aria-pressed={group === g} onClick={() => setGroup(g)} className={cx("h-7 rounded-md px-2.5 font-semibold", group === g ? "bg-panel-2 text-strong ring-1 ring-inset ring-line-2" : "text-muted hover:text-fg")}>{nfl ? g : POS_GROUP_LABEL[g]}</button>
+          <button key={g} title={POS_GROUP_LABEL[g]} aria-pressed={group === g} onClick={() => setGroup(g)} className={cx("h-7 rounded-md px-2.5 font-semibold", group === g ? "bg-panel-2 text-strong ring-1 ring-inset ring-line-2" : "text-muted hover:text-fg")}>{g}</button>
         ))}
       </div>
     </div>
@@ -87,7 +88,7 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line, sid
     return (
       <section className="overflow-hidden rounded-xl bg-panel">
         {head}
-        <p className="p-5 text-[13.5px] text-muted">We don&apos;t know this player&apos;s position. Pick one to see how {opp.abbr} defends it.</p>
+        <p className="p-5 text-[13.5px] text-muted">Position unknown. Pick one above.</p>
       </section>
     );
   }
@@ -114,9 +115,12 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line, sid
   const showLine = showOdds && !td;
   const lined = shown.filter((r) => showLine && faced(r));
   const beatLine = lined.filter((r) => val(r.stats) > faced(r)!.line).length;
+  /** first initial and last name, or more letters when a teammate or someone else listed here would look the same */
+  const listed = pool.map((r) => r.name);
+  const brief = (r: Row) => shortName(r.name, [...listed, ...Object.values(slate.players).filter((p) => p.teamId === r.teamId).map((p) => p.name)]);
   /** what a result is judged against: the line he faced, else his average */
   const target = (r: Row) => (td ? bar : showLine ? faced(r)?.line : undefined) ?? val(r.avg);
-  const what = POS_GROUP_LABEL[group];
+  const short = stats.length === 1 ? STRIP[group].find(([k]) => k === stats[0])?.[1] ?? market.label : market.label;
 
   return (
     <section className="overflow-hidden rounded-xl bg-panel">
@@ -128,29 +132,29 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line, sid
           <div key={k} className={cx("rounded-lg px-1 py-2.5", stats.includes(k) && "bg-panel-2")}>
             <div className="mb-1 text-[12.5px] text-muted">{label}</div>
             <span className={cx(CHIP, "text-[14px] tabular-nums", rankCls(ranks?.[k], n, side))}>{ranks?.[k] ? ord(ranks[k]) : "—"}</span>
-            <div className="mt-1 text-[11.5px] tabular-nums text-dim">{allowed?.[k] != null ? `${allowed[k].toFixed(1)} allowed` : ""}</div>
+            <div title="Allowed per game" className="mt-1 text-[11.5px] tabular-nums text-dim">{allowed?.[k] != null ? `${allowed[k].toFixed(1)}/gm` : ""}</div>
           </div>
         ))}
       </div>
       {mRank != null && (
         <div className="px-5 pt-4">
           <div className="mb-2 flex justify-between text-[13px]">
-            <span className="text-muted">{market.label} vs {what.toLowerCase()}</span>
+            <span className="text-muted">{short} vs {group}</span>
             <span className="font-semibold text-strong">{ord(mRank)} of {n}</span>
           </div>
           <div className={cx("relative h-1.5 rounded-full", side === "over" ? "bg-gradient-to-r" : "bg-gradient-to-l", "from-neg via-warn to-pos")}>
             <span className="absolute top-1/2 h-4 w-1.5 -translate-y-1/2 rounded bg-strong ring-2 ring-panel" style={{ left: `calc(${((mRank - 1) / Math.max(1, n - 1)) * 100}% - 3px)` }} />
           </div>
-          <div className="mt-1.5 flex justify-between text-[12px] text-dim"><span>Toughest</span><span>Softest</span></div>
+          <div className="mt-1.5 flex justify-between text-[12px] text-dim"><span>Tough</span><span>Soft</span></div>
         </div>
       )}
 
       {/* recent games */}
       <div className="mt-5 border-t border-line px-5 pb-2 pt-4">
-        <h3 className="text-[14px] font-semibold text-strong">Recent {what.toLowerCase()} vs {opp.abbr}</h3>
+        <h3 className="flex items-center gap-1.5 text-[14px] font-semibold text-strong">Recent {group}s vs <TeamMark team={opp} size={18} /></h3>
         <div className="mt-1 text-[13px] leading-relaxed text-muted">
           {usable && shown.length > 0 && (
-            <><b className="text-fg">{beat}/{shown.length}</b> beat their avg{!td && <> (<span className={diff >= 0 ? "text-up" : "text-down"}>{diff >= 0 ? "+" : ""}{diff.toFixed(1)}</span>)</>} · <b className="text-fg">{overLine}/{shown.length}</b> {td ? (market.key === "two_td" ? "scored 2+" : "scored") : `over ${fmtLine(line)}`}{lined.length > 0 && <> · <b className="text-fg">{beatLine}/{lined.length}</b> beat their line</>}</>
+            <><b className="text-fg">{beat}/{shown.length}</b> beat avg{!td && <> (<span className={diff >= 0 ? "text-up" : "text-down"}>{diff >= 0 ? "+" : ""}{diff.toFixed(1)}</span>)</>} · <b className="text-fg">{overLine}/{shown.length}</b> {td ? (market.key === "two_td" ? "scored 2+" : "scored") : `over ${fmtLine(line)}`}{lined.length > 0 && <> · <b className="text-fg">{beatLine}/{lined.length}</b> beat line</>}</>
           )}
         </div>
       </div>
@@ -162,16 +166,16 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line, sid
         <div className="px-5 pb-5 text-[13.5px] text-dim">Loading box scores…</div>
       ) : (
         <div className="pb-2">
-          <table className={cx("w-full text-[13px]", nfl && "table-fixed [&_th_button]:gap-0.5 max-sm:[&_th_button>span]:hidden")}>
-            <thead className="text-[12.5px] text-dim">
+          <table className={cx("w-full text-[13px] sm:text-[12.5px]", nfl && "table-fixed [&_th_button]:gap-0.5 max-sm:[&_th_button>span]:hidden")}>
+            <thead className="text-[12.5px] text-dim sm:text-[12px]">
               <tr className="border-b border-line">
                 <SortTh quiet label="Player" {...sp("player")} align="left" className={cx("py-2 text-left font-medium", nfl ? "pl-5" : "px-5")} />
-                <SortTh quiet label={td ? "TD" : nfl ? "Result" : market.short ?? market.label} {...sp("val")} align="right" className={cx("text-right font-medium", nfl ? "w-[54px] px-1 sm:w-[62px]" : "px-1 sm:px-2")} />
-                {showLine && <SortTh quiet label="Line" {...sp("line")} align="right" className="w-[42px] px-1 text-right sm:w-[46px] font-medium" />}
-                {showOdds && <SortTh quiet label="Odds" {...sp("odds")} align="right" className="w-[48px] px-1 text-right sm:w-[52px] font-medium" />}
-                <SortTh quiet label="Avg" {...sp("avg")} align="right" className={cx("text-right font-medium", nfl ? "w-[44px] px-1 sm:w-[46px]" : "px-1 sm:px-2")} />
+                <SortTh quiet label={td ? "TD" : nfl ? "Result" : market.short ?? market.label} {...sp("val")} align="right" className={cx("text-right font-medium", nfl ? "w-[54px] px-1" : "px-1 sm:px-2")} />
+                {showLine && <SortTh quiet label="Line" {...sp("line")} align="right" className="w-[42px] px-1 text-right font-medium" />}
+                {showOdds && <SortTh quiet label="Odds" {...sp("odds")} align="right" className="w-[48px] px-1 text-right sm:w-[46px] font-medium" />}
+                <SortTh quiet label="Avg" {...sp("avg")} align="right" className={cx("text-right font-medium", nfl ? "w-[44px] px-1 sm:w-[42px]" : "px-1 sm:px-2")} />
                 {!nfl && <SortTh quiet label="Min" {...sp("min")} align="right" className="px-1 text-right sm:px-2 font-medium" />}
-                <SortTh quiet label="Date" {...sp("date")} align="right" className={cx("text-right font-medium", nfl ? "w-[60px] pl-1 pr-5 sm:w-[68px]" : "pl-1 pr-5 sm:pl-5")} />
+                <SortTh quiet label="Date" {...sp("date")} align="right" className={cx("text-right font-medium", nfl ? "w-[60px] pl-1 pr-5" : "pl-1 pr-5 sm:pl-5")} />
               </tr>
             </thead>
             <tbody>
@@ -182,7 +186,7 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line, sid
                     <td title={r.name} className={cx("py-1.5", nfl ? "pl-5" : "w-full max-w-0 pl-5 pr-1 sm:pr-2")}>
                       <div className="flex items-center gap-1.5">
                         <span className="truncate text-fg">
-                          {nfl || r.name.length > 18 ? shortName(r.name) : <><span className="sm:hidden">{shortName(r.name)}</span><span className="max-sm:hidden">{r.name}</span></>}
+                          {r.name.length > LONG_NAME ? brief(r) : <><span className="sm:hidden">{brief(r)}</span><span className="max-sm:hidden">{r.name}</span></>}
                         </span>
                         {team
                           ? <span role="img" aria-label={team.abbr} title={team.name} className={cx("flex shrink-0", nfl && "max-sm:hidden")}><TeamLogo team={team} size={18} /></span>
