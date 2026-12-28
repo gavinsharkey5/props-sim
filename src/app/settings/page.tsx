@@ -15,7 +15,7 @@ export default function SettingsPage() {
   const card = "rounded-xl border border-line bg-panel p-4";
   const input = "h-8 rounded-md border border-line bg-panel-2 px-2 text-sm";
   const setStat = (key: string, p: Partial<{ dist: DistKind; cv: number; minSd: number; disp: number | undefined; sdK: number | undefined; sdPow: number | undefined }>) =>
-    setSettings({ sim: { ...sim, custom: true, stats: { ...sim.stats, [key]: { ...sim.stats[key], ...p } } } });
+    setSettings({ sim: { ...sim, custom: true, stats: { ...sim.stats, [key]: { ...sim.stats[key], skew: undefined, ...p } } } }); // an edited row uses its own numbers
 
   return (
     <div className="max-w-5xl space-y-4">

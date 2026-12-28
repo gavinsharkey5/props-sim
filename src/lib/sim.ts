@@ -1,5 +1,5 @@
 import { calibrateDoubleDouble } from "./ddCalibration";
-import { makeDist, makeHurdleGamma, rng, hashStr, normInv, type Dist, type DistKind } from "./dist";
+import { makeDist, makeHurdleGamma, makeShiftedGamma, rng, hashStr, normInv, type Dist, type DistKind } from "./dist";
 
 /** Receiving-yards spread when a receptions projection is present (fitted to Unabated, Dec 2026). */
 // receiving yards shape, fitted to Unabated's fair odds (Dec 12-13 screenshots)
@@ -12,12 +12,12 @@ export const REC_HURDLE = {
 /** Rushing yards: gamma on carries > 0, sd = sdK x mean^sdPow (fitted to Unabated, Dec 12-17 screenshots). */
 export const RUSH_HURDLE = { sdK: 3.06, sdPow: 0.55 };
 
-import { COMBOS, STATS, type DispSlope, type MarketDef, type StatDef } from "./markets";
+import { COMBOS, STATS, type DispSlope, type MarketDef, type SkewShape, type StatDef } from "./markets";
 import type { Sport } from "./types";
 import { PASS_YDS_PRICING, yardsCdf } from "./nflSim/engine";
 
 /** disp (variance ÷ mean), when set, sizes the spread instead of cv/minSd — e.g. NBA points ≈ 2.1. */
-export interface StatSetting { dist: DistKind; cv: number; minSd: number; disp?: number; dispByPos?: { G: number; F: number; C: number; centerHybrids?: boolean }; dispSlope?: DispSlope; shift?: number; sdK?: number; sdPow?: number }
+export interface StatSetting { dist: DistKind; cv: number; minSd: number; disp?: number; dispByPos?: { G: number; F: number; C: number; centerHybrids?: boolean }; dispSlope?: DispSlope; skew?: SkewShape; shift?: number; sdK?: number; sdPow?: number }
 export interface SimSettings {
   stats: Record<string, StatSetting>; // keyed `${sport}:${stat}`
   correlation: number; // between combo components
@@ -29,8 +29,8 @@ export interface SimSettings {
 export function defaultStatSettings(): Record<string, StatSetting> {
   const out: Record<string, StatSetting> = {};
   for (const sport of ["NBA", "NFL", "CFB"] as Sport[]) {
-    for (const st of STATS[sport]) out[`${sport}:${st.key}`] = { dist: st.dist, cv: st.cv, minSd: st.minSd, ...(st.disp != null ? { disp: st.disp } : {}), ...(st.dispByPos ? { dispByPos: st.dispByPos } : {}), ...(st.dispSlope ? { dispSlope: st.dispSlope } : {}), ...(st.shift ? { shift: st.shift } : {}), ...(st.sdK != null ? { sdK: st.sdK, sdPow: st.sdPow ?? 0.5 } : {}) };
-    for (const c of COMBOS[sport]) out[`${sport}:${c.key}`] = { dist: "negbin", cv: 0, minSd: 0, disp: c.disp, ...(c.shift ? { shift: c.shift } : {}), ...(c.dispByPos ? { dispByPos: c.dispByPos } : {}) };
+    for (const st of STATS[sport]) out[`${sport}:${st.key}`] = { dist: st.dist, cv: st.cv, minSd: st.minSd, ...(st.disp != null ? { disp: st.disp } : {}), ...(st.dispByPos ? { dispByPos: st.dispByPos } : {}), ...(st.dispSlope ? { dispSlope: st.dispSlope } : {}), ...(st.shift ? { shift: st.shift } : {}), ...(st.skew ? { skew: st.skew } : {}), ...(st.sdK != null ? { sdK: st.sdK, sdPow: st.sdPow ?? 0.5 } : {}) };
+    for (const c of COMBOS[sport]) out[`${sport}:${c.key}`] = { dist: "negbin", cv: 0, minSd: 0, disp: c.disp, ...(c.shift ? { shift: c.shift } : {}), ...(c.dispByPos ? { dispByPos: c.dispByPos } : {}), ...(c.skew ? { skew: c.skew } : {}) };
   }
   return out;
 }
@@ -146,6 +146,12 @@ export function posDisp(by: { G: number; F: number; C: number; centerHybrids?: b
   const gs = pos.split(/[-/ ]/).map(posGroup).filter((g): g is "G" | "F" | "C" => g != null);
   if (by.centerHybrids && gs.includes("C")) return by.C; // steals: any center listing prices like a center (Unabated, Dec 16-17)
   return gs.length ? gs.reduce((a, g) => a + by[g], 0) / gs.length : undefined;
+}
+
+/** The less lopsided curve for NBA points and points combos (see SkewShape). Players without a position price as a forward. */
+function skewDist(mean: number, shape: SkewShape, pos: string): Dist {
+  const disp = posDisp(shape.disp, pos) ?? shape.disp.F, k = posDisp(shape.k, pos) ?? shape.k.F;
+  return makeShiftedGamma(mean, Math.sqrt(disp * mean), k * Math.sqrt(disp / mean));
 }
 
 /** NBA position group: PG/SG/G -> G, SF/PF/F -> F, C -> C; hybrids use the first listed */
@@ -314,13 +320,16 @@ export function buildModel(
     if (lambdas.every((x) => x == null)) return null;
   } else if (stats.some((k) => means[k] == null)) return null;
 
-  const key = JSON.stringify([sport, market.key, stats.map((k) => [means[k], sds[k]]), m.type === "single" || m.type === "atLeast" ? 0 : [settings.correlation, settings.mcRuns], stats.map((k) => settings.stats[`${sport}:${k}`]), m.type === "sum" ? settings.stats[`${sport}:${market.key}`] : 0, seedKey, m.type === "atLeast" || stats.includes("rec_yds") || (stats.some((k) => settings.stats[`${sport}:${k}`]?.dispByPos) || settings.stats[`${sport}:${market.key}`]?.dispByPos) ? pos : "", stats.includes("rec_yds") ? means.rec : null, stats.includes("pass_yds") ? means.pass_cmp : null, stats.includes("rush_yds") ? means.rush_att : null]);
+  const skew = m.type === "single" || m.type === "sum" ? settings.stats[`${sport}:${m.type === "single" ? m.stat : market.key}`]?.skew : undefined;
+  const key = JSON.stringify([sport, market.key, stats.map((k) => [means[k], sds[k]]), m.type === "single" || m.type === "atLeast" ? 0 : [settings.correlation, settings.mcRuns], stats.map((k) => settings.stats[`${sport}:${k}`]), m.type === "sum" ? settings.stats[`${sport}:${market.key}`] : 0, seedKey, m.type === "atLeast" || stats.includes("rec_yds") || skew || (stats.some((k) => settings.stats[`${sport}:${k}`]?.dispByPos) || settings.stats[`${sport}:${market.key}`]?.dispByPos) ? pos : "", stats.includes("rec_yds") ? means.rec : null, stats.includes("pass_yds") ? means.pass_cmp : null, stats.includes("rush_yds") ? means.rush_att : null]);
   const hit = cache.get(key);
   if (hit) return hit;
 
   let model: PropModel;
   const comboSetting = m.type === "sum" ? settings.stats[`${sport}:${market.key}`] : undefined;
-  if (m.type === "single") {
+  const total = stats.reduce((a, k) => a + (means[k] ?? 0), 0);
+  if (skew && total > 0 && stats.every((k) => sds[k] == null)) model = analyticModel(skewDist(total, skew, pos));
+  else if (m.type === "single") {
     model = analyticModel(statDist(sport, m.stat, means[m.stat]!, sds[m.stat], settings, means.rec, means.pass_cmp, pos, means.rush_att));
     if (settings.stats[`${sport}:${m.stat}`]?.shift && sds[m.stat] == null) model = { ...model, mean: means[m.stat]! }; // show the projection, not the shifted mean
   } else if (comboSetting?.disp != null && stats.every((k) => sds[k] == null)) {
