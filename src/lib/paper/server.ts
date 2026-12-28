@@ -8,7 +8,8 @@ import { collectPlays } from "../plays";
 import { DEFAULT_SIM_SETTINGS } from "../sim";
 import type { ResolvedProj } from "../projections";
 import type { Sport } from "../types";
-import { injuriesFinal, isKeyPlayer, staleByTeam, undecidedByTeam } from "./injuries";
+import { FINAL_WINDOW_MS, injuriesFinal, missingAhead, ruledOut, surpriseStarters, undecidedByTeam, type FileRow } from "./injuries";
+import { fetchLineups, type Lineups } from "./lineups";
 import { shouldReadOdds } from "./schedule";
 import { ALT_MAX_ODDS, PAPER_FLOOR, STAKE, gradeAlt, gradeBet, kindOf, type PaperBet } from "./types";
 
@@ -16,7 +17,8 @@ import { ALT_MAX_ODDS, PAPER_FLOOR, STAKE, gradeAlt, gradeBet, kindOf, type Pape
  * Paper trading. Server only.
  * - NBA double-doubles / triple-doubles priced by our simulation (not the file's DD/TD numbers), 25%+ edge.
  * - Alt lines (NBA + NFL) at 25%+ edge up to +400, picked exactly like the Plays tab's Alt lines section.
- * A bet is only logged once every injury in its game is final and the projections match who is playing (see injuries.ts).
+ * A bet is only logged once every injury in its game is final (NBA: and both lineups are confirmed) and the projections
+ * match who is playing (see injuries.ts).
  * Each bet's best price is tracked until the start (closing line), then graded from the ESPN box score.
  */
 const FILE = "paper/nba-doubles.json"; // holds every kind (name kept so existing bets stay)
@@ -29,7 +31,7 @@ const etDay = (d: Date | string) => new Date(d).toLocaleDateString("en-CA", { ti
 export const loadBets = async () => (await readJson<PaperBet[]>(FILE)) ?? [];
 
 /** NBA: today's upload. NFL: the latest upload from the last 6 days (projections come out early in the week). */
-async function projections(sport: Sport, now: Date): Promise<{ proj: Record<string, ResolvedProj>; file: string } | null> {
+async function projections(sport: Sport, now: Date): Promise<{ proj: Record<string, ResolvedProj>; file: string; rows: FileRow[] } | null> {
   const today = etDay(now);
   const weekAgo = etDay(new Date(now.getTime() - 6 * 86400e3));
   const entry = (await listArchive()).find((e) => e.sport === sport && (sport === "NBA" ? etDay(e.uploadedAt) === today : etDay(e.uploadedAt) >= weekAgo));
@@ -43,7 +45,7 @@ async function projections(sport: Sport, now: Date): Promise<{ proj: Record<stri
     delete values.dd; delete values.td; // test the simulation, not the file's numbers
     proj[r.playerId] = { values, sds: r.sds ?? {}, minutes: r.minutes, pos: r.pos };
   }
-  return { proj, file: entry.fileName ?? entry.name };
+  return { proj, file: entry.fileName ?? entry.name, rows: set.rows };
 }
 
 /** Not started yet, and on the slate the projections are for: NBA today (ET); NFL within the next 6 days. */
@@ -138,12 +140,19 @@ export async function logBets(bets: PaperBet[], now = new Date()) {
       const evals = evaluateAll(slate, odds.props, { projections: p.proj, overrides: {}, sim: DEFAULT_SIM_SETTINGS, fairSource: "proj", projWeight: 1, sharpBooks: [], kellyFraction: 0.25 });
       // no injury list = nothing is known to be final, so log nothing new (closing prices still update)
       const list = await fetchInjuries(sport).catch(() => []);
-      const undecided = undecidedByTeam(sport, list);
-      const stale = staleByTeam(sport, list, p.proj);
-      const final = (e: EvalProp) => !stale.has(e.team.abbr) && injuriesFinal(undecided, [e.team.abbr, e.opp.abbr], e.game.start, now);
+      const soon = slate.games.some((g) => { const t = Date.parse(g.start) - now.getTime(); return t > 0 && t <= FINAL_WINDOW_MS; });
+      const lineups: Lineups = sport === "NBA" && soon ? await fetchLineups(etDay(now)) : new Map();
+      const undecided = undecidedByTeam(sport, list, lineups);
+      const gone = ruledOut(sport, list);
+      const final = (e: EvalProp) => {
+        const team = e.team.abbr, teams = [team, e.opp.abbr];
+        if (!injuriesFinal(undecided, teams, e.game.start, now)) return false;
+        if (sport === "NBA" && (!teams.every((t) => lineups.get(t)?.confirmed) || surpriseStarters(p.rows, team, lineups.get(team)!.starters).length)) return false;
+        return !missingAhead(sport, p.rows, e.player.id, team, (id) => gone.has(id)).length;
+      };
       const d = sport === "NBA" ? logDoubles(bets, byId, evals, p, now, final) : { added: 0, updated: 0 };
       const a = logAlts(sport, bets, byId, evals, p.file, now, final);
-      out[sport] = { added: d.added + a.added, updated: d.updated + a.updated, ...(undecided ? {} : { note: "injury list unavailable, no new bets" }) };
+      out[sport] = { added: d.added + a.added, updated: d.updated + a.updated, ...(!undecided ? { note: "injury list unavailable, no new bets" } : sport === "NBA" && soon && !lineups.size ? { note: "lineups unavailable, no new bets" } : {}) };
     } catch (e) {
       out[sport] = { added: 0, updated: 0, note: `log failed: ${String(e)}` };
     }
@@ -161,7 +170,7 @@ const NFL_KEYS: Record<string, string | [string, string]> = {
 const n = (s: string | undefined) => Number(String(s ?? "").replace(/[^0-9.\-]/g, "")) || 0;
 
 /** Box score for one game: player id -> stats. Players who didn't play are missing (NFL) or have min 0 (NBA). */
-async function boxScore(sport: Sport, date: string, team: string, opp: string): Promise<{ final: boolean; players: Map<string, Box> } | null> {
+async function boxScore(sport: Sport, date: string, team: string, opp: string): Promise<{ final: boolean; players: Map<string, Box>; starters: string[] } | null> {
   const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${PATH[sport]}/scoreboard?dates=${date.replace(/-/g, "")}`, { cache: "no-store" });
   if (!r.ok) return null;
   type Ev = { id: string; status: { type: { state: string } }; competitions: { competitors: { team: { abbreviation: string } }[] }[] };
@@ -170,18 +179,20 @@ async function boxScore(sport: Sport, date: string, team: string, opp: string): 
     return abbrs.includes(team) && abbrs.includes(opp);
   });
   if (!ev) return null;
-  if (ev.status.type.state !== "post") return { final: false, players: new Map() };
+  if (ev.status.type.state !== "post") return { final: false, players: new Map(), starters: [] };
   const s = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${PATH[sport]}/summary?event=${ev.id}`, { cache: "no-store" });
   if (!s.ok) return null;
-  type St = { name?: string; keys?: string[]; names?: string[]; labels?: string[]; athletes: { athlete: { id: string }; stats: string[]; didNotPlay?: boolean }[] };
-  const d = (await s.json()) as { boxscore?: { players?: { statistics: St[] }[] } };
+  type St = { name?: string; keys?: string[]; names?: string[]; labels?: string[]; athletes: { athlete: { id: string; displayName?: string }; stats: string[]; didNotPlay?: boolean; starter?: boolean }[] };
+  const d = (await s.json()) as { boxscore?: { players?: { team?: { abbreviation?: string }; statistics: St[] }[] } };
   const players = new Map<string, Box>();
+  const starters: string[] = []; // NBA: the five who started for `team`
   for (const t of d.boxscore?.players ?? []) {
     if (sport === "NBA") {
       const st = t.statistics[0];
       if (!st) continue;
       const names = st.names ?? st.labels ?? [];
       for (const a of st.athletes) {
+        if (a.starter && fixAbbr(sport, t.team?.abbreviation ?? "") === team) starters.push(a.athlete.displayName ?? "");
         const raw = (k: string) => a.stats?.[names.indexOf(k)];
         const pair = (k: string) => String(raw(k) ?? "0-0").split("-").map(n);
         if (a.didNotPlay || !a.stats?.length) { players.set(`NBA-${a.athlete.id}`, { min: 0 }); continue; }
@@ -208,7 +219,7 @@ async function boxScore(sport: Sport, date: string, team: string, opp: string): 
       }
     }
   }
-  return { final: true, players };
+  return { final: true, players, starters };
 }
 
 export async function gradeBets(bets: PaperBet[], now = new Date()): Promise<number> {
@@ -256,11 +267,13 @@ async function nflPlayed(date: string, team: string, opp: string): Promise<Set<s
 
 const SCRATCH_GAMES = 12; // team-games checked per run; older bets catch up over a few runs
 
-/** Mark graded bets whose projections counted on a teammate who didn't play. Anything that fails is retried next run. */
+const SCRATCH_RULE = 2; // raise it when the rule changes and every graded bet is checked again
+
+/** Mark graded bets priced for a different lineup than the one that played. Anything that fails is retried next run. */
 export async function markScratches(bets: PaperBet[]): Promise<number> {
   const teams = new Map<string, PaperBet[]>();
   for (const b of bets) {
-    if (b.status === "open" || b.scratched) continue;
+    if (b.status === "open" || b.scratchRule === SCRATCH_RULE) continue;
     const k = `${b.sport ?? "NBA"}|${b.date}|${b.team}`;
     teams.set(k, [...(teams.get(k) ?? []), b]);
   }
@@ -270,19 +283,21 @@ export async function markScratches(bets: PaperBet[]): Promise<number> {
   await Promise.all([...teams.values()].slice(-SCRATCH_GAMES).map(async (list) => {
     try {
       const { sport = "NBA", date, team, opp } = list[0];
-      let played: Set<string>;
+      let played: Set<string>, five: string[] = [];
       if (sport === "NFL") played = await nflPlayed(date, team, opp);
       else {
         const box = await boxScore(sport, date, team, opp);
         if (!box?.final || !box.players.size) return;
+        five = box.starters;
         played = new Set([...box.players].filter(([, s]) => (s.min ?? 0) > 0).map(([id]) => id));
       }
       for (const b of list) {
         const entry = archive.find((e) => e.sport === sport && (e.fileName ?? e.name) === b.projFile);
         const set = entry && (await getArchived(entry.id));
-        if (!set) { b.scratched = []; continue; } // file deleted: can't know
-        const out = set.rows.filter((r) => r.playerId && r.playerId !== b.playerId && r.team === team && isKeyPlayer(sport, r.values) && !played.has(r.playerId));
-        b.scratched = [...new Map(out.map((r) => [r.playerId, r.name])).values()];
+        if (!set) { b.scratched ??= []; b.scratchRule = SCRATCH_RULE; continue; } // file deleted: can't know
+        b.scratched = missingAhead(sport, set.rows, b.playerId, team, (id) => !played.has(id)).map((r) => r.name);
+        b.surprise = sport === "NBA" ? surpriseStarters(set.rows, team, five) : [];
+        b.scratchRule = SCRATCH_RULE;
         marked++;
       }
     } catch { /* next run */ }
