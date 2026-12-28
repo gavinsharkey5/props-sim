@@ -25,6 +25,7 @@ const DOUBLES: Record<string, string> = { dd: "Double-double", td: "Triple-doubl
 const isDouble = (b: PaperBet) => kindOf(b) === "doubles";
 const pickText = (b: PaperBet) => (isDouble(b) ? DOUBLES[b.market] ?? b.market.toUpperCase() : `${b.side === "over" ? "Over" : "Under"} ${b.line}`);
 const marketText = (b: PaperBet) => (isDouble(b) ? (b.side === "over" ? "Yes" : "No") : b.label ?? b.market);
+const marketOf = (b: PaperBet) => (isDouble(b) ? DOUBLES[b.market] : b.label) ?? b.market; // its row in the By Market table
 const projText = (b: PaperBet) => (isDouble(b) ? [b.proj.pts, b.proj.reb, b.proj.ast].map((x) => (x == null ? "–" : x.toFixed(1))).join(" / ") : b.proj.mean != null ? b.proj.mean.toFixed(1) : "—");
 const actualText = (b: PaperBet) => (b.status === "open" ? "—" : b.status === "void" ? "Did not play" : isDouble(b) ? `${b.result?.pts ?? 0} / ${b.result?.reb ?? 0} / ${b.result?.ast ?? 0}` : `${b.actual ?? "—"}`);
 
@@ -69,22 +70,25 @@ const SPLIT_COLS: [string, string, (x: [string, PaperSummary]) => SortVal, strin
   ["k", "", (x) => x[0]], ["bets", "Bets", (x) => x[1].bets], ["rec", "Record", (x) => x[1].won - x[1].lost], ["profit", "Profit", (x) => x[1].profit],
   ["roi", "ROI", (x) => x[1].roi], ["clv", "CLV", (x) => x[1].avgClv, CLV_HELP], ["staked", "Staked", (x) => x[1].staked], ["edge", "Avg Edge", (x) => x[1].avgEdge],
 ];
-function SplitTable({ title, first, rows: raw }: { title: string; first: string; rows: [string, PaperSummary][] }) {
+/** Results by category. Clicking a row filters the bets below to it; clicking it again clears that. */
+function SplitTable({ title, first, rows: raw, picked, onPick }: { title: string; first: string; rows: [string, PaperSummary][]; picked: string | null; onPick: (k: string | null) => void }) {
   const { sorted: rows, props } = useSort(raw, Object.fromEntries(SPLIT_COLS.map(([k, , g]) => [k, g])), ["k"]);
   const td = "border-t border-line/60 px-2 py-2.5 text-center";
-  const pin = "sticky left-0 bg-panel pl-4 !text-left"; // stays put when the table scrolls sideways
+  const pin = "sticky left-0 pl-4 !text-left"; // stays put when the table scrolls sideways
   return (
     <section className="min-w-0">
       <h2 className={TITLE}>{title}</h2>
       <div className="mt-2.5 overflow-x-auto rounded-xl bg-panel">
         <table className="w-full min-w-[600px] border-separate border-spacing-0 text-[13.5px] tabular-nums">
           <thead className="text-[12.5px] text-muted">
-            <tr>{SPLIT_COLS.map(([k, h, , help], i) => <SortTh key={k} quiet label={h || first} title={help} {...props(k)} align={i ? "center" : "left"} className={cx("whitespace-nowrap px-2 pb-2 pt-3 text-center font-medium", !i && pin)} />)}</tr>
+            <tr>{SPLIT_COLS.map(([k, h, , help], i) => <SortTh key={k} quiet label={h || first} title={help} {...props(k)} align={i ? "center" : "left"} className={cx("whitespace-nowrap px-2 pb-2 pt-3 text-center font-medium", !i && cx(pin, "bg-panel"))} />)}</tr>
           </thead>
           <tbody>
             {rows.map(([k, s]) => (
-              <tr key={k}>
-                <td className={cx(td, pin, "whitespace-nowrap font-semibold text-strong")}>{k}</td>
+              <tr key={k} onClick={() => onPick(picked === k ? null : k)} className={cx("group cursor-pointer", picked === k ? "bg-panel-2" : "hover:bg-panel-2")}>
+                <td className={cx(td, pin, "whitespace-nowrap font-semibold text-strong group-hover:bg-panel-2", picked === k ? "bg-panel-2" : "bg-panel")}>
+                  <button type="button" aria-pressed={picked === k} title={picked === k ? "Show all bets again" : `Show only ${k} bets below`} className={cx("text-left", picked === k && "text-accent")}>{k}</button>
+                </td>
                 <td className={td}>{s.bets}</td>
                 <td className={cx(td, "whitespace-nowrap")} title={s.voided ? `${s.voided} void or push` : undefined}>{s.won}–{s.lost}</td>
                 <td className={cx(td, "font-semibold", tone(s.profit))}>{money(s.profit)}</td>
@@ -111,7 +115,7 @@ export default function PaperPage() {
   const sport: "NBA" | "NFL" = appSport === "NFL" ? "NFL" : "NBA";
   useEffect(() => { try { if (localStorage.getItem("propsim-paper-kind") === "alt") setKind("alt"); } catch { /* storage blocked */ } }, []);
   useEffect(() => { if (sport === "NFL") setKind("alt"); }, [sport]); // NFL has no double-double market
-  const [noScratch, setNoScratch] = useState(false);
+  const [scratchPick, setScratch] = useState<"all" | "hide" | "only">("all");
   const pickKind = (k: "doubles" | "alt") => { setKind(k); try { localStorage.setItem("propsim-paper-kind", k); } catch { /* ignore */ } };
   const sportOf = (b: PaperBet) => b.sport ?? "NBA";
   const kinds = sport === "NBA" ? ([["doubles", "Double-doubles"], ["alt", "Alt Lines"]] as const) : ([["alt", "Alt Lines"]] as const);
@@ -120,23 +124,31 @@ export default function PaperPage() {
 
   const every = useMemo(() => (bets ?? []).filter((b) => kindOf(b) === kind && sportOf(b) === sport).sort((a, b) => b.start.localeCompare(a.start) || b.edge - a.edge), [bets, kind, sport]);
   const hit = useMemo(() => every.filter(scratchHit).length, [every]);
-  const all = useMemo(() => (noScratch ? every.filter((b) => !scratchHit(b)) : every), [every, noScratch]);
+  const scratch = hit ? scratchPick : "all"; // nothing to filter, so the control is hidden
+  const all = useMemo(() => (scratch === "all" ? every : every.filter((b) => scratchHit(b) === (scratch === "only"))), [every, scratch]);
   const total = useMemo(() => summarizePaper(all), [all]);
   const byMarket = useMemo(() => {
     if (kind === "doubles") return ([["Double-double", "dd"], ["Triple-double", "td"]] as const).map(([l, k]) => [l, summarizePaper(all.filter((b) => b.market === k))] as [string, PaperSummary]);
-    const labels = Array.from(new Set(all.map((b) => b.label ?? b.market))).sort();
-    return labels.map((l) => [l, summarizePaper(all.filter((b) => (b.label ?? b.market) === l))] as [string, PaperSummary]);
+    const labels = Array.from(new Set(all.map(marketOf))).sort();
+    return labels.map((l) => [l, summarizePaper(all.filter((b) => marketOf(b) === l))] as [string, PaperSummary]);
   }, [all, kind]);
   const byEdge = useMemo(() => BUCKETS.map(([l, lo, hi]) => [l, summarizePaper(all.filter((b) => b.edge >= lo && b.edge < hi))] as [string, PaperSummary]), [all]);
-  const filtered = all.filter((b) => filter === "all" || (filter === "open" ? b.status === "open" : b.status !== "open"));
+  // category rows clicked in the two tables; they narrow the bets list only
+  const [market, setMarket] = useState<string | null>(null);
+  const [edge, setEdge] = useState<string | null>(null);
+  useEffect(() => { setMarket(null); setEdge(null); }, [sport, kind]);
+  const bucket = BUCKETS.find(([l]) => l === edge);
+  const picked = all.filter((b) => (!market || marketOf(b) === market) && (!bucket || (b.edge >= bucket[1] && b.edge < bucket[2])));
+  const openCount = picked.filter((b) => b.status === "open").length;
+  const filtered = picked.filter((b) => filter === "all" || (filter === "open" ? b.status === "open" : b.status !== "open"));
   const betSort = useSort(filtered, {
-    date: (b) => b.date, player: (b) => b.player, bet: (b) => b.line, book: (b) => b.book, odds: (b) => oddsKey(b.odds), prob: (b) => b.prob, edge: (b) => b.edge,
+    date: (b) => b.date, player: (b) => b.player, bet: (b) => b.line, book: (b) => b.book, odds: (b) => oddsKey(b.odds), stake: (b) => b.stake, prob: (b) => b.prob, edge: (b) => b.edge,
     close: (b) => oddsKey(b.close?.odds), clv: (b) => clv(b), proj: (b) => b.proj.mean ?? b.proj.pts, actual: (b) => (typeof b.actual === "number" ? b.actual : b.result?.pts),
     pl: (b) => (b.status === "won" || b.status === "lost" ? b.profit ?? 0 : null),
   }, ["player", "book"]);
   const shown = betSort.sorted;
   const [limit, setLimit] = useState(PAGE);
-  useEffect(() => setLimit(PAGE), [sport, kind, filter]);
+  useEffect(() => setLimit(PAGE), [sport, kind, filter, scratch, market, edge]);
 
   // photos and team colors for players in the current slate; anyone else shows initials
   const { slate } = useSportData(sport);
@@ -149,7 +161,7 @@ export default function PaperPage() {
   const settled = total.won + total.lost;
   const count = (k: "doubles" | "alt") => (bets ?? []).filter((b) => kindOf(b) === k && sportOf(b) === sport).length;
   const COLS: [string, string, string?][] = [
-    ["date", "Date"], ["player", "Player"], ["bet", "Bet"], ["edge", "Edge"], ["odds", "Odds", "Price when the bet was logged"], ["book", "Book"], ["prob", "Our %", "Our chance of this bet winning"],
+    ["date", "Date"], ["player", "Player"], ["bet", "Bet"], ["edge", "Edge"], ["odds", "Odds", "Price when the bet was logged"], ["book", "Book"], ["stake", "Stake", "Practice amount on this bet"], ["prob", "Our %", "Our chance of this bet winning"],
     ["close", "Close", "Last price before the start"], ["clv", "CLV", CLV_HELP], ["proj", "Projection"], ["actual", "Actual"], ["pl", "Result"],
   ];
   const left = (k: string) => k === "date" || k === "player" || k === "bet" || k === "book";
@@ -170,10 +182,10 @@ export default function PaperPage() {
       {bets == null ? <div className="text-muted">Loading…</div> : (
         <>
           {hit > 0 && (
-            <label className="flex w-fit cursor-pointer items-center gap-2 text-[14px] text-fg" title="Bets priced as if a teammate would play who then didn't. Leaving them out changes every number on this page; nothing is deleted.">
-              <input type="checkbox" checked={noScratch} onChange={(e) => setNoScratch(e.target.checked)} className="size-4 accent-accent" />
-              Leave Out Late Scratches <span className="text-dim">{hit}</span>
-            </label>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1" title="Bets priced as if a teammate would play who then didn't. This changes every number on this page; nothing is deleted.">
+              <span className="text-[14px] text-muted">Late Scratches</span>
+              <Tabs label="Late Scratches" value={scratch} items={[["all", "Include"], ["hide", "Leave Out"], ["only", "Only These", hit]]} onPick={setScratch} />
+            </div>
           )}
           <div className="rounded-xl bg-panel px-5 py-4">
             <div className="grid grid-cols-2 gap-x-4 gap-y-5 @[760px]:grid-cols-5">
@@ -190,19 +202,24 @@ export default function PaperPage() {
 
           {total.bets > 0 && (
             <div className="grid gap-6 @[1240px]:grid-cols-2 @[1240px]:gap-4">
-              <SplitTable title="By Market" first="Market" rows={byMarket} />
-              <SplitTable title="By Edge" first="Edge" rows={byEdge} />
+              <SplitTable title="By Market" first="Market" rows={byMarket} picked={market} onPick={setMarket} />
+              <SplitTable title="By Edge" first="Edge" rows={byEdge} picked={edge} onPick={setEdge} />
             </div>
           )}
 
           <section>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className={TITLE}>Bets</h2>
-              <Tabs label="Bets Shown" value={filter} items={[["all", "All", total.bets], ["open", "Open", total.open], ["settled", "Settled", total.bets - total.open]]} onPick={setFilter} />
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className={TITLE}>Bets</h2>
+                {([[market, setMarket], [edge && `${edge} Edge`, setEdge]] as const).map(([l, set]) => l && (
+                  <button key={l} type="button" onClick={() => set(null)} aria-label={`Clear ${l}`} className="h-8 rounded-lg bg-accent/15 px-2.5 text-[13px] font-semibold text-accent hover:bg-accent/25">{l} ✕</button>
+                ))}
+              </div>
+              <Tabs label="Bets Shown" value={filter} items={[["all", "All", picked.length], ["open", "Open", openCount], ["settled", "Settled", picked.length - openCount]]} onPick={setFilter} />
             </div>
             {shown.length === 0 ? (
               <div className="mt-2.5 rounded-xl bg-panel px-6 py-10 text-center text-[14px] text-muted">
-                {all.length ? `No ${filter} bets right now.` : <>No bets logged yet. They appear once projections are uploaded and {kind === "doubles" ? "a double-double or triple-double" : "an alt line"} reaches {FLOOR}% edge, in the last hour before a game and only after every injury in it is final.</>}
+                {all.length ? (market || edge ? "No bets match these filters." : `No ${filter} bets right now.`) : <>No bets logged yet. They appear once projections are uploaded and {kind === "doubles" ? "a double-double or triple-double" : "an alt line"} reaches {FLOOR}% edge, in the last hour before a game and only after every injury in it is final.</>}
               </div>
             ) : <>
               {/* wide: one row per bet */}
@@ -232,6 +249,7 @@ export default function PaperPage() {
                         <td className="px-2 text-right text-[15px] font-bold text-pos">{pct(b.edge)}</td>
                         <td className="px-2 text-right text-[15px] font-bold text-strong">{am(b.odds)}</td>
                         <td className="px-2"><BookBadge book={b.book} size="sm" className="text-muted" /></td>
+                        <td className="px-2 text-right">${b.stake}</td>
                         <td className="px-2 text-right">{(b.prob * 100).toFixed(1)}%</td>
                         <td className="px-2 text-right text-muted">{b.close ? am(b.close.odds) : "—"}</td>
                         <td className={cx("px-2 text-right", tone(clv(b)))}>{pct(clv(b))}</td>
@@ -267,6 +285,7 @@ export default function PaperPage() {
                         <span className="shrink-0 text-right">
                           <span className="block text-[16px] font-bold text-pos">{pct(b.edge)}</span>
                           <span className="flex items-center justify-end gap-1.5 text-[14px] font-semibold text-strong">{am(b.odds)}<BookBadge book={b.book} size="sm" iconOnly /></span>
+                          <span className="block text-[12.5px] text-muted">${b.stake} stake</span>
                         </span>
                       </div>
                       <div className={cx("mt-2.5 items-end gap-3 text-[13px]", isDouble(b) ? "flex justify-between" : "grid grid-cols-[46px_46px_1fr_1fr_auto]")}>
