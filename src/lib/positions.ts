@@ -7,7 +7,7 @@ export type PosGroup = "G" | "F" | "C" | "QB" | "RB" | "WR" | "TE";
 const GROUPS: Record<Sport, PosGroup[]> = { NBA: ["G", "F", "C"], NFL: ["QB", "RB", "WR", "TE"], CFB: [] };
 export const posGroupsFor = (sport: Sport): PosGroup[] => GROUPS[sport];
 
-/** Full names, for "Recent guards vs CIN". */
+/** Full names, for hover text and screen readers. The page shows the abbreviation. */
 export const POS_GROUP_LABEL: Record<PosGroup, string> = {
   G: "Guards", F: "Forwards", C: "Centers", QB: "Quarterbacks", RB: "Running backs", WR: "Wide receivers", TE: "Tight ends",
 };

@@ -6,14 +6,14 @@ import type { EvalProp } from "@/lib/evaluate";
 import { americanToDecimal, americanToProb, noVig, decimalToAmerican, formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { atdStake } from "@/lib/atd";
 import { parlayProb } from "@/lib/sgpCorr";
-import { BookBadge, cx } from "./ui";
+import { BookBadge, GameMark, cx } from "./ui";
 import { PlacedToggle } from "./edges/common";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
 import { UploadHint } from "./LoadProjections";
 import ParlayBuilder from "./ParlayBuilder";
 import type { CardsChrome } from "./PlayerCards";
-import { BooksButton, CheckRow, FiltersButton, NumberRow, OptRow, PlayerPhoto, ROW, SortRow, StarsCheck, ToolbarTop, money } from "./plays/common";
+import { BooksButton, CheckRow, FiltersButton, NumberRow, OptRow, PlayerPhoto, PosMatchup, ROW, SortRow, StarsCheck, ToolbarTop, money } from "./plays/common";
 import { SportTitleLogo } from "./shell/nav";
 
 /** Exchanges don't take parlays. */
@@ -241,7 +241,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
     if (ids.size !== 1) return null;
     const g = pool[0].e;
     const home = g.game.homeId === g.team.id;
-    return `${home ? g.opp.abbr : g.team.abbr} @ ${home ? g.team.abbr : g.opp.abbr}`;
+    return { away: home ? g.opp : g.team, home: home ? g.team : g.opp };
   }, [pool]);
   const sameGame = pr.sameGame || !!oneGame;
   const correlated = sport !== "NBA";
@@ -366,7 +366,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
         ) : (<>
           {oneGame && (
             <p className="mb-3 rounded-xl bg-warn/10 px-4 py-3 text-[13px] text-muted">
-              <b className="text-warn">Same-game parlays · {oneGame}.</b> Books adjust for legs that move together, so the real payout is usually lower than shown. {correlated ? "Our hit chance allows for how these legs move together (from 2025–26 NFL box scores)." : "Our hit chance treats the legs as independent."} Check the book&apos;s price before you bet.
+              <b className="text-warn">Same-game parlays · <GameMark {...oneGame} />.</b> Books adjust for legs that move together, so the real payout is usually lower than shown. {correlated ? "Our hit chance allows for how these legs move together (from 2025–26 NFL box scores)." : "Our hit chance treats the legs as independent."} Check the book&apos;s price before you bet.
             </p>
           )}
           {page.length === 0 ? (
@@ -410,7 +410,7 @@ function ParlayRow({ x, fmt, stake, stars, warn, pct }: { x: Parlay; fmt: OddsFo
             <div className={cx("min-w-0 flex-1 @[1040px]:items-baseline", LEG)}>
               <div className="flex min-w-0 items-baseline gap-2">
                 <span className="max-w-full shrink-0 truncate text-[15px] font-semibold text-strong">{l.e.player.name}{stars?.has(l.e.player.id) && <span className="text-warn" title="On your star list"> ★</span>}</span>
-                <span className="min-w-0 truncate text-[12.5px] text-dim @[1040px]:hidden @[1160px]:inline">{l.e.team.abbr} {l.e.game.homeId === l.e.team.id ? "vs" : "at"} {l.e.opp.abbr}</span>
+                <span className="min-w-0 truncate text-[12.5px] text-dim @[1040px]:hidden @[1160px]:inline"><PosMatchup e={l.e} size={16} /></span>
               </div>
               <div className="text-[14px] font-medium leading-snug text-fg @[1040px]:truncate">{legText(l)}</div>
             </div>
