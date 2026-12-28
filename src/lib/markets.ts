@@ -6,6 +6,13 @@ import type { DistKind } from "./dist";
  */
 export interface DispSlope { G: number; F: number; C: number; cap: number }
 
+interface ByPos { G: number; F: number; C: number }
+/**
+ * NBA points and points combos: a curve less lopsided than negative binomial, on the projection itself (no shift).
+ * variance = disp x mean, skew = k x sqrt(disp / mean), both by position.
+ */
+export interface SkewShape { disp: ByPos; k: ByPos }
+
 export interface StatDef {
   key: string;
   label: string;
@@ -21,10 +28,12 @@ export interface StatDef {
   dispSlope?: DispSlope;
   /** added to the projection before pricing (Unabated prices points as if the mean were ~0.2 higher); the shown projection is unchanged */
   shift?: number;
+  /** used for the stat's own market; disp and shift above still price double-doubles and custom spreads */
+  skew?: SkewShape;
 }
 
 const NBA_STATS: StatDef[] = [
-  { key: "pts", label: "Points", dist: "negbin", cv: 0.38, minSd: 3, disp: 2.51, shift: 0.2 }, // Unabated audit Dec 16: 31 lines within 0.4%
+  { key: "pts", label: "Points", dist: "negbin", cv: 0.38, minSd: 3, disp: 2.51, shift: 0.2, skew: { disp: { G: 2.508, F: 2.495, C: 2.419 }, k: { G: 1.116, F: 1.116, C: 1.116 } } }, // skew: Dec 26-27, 451 lines. Earlier shape: Unabated audit Dec 16: 31 lines within 0.4%
   { key: "reb", label: "Rebounds", dist: "negbin", cv: 0.45, minSd: 1.5, disp: 1.7, dispByPos: { G: 1.47, F: 1.76, C: 2.05 } }, // by position, fitted to Unabated (Dec 16 and Dec 26)
   { key: "ast", label: "Assists", dist: "negbin", cv: 0.5, minSd: 1.2, disp: 1.13 }, // audit Dec 16: 20 lines within 0.3%
   { key: "fg3m", label: "3-Pointers Made", dist: "negbin", cv: 0, minSd: 0, disp: 1.2, dispByPos: { G: 1.291, F: 1.262, C: 1.211 }, dispSlope: { G: -0.046, F: -0.046, C: -0.046, cap: 2.5 } }, // Dec 26: 79 lines; spread narrows as the projection rises
@@ -68,12 +77,12 @@ export const STATS: Record<Sport, StatDef[]> = { NBA: NBA_STATS, NFL: FB_STATS, 
  * are simulated from their components (Monte Carlo with correlation).
  */
 /** `shift` is added to the summed projection before pricing (Unabated prices PRA as if the mean were slightly higher). */
-export const COMBOS: Record<Sport, { key: string; label: string; disp: number; shift?: number; dispByPos?: { G: number; F: number; C: number } }[]> = {
+export const COMBOS: Record<Sport, { key: string; label: string; disp: number; shift?: number; dispByPos?: { G: number; F: number; C: number }; skew?: SkewShape }[]> = {
   NBA: [
     // fitted to Unabated's fair odds (Dec 15-16 audit screenshots); combos with points carry a small projection shift
-    { key: "pa", label: "Pts+Ast", disp: 2.33, shift: 0.14 }, // 23 lines within 0.3%
-    { key: "pr", label: "Pts+Reb", disp: 2.73, shift: 0.16, dispByPos: { G: 2.63, F: 2.69, C: 2.93 } }, // by position, fitted to Unabated (Dec 16 and Dec 26)
-    { key: "pra", label: "Pts+Reb+Ast", disp: 2.55, shift: 0.12, dispByPos: { G: 2.44, F: 2.54, C: 2.78 } }, // 43 lines within 0.6%
+    { key: "pa", label: "Pts+Ast", disp: 2.33, shift: 0.14, skew: { disp: { G: 2.349, F: 2.352, C: 2.281 }, k: { G: 1.202, F: 1.202, C: 1.202 } } }, // skew: Dec 26-27, 339 lines. Earlier shape: 23 lines within 0.3%
+    { key: "pr", label: "Pts+Reb", disp: 2.73, shift: 0.16, dispByPos: { G: 2.63, F: 2.69, C: 2.93 }, skew: { disp: { G: 2.611, F: 2.693, C: 2.94 }, k: { G: 1.214, F: 1.271, C: 1.364 } } }, // skew: Dec 26-27, 356 lines. Earlier shape: by position, fitted to Unabated (Dec 16 and Dec 26)
+    { key: "pra", label: "Pts+Reb+Ast", disp: 2.55, shift: 0.12, dispByPos: { G: 2.44, F: 2.54, C: 2.78 }, skew: { disp: { G: 2.415, F: 2.569, C: 2.777 }, k: { G: 1.268, F: 1.308, C: 1.462 } } }, // skew: Dec 26-27, 397 lines. Earlier shape: 43 lines within 0.6%
     { key: "ra", label: "Reb+Ast", disp: 1.7, dispByPos: { G: 1.61, F: 1.78, C: 2.12 } }, // Dec 16 and Dec 26
     { key: "sb", label: "Stl+Blk", disp: 1.15 },
   ],
