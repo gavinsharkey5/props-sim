@@ -1,7 +1,7 @@
 "use client";
 import { useApp } from "@/store/app";
 import { useSportData } from "@/store/data";
-import { TeamLogo, cx, fmtDay, fmtTime } from "./ui";
+import { TeamMark, cx, fmtDay, fmtTime } from "./ui";
 
 function fmtSpread(s: number) {
   return s === 0 ? "PK" : s > 0 ? `+${s}` : `${s}`;
@@ -28,8 +28,7 @@ export default function GamesList({ className }: { className?: string }) {
                   </div>
                   {[a, h].map((t, i) => (
                     <div key={t.id} className="flex items-center gap-2 py-0.5">
-                      <TeamLogo team={t} size={16} />
-                      <span className="font-medium">{t.abbr}</span>
+                      <TeamMark team={t} size={18} />
                       <span className="text-dim">{t.record}</span>
                       <span className="ml-auto text-muted">{i === 1 ? fmtSpread(g.spread) : fmtSpread(-g.spread)}</span>
                     </div>

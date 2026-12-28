@@ -12,7 +12,7 @@ import { ATD_EDGE_BANDS, ATD_TABLE, atdCell, atdStake, isAtdYes } from "@/lib/at
 import { nflSimulatorHref } from "@/lib/nflSim/link";
 import { simulatorHref } from "@/lib/nbaSim/link";
 import AtdStakeTable, { AtdViewSwitch } from "./AtdStakeTable";
-import { BookBadge, TeamLogo, cx, fmtLine } from "./ui";
+import { BookBadge, TeamMark, cx, fmtLine } from "./ui";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
 import { isLadderRung, recentHit } from "@/lib/recent";
@@ -39,13 +39,13 @@ export interface MarketRow {
 
 export interface AltStep { est?: boolean /* no fair odds: p is what the price implies, and there is no edge */; e: EvalProp; side: Side; line: number; book: string; odds: number; edge: number; p: number; books: number }
 const NO_STARS: string[] = [];
-/** "[logo] CLE vs [logo] ATL" */
+/** "[logo] vs [logo]" */
 function Matchup({ e, size = 14 }: { e: EvalProp; size?: number }) {
   return (
     <span className="inline-flex items-center gap-1 whitespace-nowrap">
-      <TeamLogo team={e.team} size={size} /><span>{e.team.abbr}</span>
+      <TeamMark team={e.team} size={size} />
       <span className="text-dim">{e.game.homeId === e.team.id ? "vs" : "@"}</span>
-      <TeamLogo team={e.opp} size={size} /><span>{e.opp.abbr}</span>
+      <TeamMark team={e.opp} size={size} />
     </span>
   );
 }
@@ -378,7 +378,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
                         <PlayerPhoto e={r.e} size={44} />
                         <div className="min-w-0">
                           <div className="truncate text-[15px] font-semibold text-strong">{r.e.player.name} <span className="text-[11px] font-normal text-dim">{r.e.player.pos}</span> <InjuryTag player={r.e.player} /></div>
-                          <div className="text-[12.5px] text-muted"><Matchup e={r.e} size={12} /> · {when(r.e.game.start)}</div>
+                          <div className="text-[12.5px] text-muted"><Matchup e={r.e} size={16} /> · {when(r.e.game.start)}</div>
                         </div>
                       </div>
                     </td>

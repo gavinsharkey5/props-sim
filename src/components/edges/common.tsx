@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useApp, type Settings, type SlipPick } from "@/store/app";
 import type { EdgeOpp } from "@/lib/edges";
 import { formatOdds, formatPct } from "@/lib/odds";
-import { BookBadge, Headshot, TeamLogo, cx, edgeBg, fmtTime } from "../ui";
+import { BookBadge, Headshot, TeamLogo, TeamMark, cx, edgeBg, fmtTime } from "../ui";
 import type { EvalProp } from "@/lib/evaluate";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { ICopy, ITrash } from "../icons";
@@ -58,7 +58,7 @@ export function PlayerHead({ e, size = 36 }: { e: EvalProp; size?: number }) {
       </div>
       <div className="min-w-0">
         <div className="truncate font-semibold hover:text-pos">{e.player.name} <span className="text-xs font-normal text-dim">{e.player.pos}</span></div>
-        <div className="truncate text-[11px] text-muted">{e.team.abbr} {e.game.homeId === e.team.id ? "vs" : "@"} {e.opp.abbr} · {fmtTime(e.game.start)}</div>
+        <div className="truncate text-[11px] text-muted">{e.game.homeId === e.team.id ? "vs" : "@"} <TeamMark team={e.opp} size={14} /> · {fmtTime(e.game.start)}</div>
       </div>
     </Link>
   );

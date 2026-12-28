@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useApp } from "@/store/app";
 import { refreshGame, useData } from "@/store/data";
 import type { SlateBase } from "@/lib/data/provider";
-import { TeamLogo, cx, fmtDay, fmtTime } from "./ui";
+import { GameMark, cx, fmtDay, fmtTime } from "./ui";
 
 /** `toRail`: run past the page column to the side panel's edge, so games slide under it. Needs a gap-5 before the panel. */
 export default function GameStrip({ slate, bare, toRail }: { slate: SlateBase; bare?: boolean; toRail?: boolean }) {
@@ -68,11 +68,7 @@ export default function GameStrip({ slate, bare, toRail }: { slate: SlateBase; b
                 onClick={() => toggleGame(g.id)}
                 className={cx("flex shrink-0 flex-col gap-1 rounded-xl border px-3 py-2 text-left text-xs transition", on ? "border-fg bg-panel-2" : "border-line bg-panel hover:border-line-2")}
               >
-                <div className="flex items-center gap-1.5">
-                  <TeamLogo team={a} size={18} /><span className="font-semibold">{a.abbr}</span>
-                  <span className="text-dim">@</span>
-                  <TeamLogo team={h} size={18} /><span className="font-semibold">{h.abbr}</span>
-                </div>
+                <GameMark away={a} home={h} size={22} />
                 <span className="flex items-center justify-between gap-2 text-[10px] text-muted">
                   <span>{fmtTime(g.start)}</span>
                   {live && (

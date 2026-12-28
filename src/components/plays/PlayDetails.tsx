@@ -8,7 +8,7 @@ import { useData } from "@/store/data";
 import InjuryTag from "../InjuryTag";
 import Unverified from "../Unverified";
 import { PlayerPhoto, PosMatchup } from "./common";
-import { BookBadge, cx, fmtDay, fmtLine, fmtTime } from "../ui";
+import { BookBadge, TeamMark, cx, fmtDay, fmtLine, fmtTime } from "../ui";
 import { IUser } from "../icons";
 
 /** "Over 31.5 Completions" ("o31.5 Completions" when short), "Anytime TD", "No Anytime TD". */
@@ -55,11 +55,11 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
     .filter((b): b is { book: string; odds: number; edge: number | undefined } => b.odds != null)
     .sort((a, b) => b.odds - a.odds);
   const href = `/player/${e.player.id}?market=${e.market.key}&line=${line}`;
-  const rows: [string, React.ReactNode][] = [
+  const rows: [string, React.ReactNode, React.ReactNode?][] = [
     ...(e.fair == null && pl.edge === 0 ? [] : [["Edge", <span key="e" className={pl.edge > 0 ? "text-pos" : "text-muted"}>{formatPct(pl.edge)}</span>],
     ["Fair Odds", formatOdds(probToAmerican(pl.p), fmt)]] as [string, React.ReactNode][]), // no projections: neither is known
     ...(e.projection != null && !e.market.binary ? [["Projection", e.projection.toFixed(1)] as [string, React.ReactNode]] : []),
-    ...(e.dvpRank != null ? [[`${e.opp.abbr} Defense vs ${e.player.pos}`, `${ordinal(e.dvpRank)} toughest`] as [string, React.ReactNode]] : []),
+    ...(e.dvpRank != null ? [["dvp", `${ordinal(e.dvpRank)} toughest`, <span key="d" className="inline-flex items-center gap-1.5"><TeamMark team={e.opp} size={16} />vs {e.player.pos}</span>] as [string, React.ReactNode, React.ReactNode]] : []),
   ];
   return (
     <section aria-label={`${e.player.name} details`}>
@@ -88,7 +88,7 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
       {lines && tab === "lines" ? <div className="mt-4">{lines}</div> : (<>
       <Last10 pl={pl} />
       <dl className="mt-4 space-y-2 text-[13.5px]">
-        {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-muted">{k}</dt><dd className="font-semibold tabular-nums text-strong">{v}</dd></div>)}
+        {rows.map(([k, v, label]) => <div key={k} className="flex justify-between gap-3"><dt className="text-muted">{label ?? k}</dt><dd className="font-semibold tabular-nums text-strong">{v}</dd></div>)}
       </dl>
       <h3 className="mb-2 mt-5 text-[13px] font-semibold text-strong">Prices at This Line</h3>
       <ul className="space-y-1.5 text-[13.5px]">
