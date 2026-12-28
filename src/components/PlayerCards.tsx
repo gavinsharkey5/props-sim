@@ -26,6 +26,7 @@ import Unverified from "./Unverified";
 import { IChevronDown } from "./icons";
 import { BookBadge, cx, TINTS } from "./ui";
 import { ICollapseAll, IExpandAll, IFlask, ILadder, IStar } from "./icons";
+import { hasStarList } from "@/lib/stars";
 
 /** The parts of the page GridView owns: search, projections, menu and the shared filters. */
 export interface CardsChrome { priced: boolean; slate: SlateBase; notice?: React.ReactNode; search: React.ReactNode; tools: React.ReactNode; filters: React.ReactNode; market?: React.ReactNode /* the market dropdown, when it sits outside Filters (Parlays) */; filterCount: number; searching: boolean; clearSearch: () => void }
@@ -117,7 +118,7 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
   const allOpen = list.length > 0 && list.every((rows) => open.has(rows[0].e.player.id));
   const TABS = ([
     ["plays", "With Plays", withPlays.length, `Players with a main line at ${floorPct}%+ edge${football ? `, or Anytime TD at ${atdPct}%+` : ""}`],
-    ["stars", "Stars", stars.length, `${sport === "NFL" ? "Your NFL star list, plus players you star" : "Top 20% at each position by projection, plus players you star"}.${priced ? ` Also lists edges from ${starMin}%.` : ""}`],
+    ["stars", "Stars", stars.length, `${hasStarList(sport) ? `Your ${sport} star list, plus players you star` : "Top 20% at each position by projection, plus players you star"}.${priced ? ` Also lists edges from ${starMin}%.` : ""}`],
     ["all", "All Players", players.length, "Everyone with a posted line"],
   ] as [Tab, string, number, string][]).filter(([k]) => priced || k !== "plays");
 
@@ -133,9 +134,9 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
 
         <div className="mt-3 bar-cards flex flex-wrap items-center gap-2 sm:mt-5">
           <ToolbarTop tools={tools}>{search}</ToolbarTop>
-          <label className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
+          <label className="bar-sort hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
             <span className="bar-x1">Sort</span>
-            <select value={sortBy} onChange={(ev) => setSortBy(ev.target.value as SortKey)} className="bg-transparent font-semibold text-fg outline-none">
+            <select value={sortBy} onChange={(ev) => setSortBy(ev.target.value as SortKey)} className="min-w-0 bg-transparent font-semibold text-fg outline-none">
               {sorts.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
             </select>
           </label>

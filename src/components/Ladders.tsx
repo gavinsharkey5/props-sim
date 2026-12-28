@@ -20,6 +20,7 @@ import { unverified } from "@/lib/verified";
 import { BookBadge, cx, fmtLine } from "./ui";
 import { SportTitleLogo } from "./shell/nav";
 import { IFlask, IStar } from "./icons";
+import { hasStarList } from "@/lib/stars";
 
 /** A player's market with two or more overs above the main line at the rung floor. */
 export interface Ladder { r: MarketRow; rungs: AltStep[]; score: number }
@@ -77,7 +78,7 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
 
   const nFilters = filterCount + (minOdds != null || maxOdds != null ? 1 : 0);
   const TABS: [boolean, string, number, string][] = [
-    [true, "Stars", starred.length, `${sport === "NFL" ? "Your NFL star list" : "Top 20% at each position by projection"}, plus players you star on Player Cards`],
+    [true, "Stars", starred.length, `${hasStarList(sport) ? `Your ${sport} star list` : "Top 20% at each position by projection"}, plus players you star on Player Cards`],
     [false, "All Players", ladders.length, "Every ladder on the slate, stars first"],
   ];
 
@@ -97,9 +98,9 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
 
         <div className="mt-3 bar-cards flex flex-wrap items-center gap-2 sm:mt-5">
           <ToolbarTop tools={tools}>{search}</ToolbarTop>
-          <label className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
+          <label className="bar-sort hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
             <span className="bar-x1">Sort</span>
-            <select value={sortBy} onChange={(ev) => setSortBy(ev.target.value as SortKey)} className="bg-transparent font-semibold text-fg outline-none">
+            <select value={sortBy} onChange={(ev) => setSortBy(ev.target.value as SortKey)} className="min-w-0 bg-transparent font-semibold text-fg outline-none">
               {sorts.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
             </select>
           </label>

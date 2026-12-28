@@ -9,7 +9,7 @@ export type Matchup = { favor: number; note: string } | null;
 
 /** One bar per game with the opponent's logo under it; long ranges scroll sideways, starting at the newest game. */
 export default function GameChart({ games, values, line, teams, side, unit, matchups, years }: { games: GameLog[]; values: number[]; line: number; teams: Record<string, Team>; side: "over" | "under"; unit: "min" | "snaps"; matchups: Matchup[]; years?: boolean }) {
-  const [ref, cw] = useWidth<HTMLDivElement>();
+  const [ref, cw, el] = useWidth<HTMLDivElement>();
   const n = values.length;
   const H = 224, padB = 6, padT = 20;
   const max = Math.max(line * 1.35, ...values, 1);
@@ -22,8 +22,8 @@ export default function GameChart({ games, values, line, teams, side, unit, matc
   const labelEvery = Math.max(1, Math.ceil((years ? 68 : 42) / per));
   const shown = `${games[0]?.date} ${games[n - 1]?.date} ${n}`; // so a data refresh doesn't undo your scrolling
   useEffect(() => {
-    if (ref.current) ref.current.scrollLeft = ref.current.scrollWidth;
-  }, [ref, W, shown]);
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [el, W, shown]);
   if (!n) return <div ref={ref} className="flex h-[284px] items-center justify-center text-sm text-muted">No games match these filters.</div>;
   const about = (i: number) => `${games[i].date} ${games[i].home ? "vs" : "@"} ${teams[games[i].oppId]?.name ?? "?"}${matchups[i] ? ` · ${matchups[i].note}` : ""}`;
   return (

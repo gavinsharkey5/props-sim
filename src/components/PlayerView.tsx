@@ -6,7 +6,7 @@ import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import { BetLink, PickButton, PlacedToggle, placedKey, toPick, usePlaced } from "./edges/common";
 import ParlayBoard, { atdLegs, mainLegs, parlayKind, unpricedLegs, type Leg, type ParlayKind } from "./ParlayBoard";
 import { cardSide, collectPlays, ladderRungs, mainPrices } from "@/lib/plays";
-import { isNflStar } from "@/lib/stars";
+import { hasStarList, isStar } from "@/lib/stars";
 import type { EvalProp, Side } from "@/lib/evaluate";
 import { ATD_EDGE_BANDS, ATD_TABLE, atdCell, atdStake, isAtdYes } from "@/lib/atd";
 import { nflSimulatorHref } from "@/lib/nflSim/link";
@@ -259,9 +259,9 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
   const mainPool = useMemo(() => mainLegs(evals).filter((l) => myBooks.includes(l.book) && inRange(l.odds)), // eslint-disable-next-line react-hooks/exhaustive-deps
     [evals, myBooks, minOdds, maxOdds]);
   const starIds = useMemo(() => {
-    if (sport === "NFL") { // the user's own star list
+    if (hasStarList(sport)) { // the user's own star list
       const ids = new Set<string>(myStars);
-      for (const rows of players) if (isNflStar(rows[0].e.player.name)) ids.add(rows[0].e.player.id);
+      for (const rows of players) if (isStar(sport, rows[0].e.player.name)) ids.add(rows[0].e.player.id);
       return ids;
     }
     const groups = new Map<string, { id: string; v: number }[]>();
@@ -270,9 +270,8 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
       const v = rankBy[pl.id]?.values;
       if (!v) continue;
       const pos = pl.pos.toUpperCase();
-      const score = sport === "NBA" ? (v.pts ?? 0) + 1.2 * (v.reb ?? 0) + 1.5 * (v.ast ?? 0)
-        : pos === "QB" ? (v.pass_yds ?? 0) : (v.rush_yds ?? 0) + (v.rec_yds ?? 0);
-      const g = sport === "NBA" ? "all" : pos === "QB" || pos === "RB" || pos === "TE" ? pos : "WR";
+      const score = pos === "QB" ? (v.pass_yds ?? 0) : (v.rush_yds ?? 0) + (v.rec_yds ?? 0);
+      const g = pos === "QB" || pos === "RB" || pos === "TE" ? pos : "WR";
       groups.set(g, [...(groups.get(g) ?? []), { id: pl.id, v: score }]);
     }
     const ids = new Set<string>(myStars);
@@ -441,9 +440,9 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
   }, [searchEvals, myBooks, minOdds, maxOdds]);
   const ParlaysTab = () => (
     <>
-      {src === "atd" ? <ParlayBoard key="atd" kind="atd" sources={SOURCES} chrome={chrome} pool={atdPool} buildFrom={buildLegs} priceFrom={pickedLegs} findLegs={findLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} />
-        : src === "ladder" ? <ParlayBoard key="ladder" kind="ladder" sources={SOURCES} chrome={chrome} pool={ladderPool} buildFrom={buildLegs} priceFrom={pickedLegs} findLegs={findLegs} buildStars={sport === "NFL" ? starIds : undefined} books={myBooks} fmt={fmt} stars={starIds} />
-        : <ParlayBoard key="main" kind="main" sources={SOURCES} chrome={chrome} pool={mainPool} buildFrom={buildLegs} priceFrom={pickedLegs} findLegs={findLegs} buildStars={sport === "NFL" ? starIds : undefined} playsPool={playsPool} playsHelp="Only uses legs from your Plays page." books={myBooks} fmt={fmt} stars={sport === "NFL" ? starIds : undefined} />}
+      {src === "atd" ? <ParlayBoard key="atd" kind="atd" sources={SOURCES} chrome={chrome} pool={atdPool} buildFrom={buildLegs} priceFrom={pickedLegs} findLegs={findLegs} buildStars={hasStarList(sport) ? starIds : undefined} books={myBooks} fmt={fmt} />
+        : src === "ladder" ? <ParlayBoard key="ladder" kind="ladder" sources={SOURCES} chrome={chrome} pool={ladderPool} buildFrom={buildLegs} priceFrom={pickedLegs} findLegs={findLegs} buildStars={hasStarList(sport) ? starIds : undefined} books={myBooks} fmt={fmt} stars={starIds} />
+        : <ParlayBoard key="main" kind="main" sources={SOURCES} chrome={chrome} pool={mainPool} buildFrom={buildLegs} priceFrom={pickedLegs} findLegs={findLegs} buildStars={hasStarList(sport) ? starIds : undefined} playsPool={playsPool} playsHelp="Only uses legs from your Plays page." books={myBooks} fmt={fmt} stars={hasStarList(sport) ? starIds : undefined} />}
     </>
   );
 

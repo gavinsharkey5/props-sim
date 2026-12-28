@@ -137,6 +137,16 @@ export function makeDist(kind: DistKind, mean: number, sd?: number): Dist {
   }
 }
 
+/**
+ * A gamma curve slid sideways, so its lopsidedness (`skew`) can be set apart from its mean and sd. Whole-number outcomes come from
+ * rounding it, the way analyticModel treats every continuous curve.
+ */
+export function makeShiftedGamma(mean: number, sd: number, skew: number): Dist {
+  const a = 4 / (skew * skew), b = (sd * skew) / 2, start = mean - a * b;
+  const g = makeDist("gamma", a * b, sd);
+  return { kind: "gamma", mean, sd, discrete: false, cdf: (x) => g.cdf(x - start), inv: (u) => Math.max(0, start + g.inv(u)) };
+}
+
 function discreteInv(cdf: (x: number) => number, u: number, m: number): number {
   let k = 0;
   const cap = Math.max(50, Math.ceil(m * 10));

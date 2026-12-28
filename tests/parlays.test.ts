@@ -49,14 +49,22 @@ describe("ladder parlays", () => {
   });
 });
 
-describe("NFL stars", () => {
+describe("star lists", () => {
   it("matches names loosely", async () => {
-    const { isNflStar } = await import("@/lib/stars");
-    expect(isNflStar("Ja'Marr Chase")).toBe(true);
-    expect(isNflStar("JaMarr Chase")).toBe(true);
-    expect(isNflStar("Kenneth Walker III")).toBe(true);
-    expect(isNflStar("Mark Andrews")).toBe(false);
-    expect(isNflStar("Rhamondre Stevenson")).toBe(false);
+    const { isStar } = await import("@/lib/stars");
+    expect(isStar("NFL", "Ja'Marr Chase")).toBe(true);
+    expect(isStar("NFL", "JaMarr Chase")).toBe(true);
+    expect(isStar("NFL", "Kenneth Walker III")).toBe(true);
+    expect(isStar("NFL", "Mark Andrews")).toBe(false);
+    expect(isStar("NFL", "Rhamondre Stevenson")).toBe(false);
+  });
+  it("has the NBA list, with or without accents and suffixes", async () => {
+    const { isStar, hasStarList, NBA_STARS } = await import("@/lib/stars");
+    expect(Object.values(NBA_STARS).flat()).toHaveLength(46);
+    for (const n of ["Nikola Jokić", "Luka Dončić", "Alperen Şengün", "Darius Acuff", "Michael Porter Jr.", "Paul George", "Julius Randle"]) expect(isStar("NBA", n)).toBe(true);
+    for (const n of ["Evan Mobley", "Ja Morant", "Trae Young", "James Harden", "Josh Allen"]) expect(isStar("NBA", n)).toBe(false);
+    expect(hasStarList("NBA")).toBe(true);
+    expect(hasStarList("CFB")).toBe(false);
   });
 });
 
