@@ -9,7 +9,7 @@ import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { BookBadge, cx } from "./ui";
 import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, SortRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail, when } from "./plays/common";
-import { IChevronDown, ICollapseAll, IExpandAll, IFootball, IGoal, IHand, ILadder, IRun, IThumb } from "./icons";
+import { IAltLadder, IChevronDown, ICollapseAll, IExpandAll, IFootball, IGoal, IHand, ILadder, IMainHouse, IRun, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
 import AltLadder from "./plays/AltLadder";
@@ -289,7 +289,29 @@ function PlaySection({ s, open, onToggle, ...row }: { s: Section; open: boolean;
   );
 }
 
-/** One play: photo, bet, edge, best price, stake, Pick. Clicking the row shows the player's details. */
+/**
+ * The bet, always on one line: ladder + the alt line, then house + the main line (each icon sits before its own number).
+ * When the row is narrow it uses the short market name, and if that still doesn't fit the text shrinks instead of wrapping.
+ */
+function BetLine({ pl, alt }: { pl: Play; alt: boolean }) {
+  const main = alt && pl.main != null ? String(pl.main) : null;
+  const tight = betText(pl, "tight");
+  const used = (alt ? 20 : 0) + (main ? 22 + main.length * 7.5 : 0); // icons, gaps and the main number, in px
+  return (
+    <div className="@container">
+      <div className="flex items-center gap-1.5 whitespace-nowrap">
+        <span className="inline-flex min-w-0 items-center gap-1">
+          {alt && <span title="Alt line" className="shrink-0 text-muted"><IAltLadder /><span className="sr-only">Alt line</span></span>}
+          <button aria-label={betText(pl)} title={betText(pl)} style={{ fontSize: `min(16px, calc((100cqw - ${used}px) / ${(tight.length * 0.53).toFixed(2)}))` }}
+            className="text-left font-semibold leading-[22px] tracking-[-0.01em] text-strong"><span className="@[250px]:hidden">{tight}</span><span className="hidden @[250px]:inline">{betText(pl, true)}</span></button>
+        </span>
+        {main && <span title={`Main line ${main}`} className="ml-1 inline-flex shrink-0 items-center gap-[3px] text-[13px] font-medium tabular-nums text-muted"><IMainHouse className="h-[9px] w-[9px]" /><span className="sr-only">Main line</span>{main}</span>}
+      </div>
+    </div>
+  );
+}
+
+/** One play, player name on top. Phones: bet + price on one line, then edge + Pick. Wider: bet, edge, best price, stake and Pick in columns. Clicking the row shows the player's details. */
 function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected, onSelect }: { pl: Play } & RowProps) {
   const { e } = pl;
   const [top, next] = pl.books;
@@ -299,32 +321,39 @@ function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected
   const alt = e.prop.alt || pl.line !== e.line;
   const books = alt ? [] : booksOf(pl);
   const fair = formatOdds(probToAmerican(pl.p), fmt);
+  const allPrices = pl.books.map((b) => `${b.book} ${formatOdds(b.odds, fmt)}`).join(", ");
+  const price = <b className="text-[17px] font-bold tabular-nums text-strong">{formatOdds(top.odds, fmt)}</b>;
+  const toggle = (alt || books.length > 0) && <BookLinesToggle open={open} id={id} ladder={alt} label={`${e.player.name} ${e.market.label}`} onToggle={() => setOpen(!open)} />;
   return (
     <li onClick={() => onSelect(pl)}
-      className={cx("-mx-3 grid cursor-pointer grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1.5 border-t border-line px-3 py-3", COLS,
+      className={cx("-mx-3 grid cursor-pointer grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 border-t border-line px-3 py-3 @[640px]:gap-x-3.5", COLS,
         selected === playKey(pl) ? "rounded-xl bg-panel" : "hover:bg-panel/60")}>
-      <PlayerPhoto e={e} />
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-x-2">
-          <button aria-label={betText(pl)} title={betText(pl)} className="text-left text-[16px] font-semibold leading-snug tracking-[-0.01em] text-strong">{betText(pl, true)}</button>
-          {alt && <span className="whitespace-nowrap text-[12px] font-medium text-warn" title="Alt line">Alt{pl.main != null ? `, Main ${pl.main}` : ""}</span>}
-          <Unverified e={e} line={pl.line} className="text-[12px]" />
+      <div className="row-span-2 @[640px]:row-span-1"><PlayerPhoto e={e} /></div>
+      <div className="col-span-2 min-w-0 @[640px]:col-span-1">
+        <div className="flex items-center gap-x-[5px] whitespace-nowrap text-[13px] leading-snug text-muted @[640px]:flex-wrap">
+          <span title={e.player.name} className="min-w-0 truncate text-[16px] font-bold tracking-[-0.01em] text-strong @[640px]:text-[15px]">{e.player.name}</span>
+          <InjuryTag player={e.player} /> <PosMatchup e={e} /><LowMinutesTag e={e} />
+          <span className="hidden text-dim @[520px]:inline">· {when(e.game.start)}</span>
         </div>
-        <div className="text-[13px] leading-snug text-muted">
-          <span className="text-fg">{e.player.name}</span> <InjuryTag player={e.player} /> <PosMatchup e={e} /><LowMinutesTag e={e} className="ml-1.5" />
-          <span className="hidden text-dim @[520px]:inline"> <span className="whitespace-nowrap">· {when(e.game.start)}</span></span>
-          {e.projection != null && !e.market.binary && <span className="hidden text-dim @[900px]:inline"> · Proj {e.projection.toFixed(1)}</span>}
+        <div className="mt-[3px] flex items-center gap-2">
+          <div className="min-w-0 flex-1"><BetLine pl={pl} alt={alt} /></div>
+          {/* phones: the best price sits beside the bet, logo only; the arrow opens every other price */}
+          <div className="flex shrink-0 items-center gap-1.5 @[640px]:hidden" title={allPrices}>
+            {price}<BookBadge book={top.book} size="sm" iconOnly /><span className="sr-only">{top.book}</span>{toggle}
+          </div>
         </div>
+        <Unverified e={e} line={pl.line} className="block text-[12px]" />
         {e.game.sport === "NFL" && <ModelChips name={e.player.name} team={e.team.abbr} pos={e.player.pos} opp={e.opp.abbr} className="mt-0.5" />}
       </div>
-      <div className={cx("text-right text-[20px] font-bold tabular-nums tracking-[-0.02em]", EDGE_GAP, showFair ? "text-strong" : edgeCls(pl.edge))} title={showFair ? `${formatPct(pl.edge)} edge` : `Fair ${fair}`}>
+      <div className={cx("flex items-baseline gap-[7px] text-[20px] font-bold leading-[22px] tabular-nums tracking-[-0.02em] @[640px]:block @[640px]:text-right", EDGE_GAP, showFair ? "text-strong" : edgeCls(pl.edge))} title={showFair ? `${formatPct(pl.edge)} edge` : `Fair ${fair}`}>
         {showFair ? fair : formatPct(pl.edge, 1)}
+        {e.projection != null && !e.market.binary && <div title="Your projection" className="whitespace-nowrap text-[12px] font-medium leading-snug tracking-normal text-muted">Proj {e.projection.toFixed(1)}</div>}
       </div>
-      <div className="col-start-2 min-w-0 @[640px]:col-start-auto" title={pl.books.map((b) => `${b.book} ${formatOdds(b.odds, fmt)}`).join(", ")}>
+      <div className="hidden min-w-0 @[640px]:block" title={allPrices}>
         <div className="flex items-center gap-2">
-          <b className="text-[17px] font-bold tabular-nums text-strong">{formatOdds(top.odds, fmt)}</b>
+          {price}
           <BookBadge book={top.book} size="sm" className="text-[13px]! text-fg" />
-          {(alt || books.length > 0) && <BookLinesToggle open={open} id={id} ladder={alt} label={`${e.player.name} ${e.market.label}`} onToggle={() => setOpen(!open)} />}
+          {toggle}
         </div>
         {next && <div className="truncate text-[12px] text-dim">next {formatOdds(next.odds, fmt)} <BookBadge book={next.book} size="xs" className="align-middle text-[12px]!" /></div>}
       </div>
