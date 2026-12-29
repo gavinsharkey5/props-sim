@@ -14,14 +14,14 @@ export const NBA_MARKETS: { key: NbaMarket; label: string; stats: NbaStat[]; sit
   { key: "Points", label: "Points", stats: ["pts"], site: "pts" },
   { key: "Rebounds", label: "Rebounds", stats: ["reb"], site: "reb" },
   { key: "Assists", label: "Assists", stats: ["ast"], site: "ast" },
-  { key: "PointsRebounds", label: "Pts + Reb", stats: ["pts", "reb"], site: "pr" },
-  { key: "PointsAssists", label: "Pts + Ast", stats: ["pts", "ast"], site: "pa" },
-  { key: "ReboundsAssists", label: "Reb + Ast", stats: ["reb", "ast"], site: "ra" },
-  { key: "PointsReboundsAssists", label: "Pts + Reb + Ast", stats: ["pts", "reb", "ast"], site: "pra" },
+  { key: "PointsRebounds", label: "PR", stats: ["pts", "reb"], site: "pr" },
+  { key: "PointsAssists", label: "PA", stats: ["pts", "ast"], site: "pa" },
+  { key: "ReboundsAssists", label: "RA", stats: ["reb", "ast"], site: "ra" },
+  { key: "PointsReboundsAssists", label: "PRA", stats: ["pts", "reb", "ast"], site: "pra" },
   { key: "Blocks", label: "Blocks", stats: ["blk"], site: "blk" },
   { key: "Steals", label: "Steals", stats: ["stl"], site: "stl" },
   { key: "Turnovers", label: "Turnovers", stats: ["tov"], site: "tov" },
-  { key: "ThreePointersMade", label: "3-Pointers Made", stats: ["fg3m"], site: "fg3m" },
+  { key: "ThreePointersMade", label: "3PT Made", stats: ["fg3m"], site: "fg3m" },
 ];
 /** our market key (and the Odds API name) -> simulator market */
 export const SITE_TO_SIM: Record<string, NbaMarket> = Object.fromEntries(NBA_MARKETS.map((m) => [m.site, m.key]));
