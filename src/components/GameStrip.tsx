@@ -6,11 +6,14 @@ import { refreshGame, useData } from "@/store/data";
 import type { SlateBase } from "@/lib/data/provider";
 import { GameMark, cx, fmtDay, fmtTime } from "./ui";
 
-/** `toRail`: run past the page column to the side panel's edge, so games slide under it. Needs a gap-5 before the panel. */
-export default function GameStrip({ slate, bare, toRail }: { slate: SlateBase; bare?: boolean; toRail?: boolean }) {
+/** `phoneStatus`: on phones, when the odds were pulled goes in the first day's box, in place of the live badge.
+ * `toRail`: run past the page column to the side panel's edge, so games slide under it. Needs a gap-5 before the panel. */
+export default function GameStrip({ slate, bare, toRail, phoneStatus }: { slate: SlateBase; bare?: boolean; phoneStatus?: boolean; toRail?: boolean }) {
   const { selectedGames, toggleGame, set } = useApp();
   const gameAt = useData((s) => s.odds[slate.sport]?.gameAt);
   const live = useData((s) => s.odds[slate.sport]?.meta?.provider === "oddsapi");
+  const pulled = useData((s) => s.odds[slate.sport]?.updatedAt);
+  const pullError = useData((s) => s.odds[slate.sport]?.meta?.error);
   const canRefresh = useAccess((s) => s.canRefresh); // others see how old the odds are, without the button
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<Record<string, string>>({});
@@ -60,6 +63,12 @@ export default function GameStrip({ slate, bare, toRail }: { slate: SlateBase; b
           >
             <span className="text-xs font-semibold">{grp.day}</span>
             <span className="text-[10px] text-muted">{grp.games.length} {grp.games.length === 1 ? "Game" : "Games"}</span>
+            {phoneStatus && gi === 0 && pulled && (
+              <span className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-[10px] tabular-nums text-muted sm:hidden" title={pullError || undefined}>
+                <span className={cx("h-1.5 w-1.5 rounded-full", !live ? "bg-warn" : pullError ? "bg-neg" : "live-dot bg-pos")} />
+                {live ? <><span className="sr-only">Live odds, prices as of </span>{fmtTime(pulled)}</> : "Sample"}
+              </span>
+            )}
           </button>
           {grp.games.map((g) => {
             const a = slate.teams[g.awayId], h = slate.teams[g.homeId];

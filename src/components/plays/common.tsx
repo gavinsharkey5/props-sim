@@ -89,7 +89,7 @@ export function Drawer({ children, onClose }: { children: React.ReactNode; onClo
 }
 
 /** Open/closed state for a toolbar panel: Escape or a click anywhere else closes it. */
-function usePopup() {
+export function usePopup() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -118,7 +118,7 @@ export function FiltersButton({ count, phoneCount = count, label = "Filters", cl
 }
 
 /** A small "i" that explains a filter on hover, focus or tap. Drawn on the page body so the scrolling Filters panel can't cut it off. */
-export function InfoTip({ label, text, className, icon }: { label: string; text: string; className?: string; icon?: React.ReactNode /* instead of the "i" */ }) {
+export function InfoTip({ label, text, className, icon }: { label: string; text: React.ReactNode; className?: string; icon?: React.ReactNode /* instead of the "i" */ }) {
   const id = useId();
   const [at, setAt] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
   const show = (el: HTMLElement) => {
