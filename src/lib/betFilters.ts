@@ -3,13 +3,15 @@ import type { Sport } from "./types";
 import { posGroup, type PosGroup } from "./positions";
 import { rankRate, recentHit } from "./recent";
 
-/** The bet filters in the Filters menu on Player Cards and Ladders. Everything off = no filter. */
+/** The bet filters in the Filters menu on Plays, Player Cards, Ladders and Parlays, which share them. Everything off = no filter. */
 export interface BetFilters {
   hit?: number; // lowest share of the last 10 games the bet has hit, in %
-  side?: Side; // Player Cards only: ladders are all overs
+  side?: Side; // not where the list is all overs, like Ladders
   goodMatchup?: boolean;
   pos?: PosGroup[]; // empty = every position
 }
+
+export const NO_BET: BetFilters = {};
 
 /** The defense helps this bet: the same cutoff that turns the Defense number green. */
 export const GOOD_MATCHUP = 0.6;

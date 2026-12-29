@@ -3,12 +3,13 @@ import { useId, useMemo, useState } from "react";
 import { useApp } from "@/store/app";
 import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
-import type { EvalProp } from "@/lib/evaluate";
+import type { EvalProp, Side } from "@/lib/evaluate";
+import { countBetFilters, NO_BET, passesBet } from "@/lib/betFilters";
 import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/common";
 import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { BookBadge, cx } from "./ui";
-import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, InfoTip, MinEdgeBox, NumberRow, PickRow, FilterRow, SortPick, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail, PRICE, TAB_BAR, tabCls } from "./plays/common";
+import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, InfoTip, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail, PRICE, TAB_BAR, tabCls } from "./plays/common";
 import { IAltLadder, IChevronDown, ICollapseAll, IExpandAll, IFootball, IGoal, IHand, ILadder, IMainHouse, IRun, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
 import FitRow from "./FitRow";
@@ -17,7 +18,7 @@ import AltLadder from "./plays/AltLadder";
 import BookLines, { BookLinesToggle } from "./plays/BookLines";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import type { SlateBase } from "@/lib/data/provider";
-import LoadProjections from "./LoadProjections";
+import LoadProjections, { UploadBarButton } from "./LoadProjections";
 import ModelChips from "./model/ModelChips";
 import InjuryTag from "./InjuryTag";
 import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
@@ -48,10 +49,10 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 /**
  * `priced`: something on the slate has fair odds (checked before search and filters, so "no matches" isn't mistaken for "no projections").
- * `tools`: search, projections and the page menu. `filters`: the shared filters (market, bet types, live games), shown inside the Filters button; `filterCount` is how many of those are on, and `marketCount` how much of that is the market pick, which phones show outside Filters (`phoneMarket`).
+ * `tools`: search, projections and the page menu. `filters`: the shared filters (live games), shown inside the Filters button; `filterCount` is how many of those are on. `phoneMarket`: the market menu.
  */
-export default function PlaysList({ evals, fmt, priced, slate, notice, search, tools, filters, phoneMarket, filterCount, marketCount }: {
-  evals: EvalProp[]; fmt: OddsFormat; priced: boolean; slate: SlateBase; notice?: React.ReactNode; search: React.ReactNode; tools: React.ReactNode; filters: React.ReactNode; phoneMarket?: React.ReactNode; filterCount: number; marketCount: number;
+export default function PlaysList({ evals, fmt, priced, slate, notice, search, tools, filters, phoneMarket, filterCount }: {
+  evals: EvalProp[]; fmt: OddsFormat; priced: boolean; slate: SlateBase; notice?: React.ReactNode; search: React.ReactNode; tools: React.ReactNode; filters: React.ReactNode; phoneMarket?: React.ReactNode; filterCount: number;
 }) {
   const floorPct = useApp((s) => s.edgePrefs.threshold);
   const setEdgePrefs = useApp((s) => s.setEdgePrefs);
@@ -79,13 +80,15 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   const myStars = useApp((s) => s.grid.pvStars) ?? NONE;
   /** ★ beside Alt Lines: your star list plus players you starred, overs only. Only for sports with a star list. */
   const altStars = useApp((s) => !!s.grid.playsAltStars) && hasStarList(sport);
+  const bet = useApp((s) => s.grid.pvBet) ?? NO_BET; // shared with Player Cards, Ladders and Parlays
+  const keep = useMemo(() => (countBetFilters(bet, sport) ? (e: EvalProp, side: Side, line: number) => passesBet(e, side, line, bet) : undefined), [bet, sport]);
   const plays = useMemo(
-    () => collectPlays(evals, { myBooks, floor: floorPct / 100, alts: false, minOdds, maxOdds, minLiquidity, requireAgree: agree, atdFloor: football ? atdPct / 100 : null }),
-    [evals, myBooks, floorPct, minOdds, maxOdds, football, atdPct, minLiquidity, agree],
+    () => collectPlays(evals, { myBooks, floor: floorPct / 100, alts: false, minOdds, maxOdds, minLiquidity, requireAgree: agree, keep, atdFloor: football ? atdPct / 100 : null }),
+    [evals, myBooks, floorPct, minOdds, maxOdds, football, atdPct, minLiquidity, agree, keep],
   );
   const altPlays = useMemo(
-    () => (alts ? collectPlays(evals, { myBooks, floor: floorPct / 100, alts: false, altsOnly: true, minOdds, maxOdds, lineMax: altMax, minLiquidity, requireAgree: agree, overStars: altStars ? (name, id) => isStar(sport, name) || myStars.includes(id) : undefined }) : []),
-    [evals, sport, altStars, myStars, myBooks, floorPct, alts, minOdds, maxOdds, altMax, minLiquidity, agree],
+    () => (alts ? collectPlays(evals, { myBooks, floor: floorPct / 100, alts: false, altsOnly: true, minOdds, maxOdds, lineMax: altMax, minLiquidity, requireAgree: agree, keep, overStars: altStars ? (name, id) => isStar(sport, name) || myStars.includes(id) : undefined }) : []),
+    [evals, sport, altStars, myStars, myBooks, floorPct, alts, minOdds, maxOdds, altMax, minLiquidity, agree, keep],
   );
   const groupPref = useApp((s) => (s.grid.playsGroup ?? "all") as PlayGroup);
   const counts = useMemo(() => {
@@ -148,7 +151,8 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   const row = { fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected: sel ? playKey(sel) : null, onSelect: (pl: Play) => setSelKey(playKey(pl)) };
   const details = sel && <PlayDetails key={playKey(sel)} short pl={sel} fmt={fmt} action={<PickButton o={toOpp(sel)} />} />;
 
-  const nFilters = filterCount + (minOdds != null || maxOdds != null ? 1 : 0);
+  const resetFilters = () => setGrid({ pvMinOdds: null, pvMaxOdds: null, phase: "pregame", pvBet: {} });
+  const nFilters = filterCount + countBetFilters(bet, sport) + (minOdds != null || maxOdds != null ? 1 : 0);
 
   return (
     <div className="flex items-start gap-5">
@@ -158,29 +162,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
         {notice && <div className="mt-4">{notice}</div>}
         {priced && <LowMinutesLine slate={slate} listed={every.map((pl) => pl.e)} />}
 
-        <div className="bar-cards mt-3 flex flex-wrap items-center gap-2 sm:mt-5">
-          <ToolbarTop tools={tools}>{search}</ToolbarTop>
-          <PickRow>
-            <SortPick className="bar-sort" value={sortBy} options={SORTS} onChange={setSortBy} />
-            {phoneMarket}
-            <BooksButton />
-          </PickRow>
-          <FilterRow>
-          <MinEdgeBox value={floorPct} info="Edge is how much a price beats the fair odds. Higher shows stronger bets." onChange={(v) => setEdgePrefs({ threshold: v })} />
-          <FiltersButton count={nFilters} phoneCount={nFilters - marketCount + (agree ? 1 : 0) + (alts ? 0 : 1)}>
-            {filters}
-            {football && <NumberRow label="Minimum Anytime TD Edge" info="Same as Min Edge, but only for Anytime TD." unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}
-            <NumberRow label={`1 unit for ${sport}`} info={`Your normal bet size.${football ? " Anytime TD stakes are set separately." : ""}`} unit="$" before step={5} value={unit} onChange={(v) => setSettings({ flatStakes: { ...flatStakes, [sport]: Math.max(1, v || 1) } })} />
-            <NumberRow label="Minimum Liquidity" unit="$" before step={10} value={minLiquidity} info="Skips exchange prices with less money available than this." onChange={(v) => setEdgePrefs({ minLiquidity: Math.max(0, v) })} />
-            <CheckRow phone label="Projection Agrees" info="Only bets that win if your projection is right." on={agree} onChange={(v) => setGrid({ playsAgree: v })} />
-            <CheckRow phone label="Show Alt Lines" info="Also lists bets at lines other than the main one." on={alts} onChange={(v) => setGrid({ playsAlts: v })} />
-            {alts && <NumberRow label="Longest Alt Odds" unit="+" before step={50} value={altMax} info="Hides an alt line when every book is above this. Listed lines always show the best price." onChange={(v) => setGrid({ playsAltMax: Math.max(100, v || 100) })} />}
-          </FiltersButton>
-          <FairOddsCheck on={showFair} onChange={(v) => setGrid({ playsFair: v })} />
-          </FilterRow>
-        </div>
-
-        <div className="mt-4 flex items-center justify-between gap-3">
+        <div className="mt-3 flex items-center justify-between gap-3 sm:mt-5">
           <div role="tablist" aria-label="Market group" className={cx("no-scrollbar flex min-w-0 overflow-x-auto", TAB_BAR)}>
             {groups.map(([g, l]) => {
               const Icon = GROUP_ICON[g];
@@ -207,6 +189,33 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
           </div>
         </div>
 
+        <div className="bar-cards bar-grow mt-3 flex flex-wrap items-center gap-2">
+          <ToolbarTop tools={tools}>{search}</ToolbarTop>
+          <PickRow>
+            {phoneMarket}
+            <BooksButton />
+            {priced && <UploadBarButton className="sm:hidden" short="hidden" />}
+          </PickRow>
+          <FilterRow>
+          <MinEdgeBox value={floorPct} info="Edge is how much a price beats the fair odds. Higher shows stronger bets." onChange={(v) => setEdgePrefs({ threshold: v })} />
+          <FiltersButton wide count={nFilters} phoneCount={nFilters + (agree ? 1 : 0) + (alts ? 0 : 1)}>
+            <FiltersHead count={nFilters} onReset={resetFilters} />
+            <SortRow value={sortBy} options={SORTS} onChange={setSortBy} />
+            <BetFilterRows sport={sport} value={bet} onChange={(v) => setGrid({ pvBet: v })} />
+            <OddsRangeRow min={minOdds} max={maxOdds} onChange={(a, b) => setGrid({ pvMinOdds: a, pvMaxOdds: b })} />
+            {filters}
+            {football && <NumberRow label="Minimum Anytime TD Edge" info="Same as Min Edge, but only for Anytime TD." unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}
+            <NumberRow label={`1 Unit for ${sport}`} info={`Your normal bet size.${football ? " Anytime TD stakes are set separately." : ""}`} unit="$" before step={5} value={unit} onChange={(v) => setSettings({ flatStakes: { ...flatStakes, [sport]: Math.max(1, v || 1) } })} />
+            <NumberRow label="Minimum Liquidity" unit="$" before step={10} value={minLiquidity} info="Skips exchange prices with less money available than this." onChange={(v) => setEdgePrefs({ minLiquidity: Math.max(0, v) })} />
+            <CheckRow phone label="Projection Agrees" info="Only bets that win if your projection is right." on={agree} onChange={(v) => setGrid({ playsAgree: v })} />
+            <CheckRow phone label="Show Alt Lines" info="Also lists bets at lines other than the main one." on={alts} onChange={(v) => setGrid({ playsAlts: v })} />
+            {alts && <NumberRow label="Longest Alt Odds" unit="+" before step={50} value={altMax} info="Hides an alt line when every book is above this. Listed lines always show the best price." onChange={(v) => setGrid({ playsAltMax: Math.max(100, v || 100) })} />}
+          </FiltersButton>
+          <FairOddsCheck on={showFair} onChange={(v) => setGrid({ playsFair: v })} />
+          {priced && <UploadBarButton className="max-sm:hidden" short="@max-[979px]:hidden" />}
+          </FilterRow>
+        </div>
+
         {!priced ? (
           <>
             <div className="mb-3 mt-3 flex justify-end"><DataStatus sport={sport} /></div>
@@ -223,7 +232,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
               {mainSections.map((x) => <PlaySection key={x.key} s={x} {...fold("main", x)} {...row} />)}
               {mainSections.length === 0 && (
                 <p className="border-t border-line px-3 py-8 text-center text-sm text-muted">
-                  No {group !== "all" ? `${groupLabel} ` : ""}plays at {floorPct}%+ edge{football ? ` (${atdPct}%+ on Anytime TD)` : ""} right now. Try a lower Min Edge{agree ? ", or turn off Projection agrees" : ""}.
+                  No {group !== "all" ? `${groupLabel} ` : ""}plays at {floorPct}%+ edge{football ? ` (${atdPct}%+ on Anytime TD)` : ""} right now. Try a lower Min Edge{agree ? ", or turn off Projection agrees" : ""}.{nFilters > 0 && <> <button onClick={resetFilters} className="font-semibold text-fg underline">Reset Filters</button></>}
                 </p>
               )}
             </section>

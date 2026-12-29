@@ -6,7 +6,18 @@ import { MARKET_BY_KEY } from "@/lib/markets";
 const ev = (o: { vals?: number[]; pos?: string; sport?: string; side?: string; dvpFavor?: number | null } = {}) =>
   ({ market: MARKET_BY_KEY.rush_yds, last10: (o.vals ?? [60, 60, 60, 60, 60, 60, 60, 40, 40, 40]).map((v) => ({ v, hit: false })), side: o.side ?? "over", dvpFavor: o.dvpFavor === undefined ? 0.7 : o.dvpFavor, game: { sport: o.sport ?? "NFL" }, player: { pos: o.pos ?? "RB" } }) as unknown as EvalProp;
 
-describe("bet filters on Player Cards and Ladders", () => {
+describe("bet filters on parlay legs", () => {
+  it("reads the side and line from the leg, or from its label", async () => {
+    const { filterLegs } = await import("@/components/ParlayBoard");
+    const e = { ...ev(), prop: { id: "p" }, line: 50.5 } as unknown as EvalProp; // over 50.5 hit 7 of 10
+    const l = (label: string, o: object = {}) => ({ e, label, book: "dk", odds: 100, p: 0.5, edge: 0, ...o });
+    const legs = [l("o50.5 RUSH YDS"), l("u50.5 RUSH YDS"), l("o65.5 Rush Yards"), l("x", { side: "over", line: 39.5 })];
+    expect(filterLegs(legs, { hit: 70 }).map((x) => x.label)).toEqual(["o50.5 RUSH YDS", "x"]);
+    expect(filterLegs(legs, { side: "under" }).map((x) => x.label)).toEqual(["u50.5 RUSH YDS"]);
+  });
+});
+
+describe("bet filters", () => {
   it("lets everything through when nothing is on", () => {
     expect(passesBet(ev({ vals: [], dvpFavor: null, pos: "" }), "under", 50.5, {})).toBe(true);
     expect(countBetFilters({}, "NFL")).toBe(0);

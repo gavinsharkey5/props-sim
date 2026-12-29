@@ -12,11 +12,12 @@ export interface Play { e: EvalProp; side: Side; line: number; edge: number; p: 
  * Completions) only the highest edge survives; unrelated markets (Points and Steals, Rec Yards and ATD) both stay.
  * Anytime TD "Yes" uses its own floor (`atdFloor`; left out when null). Double/triple-doubles are left out,
  * and so are the other bets never checked against Unabated (see verified.ts) unless `unchecked` is on (Paper Trades keeps logging them).
+ * `keep` drops bets before the best of each group is picked, so the next one that passes takes its place.
  * `maxOdds` drops every longer price. `lineMax` only decides whether a line is listed: one with any price at or under it stays, and shows its best price even when that is longer.
  */
 export function collectPlays(
   evals: EvalProp[],
-  o: { myBooks: string[]; floor: number; alts: boolean; altsOnly?: boolean; minOdds?: number | null; maxOdds?: number | null; lineMax?: number | null; atdFloor?: number | null; minLiquidity?: number; requireAgree?: boolean; unchecked?: boolean; overStars?: (name: string, id: string) => boolean /* only these players, overs only */ },
+  o: { myBooks: string[]; floor: number; alts: boolean; altsOnly?: boolean; minOdds?: number | null; maxOdds?: number | null; lineMax?: number | null; atdFloor?: number | null; minLiquidity?: number; requireAgree?: boolean; unchecked?: boolean; keep?: (e: EvalProp, side: Side, line: number) => boolean; overStars?: (name: string, id: string) => boolean /* only these players, overs only */ },
 ): Play[] {
   const byRung = new Map<string, Play>(); // player|market|side|line -> its prices, across every prop carrying that line
   const mainLine = new Map<string, number>(); // player|market -> main line
@@ -48,6 +49,7 @@ export function collectPlays(
         p = { ...p, [b.line]: pp };
       }
       for (const [line, books] of byLine) {
+        if (o.keep && !o.keep(e, side, line)) continue;
         const k = `${e.player.id}|${e.market.key}|${side}|${line}`;
         const cur = byRung.get(k);
         const all = [...books, ...(cur?.books ?? [])].sort((a, b) => b.edge - a.edge || b.odds - a.odds)

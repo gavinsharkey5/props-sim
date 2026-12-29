@@ -13,7 +13,7 @@ import DataStatus from "./DataStatus";
 import FitRow from "./FitRow";
 import GameStrip from "./GameStrip";
 import { UploadBarButton } from "./LoadProjections";
-import { countBetFilters, favorFor, passesBet, type BetFilters } from "@/lib/betFilters";
+import { countBetFilters, favorFor, passesBet, NO_BET } from "@/lib/betFilters";
 import { hitIn, hitLabel, rankRate, recentHit } from "@/lib/recent";
 import { marketOrder } from "@/lib/markets";
 import ModelChips from "./model/ModelChips";
@@ -32,7 +32,7 @@ import { ICollapseAll, IExpandAll, IFlask, ILadder, IStar } from "./icons";
 import { hasStarList } from "@/lib/stars";
 
 /** The parts of the page GridView owns: search, projections, menu and the shared filters. */
-export interface CardsChrome { priced: boolean; slate: SlateBase; notice?: React.ReactNode; search: React.ReactNode; tools: React.ReactNode; filters: React.ReactNode; market?: React.ReactNode /* the market dropdown, when it sits outside Filters (Parlays) */; phoneMarket?: React.ReactNode /* the same dropdown on phones, on every page with markets */; filterCount: number; marketCount: number /* how much of filterCount is the market pick, which phones show outside Filters */; searching: boolean; clearSearch: () => void }
+export interface CardsChrome { priced: boolean; slate: SlateBase; notice?: React.ReactNode; search: React.ReactNode; tools: React.ReactNode; filters: React.ReactNode; phoneMarket?: React.ReactNode /* the market menu, on every page with markets */; filterCount: number; searching: boolean; clearSearch: () => void }
 
 interface Props extends CardsChrome {
   players: MarketRow[][]; // one list per player, best edge first
@@ -53,11 +53,10 @@ const SORTS = [["edge", "Best Edge"], ["count", "Most Plays"], ["time", "Game Ti
 type SortKey = (typeof SORTS)[number][0];
 const NONE: string[] = [];
 const UNVERIFIED_HELP = "Also list passing TDs, interceptions, longest plays, 2+ TDs, kicking and other markets.";
-const NO_BET: BetFilters = {};
 const rowKey = (r: MarketRow) => `${r.e.player.id}|${r.e.market.key}`;
 
 /** Player Cards: each player's plays together, with every other market one click away. */
-export default function PlayerCards({ players: given, fmt, inEdge, floorOf, stakeOf, toOpp, altOpp, ladderFor, rungsFor, starIds, simulate, priced, slate, notice, search, searching, clearSearch, tools, filters, phoneMarket, filterCount, marketCount }: Props) {
+export default function PlayerCards({ players: given, fmt, inEdge, floorOf, stakeOf, toOpp, altOpp, ladderFor, rungsFor, starIds, simulate, priced, slate, notice, search, searching, clearSearch, tools, filters, phoneMarket, filterCount }: Props) {
   const sport = useApp((s) => s.sport);
   const football = sport !== "NBA";
   const setGrid = useApp((s) => s.setGrid);
@@ -161,10 +160,10 @@ export default function PlayerCards({ players: given, fmt, inEdge, floorOf, stak
             <BooksButton />
             <UploadBarButton className="sm:hidden" short="hidden" />
           </PickRow>
-          <FilterRow empty={!priced && nFilters === marketCount}>
+          <FilterRow empty={!priced && !nFilters}>
           {priced && <MinEdgeBox value={floorPct} info="Edge is how much a price beats the fair odds. Higher shows stronger bets." onChange={(v) => setEdgePrefs({ threshold: v })} />}
-          <FiltersButton className="max-sm:hidden" menuClass={priced ? "sm:w-[380px]! @[804px]:left-auto! @[804px]:right-0" : "sm:w-[380px]! @[600px]:left-auto! @[600px]:right-0"} count={nFilters}>
-            <FiltersHead count={nFilters - marketCount} onReset={resetFilters} />
+          <FiltersButton className="max-sm:hidden" wide count={nFilters}>
+            <FiltersHead count={nFilters} onReset={resetFilters} />
             <SortRow value={sortBy} options={sorts} onChange={setSortBy} />
             <BetFilterRows sport={sport} value={bet} onChange={(v) => setGrid({ pvBet: v })} />
             <OddsRangeRow min={minOdds} max={maxOdds} onChange={(a, b) => setGrid({ pvMinOdds: a, pvMaxOdds: b })} />
@@ -177,7 +176,7 @@ export default function PlayerCards({ players: given, fmt, inEdge, floorOf, stak
             <NumberRow label="Minimum Edge for Stars" unit="%" step={1} value={starMin} info="On the Stars tab, also shows bets with at least this edge." onChange={(v) => setGrid({ pvStarMin: Math.max(0, v) })} /></>}
           </FiltersButton>
           {priced && <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />}
-          <ClearFilters count={nFilters - marketCount} onClear={resetFilters} />
+          <ClearFilters count={nFilters} onClear={resetFilters} />
           <UploadBarButton className="max-sm:hidden" short={priced ? "@max-[979px]:hidden" : "@max-[803px]:hidden"} />
           </FilterRow>
         </div>
@@ -191,7 +190,7 @@ export default function PlayerCards({ players: given, fmt, inEdge, floorOf, stak
           })}
           {!list.length && (
             <div className="rounded-xl bg-panel px-6 py-10 text-center text-sm text-muted">
-              {players.length ? <>No {tab === "stars" ? "stars" : "players with plays"} match right now. <button onClick={() => setGrid({ pvCardTab: "all" })} className="font-semibold text-fg underline">Show all {players.length}</button></> : <>No players match your search and filters.{nFilters > marketCount && <> <button onClick={resetFilters} className="font-semibold text-fg underline">Reset Filters</button></>}</>}
+              {players.length ? <>No {tab === "stars" ? "stars" : "players with plays"} match right now. <button onClick={() => setGrid({ pvCardTab: "all" })} className="font-semibold text-fg underline">Show all {players.length}</button></> : <>No players match your search and filters.{nFilters > 0 && <> <button onClick={resetFilters} className="font-semibold text-fg underline">Reset Filters</button></>}</>}
             </div>
           )}
         </div>

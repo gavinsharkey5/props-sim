@@ -5,6 +5,7 @@ import { americanToProb, formatOdds, formatPct, kellyFraction, probToAmerican, t
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import { BetLink, PickButton, PlacedToggle, placedKey, toPick, usePlaced } from "./edges/common";
 import ParlayBoard, { atdLegs, mainLegs, parlayKind, unpricedLegs, type Leg, type ParlayKind } from "./ParlayBoard";
+import { NO_BET, passesBet } from "@/lib/betFilters";
 import { cardSide, collectPlays, ladderRungs, mainPrices } from "@/lib/plays";
 import { hasStarList, isStar } from "@/lib/stars";
 import type { EvalProp, Side } from "@/lib/evaluate";
@@ -405,11 +406,12 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
   /** Parlays page: legs from main lines, your plays at the edge floor, ladder rungs or Anytime TDs. */
   const parlaySrc = useApp((st) => st.grid.parlaySource);
   const src = parlayKind(parlaySrc, sport);
-  const playsPool = useMemo(() => collectPlays(evals, { myBooks, floor, alts: false, minOdds, maxOdds, atdFloor: sport === "NBA" ? null : atdFloor })
+  const bet = useApp((st) => st.grid.pvBet) ?? NO_BET;
+  const playsPool = useMemo(() => collectPlays(evals, { myBooks, floor, alts: false, minOdds, maxOdds, atdFloor: sport === "NBA" ? null : atdFloor, keep: (e, side, line) => passesBet(e, side, line, bet) })
     .flatMap((pl): Leg[] => pl.books.map((b) => ({
       e: pl.e, book: b.book, odds: b.odds, p: pl.p, edge: b.edge,
       label: pl.e.market.binary ? `${pl.e.market.label} ${pl.side === "over" ? "Yes" : "No"}` : `${pl.side === "over" ? "o" : "u"}${fmtLine(pl.line)} ${pl.e.market.short}`,
-    }))), [evals, myBooks, floor, minOdds, maxOdds, sport, atdFloor]);
+    }))), [evals, myBooks, floor, minOdds, maxOdds, sport, atdFloor, bet]);
   const SOURCES: [ParlayKind, string, string][] = [
     ["main", "Main Lines", "Every main line with a positive edge, either side, at each book's own line."],
     ["ladder", "Alt Lines", "Overs above the main line from the Ladders list."],

@@ -7,7 +7,6 @@ import { useSportData } from "@/store/data";
 import { templateCsv } from "@/lib/projectionTemplate";
 import { useProjections } from "@/lib/useProjections";
 import { useQuickUpload } from "./ProjectionPicker";
-import FitRow from "./FitRow";
 import { usePopup } from "./plays/common";
 import { cx } from "./ui";
 
@@ -133,7 +132,7 @@ export function UploadInline({ bare, tail, className }: { bare?: boolean; tail?:
   );
 }
 
-/** Player Cards and Ladders: one button at the end of the filters row (on phones, beside Books), with its help on the "i". Hovering says what it is for. `short`: classes that drop "Projections" where the row is tight. */
+/** Plays, Player Cards, Ladders and Parlays: one button at the end of the filters row (on phones, beside Books), with its help on the "i". Hovering says what it is for. `short`: classes that drop "Projections" where the row is tight. */
 export function UploadBarButton({ short, className }: { short: string; className?: string }) {
   const sport = useApp((s) => s.sport);
   const { isDefault, hideEdges } = useProjections(sport);
@@ -156,13 +155,6 @@ export function UploadBarButton({ short, className }: { short: string; className
       {open && <div id={id} className="absolute inset-x-3 z-30 mt-2 max-h-[70vh] overflow-y-auto sm:inset-x-auto sm:right-0 sm:w-[320px] rounded-xl border border-line-2 bg-panel p-4 shadow-2xl"><HowItWorks /></div>}
     </div>
   );
-}
-
-/** UploadInline on a row of its own, for phones on the boards whose rows are already full. */
-export function UploadPhoneRow() {
-  const sport = useApp((s) => s.sport);
-  const { isDefault } = useProjections(sport);
-  return isDefault ? <FitRow className="w-full items-center sm:hidden"><UploadInline /></FitRow> : null;
 }
 
 /** Shown on TD Allocation while the last-10 default is in use, i.e. until projections are uploaded. */

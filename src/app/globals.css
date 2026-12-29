@@ -100,7 +100,8 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 @container (max-width: 379px) { .bar-cards { column-gap: 0.375rem; } .bar-cards .bar-chevron { display: none; } } /* phones: Books, Edge, Filters and Fair share one row */
 @container (max-width: 1129px) { .bar-cards .bar-x1 { display: none; } .bar-cards .bar-shrink { width: 7rem; } }
 @container (max-width: 924px) { .bar-cards .bar-x2 { display: none; } .bar-cards .bar-only2 { display: revert; } }
-@container (min-width: 775px) { .bar-parlays { flex-wrap: nowrap; } }
+@container (min-width: 820px) { .bar-parlays { flex-wrap: nowrap; } .bar-parlays .bar-search { flex: 1 1000 16rem; } }
+@media (min-width: 640px) { .bar-parlays:has(.bar-up) .bar-tools { margin-left: 0; } } /* Upload sits beside the page menu, not halfway to it */
 @container (max-width: 1359px) { .bar-parlays .bar-x1 { display: none; } .bar-parlays .bar-shrink { width: 7rem; } }
 @container (max-width: 1059px) { .bar-parlays .bar-x2 { display: none; } .bar-parlays .bar-only2 { display: revert; } }
 
