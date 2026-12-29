@@ -23,6 +23,11 @@ describe("plays list", () => {
     expect(plays.map((p) => p.e.market.key)).toEqual(["stl", "pra"]);
     expect(plays[1].books.map((b) => b.book)).toEqual(["dk", "fd"]);
   });
+  it("shows the best bet that passes the filters, not nothing, when the best of a group doesn't", () => {
+    const list = [ev("a", "pts", 20.5, [["dk", 120, 0.3]]), ev("a", "pra", 30.5, [["dk", 130, 0.4]])];
+    expect(collectPlays(list, opts).map((p) => p.e.market.key)).toEqual(["pra"]);
+    expect(collectPlays(list, { ...opts, keep: (e) => e.market.key !== "pra" }).map((p) => p.e.market.key)).toEqual(["pts"]);
+  });
   it("respects the floor and the user's books", () => {
     const plays = collectPlays([ev("b", "reb", 8.5, [["mgm", 150, 0.4], ["dk", 110, 0.2]])], opts);
     expect(plays).toHaveLength(0);

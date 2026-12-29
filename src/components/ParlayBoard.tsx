@@ -5,17 +5,18 @@ import { useData } from "@/store/data";
 import type { EvalProp } from "@/lib/evaluate";
 import { americanToDecimal, americanToProb, noVig, decimalToAmerican, formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { atdStake } from "@/lib/atd";
+import { countBetFilters, NO_BET, passesBet, type BetFilters } from "@/lib/betFilters";
 import { parlayProb } from "@/lib/sgpCorr";
 import { BookBadge, GameMark, cx } from "./ui";
 import { PlacedToggle } from "./edges/common";
 import DataStatus from "./DataStatus";
 import FitRow from "./FitRow";
 import GameStrip from "./GameStrip";
-import { UploadInline, UploadPhoneRow } from "./LoadProjections";
+import { UploadBarButton } from "./LoadProjections";
 import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
 import ParlayBuilder from "./ParlayBuilder";
 import type { CardsChrome } from "./PlayerCards";
-import { BooksButton, CheckRow, FiltersButton, NumberRow, OptRow, PlayerPhoto, PosMatchup, ROW, PickRow, FilterRow, SortPick, StakeBox, StarsCheck, ToolbarTop, money, TAB_BAR, tabCls } from "./plays/common";
+import { BooksButton, CheckRow, FiltersButton, NumberRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, PlayerPhoto, PosMatchup, ROW, PickRow, FilterRow, StakeBox, StarsCheck, ToolbarTop, money, TAB_BAR, tabCls } from "./plays/common";
 import { SportTitleLogo } from "./shell/nav";
 
 /** Exchanges don't take parlays. */
@@ -129,6 +130,18 @@ export function atdLegs(evals: EvalProp[]): Leg[] {
 const isOver = (l: Leg) => (l.side ? l.side === "over" : !/^u[\d.]| No$/.test(l.label));
 
 /** A leg can go in a parlay: one of your books, not an exchange, positive edge, and passes Leg hit and the ★ filter (your stars, overs only). */
+/** Legs that pass the bet filters. Every book's price on one line gets the same answer, so each line is checked once. */
+export function filterLegs(legs: Leg[], f: BetFilters): Leg[] {
+  const seen = new Map<string, boolean>();
+  return legs.filter((l) => {
+    const side = isOver(l) ? "over" : "under", line = l.line ?? +(/^[ou]([\d.]+)/.exec(l.label)?.[1] ?? l.e.line);
+    const k = `${l.e.prop.id}|${side}|${line}`;
+    const ok = seen.get(k) ?? passesBet(l.e, side, line, f);
+    seen.set(k, ok);
+    return ok;
+  });
+}
+
 export const legOk = (l: Leg, books: string[], pr: ParlayPrefs, stars?: Set<string>, anyEdge = false) =>
   books.includes(l.book) && !NO_PARLAY.has(l.book) && (anyEdge || l.edge > 0) && l.p * 100 >= pr.minLegHit && !(pr.starsOnly && stars && !(stars.has(l.e.player.id) && isOver(l)));
 
@@ -210,7 +223,7 @@ export const buildParlays = (evals: EvalProp[], books: string[], pr: ParlayPrefs
 /** A button inside More Filters that lifts the limit above it. */
 const MORE = "h-9 w-full rounded-lg border border-line text-[13px] font-semibold text-fg hover:bg-panel-2";
 
-export default function ParlayBoard({ kind, sources, chrome, pool: allPool, books, fmt, stars: listStars, playsPool, playsHelp, buildFrom, priceFrom, findLegs, buildStars }: {
+export default function ParlayBoard({ kind, sources, chrome, pool: givenPool, books, fmt, stars: listStars, playsPool: givenPlays, playsHelp, buildFrom: givenBuild, priceFrom, findLegs, buildStars }: {
   kind: ParlayKind; sources: [ParlayKind, string, string][] /* where legs come from: key, tab name, help */; chrome: CardsChrome; pool: Leg[]; books: string[]; fmt: OddsFormat; stars?: Set<string>;
   buildStars?: Set<string> /* star list for Build mode, on every tab */; playsPool?: Leg[]; playsHelp?: string; buildFrom?: Leg[] /* Build mode: main, alt and ATD legs together */; priceFrom?: Leg[] /* your picked legs at every book, whatever the filters */;
   findLegs?: (name: string) => Leg[] /* every line for the players a name matches, in any game */;
@@ -224,7 +237,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
   const free = !chrome.priced;
   const pr: ParlayPrefs = free ? { ...prefs, build: true, anyEdge: true, minLegHit: 0, starsOnly: !!grid.freeStars } : prefs;
   // the ★ filter is offered on every tab with a star list; it starts off for ATD suggestions
-  const stars = pr.build && buildFrom ? buildStars ?? listStars : listStars ?? buildStars;
+  const stars = pr.build && givenBuild ? buildStars ?? listStars : listStars ?? buildStars;
   const set = (patch: Partial<ParlayPrefs>) => setGrid({ [key]: { ...prefs, ...patch } });
   const sport = useApp((st) => st.sport);
   const pricedAt = useData((st) => st.odds[sport]?.updatedAt);
@@ -233,6 +246,14 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
   /** Suggested stake: ATD parlays follow the ATD stake table; main and ladder parlays are a set number of units. */
   const stakeOf = (x: Parlay) => (kind === "atd" ? atdStake(x.odds, x.ev) : Math.round(unit * stakeU * 100) / 100);
   const build = !!pr.build;
+  /** The bet filters shared with Plays, Player Cards and Ladders. Alt Lines and ATD are all overs, so Bet Side is left out there. */
+  const overs = !build && kind !== "main";
+  const bet = grid.pvBet ?? NO_BET;
+  const nBet = countBetFilters(bet, sport, overs);
+  const [allPool, playsPool, buildFrom] = useMemo(() => {
+    const only = (ls: Leg[]) => (nBet ? filterLegs(ls, overs ? { ...bet, side: undefined } : bet) : ls);
+    return [only(givenPool), givenPlays && only(givenPlays), givenBuild && only(givenBuild)];
+  }, [givenPool, givenPlays, givenBuild, bet, nBet, overs]);
   /** The ATD-only labels and stake: not in Build mode, where main, alt and ATD legs are mixed. */
   const atdUi = kind === "atd" && !(build && buildFrom);
   const playsOnly = !!(pr.playsOnly && playsPool); // main lines: only legs that clear your Plays edge floor
@@ -285,9 +306,9 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
   /** A built parlay of only Anytime TDs follows the ATD stake table; anything else is the set number of units. */
   const stakeFor = (odds: number, ev: number, legs?: Leg[]) => ((free ? false : legs ? legs.every((l) => l.e.market.key === "anytime_td") : kind === "atd") ? atdStake(odds, ev) : Math.round(unit * stakeU * 100) / 100);
   const defaults = kind === "atd" ? DEFAULT_PARLAY : DEFAULT_LADDER_PARLAY;
-  const reset = () => set({ minLegHit: defaults.minLegHit, minHit: HIT_FLOOR[kind][pr.legs], minEv: defaults.minEv, maxPerPlayer: defaults.maxPerPlayer, sameGame: false });
+  const reset = () => { setGrid({ pvMinOdds: null, pvMaxOdds: null, phase: "pregame", pvBet: {} }); set({ playsOnly: false, minLegHit: defaults.minLegHit, minHit: HIT_FLOOR[kind][pr.legs], minEv: defaults.minEv, maxPerPlayer: defaults.maxPerPlayer, sameGame: false }); };
   const minOdds = grid.pvMinOdds ?? null, maxOdds = grid.pvMaxOdds ?? null;
-  const nFilters = chrome.filterCount + [
+  const nFilters = chrome.filterCount + nBet + [
     !free && pr.minLegHit !== defaults.minLegHit, minOdds != null || maxOdds != null,
     ...(build ? [] : [pr.minHit !== HIT_FLOOR[kind][pr.legs], pr.minEv !== defaults.minEv, pr.maxPerPlayer !== defaults.maxPerPlayer, pr.sameGame, playsOnly]),
   ].filter(Boolean).length;
@@ -307,44 +328,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
       {chrome.notice && <div className="mt-4">{chrome.notice}</div>}
       <LowMinutesLine slate={chrome.slate} listed={build ? buildPool.map((l) => l.e) : list.flatMap((x) => x.legs.map((l) => l.e))} />
 
-      <div className="bar-parlays mt-2 flex flex-wrap items-center gap-1.5 sm:mt-5 sm:gap-2">
-        {!build && <ToolbarTop tools={chrome.tools}>{chrome.search}</ToolbarTop>}
-        <PickRow>
-          {build && <ToolbarTop tools={chrome.tools} />}
-          {!build && <SortPick title="Balanced ranks by EV × chance to hit" value={pr.sort} options={SORTS} onChange={(k) => set({ sort: k })} />}
-          {chrome.phoneMarket}
-          {chrome.market}
-          <BooksButton />
-        </PickRow>
-        {!atdUi && <StakeBox value={stakeU} each={money(stakeEach)} info={stakeHelp} onChange={(v) => set({ stakeU: v })} />}
-        <FilterRow>
-        <FiltersButton label={<><span className="bar-x2">More </span>Filters</>} count={nFilters}>
-          {chrome.filters}
-          {!free && <NumberRow label={atdUi ? "Minimum Chance to Score" : "Minimum Leg Hit Chance"} info={atdUi ? "Hides players less likely to score than this." : "Hides legs less likely to hit than this."} unit="%" step={5} value={pr.minLegHit} onChange={(v) => set({ minLegHit: Math.max(0, v) })} />}
-          {lowHit > 0 && <button onClick={() => set({ minLegHit: 0 })} title={`Their chance to hit is under your ${pr.minLegHit}% minimum. Click to remove that minimum.`} className={MORE}>Show {lowHit.toLocaleString("en-US")} Long Shots</button>}
-          {!build && <NumberRow label="Minimum Parlay Hit Chance" unit="%" step={1} value={pr.minHit} info="Hides parlays less likely to hit than this." onChange={(v) => set({ minHit: Math.max(0, v) })} />}
-          {!build && <NumberRow label="Minimum EV" unit="%" step={5} value={pr.minEv} info="Expected profit, as a percent of your bet." onChange={(v) => set({ minEv: Math.max(0, v) })} />}
-          {!build && <NumberRow label="Most Parlays per Player" unit="" step={1} value={pr.maxPerPlayer} info="How many parlays one player can be in. 0 means no limit." onChange={(v) => set({ maxPerPlayer: Math.max(0, v) })} />}
-          {!build && capped > 0 && <button onClick={() => set({ maxPerPlayer: 0 })} title={`Each player is in at most ${pr.maxPerPlayer} parlays. Click to remove that limit.`} className={MORE}>Show {capped.toLocaleString("en-US")} More with Repeat Players</button>}
-          <OptRow label="Shortest Leg Odds" step={25} value={minOdds} info="Hides bigger favorites. At -200, a -250 bet is hidden." onChange={(v) => setGrid({ pvMinOdds: v })} />
-          <OptRow label="Longest Leg Odds" step={25} value={maxOdds} info="Hides bigger long shots. At +300, a +400 bet is hidden." onChange={(v) => setGrid({ pvMaxOdds: v })} />
-          {playsPool && !build && <CheckRow label="Only legs on your Plays list" on={playsOnly} info={playsHelp} onChange={(v) => set({ playsOnly: v })} />}
-          {!build && !oneGame && <CheckRow label="Allow same-game legs" on={pr.sameGame} info="Allows two legs from one game. The payout may be lower." onChange={(v) => set({ sameGame: v })} />}
-          {atdUi ? <div className={ROW}>Stake <span className="text-fg">From your ATD table</span></div>
-            : <div className="max-sm:hidden"><NumberRow label={`Stake each (${money(stakeEach)})`} unit="u" step={0.25} value={stakeU} info={stakeHelp} onChange={(v) => set({ stakeU: Math.max(0, v) })} /></div>}
-          <button onClick={reset} className="h-9 w-full rounded-lg border border-line text-[13px] font-semibold text-muted hover:text-fg">Reset Parlay Filters</button>
-        </FiltersButton>
-        {!free && <label title={build ? "List every player with a line, not just your stars or lines with an edge" : "The parlay still has to clear your hit chance and EV minimums"} className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-0.5 text-[13px] font-semibold text-muted hover:text-fg sm:gap-2 sm:px-2.5">
-          <input type="checkbox" aria-label="Allow Legs without an Edge" checked={!!pr.anyEdge} onChange={(ev) => set({ anyEdge: ev.target.checked, ...(build && ev.target.checked ? { starsOnly: false } : {}) })} className="h-4 w-4 accent-[var(--color-fg)]" />
-          <span className="bar-x2"><span className="bar-x1">Allow </span>Legs without an Edge</span><span className="bar-only2">No Edge</span>
-        </label>}
-        {stars && <StarsCheck on={!!pr.starsOnly} onChange={(v) => (free ? setGrid({ freeStars: v }) : set({ starsOnly: v }))} />}
-        </FilterRow>
-        {free && <UploadInline className="max-sm:hidden sm:mx-auto" tail="@max-[939px]:hidden" />}
-        <UploadPhoneRow />
-      </div>
-
-      {!free && <div className="mt-2 sm:mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+      {!free && <div className="mt-3 sm:mt-5 flex flex-wrap items-center gap-x-3 gap-y-2">
         <FitRow className="max-sm:w-full sm:contents"><div role="tablist" aria-label="Parlay legs from" className={cx("flex", TAB_BAR)}>
           {sources.map(([k, l, help]) => (
             <button key={k} role="tab" aria-selected={!build && kind === k} title={help} onClick={() => setGrid({ parlaySource: k, [PREFS[k]]: { ...(grid[PREFS[k]] ?? {}), build: false } })} className={tabCls(!build && kind === k)}>{l}</button>
@@ -357,8 +341,43 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
             {counts.map((n) => <button key={n} role="radio" aria-checked={pr.legs === n} onClick={() => set({ legs: n, minHit: HIT_FLOOR[kind][n] })} className={cx("h-8 w-9 rounded-lg text-[14px] font-semibold", pr.legs === n ? "bg-line-2 text-strong" : "text-muted hover:bg-panel-2 hover:text-fg")}>{n}</button>)}
           </div>
         </FitRow>}
-        <UploadInline className="ml-auto max-sm:hidden" />
       </div>}
+
+      <div className={cx("bar-parlays bar-grow mt-2 flex flex-wrap items-center gap-1.5 sm:gap-2", free ? "sm:mt-5" : "sm:mt-3")}>
+        {!build && <ToolbarTop tools={chrome.tools}>{chrome.search}</ToolbarTop>}
+        <PickRow>
+          {build && <ToolbarTop tools={chrome.tools} />}
+          {chrome.phoneMarket}
+          <BooksButton />
+          <UploadBarButton className="sm:hidden" short="hidden" />
+        </PickRow>
+        {!atdUi && <StakeBox value={stakeU} each={money(stakeEach)} info={stakeHelp} onChange={(v) => set({ stakeU: v })} />}
+        <FilterRow>
+        <FiltersButton wide count={nFilters}>
+          <FiltersHead count={nFilters} onReset={reset} />
+          {!build && <SortRow value={pr.sort} options={SORTS} onChange={(k) => set({ sort: k })} />}
+          <BetFilterRows sport={sport} ladders={overs} value={bet} onChange={(v) => setGrid({ pvBet: v })} />
+          <OddsRangeRow label="Leg Odds Range" min={minOdds} max={maxOdds} onChange={(a, b) => setGrid({ pvMinOdds: a, pvMaxOdds: b })} />
+          {chrome.filters}
+          {!free && <NumberRow label={atdUi ? "Minimum Chance to Score" : "Minimum Leg Hit Chance"} info={atdUi ? "Hides players less likely to score than this." : "Hides legs less likely to hit than this."} unit="%" step={5} value={pr.minLegHit} onChange={(v) => set({ minLegHit: Math.max(0, v) })} />}
+          {lowHit > 0 && <button onClick={() => set({ minLegHit: 0 })} title={`Their chance to hit is under your ${pr.minLegHit}% minimum. Click to remove that minimum.`} className={MORE}>Show {lowHit.toLocaleString("en-US")} Long Shots</button>}
+          {!build && <NumberRow label="Minimum Parlay Hit Chance" unit="%" step={1} value={pr.minHit} info="Hides parlays less likely to hit than this." onChange={(v) => set({ minHit: Math.max(0, v) })} />}
+          {!build && <NumberRow label="Minimum EV" unit="%" step={5} value={pr.minEv} info="Expected profit, as a percent of your bet." onChange={(v) => set({ minEv: Math.max(0, v) })} />}
+          {!build && <NumberRow label="Most Parlays per Player" unit="" step={1} value={pr.maxPerPlayer} info="How many parlays one player can be in. 0 means no limit." onChange={(v) => set({ maxPerPlayer: Math.max(0, v) })} />}
+          {!build && capped > 0 && <button onClick={() => set({ maxPerPlayer: 0 })} title={`Each player is in at most ${pr.maxPerPlayer} parlays. Click to remove that limit.`} className={MORE}>Show {capped.toLocaleString("en-US")} More with Repeat Players</button>}
+          {playsPool && !build && <CheckRow label="Only Legs on Your Plays List" on={playsOnly} info={playsHelp} onChange={(v) => set({ playsOnly: v })} />}
+          {!build && !oneGame && <CheckRow label="Allow Same-Game Legs" on={pr.sameGame} info="Allows two legs from one game. The payout may be lower." onChange={(v) => set({ sameGame: v })} />}
+          {atdUi ? <div className={ROW}>Stake <span className="text-fg">From your ATD table</span></div>
+            : <div className="max-sm:hidden"><NumberRow label={`Stake Each (${money(stakeEach)})`} unit="u" step={0.25} value={stakeU} info={stakeHelp} onChange={(v) => set({ stakeU: Math.max(0, v) })} /></div>}
+        </FiltersButton>
+        {!free && <label title={build ? "List every player with a line, not just your stars or lines with an edge" : "The parlay still has to clear your hit chance and EV minimums"} className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-0.5 text-[13px] font-semibold text-muted hover:text-fg sm:gap-2 sm:px-2.5">
+          <input type="checkbox" aria-label="Allow Legs without an Edge" checked={!!pr.anyEdge} onChange={(ev) => set({ anyEdge: ev.target.checked, ...(build && ev.target.checked ? { starsOnly: false } : {}) })} className="h-4 w-4 accent-[var(--color-fg)]" />
+          <span className="bar-x2"><span className="bar-x1">Allow </span>Legs without an Edge</span><span className="bar-only2">No Edge</span>
+        </label>}
+        {stars && <StarsCheck on={!!pr.starsOnly} onChange={(v) => (free ? setGrid({ freeStars: v }) : set({ starsOnly: v }))} />}
+        <UploadBarButton className={cx("max-sm:hidden", build && "bar-up ml-auto")} short="@max-[1059px]:hidden" />
+        </FilterRow>
+      </div>
 
       <div className="mt-2 sm:mt-4">
         {build ? (
@@ -371,7 +390,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
             </p>
           )}
           {page.length === 0 ? (
-            <div className="rounded-xl bg-panel px-6 py-10 text-center text-sm text-muted">No parlays clear these filters. Try 2 legs, or lower the hit chance or EV under More Filters.</div>
+            <div className="rounded-xl bg-panel px-6 py-10 text-center text-sm text-muted">No parlays clear these filters. Try 2 legs, or lower the hit chance or EV in Filters.{bet.side === "under" && pr.starsOnly ? " Your stars only list overs, so uncheck the star for unders." : ""}{nFilters > 0 && <> <button onClick={reset} className="font-semibold text-fg underline">Reset Filters</button></>}</div>
           ) : (
             <><ParlayHead /><ul>{page.map((x) => <ParlayRow key={x.key} x={x} fmt={fmt} stake={stakeOf(x)} stars={stars} warn={x.sameGame && !oneGame} pct={pct} />)}</ul></>
           )}

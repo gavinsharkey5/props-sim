@@ -9,7 +9,7 @@ import DataStatus from "./DataStatus";
 import FitRow from "./FitRow";
 import GameStrip from "./GameStrip";
 import { UploadBarButton } from "./LoadProjections";
-import { countBetFilters, passesBet, type BetFilters } from "@/lib/betFilters";
+import { countBetFilters, passesBet, NO_BET } from "@/lib/betFilters";
 import { hitLabel, recentHit } from "@/lib/recent";
 import AllLines from "./plays/AllLines";
 import PlayDetails from "./plays/PlayDetails";
@@ -33,7 +33,6 @@ export interface Ladder { r: MarketRow; rungs: AltStep[]; score: number }
 const SORTS = [["rungs", "Most Rungs"], ["edge", "Best Edge"], ["time", "Game Time"], ["player", "Player"], ["market", "Market"]] as const;
 type SortKey = (typeof SORTS)[number][0];
 const SHOWN = 5; // rungs listed per ladder; the rest open with "more rungs"
-const NO_BET: BetFilters = {};
 const ladderKey = (l: Ladder) => `${l.r.e.player.id}|${l.r.e.market.key}`;
 const bestOf = (l: Ladder) => l.rungs.reduce((a, b) => (b.edge > a.edge ? b : a));
 
@@ -45,7 +44,7 @@ export function byPlayer(list: Ladder[]): Ladder[][] {
 }
 
 /** Ladders: overs above the main line where several rungs still carry an edge. */
-export default function Ladders({ ladders: given, fmt, altOpp, ladderFor, starIds, simulate, priced, slate, notice, search, tools, filters, phoneMarket, filterCount, marketCount }: CardsChrome & {
+export default function Ladders({ ladders: given, fmt, altOpp, ladderFor, starIds, simulate, priced, slate, notice, search, tools, filters, phoneMarket, filterCount }: CardsChrome & {
   ladders: Ladder[]; fmt: OddsFormat; altOpp: (a: AltStep) => EdgeOpp; ladderFor: (playerId: string, marketKey: string) => LadderRow[]; starIds: Set<string>; simulate: (r: MarketRow) => string | null | undefined;
 }) {
   const sport = useApp((s) => s.sport);
@@ -145,17 +144,17 @@ export default function Ladders({ ladders: given, fmt, altOpp, ladderFor, starId
             <BooksButton />
             <UploadBarButton className="sm:hidden" short="hidden" />
           </PickRow>
-          <FilterRow empty={!priced && nFilters === marketCount}>
+          <FilterRow empty={!priced && !nFilters}>
           {priced && <MinEdgeBox value={min} step={2.5} info="Hides rungs with less edge than this. Rungs also need an 8% chance to hit." onChange={(v) => setGrid({ pvLadderMin: v })} />}
-          <FiltersButton className="max-sm:hidden" menuClass={priced ? "sm:w-[380px]! @[804px]:left-auto! @[804px]:right-0" : "sm:w-[380px]! @[600px]:left-auto! @[600px]:right-0"} count={nFilters}>
-            <FiltersHead count={nFilters - marketCount} onReset={resetFilters} />
+          <FiltersButton className="max-sm:hidden" wide count={nFilters}>
+            <FiltersHead count={nFilters} onReset={resetFilters} />
             <SortRow value={sortBy} options={sorts} onChange={setSortBy} />
             <BetFilterRows ladders sport={sport} value={bet} onChange={(v) => setGrid({ pvBet: v })} />
             <OddsRangeRow min={minOdds} max={maxOdds} onChange={(a, b) => setGrid({ pvMinOdds: a, pvMaxOdds: b })} />
             {filters}
           </FiltersButton>
           {priced && <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />}
-          <ClearFilters count={nFilters - marketCount} onClear={resetFilters} />
+          <ClearFilters count={nFilters} onClear={resetFilters} />
           <UploadBarButton className="max-sm:hidden" short={priced ? "@max-[979px]:hidden" : "@max-[803px]:hidden"} />
           </FilterRow>
         </div>

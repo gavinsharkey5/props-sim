@@ -106,14 +106,20 @@ export function usePopup() {
 
 /** Everything that rarely changes, behind one button. */
 /** `phoneCount`: the count on phones, when some filters sit outside the panel on wider screens. */
-export function FiltersButton({ count, phoneCount = count, label = "Filters", className, menuClass, children }: { menuClass?: string /* e.g. to open leftward when the button sits far right */; label?: React.ReactNode; count: number; phoneCount?: number; className?: string; children: React.ReactNode }) {
+export function FiltersButton({ count, phoneCount = count, label = "Filters", className, wide, children }: { wide?: boolean /* a roomier menu, for rows of buttons */; label?: React.ReactNode; count: number; phoneCount?: number; className?: string; children: React.ReactNode }) {
   const { open, setOpen, ref } = usePopup();
+  const [left, setLeft] = useState(false); // open leftward, where the menu would run past the end of the toolbar
+  const toggle = () => {
+    const b = ref.current?.getBoundingClientRect(), bar = ref.current?.closest(".bar-cards, .bar-parlays")?.getBoundingClientRect(), w = wide ? 380 : 340;
+    if (b) setLeft(b.left + w > (bar?.right ?? window.innerWidth) && b.right - w >= 0);
+    setOpen(!open);
+  };
   return (
     <div ref={ref} className={cx("shrink-0 sm:relative", className)}>
-      <button onClick={() => setOpen(!open)} aria-expanded={open} className={cx("flex h-9 items-center gap-2 rounded-lg px-2.5 text-[13px] font-semibold text-fg sm:px-3", open ? "bg-panel-2" : "bg-panel hover:bg-panel-2")}>
+      <button onClick={toggle} aria-expanded={open} className={cx("flex h-9 items-center gap-2 rounded-lg px-2.5 text-[13px] font-semibold text-fg sm:px-3", open ? "bg-panel-2" : "bg-panel hover:bg-panel-2")}>
         <IFilter className="bar-x1 h-3.5 w-3.5 text-muted" /> <span className="whitespace-nowrap">{label}</span>{count > 0 && <span className="hidden rounded-full bg-strong px-1.5 text-[11px] text-bg sm:inline">{count}</span>}{phoneCount > 0 && <span className="rounded-full bg-strong px-1.5 text-[11px] text-bg sm:hidden">{phoneCount}</span>}
       </button>
-      {open && <div className={cx("absolute inset-x-3 z-30 mt-2 max-h-[70vh] space-y-1 overflow-y-auto rounded-xl border border-line-2 bg-panel p-4 shadow-2xl sm:inset-x-auto sm:left-0 sm:w-[340px]", menuClass)}>{children}</div>}
+      {open && <div className={cx("absolute inset-x-3 z-30 mt-2 max-h-[70vh] space-y-1 overflow-y-auto rounded-xl border border-line-2 bg-panel p-4 shadow-2xl sm:inset-x-auto", left ? "sm:right-0" : "sm:left-0", wide ? "sm:w-[380px]" : "sm:w-[340px]")}>{children}</div>}
     </div>
   );
 }
@@ -241,7 +247,7 @@ export function SortRow<K extends string>({ value, options, onChange }: { value:
 }
 
 /**
- * Markets on the toolbar, one or several at once (Player Cards, Ladders). `picked` is empty when every market shows.
+ * Markets on the toolbar, one or several at once. `picked` is empty when every market shows.
  * From there the first tick narrows to that market, more ticks add to it, and clearing the last one goes back to all.
  */
 export function MarketMenu({ groups, picked, onChange }: { groups: { label: string; markets: { key: string; label: string }[] }[]; picked: string[]; onChange: (keys: string[]) => void }) {
@@ -278,27 +284,6 @@ export function MarketMenu({ groups, picked, onChange }: { groups: { label: stri
   );
 }
 
-/** Market dropdown on phone toolbars. "Choose Several" opens the checklist (`list`), which wider screens keep inside Filters. */
-export function PhoneMarket({ value, options, list, onChange }: { value: string; options: React.ReactNode; list: React.ReactNode; onChange: (v: string) => void }) {
-  const { open, setOpen, ref } = usePopup();
-  return (
-    <div ref={ref} className="min-w-32 flex-1 sm:hidden">
-      <label className={PICK}>
-        <select aria-label="Market" value={value} onChange={(ev) => (ev.target.value === "several" ? setOpen(true) : onChange(ev.target.value))} className="w-full min-w-0 truncate bg-transparent font-semibold text-fg outline-none">
-          {options}
-          <option value="several">Choose Several…</option>
-        </select>
-      </label>
-      {open && (
-        <div role="group" aria-label="Markets shown" className="absolute inset-x-3 z-30 mt-2 rounded-xl border border-line-2 bg-panel p-3 shadow-2xl">
-          <div className="max-h-[55vh] overflow-y-auto [&_label]:min-h-9 [&_label]:text-[13px]">{list}</div>
-          <button onClick={() => setOpen(false)} className="mt-2 h-9 w-full rounded-lg border border-line text-[13px] font-semibold text-fg">Done</button>
-        </div>
-      )}
-    </div>
-  );
-}
-
 /** Phones, on pages without a Filters button: turns off filters set on a computer or another page, so none is stuck on out of sight. */
 export function ClearFilters({ count, onClear }: { count: number; onClear: () => void }) {
   if (!count) return null;
@@ -308,7 +293,7 @@ export function ClearFilters({ count, onClear }: { count: number; onClear: () =>
 /** One choice out of a few, as a row of buttons in the Filters menu. */
 export function ChoiceRow<K extends string | number>({ label, info, value, options, onChange }: { label: string; info?: string; value: K; options: readonly (readonly [K, string])[]; onChange: (k: K) => void }) {
   return (
-    <div className={ROW}>
+    <div className={cx(ROW, "whitespace-nowrap max-sm:gap-2")}>
       <RowLabel label={label} info={info} />
       <div role="group" aria-label={label} className={SEG}>
         {options.map(([k, l]) => <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)} className={segCls(value === k)}>{l}</button>)}
@@ -317,15 +302,15 @@ export function ChoiceRow<K extends string | number>({ label, info, value, optio
   );
 }
 const SEG = "flex h-8 shrink-0 items-center rounded-lg border border-line bg-bg p-0.5 text-[13px]";
-const segCls = (on: boolean) => cx("flex h-full items-center whitespace-nowrap rounded-md px-2.5", on ? "bg-line-2 font-semibold text-strong" : "text-muted hover:text-fg");
+const segCls = (on: boolean) => cx("flex h-full items-center whitespace-nowrap rounded-md px-2 sm:px-2.5", on ? "bg-line-2 font-semibold text-strong" : "text-muted hover:text-fg");
 
 /** Lowest and highest odds on one line. Blank = no limit. */
-export function OddsRangeRow({ min, max, onChange }: { min: number | null; max: number | null; onChange: (min: number | null, max: number | null) => void }) {
+export function OddsRangeRow({ label = "Odds Range", min, max, onChange }: { label?: string; min: number | null; max: number | null; onChange: (min: number | null, max: number | null) => void }) {
   const box = "h-8 w-[4.5rem] rounded-lg border border-line bg-bg px-2 text-center font-semibold text-fg outline-none placeholder:text-dim";
   const read = (v: string) => (v === "" ? null : +v);
   return (
     <div className={ROW}>
-      <RowLabel label="Odds Range" info="Only shows prices between these two. -200 to +300 hides big favorites and long shots." />
+      <RowLabel label={label} info="Only shows prices between these two. -200 to +300 hides big favorites and long shots." />
       <span className="flex items-center gap-2">
         <input aria-label="Lowest Odds" type="number" step={25} placeholder="Any" value={min ?? ""} onChange={(ev) => onChange(read(ev.target.value), max)} className={box} />
         to
@@ -345,7 +330,7 @@ export function FiltersHead({ count, onReset }: { count: number; onReset: () => 
   );
 }
 
-/** Hit rate, side, matchup and position, for the Filters menu on Player Cards and Ladders. */
+/** Hit rate, side, matchup and position, for the Filters menu. `ladders`: the list is all overs. */
 export function BetFilterRows({ sport, value: f, ladders, onChange }: { sport: Sport; value: BetFilters; ladders?: boolean; onChange: (f: BetFilters) => void }) {
   const on = positionsOn(f, sport);
   return (
@@ -469,7 +454,7 @@ export function ToolbarTop({ tools, children }: { tools: React.ReactNode; childr
   return (
     <div className={children ? "flex w-full items-center gap-2 sm:contents" : "contents"}>
       {children}
-      <div className={cx("ml-auto flex items-center gap-2 sm:order-1", !children && "order-1")}>{tools}</div>
+      <div className={cx("bar-tools ml-auto flex items-center gap-2 sm:order-1", !children && "order-1")}>{tools}</div>
     </div>
   );
 }
