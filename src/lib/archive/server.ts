@@ -1,4 +1,4 @@
-import { del, get, list, put } from "@vercel/blob";
+import { BlobNotFoundError, BlobPreconditionFailedError, del, get, head, list, put } from "@vercel/blob";
 import type { ArchiveEntry, ArchivedSet } from "./types";
 
 /** Projection archive in the site's private Vercel Blob store (props-sim-archive). Server only. */
@@ -26,6 +26,37 @@ export async function writeJson(p: string, data: unknown) {
     return;
   }
   await put(p, JSON.stringify(data), { access: "private", contentType: "application/json", addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 60 });
+}
+
+/**
+ * Change a file without losing a change someone else saves at the same moment: if it moved after we read it, read it again and
+ * redo the change. Unlike readJson, a failed read throws, so a hiccup never replaces the file with an empty one.
+ * `change` returns null to leave the file alone. Resolves to what the file now holds.
+ */
+export async function updateJson<T>(p: string, empty: T, change: (cur: T) => T | null): Promise<T> {
+  if (LOCAL) {
+    const cur = (await readJson<T>(p)) ?? empty, next = change(cur);
+    if (next != null) await writeJson(p, next);
+    return next ?? cur;
+  }
+  for (let tries = 0; ; tries++) {
+    // the tag is read before the contents: if the file changes in between, the tag is old and the write is refused
+    const etag = await head(p).then((h) => h.etag, (e) => { if (e instanceof BlobNotFoundError) return null; throw e; });
+    let cur = empty;
+    if (etag) {
+      const r = await get(p, { access: "private", useCache: false });
+      if (!r || r.statusCode !== 200) throw new Error(`could not read ${p}`);
+      cur = (await new Response(r.stream).json()) as T;
+    }
+    const next = change(cur);
+    if (next == null) return cur;
+    try {
+      await put(p, JSON.stringify(next), { access: "private", contentType: "application/json", addRandomSuffix: false, cacheControlMaxAge: 60, ...(etag ? { allowOverwrite: true, ifMatch: etag } : { allowOverwrite: false }) });
+      return next;
+    } catch (e) {
+      if (tries >= 3 || (etag && !(e instanceof BlobPreconditionFailedError))) throw e;
+    }
+  }
 }
 
 /** File paths under a folder. */

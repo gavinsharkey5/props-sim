@@ -1,5 +1,6 @@
 "use client";
 import { SortTh, oddsKey, useSort, type SortVal } from "@/components/sortable";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { clv, kindOf, scratchHit, summarizePaper, ALT_MAX_ODDS, PAPER_FLOOR, STAKE, type PaperBet, type PaperSummary } from "@/lib/paper/types";
 import { BookBadge, CHIP, TINTS, TeamMark, cx } from "@/components/ui";
@@ -10,6 +11,7 @@ import { useApp } from "@/store/app";
 import type { Team } from "@/lib/types";
 import { SportTitleLogo } from "@/components/shell/nav";
 
+type Kind = "doubles" | "alt" | "ladder";
 const PAGE = 50; // bets shown before "Show more"
 const FLOOR = Math.round(PAPER_FLOOR * 100);
 const am = (v: number) => (v > 0 ? `+${v}` : `${v}`);
@@ -19,6 +21,7 @@ const money = (x: number) => `${x < 0 ? "−" : x > 0 ? "+" : ""}$${Math.abs(x).
 const tone = (x: number | null) => (x == null ? "text-dim" : zero(x * 100, 1) ? "text-fg" : x > 0 ? "text-pos" : "text-neg");
 const day = (b: PaperBet) => new Date(`${b.date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const BUCKETS: [string, number, number][] = [["25–30%", 0.25, 0.3], ["30–40%", 0.3, 0.4], ["40–60%", 0.4, 0.6], ["60%+", 0.6, Infinity]];
+const LOW: [string, number, number] = ["Under 25%", -Infinity, 0.25];
 
 /* ---------- wording for one bet ---------- */
 const DOUBLES: Record<string, string> = { dd: "Double-double", td: "Triple-double" };
@@ -109,21 +112,21 @@ export default function PaperPage() {
   const [bets, setBets] = useState<PaperBet[] | null>(null);
   const [enabled, setEnabled] = useState(true);
   const [filter, setFilter] = useState<"all" | "open" | "settled">("all");
-  const [kind, setKind] = useState<"doubles" | "alt">("doubles");
+  const [kind, setKind] = useState<Kind>("doubles");
   // Follows the sidebar's sport switch; CFB has no paper trades, so it shows NBA.
   const appSport = useApp((st) => st.sport);
   const sport: "NBA" | "NFL" = appSport === "NFL" ? "NFL" : "NBA";
-  useEffect(() => { try { if (localStorage.getItem("propsim-paper-kind") === "alt") setKind("alt"); } catch { /* storage blocked */ } }, []);
-  useEffect(() => { if (sport === "NFL") setKind("alt"); }, [sport]); // NFL has no double-double market
+  useEffect(() => { try { const k = localStorage.getItem("propsim-paper-kind"); if (k === "alt" || k === "ladder") setKind(k); } catch { /* storage blocked */ } }, []);
+  useEffect(() => { if (sport === "NFL") setKind((k) => (k === "doubles" ? "alt" : k)); }, [sport]); // NFL has no double-double market
   const [scratchPick, setScratch] = useState<"all" | "hide" | "only">("all");
-  const pickKind = (k: "doubles" | "alt") => { setKind(k); try { localStorage.setItem("propsim-paper-kind", k); } catch { /* ignore */ } };
+  const pickKind = (k: Kind) => { setKind(k); try { localStorage.setItem("propsim-paper-kind", k); } catch { /* ignore */ } };
   const sportOf = (b: PaperBet) => b.sport ?? "NBA";
-  const kinds = sport === "NBA" ? ([["doubles", "Double-doubles"], ["alt", "Alt Lines"]] as const) : ([["alt", "Alt Lines"]] as const);
+  const kinds = sport === "NBA" ? ([["doubles", "Double-doubles"], ["alt", "Alt Lines"], ["ladder", "My Ladders"]] as const) : ([["alt", "Alt Lines"], ["ladder", "My Ladders"]] as const);
   const load = () => fetch("/api/paper", { cache: "no-store" }).then((r) => r.json()).then((d) => { setEnabled(d.enabled !== false); setBets(d.bets ?? []); }).catch(() => setBets([]));
   const [outdated, setOutdated] = useState<Record<string, string[]>>({}); // NBA teams waiting for a newer projection file
   useEffect(() => { void fetch("/api/paper/run", { cache: "no-store" }).then((r) => r.json()).then((d) => setOutdated(d?.NBA?.outdated ?? {})).catch(() => null).finally(load); }, []);
 
-  const every = useMemo(() => (bets ?? []).filter((b) => kindOf(b) === kind && sportOf(b) === sport).sort((a, b) => b.start.localeCompare(a.start) || b.edge - a.edge), [bets, kind, sport]);
+  const every = useMemo(() => (bets ?? []).filter((b) => kindOf(b) === kind && sportOf(b) === sport).sort((a, b) => b.start.localeCompare(a.start) || (kind === "ladder" ? a.player.localeCompare(b.player) || a.market.localeCompare(b.market) || (a.line ?? 0) - (b.line ?? 0) : b.edge - a.edge)), [bets, kind, sport]);
   const hit = useMemo(() => every.filter(scratchHit).length, [every]);
   const scratch = hit ? scratchPick : "all"; // nothing to filter, so the control is hidden
   const all = useMemo(() => (scratch === "all" ? every : every.filter((b) => scratchHit(b) === (scratch === "only"))), [every, scratch]);
@@ -133,12 +136,13 @@ export default function PaperPage() {
     const labels = Array.from(new Set(all.map(marketOf))).sort();
     return labels.map((l) => [l, summarizePaper(all.filter((b) => marketOf(b) === l))] as [string, PaperSummary]);
   }, [all, kind]);
-  const byEdge = useMemo(() => BUCKETS.map(([l, lo, hi]) => [l, summarizePaper(all.filter((b) => b.edge >= lo && b.edge < hi))] as [string, PaperSummary]), [all]);
+  const buckets = kind === "ladder" ? [LOW, ...BUCKETS] : BUCKETS; // your own rungs can be under the floor
+  const byEdge = useMemo(() => buckets.map(([l, lo, hi]) => [l, summarizePaper(all.filter((b) => b.edge >= lo && b.edge < hi))] as [string, PaperSummary]), [all, kind]); // eslint-disable-line react-hooks/exhaustive-deps
   // category rows clicked in the two tables; they narrow the bets list only
   const [market, setMarket] = useState<string | null>(null);
   const [edge, setEdge] = useState<string | null>(null);
   useEffect(() => { setMarket(null); setEdge(null); }, [sport, kind]);
-  const bucket = BUCKETS.find(([l]) => l === edge);
+  const bucket = buckets.find(([l]) => l === edge);
   const picked = all.filter((b) => (!market || marketOf(b) === market) && (!bucket || (b.edge >= bucket[1] && b.edge < bucket[2])));
   const openCount = picked.filter((b) => b.status === "open").length;
   const filtered = picked.filter((b) => filter === "all" || (filter === "open" ? b.status === "open" : b.status !== "open"));
@@ -160,7 +164,7 @@ export default function PaperPage() {
   const photo = (b: PaperBet, size: number) => <PlayerPic name={b.player} team={teamOf(b)} src={slate?.players[b.playerId]?.headshot} size={size} />;
   const main = (b: PaperBet) => b.main != null && <span className="text-dim"> · main line {b.main}</span>;
   const settled = total.won + total.lost;
-  const count = (k: "doubles" | "alt") => (bets ?? []).filter((b) => kindOf(b) === k && sportOf(b) === sport).length;
+  const count = (k: Kind) => (bets ?? []).filter((b) => kindOf(b) === k && sportOf(b) === sport).length;
   const COLS: [string, string, string?][] = [
     ["date", "Date"], ["player", "Player"], ["bet", "Bet"], ["edge", "Edge"], ["odds", "Odds", "Price when the bet was logged"], ["book", "Book"], ["stake", "Stake", "Practice amount on this bet"], ["prob", "Our %", "Our chance of this bet winning"],
     ["close", "Close", "Last price before the start"], ["clv", "CLV", CLV_HELP], ["proj", "Projection"], ["actual", "Actual"], ["pl", "Result"],
@@ -172,8 +176,8 @@ export default function PaperPage() {
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> Paper Trades</h1>
-          <p className="mt-1 text-[14px] text-muted" title="Practice bets the site logs by itself in the last hour before a game, once every injury in it is final. Nothing is ever placed.">
-            Practice {kind === "doubles" ? "double-doubles and triple-doubles" : `alt lines up to +${ALT_MAX_ODDS}`} at {FLOOR}%+ edge · ${STAKE[sport]} each
+          <p className="mt-1 text-[14px] text-muted" title={kind === "ladder" ? "Practice bets you added from the Ladders page. Only you see these. Nothing is ever placed." : "Practice bets the site logs by itself in the last hour before a game, once every injury in it is final. Nothing is ever placed."}>
+            {kind === "ladder" ? "Practice rungs you added from Ladders" : <>Practice {kind === "doubles" ? "double-doubles and triple-doubles" : `alt lines up to +${ALT_MAX_ODDS}`} at {FLOOR}%+ edge</>} · ${STAKE[sport]} each
             {appSport === "CFB" && " · No CFB paper trades, showing NBA"}
           </p>
         </div>
@@ -225,7 +229,7 @@ export default function PaperPage() {
             </div>
             {shown.length === 0 ? (
               <div className="mt-2.5 rounded-xl bg-panel px-6 py-10 text-center text-[14px] text-muted">
-                {all.length ? (market || edge ? "No bets match these filters." : `No ${filter} bets right now.`) : <>No bets logged yet. They appear once projections are uploaded and {kind === "doubles" ? "a double-double or triple-double" : "an alt line"} reaches {FLOOR}% edge, in the last hour before a game and only after every injury in it is final.</>}
+                {all.length ? (market || edge ? "No bets match these filters." : `No ${filter} bets right now.`) : kind === "ladder" ? <>No ladders added yet. Open <Link href="/ladders" className="font-semibold text-fg underline">Ladders</Link>, press Paper Trade on one, and pick your rungs.</> : <>No bets logged yet. They appear once projections are uploaded and {kind === "doubles" ? "a double-double or triple-double" : "an alt line"} reaches {FLOOR}% edge, in the last hour before a game and only after every injury in it is final.</>}
               </div>
             ) : <>
               {/* wide: one row per bet */}
@@ -317,8 +321,9 @@ export default function PaperPage() {
             <p className="mt-1">
               {kind === "doubles"
                 ? "Bets are priced by our simulation, not the projection file's double-double numbers, and logged at the best book. Projection and Actual show points / rebounds / assists."
+                : kind === "ladder" ? "You pick these on the Ladders page, at the best price shown when you add them. Injuries aren't checked first. You can take a rung off there until its game starts."
                 : "Bets are picked like the alt lines on Plays: the best line for each player and market, logged at the best book."}
-              {" "}The price is tracked until the start, then each bet is graded from the ESPN box score. The site checks every 15 minutes. New bets wait until every injury in the game is final{sport === "NBA" ? ", both lineups are confirmed, and the projections are newer than the injury news and match who is playing" : ", and until the projections leave out any ruled-out starter ahead of the player at his position"}.
+              {" "}The price is tracked until the start, then each bet is graded from the ESPN box score. The site checks every 15 minutes.{kind !== "ladder" && <> New bets wait until every injury in the game is final{sport === "NBA" ? ", both lineups are confirmed, and the projections are newer than the injury news and match who is playing" : ", and until the projections leave out any ruled-out starter ahead of the player at his position"}.</>}
             </p>
           </section>
         </>

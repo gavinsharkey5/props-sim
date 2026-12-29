@@ -1,7 +1,8 @@
 import { getProvider } from "../data/provider";
 import { fixAbbr } from "../data/espn";
 import { fetchInjuries, type EspnInjury } from "../data/news";
-import { listArchive, getArchived, readJson, writeJson } from "../archive/server";
+import { createHash } from "node:crypto";
+import { listArchive, listPaths, getArchived, readJson, updateJson, writeJson } from "../archive/server";
 import { evaluateAll, type EvalProp } from "../evaluate";
 import { MARKET_BY_KEY, marketStats } from "../markets";
 import { collectPlays } from "../plays";
@@ -11,6 +12,7 @@ import type { Sport } from "../types";
 import { FINAL_WINDOW_MS, injuriesFinal, missingAhead, ruledOut, surpriseStarters, undecidedByTeam, type FileRow } from "./injuries";
 import { noteUndecided, ruledInSince, usual, type Seen } from "./freshness";
 import { fetchLineups, type Lineups } from "./lineups";
+import { canRemove, ladderBets, mergeLadders, type LadderInput } from "./ladders";
 import { shouldReadOdds } from "./schedule";
 import { ALT_MAX_ODDS, PAPER_FLOOR, STAKE, gradeAlt, gradeBet, kindOf, type PaperBet } from "./types";
 
@@ -20,6 +22,7 @@ import { ALT_MAX_ODDS, PAPER_FLOOR, STAKE, gradeAlt, gradeBet, kindOf, type Pape
  * - Alt lines (NBA + NFL) at 25%+ edge up to +400, picked exactly like the Plays tab's Alt lines section.
  * A bet is only logged once every injury in its game is final (NBA: and both lineups are confirmed) and the projections
  * match who is playing (see injuries.ts).
+ * - Ladder rungs people add themselves, kept in one file per person so they never mix with the bets above.
  * Each bet's best price is tracked until the start (closing line), then graded from the ESPN box score.
  */
 const FILE = "paper/nba-doubles.json"; // holds every kind (name kept so existing bets stay)
@@ -321,6 +324,67 @@ export async function markScratches(bets: PaperBet[]): Promise<number> {
   return marked;
 }
 
+const LADDERS = "paper/ladders/";
+/** One file per person, named by a code instead of the email. */
+const ladderFile = (email: string | null) => `${LADDERS}${email ? createHash("sha256").update(email).digest("hex").slice(0, 24) : "local"}.json`;
+export const loadLadders = async (email: string | null) => (await readJson<PaperBet[]>(ladderFile(email))) ?? [];
+
+/** Add the picked rungs. Resolves to all of this person's ladder bets, or why it couldn't. */
+export async function addLadder(email: string | null, input: LadderInput): Promise<PaperBet[] | string> {
+  if (!SPORTS.includes(input.sport)) return "Paper Trades covers NBA and NFL only.";
+  const add = ladderBets(input, await getProvider().getSlate(input.sport));
+  return typeof add === "string" ? add : updateJson<PaperBet[]>(ladderFile(email), [], (had) => mergeLadders(had, add));
+}
+
+export async function removeLadder(email: string | null, id: string): Promise<PaperBet[] | string> {
+  let started = false;
+  const bets = await updateJson<PaperBet[]>(ladderFile(email), [], (had) => {
+    const b = had.find((x) => x.id === id);
+    started = !!b && !canRemove(b);
+    return b && !started ? had.filter((x) => x.id !== id) : null;
+  });
+  return started ? "This game has already started." : bets;
+}
+
+/** Closing prices for ladder rungs. Reads odds already saved; old ones are pulled again only when one of these games is about to start. */
+async function closeLadders(sport: Sport, bets: PaperBet[], now: Date) {
+  const waiting = bets.filter((b) => b.sport === sport && b.status === "open" && new Date(b.start) > now);
+  if (!waiting.length) return;
+  const provider = getProvider();
+  if (provider.held) {
+    const held = await provider.held(sport);
+    if (!held || !shouldReadOdds({ ...held, builtAt: now.getTime(), starts: waiting.map((b) => b.start) }, now.getTime())) return;
+  }
+  const { props } = await provider.getOdds(sport);
+  for (const b of waiting) {
+    let best: { book: string; odds: number } | null = null;
+    for (const p of props) {
+      if (p.playerId !== b.playerId || p.market !== b.market) continue;
+      for (const x of p.books) {
+        if (x.line !== b.line || x.over == null || !BOOK_SET.has(x.book) || (x.liquidity != null && x.liquidity < 10)) continue;
+        if (!best || x.over > best.odds) best = { book: x.book, odds: x.over };
+      }
+    }
+    if (best) b.close = { ...best, at: now.toISOString() };
+  }
+}
+
+/** Update closing prices and grade everyone's ladder rungs. Returns how many were graded. */
+export async function runLadders(now = new Date()): Promise<number> {
+  const files = await Promise.all((await listPaths(LADDERS)).map(async (path) => ({ path, bets: ((await readJson<PaperBet[]>(path)) ?? []).filter((b) => b.status === "open") })));
+  const open = files.flatMap((f) => f.bets);
+  if (!open.length) return 0;
+  const before = new Map(open.map((b) => [b, JSON.stringify(b)]));
+  for (const sport of SPORTS) await closeLadders(sport, open, now).catch((e) => console.warn("ladder closing prices", e));
+  const graded = await gradeBets(open, now).catch(() => 0);
+  for (const f of files) {
+    const changed = new Map(f.bets.filter((b) => JSON.stringify(b) !== before.get(b)).map((b) => [b.id, b]));
+    // only these bets are replaced, so a rung added or removed while this ran stays that way
+    if (changed.size) await updateJson<PaperBet[]>(f.path, [], (had) => had.map((b) => changed.get(b.id) ?? b));
+  }
+  return graded;
+}
+
 let running: Promise<unknown> | null = null;
 /** Log new plays and grade finished ones; one run at a time per server instance. */
 export async function runPaper() {
@@ -332,7 +396,8 @@ export async function runPaper() {
     const graded = await gradeBets(bets).catch(() => 0);
     await markScratches(bets).catch(() => 0);
     if (JSON.stringify(bets) !== before) await writeJson(FILE, bets);
-    return { ...log, graded, total: bets.length };
+    const ladders = await runLadders().catch((e) => { console.warn("ladders", e); return 0; });
+    return { ...log, graded: graded + ladders, total: bets.length };
   })();
   running = job;
   try { return await job; } finally { running = null; }
