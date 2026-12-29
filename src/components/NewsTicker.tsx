@@ -22,6 +22,82 @@ function Logo({ src, team }: { src?: string; team: string }) {
 }
 
 /**
+ * Each player shows once: slide to the end, rest, jump back to the newest, rest, go again.
+ * While you hold it (hover, touch, keyboard) the slide becomes an ordinary scroll position, so scrolling works as usual; letting go picks up from there.
+ */
+function slide(el: HTMLElement, row: HTMLElement) {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let anim: Animation | null = null, from = 0, end = 0, delay = 0;
+  let rest = 0; // the pause at the end. Not an endDelay on the animation: Chrome then runs it on the page's own thread, and it stutters again
+  let timer = 0, wait = 0; // timer: set while waiting to start again after you let go
+  const room = () => Math.max(0, row.offsetWidth - el.clientWidth);
+  const place = () => {
+    if (!anim) return el.scrollLeft;
+    const gone = Math.max(0, Number(anim.currentTime ?? 0) - delay) / 1000;
+    return Math.min(end, from + gone * SPEED) + el.scrollLeft;
+  };
+  const clear = () => { clearTimeout(rest); anim?.cancel(); anim = null; };
+  const run = (at: number, restFirst = 0) => {
+    clear();
+    end = room();
+    if (reduce || end <= 0) return;
+    from = Math.min(at, end);
+    delay = restFirst;
+    el.scrollLeft = 0;
+    anim = row.animate([{ transform: `translateX(${-from}px)` }, { transform: `translateX(${-end}px)` }],
+      { duration: ((end - from) / SPEED) * 1000, delay, fill: "both" });
+    anim.onfinish = () => { rest = window.setTimeout(() => run(0, 1500), 2500); };
+  };
+  const hold = () => {
+    clearTimeout(timer);
+    timer = 0;
+    if (!anim) return;
+    const at = place();
+    clear();
+    el.scrollLeft = at;
+  };
+  const release = (ms: number) => {
+    clearTimeout(timer);
+    wait = ms;
+    timer = window.setTimeout(() => { timer = 0; run(el.scrollLeft); }, ms);
+  };
+
+  const enter = (e: PointerEvent) => { if (e.pointerType !== "touch") hold(); };
+  const leave = (e: PointerEvent) => { if (e.pointerType !== "touch") release(100); };
+  const lift = () => release(1500);
+  const focus = (e: FocusEvent) => { if ((e.target as Element).matches(":focus-visible")) hold(); };
+  const blur = () => { if (!anim && !el.matches(":hover")) release(100); };
+  // a mouse wheel (up / down) scrolls the bar sideways while you're over it
+  const wheel = (e: WheelEvent) => {
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    e.preventDefault();
+    hold();
+    el.scrollLeft += e.deltaY;
+  };
+  const scroll = () => {
+    if (timer) release(wait); // still coasting after you let go
+    else if (anim && el.scrollLeft > 0) { hold(); release(1500); } // scrolled by something else, such as find on page
+  };
+  // new players or a new window size: carry on from the same spot with the new length
+  const size = new ResizeObserver(() => { if (anim ? room() !== end : !timer && !el.matches(":hover") && !el.contains(document.activeElement)) run(place()); });
+
+  run(el.scrollLeft);
+  size.observe(el);
+  size.observe(row);
+  const stop = new AbortController(), on = { signal: stop.signal, passive: true };
+  el.addEventListener("pointerenter", enter, on);
+  el.addEventListener("pointerleave", leave, on);
+  el.addEventListener("touchstart", hold, on);
+  el.addEventListener("touchend", lift, on);
+  el.addEventListener("touchcancel", lift, on);
+  el.addEventListener("focusin", focus, on);
+  el.addEventListener("focusout", blur, on);
+  el.addEventListener("scroll", scroll, on);
+  el.addEventListener("wheel", wheel, { signal: stop.signal, passive: false });
+  return () => { stop.abort(); size.disconnect(); clearTimeout(timer); clear(); };
+}
+
+/**
  * The one injury bar: name, team, status and the injury, scrolling left. Hover to pause and read the full note; click for a news article about it.
  * QB / RB / WR / TE only: league-wide, or just the selected games' teams. Hover to pause and scroll it yourself.
  */
@@ -37,38 +113,16 @@ export default function NewsTicker() {
   const label = games.length === 1 ? <GameMark away={slate!.teams[games[0].awayId]} home={slate!.teams[games[0].homeId]} /> : games.length ? `${games.length} games` : "";
   const items = all.filter((n) => n.skill !== false && (!games.length || teams.has(n.team))); // QB / RB / WR / TE only
 
-  // Scrolls itself left; hover pauses it so you can scroll at your own pace (trackpad swipe or mouse wheel).
+  // Slides itself left; hover or touch pauses it so you can scroll at your own pace (trackpad, mouse wheel or finger).
+  // The slide is a browser animation, not a script moving it each frame, so it stays smooth while the page is busy.
   const box = useRef<HTMLDivElement>(null);
-  const hover = useRef(false);
+  const track = useRef<HTMLDivElement>(null);
+  const shown = !hidden && items.length > 0;
   useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // Each player shows once: scroll to the end, rest, jump back to the newest, rest, go again.
-    let raf = 0, last = performance.now(), pos = el.scrollLeft, rest = 0;
-    const tick = (t: number) => {
-      const end = el.scrollWidth - el.clientWidth, dt = Math.min(0.1, (t - last) / 1000);
-      last = t;
-      if (hover.current || reduce || end <= 0) pos = el.scrollLeft;
-      else if (rest > 0) rest -= dt;
-      else if (pos >= end) { pos = 0; el.scrollLeft = 0; rest = 1.5; }
-      else {
-        pos = Math.min(end, pos + SPEED * dt);
-        el.scrollLeft = pos;
-        if (pos >= end) rest = 2.5;
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    // a mouse wheel (up / down) scrolls the bar sideways while you're over it
-    const onWheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
-      e.preventDefault();
-      el.scrollLeft += e.deltaY;
-    };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => { cancelAnimationFrame(raf); el.removeEventListener("wheel", onWheel); };
-  }, [items.length]);
+    const el = box.current, row = track.current;
+    if (!shown || !el || !row) return;
+    return slide(el, row);
+  }, [shown]);
   if (hidden || (!items.length && !games.length)) return null;
 
   const row = items.map((n) => {
@@ -91,9 +145,9 @@ export default function NewsTicker() {
     <div className="-mx-3 -mt-4 mb-3 flex h-9 items-center gap-6 border-b border-line bg-panel/60 px-3 sm:-mx-5 sm:px-5">
       <span className="shrink-0 text-[12px] font-bold uppercase tracking-wider text-warn">Injuries{label && <span className="ml-2 normal-case tracking-normal text-fg">· {label}</span>}</span>
       {!items.length ? <span className="text-[12px] text-muted">No injury news in the last 4 days.</span> :
-      <div ref={box} onMouseEnter={() => { hover.current = true; }} onMouseLeave={() => { hover.current = false; }}
+      <div ref={box}
         className="news-ticker no-scrollbar relative min-w-0 flex-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <div className="news-track flex w-max">
+        <div ref={track} className="news-track flex w-max">
           {row}
         </div>
       </div>}
