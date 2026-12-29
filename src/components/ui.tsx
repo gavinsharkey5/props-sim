@@ -38,8 +38,8 @@ export function TeamMark({ team, size = 18, className }: { team?: Team; size?: n
 }
 
 /** "[logo] @ [logo]", away team first. */
-export function GameMark({ away, home, size = 16 }: { away?: Team; home?: Team; size?: number }) {
-  return <span className="inline-flex items-center gap-1 whitespace-nowrap align-middle"><TeamMark team={away} size={size} /><span className="font-normal text-dim">@</span><TeamMark team={home} size={size} /></span>;
+export function GameMark({ away, home, size = 16, roomy }: { away?: Team; home?: Team; size?: number; roomy?: boolean }) {
+  return <span className={cx("inline-flex items-center whitespace-nowrap align-middle", roomy ? "gap-2.5" : "gap-1")}><TeamMark team={away} size={size} /><span className="font-normal text-dim">@</span><TeamMark team={home} size={size} /></span>;
 }
 
 /** ESPN headshots are all 600x436 with the head in the same spot. This is the square around the face, in those pixels. */
