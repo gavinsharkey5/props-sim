@@ -3,7 +3,7 @@ import { SortTh, oddsKey, useSort, type SortVal } from "@/components/sortable";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { clv, gameLogHref, kindOf, scratchHit, summarizePaper, ALT_MAX_ODDS, ATD_FLOOR, PAPER_FLOOR, STAKE, STAR_MAX_ODDS, stakeFor, type PaperBet, type PaperSummary } from "@/lib/paper/types";
-import { REPLAY_MAX_EDGE, REPLAY_TYPES, replayType, unpackReplay, winRates, type ReplayType } from "@/lib/paper/replay";
+import { REPLAY_MAX_EDGE, isPast, restake, unpackReplay, winRates } from "@/lib/paper/replay";
 import { BookBadge, CHIP, TINTS, TeamMark, cx } from "@/components/ui";
 import FitRow from "@/components/FitRow";
 import { PlayerPic } from "@/components/plays/common";
@@ -14,7 +14,7 @@ import { useApp } from "@/store/app";
 import type { Team } from "@/lib/types";
 import { SportTitleLogo } from "@/components/shell/nav";
 
-type Kind = "main" | "alt" | "star" | "ladder" | "replay"; // "alt" = every bet the site picks, NBA double-doubles and triple-doubles included
+type Kind = "main" | "alt" | "star" | "ladder"; // "alt" = every bet the site picks, NBA double-doubles and triple-doubles included
 const tabOf = (b: PaperBet): Kind => { const k = kindOf(b); return k === "doubles" ? "alt" : k; };
 const PAGE = 50; // bets shown before "Show more"
 const FLOOR = Math.round(PAPER_FLOOR * 100);
@@ -94,7 +94,7 @@ const SPLIT_COLS: [string, string, (x: [string, PaperSummary]) => SortVal, strin
   ["roi", "ROI", (x) => x[1].roi], ["clv", "CLV", (x) => x[1].avgClv, CLV_HELP], ["staked", "Staked", (x) => x[1].staked], ["edge", "Avg Edge", (x) => x[1].avgEdge],
 ];
 /** Results by category. Clicking a row opens its bets. */
-function SplitTable({ first, rows: raw, picked, noClv, onPick }: { noClv?: boolean; first: string; rows: [string, PaperSummary][]; picked: string | null; onPick: (k: string) => void }) {
+function SplitTable({ first, rows: raw, picked, onPick }: { first: string; rows: [string, PaperSummary][]; picked: string | null; onPick: (k: string) => void }) {
   const { sorted: rows, props } = useSort(raw, Object.fromEntries(SPLIT_COLS.map(([k, , g]) => [k, g])), ["k"]);
   const td = "border-t border-line/60 px-2 py-2.5 text-center";
   const pin = "sticky left-0 pl-4 !text-left"; // stays put when the table scrolls sideways
@@ -102,7 +102,7 @@ function SplitTable({ first, rows: raw, picked, noClv, onPick }: { noClv?: boole
       <div className="mt-3 overflow-x-auto rounded-xl bg-panel">
         <table className="w-full min-w-[600px] border-separate border-spacing-0 text-[13.5px] tabular-nums">
           <thead className="text-[12.5px] text-muted">
-            <tr>{SPLIT_COLS.filter(([k]) => k !== "clv" || !noClv).map(([k, h, , help], i) => <SortTh key={k} quiet label={h || first} title={help} {...props(k)} align={i ? "center" : "left"} className={cx("whitespace-nowrap px-2 pb-2 pt-3 text-center font-medium", !i && cx(pin, "bg-panel"))} />)}</tr>
+            <tr>{SPLIT_COLS.map(([k, h, , help], i) => <SortTh key={k} quiet label={h || first} title={help} {...props(k)} align={i ? "center" : "left"} className={cx("whitespace-nowrap px-2 pb-2 pt-3 text-center font-medium", !i && cx(pin, "bg-panel"))} />)}</tr>
           </thead>
           <tbody>
             {rows.map(([k, s]) => (
@@ -114,7 +114,7 @@ function SplitTable({ first, rows: raw, picked, noClv, onPick }: { noClv?: boole
                 <td className={cx(td, "whitespace-nowrap")} title={s.voided ? `${s.voided} void or push` : undefined}>{s.won}–{s.lost}</td>
                 <td className={cx(td, "font-semibold", tone(s.profit))}>{money(s.profit)}</td>
                 <td className={cx(td, "font-semibold", tone(s.roi))}>{pct(s.roi)}</td>
-                {!noClv && <td className={cx(td, tone(s.avgClv))}>{pct(s.avgClv)}</td>}
+                <td className={cx(td, tone(s.avgClv))}>{pct(s.avgClv)}</td>
                 <td className={cx(td, "text-muted")}>${s.staked.toLocaleString("en-US", { maximumFractionDigits: 0 })}</td>
                 <td className={cx(td, "text-muted")}>{pct(s.avgEdge)}</td>
               </tr>
@@ -133,29 +133,30 @@ export default function PaperPage() {
   // Follows the sidebar's sport switch; CFB has no paper trades, so it shows NBA.
   const appSport = useApp((st) => st.sport);
   const sport: "NBA" | "NFL" = appSport === "NFL" ? "NFL" : "NBA";
-  useEffect(() => { try { const k = localStorage.getItem("propsim-paper-kind"); if (k === "ladder" || k === "main" || k === "star" || k === "replay") setKind(k); } catch { /* storage blocked */ } }, []);
+  useEffect(() => { try { const k = localStorage.getItem("propsim-paper-kind"); if (k === "ladder" || k === "main" || k === "star") setKind(k); } catch { /* storage blocked */ } }, []);
   const [scratchPick, setScratch] = useState<"all" | "hide" | "only">("all");
   const pickKind = (k: Kind) => { setKind(k); try { localStorage.setItem("propsim-paper-kind", k); } catch { /* ignore */ } };
-  const sportOf = (b: PaperBet) => b.sport ?? "NBA";
-  const kinds = [["main", "Main Lines"], ["alt", "Alternates"], ["star", "Star Ladders"], ["ladder", "My Ladders"], ["replay", "Season Replay"]] as const;
-  const replay = kind === "replay";
+  const kinds = [["main", "Main Lines"], ["alt", "Alternates"], ["star", "Star Ladders"], ["ladder", "My Ladders"]] as const;
   const load = () => fetch("/api/paper", { cache: "no-store" }).then((r) => r.json()).then((d) => { setEnabled(d.enabled !== false); setBets(d.bets ?? []); }).catch(() => setBets([]));
   const [outdated, setOutdated] = useState<Record<string, string[]>>({}); // NBA teams waiting for a newer projection file
   useEffect(() => { void fetch("/api/paper/run", { cache: "no-store" }).then((r) => r.json()).then((d) => setOutdated(d?.NBA?.outdated ?? {})).catch(() => null).finally(load); }, []);
 
-  // past games run afterward: thousands of bets, so they load only when the tab is opened
+  // past games run afterward from saved odds; they stay in their own files, apart from the live record
   const [past, setPast] = useState<Partial<Record<"NBA" | "NFL", PaperBet[] | "failed">>>({});
   useEffect(() => {
-    if (!replay || past[sport]) return;
+    if (past[sport]) return;
     let on = true;
-    fetch(`/api/paper/replay?sport=${sport}`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then((d) => unpackReplay(d, sport), () => "failed" as const).then((d) => { if (on) setPast((x) => ({ ...x, [sport]: d })); });
+    fetch(`/api/paper/replay?sport=${sport}`).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then((d) => restake(unpackReplay(d, sport), sport)).catch(() => "failed" as const).then((d) => { if (on) setPast((x) => ({ ...x, [sport]: d })); });
     return () => { on = false; };
-  }, [replay, sport, past]);
-  const [typePick, setType] = useState<ReplayType | null>(null);
+  }, [sport, past]);
+  const [from, setFrom] = useState<"both" | "live" | "past">("both");
   const pastBets = past[sport];
-  const source = useMemo(() => (!replay ? bets ?? [] : Array.isArray(pastBets) ? pastBets.filter((b) => !typePick || replayType(b) === typePick) : []), [replay, bets, pastBets, typePick]);
+  const source = useMemo(() => {
+    const live = (bets ?? []).filter((b) => (b.sport ?? "NBA") === sport), old = Array.isArray(pastBets) ? pastBets : [];
+    return { live, old, shown: from === "live" ? live : from === "past" ? [...live.filter((b) => tabOf(b) === "ladder"), ...old] : [...live, ...old] }; // My Ladders has no past bets
+  }, [bets, pastBets, sport, from]);
 
-  const every = useMemo(() => source.filter((b) => replay || (tabOf(b) === kind && sportOf(b) === sport)).sort((a, b) => b.start.localeCompare(a.start) || (kind === "ladder" || kind === "star" ? a.player.localeCompare(b.player) || a.market.localeCompare(b.market) || (a.line ?? 0) - (b.line ?? 0) : b.edge - a.edge)), [source, replay, kind, sport]);
+  const every = useMemo(() => source.shown.filter((b) => tabOf(b) === kind).sort((a, b) => b.date.localeCompare(a.date) || b.start.localeCompare(a.start) || (kind === "ladder" || kind === "star" ? a.player.localeCompare(b.player) || a.market.localeCompare(b.market) || (a.line ?? 0) - (b.line ?? 0) : b.edge - a.edge)), [source, kind]);
   const hit = useMemo(() => every.filter(scratchHit).length, [every]);
   const scratch = hit ? scratchPick : "all"; // nothing to filter, so the control is hidden
   const all = useMemo(() => (scratch === "all" ? every : every.filter((b) => scratchHit(b) === (scratch === "only"))), [every, scratch]);
@@ -164,12 +165,12 @@ export default function PaperPage() {
     const has = new Set(all.map(marketOf));
     return [...DOUBLE_NAMES.filter((l) => has.has(l)), ...Array.from(has).filter((l) => !DOUBLE_NAMES.includes(l)).sort()];
   }, [all]);
-  const buckets = kind === "ladder" || (replay && sport === "NFL") || (kind === "main" && sport === "NFL") ? [LOW, ...BUCKETS] : BUCKETS; // your own rungs and Anytime TDs can be under the floor
+  const buckets = kind === "ladder" || (kind === "main" && sport === "NFL") ? [LOW, ...BUCKETS] : BUCKETS; // your own rungs and Anytime TDs can be under the floor
   // Market and Edge narrow everything on the page; Status only the bets list
-  const [view, setView] = useState<"bets" | "type" | "market" | "edge">("bets");
+  const [view, setView] = useState<"bets" | "market" | "edge">("bets");
   const [marketPick, setMarket] = useState<string | null>(null);
   const [edge, setEdge] = useState<string | null>(null);
-  useEffect(() => { setMarket(null); setEdge(null); setType(null); setFilter("all"); setView(kind === "replay" ? "type" : "bets"); }, [sport, kind]);
+  useEffect(() => { setMarket(null); setEdge(null); }, [sport, kind]);
   const market = marketPick && markets.includes(marketPick) ? marketPick : null; // its bets can drop out with the Late Scratches menu
   const inBucket = (b: PaperBet, [, lo, hi]: [string, number, number]) => b.edge >= lo && b.edge < hi;
   const bucket = buckets.find(([l]) => l === edge);
@@ -180,8 +181,7 @@ export default function PaperPage() {
   // each table keeps the other one's filter, so its rows match the bets they open
   const byMarket = markets.map((l) => [l, summarizePaper(inEdge.filter((b) => marketOf(b) === l))] as [string, PaperSummary]).filter(([, x]) => x.bets > 0);
   const byEdge = buckets.map((k) => [k[0], summarizePaper(inMarket.filter((b) => inBucket(b, k)))] as [string, PaperSummary]);
-  const byType = replay && Array.isArray(pastBets) ? REPLAY_TYPES.map((t) => [t, summarizePaper(pastBets.filter((b) => replayType(b) === t && (scratch === "all" || scratchHit(b) === (scratch === "only")) && (!market || marketOf(b) === market) && (!bucket || inBucket(b, bucket))))] as [string, PaperSummary]).filter(([, x]) => x.bets > 0) : [];
-  const wins = replay ? winRates(picked) : null;
+  const wins = winRates(picked);
   const openCount = picked.filter((b) => b.status === "open").length;
   const filtered = picked.filter((b) => filter === "all" || (filter === "open" ? b.status === "open" : b.status !== "open"));
   const betSort = useSort(filtered, {
@@ -191,7 +191,7 @@ export default function PaperPage() {
   }, ["player", "book"]);
   const shown = betSort.sorted;
   const [limit, setLimit] = useState(PAGE);
-  useEffect(() => setLimit(PAGE), [sport, kind, filter, scratch, market, edge, typePick]);
+  useEffect(() => setLimit(PAGE), [sport, kind, filter, scratch, market, edge, from]);
 
   // photos and team colors for players in the current slate; anyone else shows initials
   const { slate } = useSportData(sport);
@@ -203,11 +203,12 @@ export default function PaperPage() {
   const nameLink = (b: PaperBet) => <Link href={gameLogHref(b)} title={`${b.player} game log`} className="hover:underline">{b.player}</Link>;
   const main = (b: PaperBet) => b.main != null && <span className="text-dim"> · main line {b.main}</span>;
   const settled = total.won + total.lost;
-  const count = (k: Kind) => (k === "replay" ? undefined : bets ?? [])?.filter((b) => tabOf(b) === k && sportOf(b) === sport).length;
+  const count = (k: Kind) => source.shown.filter((b) => tabOf(b) === k).length;
+  const loading = bets == null || (from !== "live" && kind !== "ladder" && !pastBets);
   const COLS: [string, string, string?][] = [
     ["date", "Date"], ["player", "Player"], ["bet", "Bet"], ["edge", "Edge"], ["odds", "Odds", "Price when the bet was logged"], ["book", "Book"], ["stake", "Stake", "Practice amount on this bet"], ["prob", "Our %", "Our chance of this bet winning"],
     ["close", "Close", "Last price before the start"], ["clv", "CLV", CLV_HELP], ["proj", "Projection"], ["actual", "Actual"], ["pl", "Result"],
-  ].filter(([k]) => !replay || (k !== "close" && k !== "clv")) as [string, string, string?][]; // a replayed bet has one price
+  ];
   const left = (k: string) => k === "date" || k === "player" || k === "bet" || k === "book";
 
   return (
@@ -215,58 +216,57 @@ export default function PaperPage() {
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> Paper Trades</h1>
-          <p className="mt-1 text-[14px] text-muted" title={replay ? "Built afterward from saved odds and the projections made before each game. Nothing was ever placed." : kind === "ladder" ? "Practice bets you added from the Ladders page. Only you see these. Nothing is ever placed." : "Practice bets the site logs by itself in the last hour before a game, once every injury in it is final. Nothing is ever placed."}>
-            {replay ? <>Past games run through the Paper Trades rules, apart from your live record</> : kind === "ladder" ? "Practice rungs you added from Ladders" : kind === "star" ? `Practice star player ladders up to +${STAR_MAX_ODDS} at ${FLOOR}%+ edge` : kind === "main" ? `Practice main lines at ${FLOOR}%+ edge${sport === "NFL" ? `, Anytime TDs at ${ATD_FLOOR * 100}%+` : ""}` : <>Practice {sport === "NBA" && "Double-Doubles, Triple-Doubles and "}alt lines up to +{ALT_MAX_ODDS} at {FLOOR}%+ edge</>} · ${dollars(replay ? STAKE[sport] : stakeFor(kind, sport))} {kind === "star" ? "a ladder" : kind === "ladder" ? "a rung" : "each"}{kind === "main" && sport === "NFL" && ", TDs by your TD Allocation table"}
+          <p className="mt-1 text-[14px] text-muted" title={kind === "ladder" ? "Practice bets you added from the Ladders page. Only you see these. Nothing is ever placed." : "Practice bets the site logs by itself in the last hour before a game, once every injury in it is final. Nothing is ever placed."}>
+            {kind === "ladder" ? "Practice rungs you added from Ladders" : kind === "star" ? `Practice star player ladders up to +${STAR_MAX_ODDS} at ${FLOOR}%+ edge` : kind === "main" ? `Practice main lines at ${FLOOR}%+ edge${sport === "NFL" ? `, Anytime TDs at ${ATD_FLOOR * 100}%+` : ""}` : <>Practice {sport === "NBA" && "Double-Doubles, Triple-Doubles and "}alt lines up to +{ALT_MAX_ODDS} at {FLOOR}%+ edge</>} · ${dollars(stakeFor(kind, sport))} {kind === "star" ? "a ladder" : kind === "ladder" ? "a rung" : "each"}{kind === "main" && sport === "NFL" && ", TDs by your TD Allocation table"}
             {appSport === "CFB" && " · No CFB paper trades, showing NBA"}
           </p>
         </div>
-        {kinds.length > 1 && <FitRow className="max-sm:w-full"><Tabs label="Bet Type" value={kind} items={kinds.map(([k, l]) => [k, l, bets ? count(k) : undefined] as const)} onPick={pickKind} /></FitRow>}
+        {kinds.length > 1 && <FitRow className="max-sm:w-full"><Tabs label="Bet Type" value={kind} items={kinds.map(([k, l]) => [k, l, bets && pastBets ? count(k) : undefined] as const)} onPick={pickKind} /></FitRow>}
       </div>
       {!enabled && <div className="rounded-xl bg-neg/12 px-4 py-3 text-[14px] text-neg">Storage isn&apos;t configured, so nothing can be logged.</div>}
-      {!replay && sport === "NBA" && Object.keys(outdated).length > 0 && (
+      {sport === "NBA" && Object.keys(outdated).length > 0 && (
         <div className="rounded-xl bg-warn/15 px-4 py-3 text-[14px] text-warn">
           Upload new projections. Ruled in since your last upload: {Object.entries(outdated).map(([t, who]) => `${who.join(", ")} (${t})`).join("; ")}. No new bets on {Object.keys(outdated).length > 1 ? "these teams" : "this team"} until then.
         </div>
       )}
-      {replay && pastBets === "failed" ? <div className="text-muted">Season Replay didn&apos;t load. Refresh the page to try again.</div> : (replay ? !pastBets : bets == null) ? <div className="text-muted">Loading…</div> : (
+      {pastBets === "failed" && kind !== "ladder" && from !== "live" && <div className="rounded-xl bg-warn/15 px-4 py-3 text-[14px] text-warn">Past bets didn&apos;t load, so only live bets are shown. Refresh the page to try again.</div>}
+      {loading ? <div className="text-muted">Loading…</div> : (
         <>
           <div className="rounded-xl bg-panel px-5 py-4">
-            {(market || edge || typePick) && (
+            {(market || edge) && (
               <div className="mb-3 flex items-center gap-3 text-[14px]">
-                <span className="font-semibold text-accent">{[typePick, market, edge && `${edge} Edge`].filter(Boolean).join(" · ")}</span>
-                <button type="button" onClick={() => { setMarket(null); setEdge(null); setType(null); }} className="text-[13px] font-semibold text-muted hover:text-fg">Clear</button>
+                <span className="font-semibold text-accent">{[market, edge && `${edge} Edge`].filter(Boolean).join(" · ")}</span>
+                <button type="button" onClick={() => { setMarket(null); setEdge(null); }} className="text-[13px] font-semibold text-muted hover:text-fg">Clear</button>
               </div>
             )}
             <div className="grid grid-cols-2 gap-x-4 gap-y-5 @[760px]:grid-cols-5">
               <Stat label="Profit" value={money(total.profit)} cls={tone(total.profit)} sub={`$${total.staked.toLocaleString("en-US", { maximumFractionDigits: 0 })} staked`} />
               <Stat label="ROI" value={pct(total.roi)} cls={tone(total.roi)} sub="profit ÷ staked" />
-              {replay ? <Stat label="Win Rate" value={wins ? `${(wins.won * 100).toFixed(1)}%` : "—"} sub={wins ? `we expected ${(wins.expected * 100).toFixed(1)}%` : undefined} />
-                : <Stat label="Average CLV" value={pct(total.avgClv)} cls={tone(total.avgClv)} sub="vs last price before start" />}
-              <Stat label="Record" value={`${total.won}–${total.lost}`} sub={total.voided ? `${total.voided} void or push` : undefined} />
-              <Stat label="Bets" value={`${total.bets}`} sub={replay ? `${new Set(picked.map((b) => `${b.date}${[b.team, b.opp].sort().join()}`)).size} games` : `${total.open} open`} />
+              <Stat label="Average CLV" value={pct(total.avgClv)} cls={tone(total.avgClv)} sub={from === "live" || kind === "ladder" ? "vs last price before start" : "live bets only"} />
+              <Stat label="Record" value={`${total.won}–${total.lost}`} sub={wins ? `${(wins.won * 100).toFixed(0)}%, expected ${(wins.expected * 100).toFixed(0)}%` : undefined} />
+              <Stat label="Bets" value={`${total.bets}`} sub={[total.open ? `${total.open} open` : "", total.voided ? `${total.voided} void or push` : ""].filter(Boolean).join(" · ") || "0 open"} />
             </div>
             {total.bets > 0 && settled < 200 && (
-              <p className="mt-4 border-t border-line/60 pt-3 text-[13px] text-muted">Only {settled} settled so far. ROI needs about 200 to mean much.{!replay && " CLV starts to tell you something after about 50."}</p>
+              <p className="mt-4 border-t border-line/60 pt-3 text-[13px] text-muted">Only {settled} settled so far. ROI needs about 200 to mean much. CLV starts to tell you something after about 50.</p>
             )}
           </div>
 
           <section>
-            {all.length > 0 && <Tabs label="View" value={view} items={[...(replay ? [["type", "By Type"] as const] : []), ["bets", "Bets"], ["market", "By Market"], ["edge", "By Edge"]]} onPick={setView} />}
-            {every.length > 0 && (
+            {all.length > 0 && <Tabs label="View" value={view} items={[["bets", "Bets"], ["market", "By Market"], ["edge", "By Edge"]]} onPick={setView} />}
+            {(every.length > 0 || kind !== "ladder") && (
               <div className="mt-3 flex flex-wrap gap-2">
-                {replay && Array.isArray(pastBets) && <Pick label="Type" value={typePick ?? ""} on={!!typePick} onPick={(k) => { setType((k || null) as ReplayType | null); setMarket(null); }} items={[["", "All"], ...REPLAY_TYPES.filter((t) => pastBets.some((b) => replayType(b) === t)).map((t) => [t, t] as const)]} />}
+                {kind !== "ladder" && <Pick label="Show" value={from} on={from !== "both"} onPick={setFrom} items={[["both", "Live + Past"], ["live", "Live Only", source.live.filter((b) => tabOf(b) === kind).length], ["past", "Past Only", source.old.filter((b) => tabOf(b) === kind).length]]} title="Live bets were logged before each game. Past bets were worked out afterward, from saved odds and the projections made before each game." />}
                 {markets.length > 1 && <Pick label="Market" value={market ?? ""} on={!!market} onPick={(k) => setMarket(k || null)} items={[["", "All", inEdge.length], ...markets.map((l) => [l, l, inEdge.filter((b) => marketOf(b) === l).length] as const)]} />}
-                <Pick label="Edge" value={edge ?? ""} on={!!edge} onPick={(k) => setEdge(k || null)} items={[["", "All", inMarket.length], ...byEdge.map(([l, x]) => [l, l, x.bets] as const)]} />
-                {view === "bets" && !replay && <Pick label="Status" value={filter} on={filter !== "all"} onPick={setFilter} items={[["all", "All", picked.length], ["open", "Open", openCount], ["settled", "Settled", picked.length - openCount]]} />}
+                {every.length > 0 && <Pick label="Edge" value={edge ?? ""} on={!!edge} onPick={(k) => setEdge(k || null)} items={[["", "All", inMarket.length], ...byEdge.map(([l, x]) => [l, l, x.bets] as const)]} />}
+                {view === "bets" && every.length > 0 && <Pick label="Status" value={filter} on={filter !== "all"} onPick={setFilter} items={[["all", "All", picked.length], ["open", "Open", openCount], ["settled", "Settled", picked.length - openCount]]} />}
                 {hit > 0 && <Pick label="Late Scratches" value={scratch} on={scratch !== "all"} onPick={setScratch} items={[["all", "Include"], ["hide", "Leave Out"], ["only", "Only These", hit]]} title="Bets priced for the wrong lineup. NFL: a starter ahead of him at his position was out. NBA: a teammate was out, or started unexpectedly. This changes every number on this page; nothing is deleted." />}
               </div>
             )}
-            {view === "type" && byType.length > 0 ? <SplitTable noClv first="Type" rows={byType} picked={typePick} onPick={(k) => { setType(k as ReplayType | null); setView("bets"); }} />
-            : view === "market" && all.length > 0 ? <SplitTable noClv={replay} first="Market" rows={byMarket} picked={market} onPick={(k) => { setMarket(k); setView("bets"); }} />
-            : view === "edge" && all.length > 0 ? <SplitTable noClv={replay} first="Edge" rows={byEdge} picked={edge} onPick={(k) => { setEdge(k); setView("bets"); }} />
+            {view === "market" && all.length > 0 ? <SplitTable first="Market" rows={byMarket} picked={market} onPick={(k) => { setMarket(k); setView("bets"); }} />
+            : view === "edge" && all.length > 0 ? <SplitTable first="Edge" rows={byEdge} picked={edge} onPick={(k) => { setEdge(k); setView("bets"); }} />
             : shown.length === 0 ? (
               <div className="mt-2.5 rounded-xl bg-panel px-6 py-10 text-center text-[14px] text-muted">
-                {replay && !every.length ? "No past bets saved for this sport." : every.length ? (market || edge || scratch !== "all" ? "No bets match these filters." : `No ${filter} bets right now.`) : kind === "ladder" ? <>No ladders added yet. Open <Link href="/ladders" className="font-semibold text-fg underline">Ladders</Link>, press Paper Trade on one, and pick your rungs.</> : <>No bets logged yet. They appear once projections are uploaded and {kind === "main" ? "a main line" : kind === "star" ? "two or more rungs on a star player's ladder" : sport === "NBA" ? "a Double-Double, Triple-Double or alt line" : "an alt line"} {kind === "star" ? "reach" : "reaches"} {FLOOR}% edge, in the last hour before a game and only after every injury in it is final.</>}
+                {every.length ? (market || edge || scratch !== "all" ? "No bets match these filters." : `No ${filter} bets right now.`) : kind === "ladder" ? <>No ladders added yet. Open <Link href="/ladders" className="font-semibold text-fg underline">Ladders</Link>, press Paper Trade on one, and pick your rungs.</> : <>No bets logged yet. They appear once projections are uploaded and {kind === "main" ? "a main line" : kind === "star" ? "two or more rungs on a star player's ladder" : sport === "NBA" ? "a Double-Double, Triple-Double or alt line" : "an alt line"} {kind === "star" ? "reach" : "reaches"} {FLOOR}% edge, in the last hour before a game and only after every injury in it is final.</>}
               </div>
             ) : <>
               {/* wide: one row per bet */}
@@ -278,7 +278,7 @@ export default function PaperPage() {
                   <tbody>
                     {shown.slice(0, limit).map((b) => (
                       <tr key={b.id} className="border-t border-line hover:bg-panel/60">
-                        <td className="whitespace-nowrap px-2 text-[13px] text-muted">{day(b)}</td>
+                        <td className="whitespace-nowrap px-2 text-[13px] text-muted">{day(b)}{isPast(b) && <span className="block text-[11.5px] text-dim">Past</span>}</td>
                         <td className="px-2 py-2.5">
                           <span className="flex items-center gap-3.5">
                             {photo(b, 32)}
@@ -298,8 +298,8 @@ export default function PaperPage() {
                         <td className="px-2"><BookBadge book={b.book} size="sm" className="text-muted" /></td>
                         <td className="px-2 text-right">${dollars(b.stake)}</td>
                         <td className="px-2 text-right">{(b.prob * 100).toFixed(1)}%</td>
-                        {!replay && <td className="px-2 text-right text-muted">{b.close ? am(b.close.odds) : "—"}</td>}
-                        {!replay && <td className={cx("px-2 text-right", tone(clv(b)))}>{pct(clv(b))}</td>}
+                        <td className="px-2 text-right text-muted">{b.close ? am(b.close.odds) : "—"}</td>
+                        <td className={cx("px-2 text-right", tone(clv(b)))}>{pct(clv(b))}</td>
                         <td className="whitespace-nowrap px-2 text-right text-muted">{projText(b)}</td>
                         <td className="whitespace-nowrap px-2 text-right">{actualText(b)}</td>
                         <td className="whitespace-nowrap px-2 text-right"><Result b={b} /></td>
@@ -326,7 +326,7 @@ export default function PaperPage() {
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[15px] font-semibold text-strong">{nameLink(b)}</span>
                           <span className="block text-[14px] font-medium leading-snug text-fg">{isDouble(b) || isAtd(b) ? `${pickText(b)}: ${marketText(b)}` : `${pickText(b)} ${marketText(b)}`}</span>
-                          <span className="block text-[12px] text-dim">{day(b)} · {versus(b)}{main(b)}</span>
+                          <span className="block text-[12px] text-dim">{day(b)}{isPast(b) && " · Past"} · {versus(b)}{main(b)}</span>
                           <ScratchTag b={b} />
                         </span>
                         <span className="shrink-0 text-right">
@@ -335,8 +335,8 @@ export default function PaperPage() {
                           <span className="block text-[12.5px] text-muted">${dollars(b.stake)} stake</span>
                         </span>
                       </div>
-                      <div className={cx("mt-2.5 items-end gap-3 text-[13px]", isDouble(b) ? "flex justify-between" : replay ? "grid grid-cols-[46px_1fr_1fr_auto]" : "grid grid-cols-[46px_46px_1fr_1fr_auto]")}>
-                        {([["Our %", `${(b.prob * 100).toFixed(1)}%`], ...(replay ? [] : [["CLV", pct(clv(b)), tone(clv(b))] as const]), ["Projection", projText(b)], ["Actual", actualText(b)]] as readonly (readonly [string, string, string?])[]).map(([l, v, cls]) => (
+                      <div className={cx("mt-2.5 items-end gap-3 text-[13px]", isDouble(b) ? "flex justify-between" : "grid grid-cols-[46px_46px_1fr_1fr_auto]")}>
+                        {([["Our %", `${(b.prob * 100).toFixed(1)}%`], ["CLV", pct(clv(b)), tone(clv(b))], ["Projection", projText(b)], ["Actual", actualText(b)]] as const).map(([l, v, cls]) => (
                           <span key={l}><span className="block text-[11.5px] text-dim">{l}</span><span className={cls ?? "text-fg"}>{v}</span></span>
                         ))}
                         <span className="text-right"><Result b={b} /></span>
@@ -356,13 +356,13 @@ export default function PaperPage() {
           <section className="max-w-[760px] text-[13px] leading-relaxed text-muted">
             <h2 className="text-[14px] font-semibold text-fg">How It Works</h2>
             <p className="mt-1">
-              {replay ? <>Finished games run through the Paper Trades rules as they were before the Dec 29, 2026 stake change: a full unit on every bet, and star ladder rungs up to +{ALT_MAX_ODDS}. It uses prices from about 5 to 10 minutes before each start and the last projections made before that. Bets already in your live record are left out, and so are edges over {REPLAY_MAX_EDGE * 100}%, which were stray prices. Injury news from the time can&apos;t be fully rebuilt, so trust these a little less than live bets. There is one price per bet, so there is no CLV. Star Ladders and Alternates can include the same bet.</>
-                : kind === "ladder" ? "You pick these on the Ladders page, at the best price shown when you add them. Injuries aren't checked first. You can take a rung off there until its game starts."
-                : kind === "star" ? `Overs above the main line at ${FLOOR}%+ edge, up to +${STAR_MAX_ODDS}, for players on your star list, when at least two rungs on a ladder qualify. One unit covers the whole ladder, with more on the lower rungs so each pays about the same. Before Dec 29, 2026, every rung was a full unit and went up to +${ALT_MAX_ODDS}. Rungs on one player tend to win and lose together, and a rung can also be in Alternates.`
+              {kind === "ladder" ? "You pick these on the Ladders page, at the best price shown when you add them. Injuries aren't checked first. You can take a rung off there until its game starts."
+                : kind === "star" ? `Overs above the main line at ${FLOOR}%+ edge, up to +${STAR_MAX_ODDS}, for players on your star list, when at least two rungs on a ladder qualify. One unit covers the whole ladder, with more on the lower rungs so each pays about the same. Rungs on one player tend to win and lose together, and a rung can also be in Alternates.`
                 : kind === "main" ? `Main lines are picked like the ones on Plays: the best market when a player's markets overlap, logged at the best book.${sport === "NFL" ? " Anytime TDs are Yes only. Kicking, interception and longest completion bets are left out: they can't be graded." : " First quarter bets are left out: they can't be graded."}`
                 : <>Alt lines are picked like the ones on Plays: the best line for each player and market, logged at the best book.{sport === "NBA" && " Double-Doubles and Triple-Doubles are priced by our simulation, not the projection file's numbers; their Projection and Actual show points / rebounds / assists."}</>}
-              {!replay && <>{" "}The price is tracked until the start, then each bet is graded from the ESPN box score. The site checks every 15 minutes.</>}{!replay && kind !== "ladder" && <> New bets wait until every injury in the game is final{sport === "NBA" ? ", both lineups are confirmed, and the projections are newer than the injury news and match who is playing" : ", and until the projections leave out any ruled-out starter ahead of the player at his position"}.</>}
+              {" "}The price is tracked until the start, then each bet is graded from the ESPN box score. The site checks every 15 minutes.{kind !== "ladder" && <> New bets wait until every injury in the game is final{sport === "NBA" ? ", both lineups are confirmed, and the projections are newer than the injury news and match who is playing" : ", and until the projections leave out any ruled-out starter ahead of the player at his position"}.</>}
             </p>
+            {kind !== "ladder" && <p className="mt-2">Bets marked Past are finished games run through these same rules and stakes afterward, using prices from about 5 to 10 minutes before each start and the last projections made before that. Bets already in your live record aren&apos;t repeated, and edges over {REPLAY_MAX_EDGE * 100}% are left out as stray prices. Injury news from the time can&apos;t be fully rebuilt, so trust them a little less. They have one saved price, so no CLV. Live bets logged before Dec 29, 2026 keep the stakes they had then.</p>}
           </section>
         </>
       )}
