@@ -295,7 +295,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
   const pct = (x: number) => (x * 100).toFixed(x < 0.1 ? 1 : 0);
 
   return (
-    <div className="@container mx-auto max-w-[1400px] pb-6 pt-2">
+    <div className="@container mx-auto -mt-1 max-w-[1400px] pb-6">
       <FitRow className="items-end justify-between gap-x-2 gap-y-2 sm:flex-wrap sm:gap-x-6">
         <div className="max-sm:shrink-0">
           <h1 className={cx("max-sm:whitespace-nowrap text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]", !build && "max-sm:sr-only")}><SportTitleLogo sport={sport} /> {build ? "Build a Parlay" : `${allowed.length.toLocaleString("en-US")} ${allowed.length === 1 ? "Parlay" : "Parlays"}`}</h1>
