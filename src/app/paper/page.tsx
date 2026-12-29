@@ -12,7 +12,8 @@ import { useApp } from "@/store/app";
 import type { Team } from "@/lib/types";
 import { SportTitleLogo } from "@/components/shell/nav";
 
-type Kind = "doubles" | "alt" | "ladder";
+type Kind = "alt" | "ladder"; // "alt" = every bet the site picks, NBA double-doubles and triple-doubles included
+const tabOf = (b: PaperBet): Kind => (kindOf(b) === "ladder" ? "ladder" : "alt");
 const PAGE = 50; // bets shown before "Show more"
 const FLOOR = Math.round(PAPER_FLOOR * 100);
 const am = (v: number) => (v > 0 ? `+${v}` : `${v}`);
@@ -26,6 +27,7 @@ const LOW: [string, number, number] = ["Under 25%", -Infinity, 0.25];
 
 /* ---------- wording for one bet ---------- */
 const DOUBLES: Record<string, string> = { dd: "Double-double", td: "Triple-double" };
+const DOUBLE_NAMES = Object.values(DOUBLES);
 const isDouble = (b: PaperBet) => kindOf(b) === "doubles";
 const pickText = (b: PaperBet) => (isDouble(b) ? DOUBLES[b.market] ?? b.market.toUpperCase() : `${b.side === "over" ? "Over" : "Under"} ${b.line}`);
 /** Today's name for the market, so bets saved under an older name ("Pts+Ast") group with new ones ("PA"). */
@@ -115,40 +117,44 @@ export default function PaperPage() {
   const [bets, setBets] = useState<PaperBet[] | null>(null);
   const [enabled, setEnabled] = useState(true);
   const [filter, setFilter] = useState<"all" | "open" | "settled">("all");
-  const [kind, setKind] = useState<Kind>("doubles");
+  const [kind, setKind] = useState<Kind>("alt");
   // Follows the sidebar's sport switch; CFB has no paper trades, so it shows NBA.
   const appSport = useApp((st) => st.sport);
   const sport: "NBA" | "NFL" = appSport === "NFL" ? "NFL" : "NBA";
-  useEffect(() => { try { const k = localStorage.getItem("propsim-paper-kind"); if (k === "alt" || k === "ladder") setKind(k); } catch { /* storage blocked */ } }, []);
-  useEffect(() => { if (sport === "NFL") setKind((k) => (k === "doubles" ? "alt" : k)); }, [sport]); // NFL has no double-double market
+  useEffect(() => { try { const k = localStorage.getItem("propsim-paper-kind"); if (k === "ladder") setKind(k); } catch { /* storage blocked */ } }, []);
   const [scratchPick, setScratch] = useState<"all" | "hide" | "only">("all");
   const pickKind = (k: Kind) => { setKind(k); try { localStorage.setItem("propsim-paper-kind", k); } catch { /* ignore */ } };
   const sportOf = (b: PaperBet) => b.sport ?? "NBA";
-  const kinds = sport === "NBA" ? ([["doubles", "Double-doubles"], ["alt", "Alt Lines"], ["ladder", "My Ladders"]] as const) : ([["alt", "Alt Lines"], ["ladder", "My Ladders"]] as const);
+  const kinds = [["alt", "Alternates"], ["ladder", "My Ladders"]] as const;
   const load = () => fetch("/api/paper", { cache: "no-store" }).then((r) => r.json()).then((d) => { setEnabled(d.enabled !== false); setBets(d.bets ?? []); }).catch(() => setBets([]));
   const [outdated, setOutdated] = useState<Record<string, string[]>>({}); // NBA teams waiting for a newer projection file
   useEffect(() => { void fetch("/api/paper/run", { cache: "no-store" }).then((r) => r.json()).then((d) => setOutdated(d?.NBA?.outdated ?? {})).catch(() => null).finally(load); }, []);
 
-  const every = useMemo(() => (bets ?? []).filter((b) => kindOf(b) === kind && sportOf(b) === sport).sort((a, b) => b.start.localeCompare(a.start) || (kind === "ladder" ? a.player.localeCompare(b.player) || a.market.localeCompare(b.market) || (a.line ?? 0) - (b.line ?? 0) : b.edge - a.edge)), [bets, kind, sport]);
+  const every = useMemo(() => (bets ?? []).filter((b) => tabOf(b) === kind && sportOf(b) === sport).sort((a, b) => b.start.localeCompare(a.start) || (kind === "ladder" ? a.player.localeCompare(b.player) || a.market.localeCompare(b.market) || (a.line ?? 0) - (b.line ?? 0) : b.edge - a.edge)), [bets, kind, sport]);
   const hit = useMemo(() => every.filter(scratchHit).length, [every]);
   const scratch = hit ? scratchPick : "all"; // nothing to filter, so the control is hidden
   const all = useMemo(() => (scratch === "all" ? every : every.filter((b) => scratchHit(b) === (scratch === "only"))), [every, scratch]);
   const total = useMemo(() => summarizePaper(all), [all]);
-  const byMarket = useMemo(() => {
-    if (kind === "doubles") return ([["Double-double", "dd"], ["Triple-double", "td"]] as const).map(([l, k]) => [l, summarizePaper(all.filter((b) => b.market === k))] as [string, PaperSummary]);
-    const labels = Array.from(new Set(all.map(marketOf))).sort();
-    return labels.map((l) => [l, summarizePaper(all.filter((b) => marketOf(b) === l))] as [string, PaperSummary]);
-  }, [all, kind]);
+  // double-doubles and triple-doubles first, then the rest by name
+  const markets = useMemo(() => {
+    const has = new Set(all.map(marketOf));
+    return [...DOUBLE_NAMES.filter((l) => has.has(l)), ...Array.from(has).filter((l) => !DOUBLE_NAMES.includes(l)).sort()];
+  }, [all]);
+  const byMarket = useMemo(() => markets.map((l) => [l, summarizePaper(all.filter((b) => marketOf(b) === l))] as [string, PaperSummary]), [all, markets]);
   const buckets = kind === "ladder" ? [LOW, ...BUCKETS] : BUCKETS; // your own rungs can be under the floor
   const byEdge = useMemo(() => buckets.map(([l, lo, hi]) => [l, summarizePaper(all.filter((b) => b.edge >= lo && b.edge < hi))] as [string, PaperSummary]), [all, kind]); // eslint-disable-line react-hooks/exhaustive-deps
   // category rows clicked in the two tables; they narrow the bets list only
-  const [market, setMarket] = useState<string | null>(null);
+  const [marketPick, setMarket] = useState<string | null>(null);
   const [edge, setEdge] = useState<string | null>(null);
   useEffect(() => { setMarket(null); setEdge(null); }, [sport, kind]);
+  const market = marketPick && markets.includes(marketPick) ? marketPick : null; // its bets can drop out with the Late Scratches control
   const bucket = buckets.find(([l]) => l === edge);
-  const picked = all.filter((b) => (!market || marketOf(b) === market) && (!bucket || (b.edge >= bucket[1] && b.edge < bucket[2])));
+  const inEdge = all.filter((b) => !bucket || (b.edge >= bucket[1] && b.edge < bucket[2]));
+  const inStatus = (b: PaperBet) => filter === "all" || (filter === "open" ? b.status === "open" : b.status !== "open");
+  const picked = inEdge.filter((b) => !market || marketOf(b) === market);
   const openCount = picked.filter((b) => b.status === "open").length;
-  const filtered = picked.filter((b) => filter === "all" || (filter === "open" ? b.status === "open" : b.status !== "open"));
+  const filtered = picked.filter(inStatus);
+  const listed = inEdge.filter(inStatus); // what each market button counts
   const betSort = useSort(filtered, {
     date: (b) => b.date, player: (b) => b.player, bet: (b) => b.line, book: (b) => b.book, odds: (b) => oddsKey(b.odds), stake: (b) => b.stake, prob: (b) => b.prob, edge: (b) => b.edge,
     close: (b) => oddsKey(b.close?.odds), clv: (b) => clv(b), proj: (b) => b.proj.mean ?? b.proj.pts, actual: (b) => (typeof b.actual === "number" ? b.actual : b.result?.pts),
@@ -168,7 +174,7 @@ export default function PaperPage() {
   const nameLink = (b: PaperBet) => <Link href={gameLogHref(b)} title={`${b.player} game log`} className="hover:underline">{b.player}</Link>;
   const main = (b: PaperBet) => b.main != null && <span className="text-dim"> · main line {b.main}</span>;
   const settled = total.won + total.lost;
-  const count = (k: Kind) => (bets ?? []).filter((b) => kindOf(b) === k && sportOf(b) === sport).length;
+  const count = (k: Kind) => (bets ?? []).filter((b) => tabOf(b) === k && sportOf(b) === sport).length;
   const COLS: [string, string, string?][] = [
     ["date", "Date"], ["player", "Player"], ["bet", "Bet"], ["edge", "Edge"], ["odds", "Odds", "Price when the bet was logged"], ["book", "Book"], ["stake", "Stake", "Practice amount on this bet"], ["prob", "Our %", "Our chance of this bet winning"],
     ["close", "Close", "Last price before the start"], ["clv", "CLV", CLV_HELP], ["proj", "Projection"], ["actual", "Actual"], ["pl", "Result"],
@@ -181,7 +187,7 @@ export default function PaperPage() {
         <div>
           <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> Paper Trades</h1>
           <p className="mt-1 text-[14px] text-muted" title={kind === "ladder" ? "Practice bets you added from the Ladders page. Only you see these. Nothing is ever placed." : "Practice bets the site logs by itself in the last hour before a game, once every injury in it is final. Nothing is ever placed."}>
-            {kind === "ladder" ? "Practice rungs you added from Ladders" : <>Practice {kind === "doubles" ? "double-doubles and triple-doubles" : `alt lines up to +${ALT_MAX_ODDS}`} at {FLOOR}%+ edge</>} · ${STAKE[sport]} each
+            {kind === "ladder" ? "Practice rungs you added from Ladders" : <>Practice {sport === "NBA" && "double-doubles, triple-doubles and "}alt lines up to +{ALT_MAX_ODDS} at {FLOOR}%+ edge</>} · ${STAKE[sport]} each
             {appSport === "CFB" && " · No CFB paper trades, showing NBA"}
           </p>
         </div>
@@ -225,15 +231,22 @@ export default function PaperPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className={TITLE}>Bets</h2>
-                {([[market, setMarket], [edge && `${edge} Edge`, setEdge]] as const).map(([l, set]) => l && (
-                  <button key={l} type="button" onClick={() => set(null)} aria-label={`Clear ${l}`} className="h-8 rounded-lg bg-accent/15 px-2.5 text-[13px] font-semibold text-accent hover:bg-accent/25">{l} ✕</button>
-                ))}
+                {edge && <button type="button" onClick={() => setEdge(null)} aria-label={`Clear ${edge} Edge`} className="h-8 rounded-lg bg-accent/15 px-2.5 text-[13px] font-semibold text-accent hover:bg-accent/25">{edge} Edge ✕</button>}
               </div>
               <Tabs label="Bets Shown" value={filter} items={[["all", "All", picked.length], ["open", "Open", openCount], ["settled", "Settled", picked.length - openCount]]} onPick={setFilter} />
             </div>
+            {markets.length > 1 && (
+              <div role="group" aria-label="Market" className="mt-2.5 flex gap-1.5 overflow-x-auto pb-1 @[1000px]:flex-wrap">
+                {[null, ...markets].map((m) => (
+                  <button key={m ?? "all"} type="button" aria-pressed={market === m} onClick={() => setMarket(m)} className={cx("h-8 shrink-0 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-semibold", market === m ? "bg-accent/15 text-accent" : "bg-panel text-muted hover:bg-panel-2 hover:text-fg")}>
+                    {m ?? "All Markets"}<span className="ml-1.5 text-[12px] font-medium opacity-70">{m ? listed.filter((b) => marketOf(b) === m).length : listed.length}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             {shown.length === 0 ? (
               <div className="mt-2.5 rounded-xl bg-panel px-6 py-10 text-center text-[14px] text-muted">
-                {all.length ? (market || edge ? "No bets match these filters." : `No ${filter} bets right now.`) : kind === "ladder" ? <>No ladders added yet. Open <Link href="/ladders" className="font-semibold text-fg underline">Ladders</Link>, press Paper Trade on one, and pick your rungs.</> : <>No bets logged yet. They appear once projections are uploaded and {kind === "doubles" ? "a double-double or triple-double" : "an alt line"} reaches {FLOOR}% edge, in the last hour before a game and only after every injury in it is final.</>}
+                {all.length ? (market || edge ? "No bets match these filters." : `No ${filter} bets right now.`) : kind === "ladder" ? <>No ladders added yet. Open <Link href="/ladders" className="font-semibold text-fg underline">Ladders</Link>, press Paper Trade on one, and pick your rungs.</> : <>No bets logged yet. They appear once projections are uploaded and {sport === "NBA" ? "a double-double, triple-double or alt line" : "an alt line"} reaches {FLOOR}% edge, in the last hour before a game and only after every injury in it is final.</>}
               </div>
             ) : <>
               {/* wide: one row per bet */}
@@ -323,10 +336,8 @@ export default function PaperPage() {
           <section className="max-w-[760px] text-[13px] leading-relaxed text-muted">
             <h2 className="text-[14px] font-semibold text-fg">How It Works</h2>
             <p className="mt-1">
-              {kind === "doubles"
-                ? "Bets are priced by our simulation, not the projection file's double-double numbers, and logged at the best book. Projection and Actual show points / rebounds / assists."
-                : kind === "ladder" ? "You pick these on the Ladders page, at the best price shown when you add them. Injuries aren't checked first. You can take a rung off there until its game starts."
-                : "Bets are picked like the alt lines on Plays: the best line for each player and market, logged at the best book."}
+              {kind === "ladder" ? "You pick these on the Ladders page, at the best price shown when you add them. Injuries aren't checked first. You can take a rung off there until its game starts."
+                : <>Alt lines are picked like the ones on Plays: the best line for each player and market, logged at the best book.{sport === "NBA" && " Double-doubles and triple-doubles are priced by our simulation, not the projection file's numbers; their Projection and Actual show points / rebounds / assists."}</>}
               {" "}The price is tracked until the start, then each bet is graded from the ESPN box score. The site checks every 15 minutes.{kind !== "ladder" && <> New bets wait until every injury in the game is final{sport === "NBA" ? ", both lineups are confirmed, and the projections are newer than the injury news and match who is playing" : ", and until the projections leave out any ruled-out starter ahead of the player at his position"}.</>}
             </p>
           </section>
