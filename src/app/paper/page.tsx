@@ -34,7 +34,7 @@ const actualText = (b: PaperBet) => (b.status === "open" ? "—" : b.status === 
 
 /** Names the teammates who made the projection wrong: out when he was counted on, or starting when he wasn't. */
 function ScratchTag({ b }: { b: PaperBet }) {
-  return ([["Scratch", b.scratched, "was projected to play and didn't"], ["Started", b.surprise, "started with almost nothing projected"]] as const).map(([l, who, why]) => who?.length ? (
+  return ([["Scratch", b.scratched, "was projected to play and didn't"], ["Started", b.surprise, "started but was projected like a bench player"]] as const).map(([l, who, why]) => who?.length ? (
     <span key={l} title={`${who.join(", ")} ${why}, so this bet was priced wrong.`} className="mt-1 block w-fit max-w-56 truncate rounded bg-warn/20 px-1.5 py-0.5 text-[11.5px] font-semibold text-warn">{l}: {who.join(", ")}</span>
   ) : null);
 }

@@ -37,7 +37,7 @@ export interface PaperBet {
   actual?: number; // alt: the stat total that was graded
   profit?: number;
   scratched?: string[]; // teammates the projections counted on whose absence made this one wrong; empty = checked, none
-  surprise?: string[]; // NBA teammates who started with next to nothing projected
+  surprise?: string[]; // NBA teammates who started but were projected like bench players
   scratchRule?: number; // which version of the rule tagged it; older ones are checked again
 }
 
