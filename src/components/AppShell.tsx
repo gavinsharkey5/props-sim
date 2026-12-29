@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useApp } from "@/store/app";
 import Shell from "./shell/Shell";
+import PaperPopup from "./PaperPopup";
 import { useLoadAccess } from "@/store/access";
 import { useDailyRollover, usePaperPing } from "@/lib/archive/client";
 
@@ -45,5 +46,5 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (onLogin) return <>{children}</>;
   // saved settings live in the browser, so the menus wait for the first client render
   if (!ready) return <div className="p-8 text-muted">Loading…</div>;
-  return <Shell>{children}</Shell>;
+  return <><Shell>{children}</Shell><PaperPopup /></>;
 }
