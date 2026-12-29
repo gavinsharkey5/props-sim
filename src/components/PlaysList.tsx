@@ -8,7 +8,7 @@ import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/co
 import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { BookBadge, cx } from "./ui";
-import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, SortRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail, PRICE, TAB_BAR, tabCls } from "./plays/common";
+import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, InfoTip, MinEdgeBox, NumberRow, SortRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail, PRICE, TAB_BAR, tabCls } from "./plays/common";
 import { IAltLadder, IChevronDown, ICollapseAll, IExpandAll, IFootball, IGoal, IHand, ILadder, IMainHouse, IRun, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
@@ -16,11 +16,10 @@ import AltLadder from "./plays/AltLadder";
 import BookLines, { BookLinesToggle } from "./plays/BookLines";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import type { SlateBase } from "@/lib/data/provider";
-import LoadProjections, { UploadHint } from "./LoadProjections";
+import LoadProjections from "./LoadProjections";
 import ModelChips from "./model/ModelChips";
 import InjuryTag from "./InjuryTag";
 import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
-import { SportTitleLogo } from "./shell/nav";
 import Unverified from "./Unverified";
 import { hasStarList, isStar } from "@/lib/stars";
 
@@ -149,24 +148,13 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   const details = sel && <PlayDetails key={playKey(sel)} short pl={sel} fmt={fmt} action={<PickButton o={toOpp(sel)} />} />;
 
   const nFilters = filterCount + (minOdds != null || maxOdds != null ? 1 : 0);
-  const box = "rounded-xl bg-panel px-6 py-10 text-center text-sm text-muted";
 
   return (
     <div className="flex items-start gap-5">
       <div className={cx("@container mx-auto min-w-0 flex-1 pt-2", !rail && "max-w-[1180px]")}>
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-          <div>
-            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {mainPlays.length} {mainPlays.length === 1 ? "Play" : "Plays"}</h1>
-            <p className="mt-1 text-[14px] text-muted" title={`Plays at ${floorPct}%+ edge${football ? `, ${atdPct}%+ on Anytime TD` : ""}. Change it with Min Edge.`}>
-              {mainPlays.length > 0 && <>{money(total)} Stake{nAlts > 0 && " · "}</>}{nAlts > 0 && <>{nAlts} Alt {nAlts === 1 ? "Line" : "Lines"}</>}
-            </p>
-          </div>
-          <DataStatus sport={sport} />
-        </div>
-
-        <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare toRail={rail} /></div>
+        <h1 className="sr-only">{sport} Plays</h1>
+        <GameStrip slate={slate} bare toRail={rail} />
         {notice && <div className="mt-4">{notice}</div>}
-        {priced && <UploadHint />}
         {priced && <LowMinutesLine slate={slate} listed={every.map((pl) => pl.e)} />}
 
         <div className="bar-cards mt-3 flex flex-wrap items-center gap-2 sm:mt-5">
@@ -219,29 +207,40 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
           </div>
         </div>
 
-        <div className="mt-4">
-          {!priced ? <LoadProjections /> : every.length === 0 && !(alts && altStars) ? (
-            <div className={box}>
-              No {group !== "all" ? `${groupLabel} ` : ""}plays at {floorPct}%+ edge{football ? ` (${atdPct}%+ on Anytime TD)` : ""} right now. Try a lower Min Edge{agree ? ", or turn off Projection agrees" : ""}.
-            </div>
-          ) : (
-            <>
+        {!priced ? (
+          <>
+            <div className="mb-3 mt-3 flex justify-end"><DataStatus sport={sport} /></div>
+            <LoadProjections />
+          </>
+        ) : (
+          <>
+            <section aria-label="Plays" className={CARD}>
+              <div className={HEAD}>
+                <h2 className="text-[17px] font-bold tracking-[-0.015em] text-strong" title={`Plays at ${floorPct}%+ edge${football ? `, ${atdPct}%+ on Anytime TD` : ""}. Change it with Min Edge.`}>{mainPlays.length} {mainPlays.length === 1 ? "Play" : "Plays"}</h2>
+                <div className="max-sm:order-last max-sm:w-full"><DataStatus sport={sport} /></div>
+                {mainPlays.length > 0 && <span className="ml-auto flex items-baseline gap-2 pr-7 text-[13px] text-muted"><span>Total Stake</span><b className="text-[15px] font-bold tabular-nums text-strong">{money(total)}</b></span>}
+              </div>
               {mainSections.map((x) => <PlaySection key={x.key} s={x} {...fold("main", x)} {...row} />)}
-              {alts && (altSections.length > 0 || altStars) && (
-                <>
-                  <div className="mt-10 border-t border-line pt-6">
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-[22px] font-bold tracking-[-0.02em] text-strong">Alt Lines</h2>
-                      {hasStarList(sport) && <StarsCheck on={altStars} onChange={(v) => setGrid({ playsAltStars: v })} />}
-                    </div>
-                    <p className="mt-0.5 text-[13px] text-muted">{shownAlts.length === 0 ? "None of your stars have an alt over right now. Uncheck the star to see every alt line." : <>{plural(shownAlts.length, "play")} available at +{altMax} or shorter, each at its best price. One per player and bet.</>}</p>
-                  </div>
-                  {altSections.map((x) => <PlaySection key={x.key} s={x} {...fold("alt", x)} {...row} />)}
-                </>
+              {mainSections.length === 0 && (
+                <p className="border-t border-line px-3 py-8 text-center text-sm text-muted">
+                  No {group !== "all" ? `${groupLabel} ` : ""}plays at {floorPct}%+ edge{football ? ` (${atdPct}%+ on Anytime TD)` : ""} right now. Try a lower Min Edge{agree ? ", or turn off Projection agrees" : ""}.
+                </p>
               )}
-            </>
-          )}
-          <p className="mt-8 text-[12px] text-dim">One play per bet: overlapping markets show only the best edge.{football ? `${sport === "NFL" ? " QB rushing yards are left out: Unabated has no fair price to check them against." : ""} Anytime TD uses its own minimum edge.` : " Double and triple-doubles are left out."}</p>
+            </section>
+            {alts && (altSections.length > 0 || altStars) && (
+              <section aria-label="Alt lines" className={CARD}>
+                <div className={HEAD}>
+                  <h2 className="flex items-center gap-1 text-[17px] font-bold tracking-[-0.015em] text-strong">{nAlts} Alt {nAlts === 1 ? "Line" : "Lines"} <InfoTip label="Alt lines" text={`Bets at +${altMax} or shorter, each at its best price. One per player and bet.`} /></h2>
+                  {hasStarList(sport) && <StarsCheck on={altStars} onChange={(v) => setGrid({ playsAltStars: v })} />}
+                </div>
+                {altSections.map((x) => <PlaySection key={x.key} s={x} {...fold("alt", x)} {...row} />)}
+                {altSections.length === 0 && <p className="border-t border-line px-3 py-8 text-center text-sm text-muted">None of your stars have an alt over right now. Uncheck the star to see every alt line.</p>}
+              </section>
+            )}
+          </>
+        )}
+        <div>
+          <p className="mt-6 text-[12px] text-dim">One play per bet: overlapping markets show only the best edge.{football ? `${sport === "NFL" ? " QB rushing yards are left out: Unabated has no fair price to check them against." : ""} Anytime TD uses its own minimum edge.` : " Double and triple-doubles are left out."}</p>
         </div>
       </div>
 
@@ -262,18 +261,25 @@ interface RowProps { fmt: OddsFormat; showFair: boolean; booksOf: (pl: Play) => 
 /** Photo, bet, edge, best price, stake, buttons. Phones stack these on two lines instead. Columns after the bet are centered and evenly spaced, same as Player Cards. */
 const COLS = "@[640px]:grid-cols-[56px_minmax(0,1fr)_78px_196px_44px_98px] @[760px]:grid-cols-[56px_minmax(0,1fr)_100px_208px_64px_108px] @[900px]:grid-cols-[56px_minmax(0,1fr)_120px_222px_84px_118px] @[1080px]:grid-cols-[56px_minmax(0,1fr)_160px_262px_124px_138px]";
 
-/** One market's plays. Clicking the heading collapses it. */
+/** Main plays and alt lines each get one card: totals on top, then a row per market. */
+const CARD = "mt-3 rounded-xl border border-line-2 bg-panel px-3 sm:px-4";
+const HEAD = "flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 py-2";
+
+/** One market's plays: a row with its count and stake, which opens the list under it. */
 function PlaySection({ s, open, onToggle, ...row }: { s: Section; open: boolean; onToggle: () => void } & RowProps) {
   const id = useId();
   return (
-    <section className="mb-6" aria-label={s.label ?? "Plays"}>
+    <section className="border-t border-line" aria-label={s.label ?? "Plays"}>
       {s.label && (
-        <h2 className="mb-1 text-[17px] font-bold tracking-[-0.015em] text-strong">
-          <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle} title={open ? `Collapse ${s.label}` : `Show ${s.label}`} className="group flex w-full items-baseline gap-2 py-1 text-left">
-          {s.label}<span className="text-[13px] font-normal tracking-normal text-dim">{plural(s.plays.length, "play")} · {money(s.plays.reduce((t, pl) => t + row.stakeOf(pl).amt, 0))}</span>
-            <IChevronDown className={cx("ml-auto h-4 w-4 shrink-0 self-center text-muted transition-transform group-hover:text-fg", !open && "-rotate-90")} />
+        <h3>
+          <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle} title={open ? `Collapse ${s.label}` : `Show ${s.label}`}
+            className="group -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center rounded-lg px-2 text-left text-[13px] tabular-nums text-muted hover:bg-panel-2">
+            <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-strong">{s.label}</span>
+            <span className="w-20 text-right">{plural(s.plays.length, "play")}</span>
+            <span className="w-20 text-right font-semibold text-fg">{money(s.plays.reduce((t, pl) => t + row.stakeOf(pl).amt, 0))}</span>
+            <IChevronDown className={cx("ml-3 h-4 w-4 shrink-0 text-muted transition-transform group-hover:text-fg", !open && "-rotate-90")} />
           </button>
-        </h2>
+        </h3>
       )}
       <div id={id} hidden={!open}>{open && (<>
       <div aria-hidden className={cx("-mx-3 hidden gap-x-3.5 px-3 pb-1.5 pt-1 text-[11px] font-medium leading-none text-dim @[640px]:grid", COLS)}>
@@ -323,7 +329,7 @@ function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected
   return (
     <li onClick={() => onSelect(pl)}
       className={cx("-mx-3 grid cursor-pointer grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 border-t border-line px-3 py-3 @[640px]:gap-x-3.5", COLS,
-        selected === playKey(pl) ? "rounded-xl bg-panel" : "hover:bg-panel/60")}>
+        selected === playKey(pl) ? "rounded-xl bg-panel-2" : "hover:bg-panel-2/60")}>
       <div className="row-span-2 @[640px]:row-span-1"><PlayerPhoto e={e} /></div>
       <div className="col-span-2 min-w-0 @[640px]:col-span-1">
         <div className="flex items-center gap-x-[5px] whitespace-nowrap text-[13px] leading-snug text-muted @[640px]:flex-wrap">

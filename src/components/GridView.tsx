@@ -306,7 +306,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
     const marketOut = layout === "parlays"; // Parlays shows the market dropdown beside its filters
     const chrome = {
       priced, slate, notice, search, searching: !!q.trim(), clearSearch: () => setQ(""),
-      tools: <><span className="hidden sm:inline-flex"><ProjectionPicker toolbar bar={bar} /></span>{pageMenu}</>,
+      tools: <><span className={layout === "plays" && priced ? "inline-flex" : "hidden sm:inline-flex"}><ProjectionPicker toolbar bar={bar} prominent={layout === "plays" && priced} /></span>{pageMenu}</>,
       filterCount: (grid.phase !== "pregame" ? 1 : 0) + (!atdMode && !marketOut && curTypes.length !== allMarkets.length ? 1 : 0),
       market: marketOut ? <label className="flex h-9 min-w-0 items-center gap-1.5 rounded-lg bg-panel px-3 sm:min-w-[8rem] text-[13px] text-muted"><span className="bar-x1 hidden sm:inline">Market</span>{marketSelect}</label> : undefined,
       filters: <>{!atdMode && <>
