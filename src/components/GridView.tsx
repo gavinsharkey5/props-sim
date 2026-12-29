@@ -11,6 +11,7 @@ import { BOOKS, BOOK_BY_KEY } from "@/lib/types";
 import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
 import type { EvalBook, EvalProp } from "@/lib/evaluate";
 import type { SlateBase } from "@/lib/data/provider";
+import { useProjections } from "@/lib/useProjections";
 import ProjectionPicker from "./ProjectionPicker";
 import GameStrip from "./GameStrip";
 import DataStatus from "./DataStatus";
@@ -35,6 +36,7 @@ export type BoardKey = "plays" | "player" | "ladders" | "td" | "parlays" | "odds
 
 export default function GridView({ page, slate, evals }: { page: BoardKey; slate: SlateBase; evals: EvalProp[] }) {
   const app = useApp();
+  const { isDefault } = useProjections(app.sport);
   const { sport, grid, setGrid, filters: savedFilters, selectedGames, settings, setSettings, market } = app;
   const changed = useData((s) => s.changed);
   const clearUpdates = useData((s) => s.clearUpdates);
@@ -302,10 +304,12 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   );
 
   if (layout === "plays" || layout === "player" || layout === "ladders" || layout === "td" || layout === "parlays") {
+    const uploadShown = isDefault && (layout === "player" || layout === "ladders" || layout === "parlays"); // these have their own Upload until a file is in use
+    const hasSets = app.projectionSets.some((x) => x.sport === sport && !x.sample);
     const marketOut = layout === "parlays"; // Parlays shows the market dropdown beside its filters
     const chrome = {
       priced, slate, notice, search, searching: !!q.trim(), clearSearch: () => setQ(""),
-      tools: <><span className={layout === "plays" && priced ? "inline-flex" : "hidden sm:inline-flex"}><ProjectionPicker toolbar bar={bar} prominent={layout === "plays" && priced} /></span>{pageMenu}</>,
+      tools: <>{(!uploadShown || hasSets) && <span className={layout === "plays" && priced ? "inline-flex" : "hidden sm:inline-flex"}><ProjectionPicker toolbar bar={bar} prominent={layout === "plays" && priced} fileOnly={uploadShown} /></span>}{pageMenu}</>,
       filterCount: (grid.phase !== "pregame" ? 1 : 0) + (!atdMode && !marketOut && curTypes.length !== allMarkets.length ? 1 : 0),
       phoneMarket: atdMode ? undefined : <PhoneMarket value={curSingle} options={marketOptions} list={typeList} onChange={pickMarket} />,
       marketCount: !atdMode && !marketOut && curTypes.length !== allMarkets.length ? 1 : 0,
