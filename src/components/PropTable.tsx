@@ -19,8 +19,11 @@ export const SORTS: [SortKey, string][] = [["edge", "Best Edge"], ["l10", "Last 
 export interface PropSort { key: SortKey; dir: 1 | -1 }
 export const sortFor = (key: SortKey): PropSort => ({ key, dir: key === "player" ? 1 : -1 });
 
-/** `sort` and `onSort`: the page holds the sort and shows its own menu on phones. */
-export default function PropTable({ rows, dvpTeams, sort: outer, onSort }: { rows: EvalProp[]; dvpTeams: number; sort?: PropSort; onSort?: (s: PropSort) => void }) {
+/**
+ * `sort` and `onSort`: the page holds the sort and shows its own menu on phones.
+ * `status` sits beside the sort menu on tablets; on phones, and at 980px and up, the page shows it in its own toolbar.
+ */
+export default function PropTable({ rows, dvpTeams, sort: outer, onSort, status }: { rows: EvalProp[]; dvpTeams: number; sort?: PropSort; onSort?: (s: PropSort) => void; status?: React.ReactNode }) {
   const { watchlist, toggleWatch, settings } = useApp();
   const [own, setOwn] = useState<PropSort>(sortFor("edge"));
   const picked = outer ?? own, setSort = onSort ?? setOwn;
@@ -59,8 +62,10 @@ export default function PropTable({ rows, dvpTeams, sort: outer, onSort }: { row
     return arr;
   }, [rows, sort, priced]);
 
+  // every centered column gets the same share, so the headings are evenly spaced; Player takes what is left
+  const even = { width: priced ? "8%" : "11%" };
   const H = ({ k, children, title }: { k: SortKey; children: React.ReactNode; title?: string }) => (
-    <th aria-sort={sort.key === k ? (sort.dir === 1 ? "ascending" : "descending") : undefined} className="whitespace-nowrap px-2 pb-2.5 text-center font-medium">
+    <th style={k === "player" ? undefined : even} aria-sort={sort.key === k ? (sort.dir === 1 ? "ascending" : "descending") : undefined} className={cx("whitespace-nowrap px-2 pb-2.5 font-medium", k === "player" ? "text-left" : "text-center")}>
       <button title={title} onClick={() => setSort({ key: k, dir: sort.key === k ? (-sort.dir as 1 | -1) : k === "player" ? 1 : -1 })} className="relative hover:text-fg">
         {children}
         {/* outside the label, so the heading stays centered over its column */}
@@ -94,7 +99,7 @@ export default function PropTable({ rows, dvpTeams, sort: outer, onSort }: { row
             <tr className="text-[12.5px] text-dim">
               <th className="w-8" />
               <H k="player">Player</H>
-              <th className="px-2 pb-2.5 text-center font-medium">Bet</th>
+              <th style={even} className="px-2 pb-2.5 text-center font-medium">Bet</th>
               <H k="l10" title="Last 10 games. Green bars beat the line">Last 10</H>
               <H k="season">Season</H>
               <H k="h2h" title="Games against this opponent, this season and last. The player page has the full career.">Vs Opp</H>
@@ -113,9 +118,9 @@ export default function PropTable({ rows, dvpTeams, sort: outer, onSort }: { row
                 <tr key={e.prop.id + e.side} className="border-t border-line hover:bg-panel/60">
                   <td>{star(e)}</td>
                   <td className="px-2 py-2.5">
-                    <Link href={href(e)} className="group flex items-center justify-center gap-3.5">
+                    <Link href={href(e)} className="group flex items-center gap-3.5">
                       <PlayerPhoto e={e} size={32} />
-                      <span className="min-w-0 text-center">
+                      <span className="min-w-0">
                         <span className="block max-w-44 truncate font-semibold text-strong group-hover:underline">{e.player.name}</span>
                         <span className="block whitespace-nowrap text-[12px] text-dim">{matchup(e)}</span>
                       </span>
@@ -146,12 +151,15 @@ export default function PropTable({ rows, dvpTeams, sort: outer, onSort }: { row
 
       {/* narrow: stacked, with a sort menu in place of the headings */}
       <div className="@[980px]:hidden">
-        <label className={cx("mb-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted", outer && "max-sm:hidden")}>
+        <div className={cx("mb-3 flex items-center justify-between gap-3", outer && "max-sm:hidden")}>
+        <label className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted">
           Sort
           <select value={sort.key} onChange={(ev) => setSort(sortFor(ev.target.value as SortKey))} className="bg-transparent font-semibold text-fg outline-none">
             {sorts.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </label>
+        {status}
+        </div>
         <ul className="tabular-nums">
           {sorted.slice(0, limit).map((e) => {
             const odds = best(e);

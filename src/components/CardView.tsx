@@ -15,7 +15,7 @@ import { SportTitleLogo } from "./shell/nav";
 import { UploadHint } from "./LoadProjections";
 import { ISearch } from "./icons";
 import { cx } from "./ui";
-import { TREND, isTrend, withoutEdgeFilters } from "@/lib/recent";
+import { isTrend, withoutEdgeFilters } from "@/lib/recent";
 
 /** Props: every main line with its recent games, matchup and edge. `trends`: the Plays page without projections, only lines that have been hitting. */
 export default function CardView({ slate, evals: all, trends }: { slate: SlateBase; evals: EvalProp[]; trends?: boolean }) {
@@ -52,20 +52,21 @@ export default function CardView({ slate, evals: all, trends }: { slate: SlateBa
   );
   return (
     <div className="mx-auto max-w-[1400px] pb-6 pt-2">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-        <div>
-          {trends ? <h1 className="sr-only">{sport} Plays</h1> : <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {rows.length.toLocaleString("en-US")} {rows.length === 1 ? "Prop" : "Props"}</h1>}
-          {trends && <p className="text-[14px] text-muted max-sm:hidden">Lines that hit in {TREND.rate * 100}% or more of the last 10 games, at {TREND.minOdds} or better</p>}
-          {source && priced && <p className="mt-1 text-[14px] text-muted">{source}</p>}
+      {trends ? <h1 className="sr-only">{sport} Plays</h1> : (
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+          <div>
+            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {rows.length.toLocaleString("en-US")} {rows.length === 1 ? "Prop" : "Props"}</h1>
+            {source && priced && <p className="mt-1 text-[14px] text-muted">{source}</p>}
+          </div>
+          <DataStatus sport={sport} />
         </div>
-        <div className={trends ? "max-sm:hidden" : undefined}><DataStatus sport={sport} /></div>
-      </div>
+      )}
 
-      <div className="mt-5"><GameStrip slate={slate} bare /></div>
+      <GameStrip slate={slate} bare />
 
       <UploadHint />
 
-      <div className="mt-5 flex flex-wrap items-center gap-2">
+      <div className="@container mt-5"><div className="flex flex-wrap items-center gap-2">
         {trends && (
           <div className="relative w-full sm:w-64">
             <ISearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-dim" />
@@ -74,12 +75,14 @@ export default function CardView({ slate, evals: all, trends }: { slate: SlateBa
         )}
         {trends ? <PickRow>{marketPick}<SortPick className="sm:hidden" value={sort.key} options={SORTS.filter(([k]) => k !== "edge")} onChange={(k) => setSort(sortFor(k))} /></PickRow> : marketPick}
         <FiltersButton count={n}><FiltersPanel slate={slate} priced={priced} /></FiltersButton>
-        {trends && <div className="ml-auto sm:hidden"><DataStatus sport={sport} /></div>}
-        {(!trends || hasSets) && <div className="ml-auto flex items-center gap-2"><ProjectionPicker toolbar /></div>}
-      </div>
+        <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-2">
+          {trends && <div className="hidden max-sm:block @[980px]:block"><DataStatus sport={sport} /></div>}
+          {(!trends || hasSets) && <ProjectionPicker toolbar />}
+        </div>
+      </div></div>
 
       <div className="mt-4">
-        {rows.length ? <PropTable rows={rows} dvpTeams={slate.dvpTeams} {...(trends && { sort, onSort: setSort })} /> : (
+        {rows.length ? <PropTable rows={rows} dvpTeams={slate.dvpTeams} {...(trends && { sort, onSort: setSort, status: <DataStatus sport={sport} /> })} /> : (
           <div className="rounded-xl bg-panel p-10 text-center text-[14px] text-muted">
             No {trends ? "trends" : "props"} match. {n > 0 && <button onClick={resetFilters} className="font-semibold text-fg underline underline-offset-2">Reset Filters</button>}
           </div>
