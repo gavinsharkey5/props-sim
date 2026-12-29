@@ -8,7 +8,7 @@ import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/co
 import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { BookBadge, cx } from "./ui";
-import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, SortRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail, when } from "./plays/common";
+import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, SortRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail } from "./plays/common";
 import { IAltLadder, IChevronDown, ICollapseAll, IExpandAll, IFootball, IGoal, IHand, ILadder, IMainHouse, IRun, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
@@ -333,7 +333,6 @@ function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected
         <div className="flex items-center gap-x-[5px] whitespace-nowrap text-[13px] leading-snug text-muted @[640px]:flex-wrap">
           <span title={e.player.name} className="min-w-0 truncate text-[16px] font-bold tracking-[-0.01em] text-strong @[640px]:text-[15px]">{e.player.name}</span>
           <InjuryTag player={e.player} /> <PosMatchup e={e} /><LowMinutesTag e={e} />
-          <span className="hidden text-dim @[520px]:inline">· {when(e.game.start)}</span>
         </div>
         <div className="mt-[3px] flex items-center gap-2">
           <div className="min-w-0 flex-1"><BetLine pl={pl} alt={alt} /></div>

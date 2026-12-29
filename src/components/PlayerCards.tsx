@@ -19,7 +19,7 @@ import AltLadder from "./plays/AltLadder";
 import BookLines, { BookLinesToggle } from "./plays/BookLines";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import AllLines from "./plays/AllLines";
-import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, SortRow, ToolbarTop, OptRow, PlayerPhoto, PosMatchup, SideRail, money, useRail, when } from "./plays/common";
+import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, SortRow, ToolbarTop, OptRow, PlayerPhoto, PosMatchup, SideRail, money, useRail } from "./plays/common";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
 import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
@@ -225,7 +225,7 @@ function Card({ rows, shown, closedCount, open, onToggle, star, pinned, onStar, 
         <PlayerPhoto e={e} />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[17px] font-bold leading-snug tracking-[-0.015em] text-strong"><Link href={`/player/${e.player.id}`} className="hover:underline">{e.player.name}</Link> <InjuryTag player={e.player} className="ml-1 align-middle" /></h2>
-          <div className="text-[13px] leading-snug text-muted"><PosMatchup e={e} /><LowMinutesTag e={e} className="ml-1.5" /> <span className="whitespace-nowrap text-dim">· {when(e.game.start)}</span></div>
+          <div className="text-[13px] leading-snug text-muted"><PosMatchup e={e} /><LowMinutesTag e={e} className="ml-1.5" /></div>
           {e.game.sport === "NFL" && <ModelChips name={e.player.name} team={e.team.abbr} pos={e.player.pos} opp={e.opp.abbr} className="mt-0.5" />}
         </div>
         {placed && <span className="shrink-0 text-[12px] font-semibold text-up">✓ Bet placed</span>}

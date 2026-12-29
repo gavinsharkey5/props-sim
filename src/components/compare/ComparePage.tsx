@@ -9,7 +9,6 @@ import type { Game, Player, Team } from "@/lib/types";
 import { useApp } from "@/store/app";
 import { useSportData } from "@/store/data";
 import DataStatus from "../DataStatus";
-import { when } from "../plays/common";
 import { BookBadge, Headshot, TeamLogo, TeamMark, cx, fmtLine } from "../ui";
 import { IChevronDown, ISearch } from "../icons";
 import PlayerPicker, { PhonePlayerPicker } from "./PlayerPicker";
@@ -126,7 +125,7 @@ function PlayerHead({ p, team, teams, game, onChange }: { p: Player; team: Team;
       <div className="min-w-0 flex-1">
         <Link href={`/player/${p.id}`} className="line-clamp-2 text-[15px] font-bold leading-tight tracking-[-0.01em] text-strong hover:underline sm:text-[20px]">{p.name}</Link>
         <div className="mt-0.5 truncate text-[12px] text-muted sm:text-[13px]">
-          {p.pos}{game && <> · {home ? "vs" : "@"} <TeamMark team={teams[home ? game.awayId : game.homeId]} size={16} /><span className="hidden sm:inline"> · {when(game.start)}</span></>}
+          {p.pos}{game && <> · {home ? "vs" : "@"} <TeamMark team={teams[home ? game.awayId : game.homeId]} size={16} /></>}
         </div>
         <button onClick={onChange} aria-label={`Change ${p.name}`} className="mt-1 rounded-md border border-neg/50 bg-neg/10 px-2 text-[12px] font-semibold leading-5 text-down hover:bg-neg/20">Change</button>
       </div>

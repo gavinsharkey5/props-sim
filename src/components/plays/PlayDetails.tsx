@@ -9,7 +9,7 @@ import InjuryTag from "../InjuryTag";
 import { LowMinutesNote } from "../LowMinutes";
 import Unverified from "../Unverified";
 import { PlayerPhoto, PosMatchup } from "./common";
-import { BookBadge, TeamMark, cx, fmtDay, fmtLine, fmtTime } from "../ui";
+import { BookBadge, TeamMark, cx, fmtLine } from "../ui";
 import { IUser } from "../icons";
 
 /** Combos shown as PRA, PA, PR and RA in short text. Hover and screen readers keep the full name. */
@@ -78,7 +78,6 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
           <div className="flex items-center gap-1.5 text-[13px] text-muted">
             <PosMatchup e={e} />
           </div>
-          <div className="text-[12px] text-dim">{fmtDay(e.game.start)} {fmtTime(e.game.start)}</div>
           <InjuryTag player={e.player} full className="mt-1 block whitespace-normal!" />
         </div>
       </div>

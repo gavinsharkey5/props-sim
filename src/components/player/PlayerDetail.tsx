@@ -18,7 +18,7 @@ import ModelPanel from "../model/ModelPanel";
 import { simulatorHref } from "@/lib/nbaSim/link";
 import { nflSimulatorHref } from "@/lib/nflSim/link";
 import Unverified from "../Unverified";
-import { BookBadge, CHIP, Headshot, TeamLogo, cx, edgeTint, fmtDay, fmtLine, fmtTime, gradeTint } from "../ui";
+import { BookBadge, CHIP, Headshot, TeamLogo, cx, edgeTint, fmtLine, fmtTime, gradeTint } from "../ui";
 import { IAltLadder, IChart, IChevron, IChevronDown, IMainHouse, IShare, IStar } from "../icons";
 import { SortTh, oddsKey, sortControl, sortRows, type SortState } from "../sortable";
 
@@ -221,7 +221,7 @@ export default function PlayerDetail() {
             <button onClick={() => navigator.clipboard?.writeText(window.location.href)} className="shrink-0 rounded-md p-1.5 text-dim hover:bg-panel-2 hover:text-fg" aria-label="Copy link" title="Copy link"><IShare className="h-[18px] w-[18px]" /></button>
           </div>
           <p className="mt-1 text-[14px] text-muted">
-            {player.pos && `${player.pos} · `}<span className="max-sm:hidden">{team.name} · </span>{fmtDay(e.game.start)} {fmtTime(e.game.start)}
+            {player.pos && `${player.pos} · `}<span className="max-sm:hidden">{team.name} · </span>{fmtTime(e.game.start)}
           </p>
         </div>
         </div>
