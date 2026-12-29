@@ -80,6 +80,11 @@ describe("NBA lineups", () => {
     expect(isKeyPlayer("NBA", { pts: 5, reb: 2, ast: 1 })).toBe(false);
   });
   it("spots a starter the file barely has", () => expect(surpriseStarters(nba, "PHI", ["Tyrese Maxey", "Paul Jones", "Joel Embiid", "Deep Bench"])).toEqual(["Joel Embiid", "Deep Bench"]));
+  it("spots a starter still at bench minutes, and not a low-usage starter (DeAndre Jordan, 12/28)", () => {
+    const nop = (pts: number, reb: number, ast: number): FileRow[] => [{ playerId: "j", name: "DeAndre Jordan", team: "NOP", values: { pts, reb, ast } }];
+    expect(surpriseStarters(nop(2.27, 3.53, 0.6), "NOP", ["DeAndre Jordan"])).toEqual(["DeAndre Jordan"]); // 10 minutes
+    expect(surpriseStarters(nop(3.87, 5.97, 1.0), "NOP", ["DeAndre Jordan"])).toEqual([]); // 17 minutes, after the update
+  });
   it("reads NBA.com, and is confirmed only when it says so", () => {
     const l = parseNba({ games: [{ homeTeam: team("NOP", "Expected"), awayTeam: team("GSW", "Confirmed") }] });
     expect(l.get("NOP")!.confirmed).toBe(false);

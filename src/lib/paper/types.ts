@@ -2,14 +2,15 @@ import { americanToDecimal } from "../odds";
 import type { Sport } from "../types";
 
 /**
- * A paper (logged, not placed) bet. Two kinds:
+ * A paper (logged, not placed) bet. Three kinds:
  * - "doubles": NBA double-double / triple-double priced by our simulation
  * - "alt": an alt-ladder line at 25%+ edge, as shown in the Plays tab's Alt lines section
+ * - "ladder": a rung you added yourself from the Ladders page (see ladders.ts); kept apart from the bets the site picks
  * Bets logged before alts existed have no kind / sport: they are NBA doubles.
  */
 export interface PaperBet {
   id: string;
-  kind?: "doubles" | "alt";
+  kind?: "doubles" | "alt" | "ladder";
   sport?: Sport;
   date: string; // game day, ET (YYYY-MM-DD)
   loggedAt: string;
@@ -36,7 +37,7 @@ export interface PaperBet {
   actual?: number; // alt: the stat total that was graded
   profit?: number;
   scratched?: string[]; // teammates the projections counted on whose absence made this one wrong; empty = checked, none
-  surprise?: string[]; // NBA teammates who started with next to nothing projected
+  surprise?: string[]; // NBA teammates who started but were projected like bench players
   scratchRule?: number; // which version of the rule tagged it; older ones are checked again
 }
 
