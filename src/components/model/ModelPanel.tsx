@@ -30,16 +30,16 @@ export default function ModelPanel({ name, team, pos, opp, teams }: { name: stri
           Madden {p.madden ?? "—"} · Age {p.age?.toFixed(1) ?? "—"}
         </div>
       </div>
-      <Row k="Target share (24–25)" v={pct(p.tgtShare)} />
-      <Row k="EPA per opportunity" v={p.epa?.toFixed(3) ?? "—"} />
-      <Row k="Production / efficiency" v={`${p.prod?.toFixed(0) ?? "—"} / ${p.eff?.toFixed(0) ?? "—"}`} />
-      {p.gamesMissed != null && <Row k="Games missed (24–25)" v={p.gamesMissed} cls={p.gamesMissed >= 6 ? "text-warn" : undefined} />}
+      <Row k="Target Share (24–25)" v={pct(p.tgtShare)} />
+      <Row k="EPA per Opportunity" v={p.epa?.toFixed(3) ?? "—"} />
+      <Row k="Production / Efficiency" v={`${p.prod?.toFixed(0) ?? "—"} / ${p.eff?.toFixed(0) ?? "—"}`} />
+      {p.gamesMissed != null && <Row k="Games Missed (24–25)" v={p.gamesMissed} cls={p.gamesMissed >= 6 ? "text-warn" : undefined} />}
       <div className="my-2 border-t border-line" />
-      <Row k="Play-caller" v={<>{t?.oc?.name ?? "—"} <span className={rankTone(t?.oc?.rank)}>{ord(t?.oc?.rank)}</span></>} />
-      {usual && <Row k={`OC's usual ${usual.label.replace(" for ", " · ")}`} v={pct(usual.value)} cls="font-semibold text-fg" />}
-      <Row k="#1 target share (OC avg)" v={pct(t?.pass?.topShare)} />
-      <Row k="Pace / pass rate" v={<><span className={rankTone(t?.oc?.paceRank)}>{ord(t?.oc?.paceRank)}</span> · {pct(t?.pace?.passRate, 0)}</>} />
-      <Row k="Offensive line" v={ord(t?.olRank)} cls={rankTone(t?.olRank)} />
+      <Row k="Play-Caller" v={<>{t?.oc?.name ?? "—"} <span className={rankTone(t?.oc?.rank)}>{ord(t?.oc?.rank)}</span></>} />
+      {usual && <Row k={`OC's Usual ${usual.label.replace(" for ", " · ")}`} v={pct(usual.value)} cls="font-semibold text-fg" />}
+      <Row k="#1 Target Share (OC Avg)" v={pct(t?.pass?.topShare)} />
+      <Row k="Pace / Pass Rate" v={<><span className={rankTone(t?.oc?.paceRank)}>{ord(t?.oc?.paceRank)}</span> · {pct(t?.pace?.passRate, 0)}</>} />
+      <Row k="Offensive Line" v={ord(t?.olRank)} cls={rankTone(t?.olRank)} />
       {o && <>
         <div className="my-2 border-t border-line" />
         <Row k={<span className="inline-flex items-center gap-1.5"><TeamMark team={teams[1]} size={16} />DC</span>} v={<>{o.dc?.name ?? "—"} <span className={rankTone(33 - (o.dc?.rank ?? 16))}>{ord(o.dc?.rank)}</span></>} title="Opposing defensive play-caller (1 = toughest)" />

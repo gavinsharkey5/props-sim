@@ -203,8 +203,8 @@ export function generateSlate(sport: Sport, now = new Date()): Built {
           if (stats.pass_cmp != null) stats.pass_cmp = Math.min(stats.pass_cmp, stats.pass_att);
         }
         const minutes = isNBA ? Math.round((p.pos && roster.indexOf(id) < 5 ? 33 : 21) * (0.85 + rand() * 0.3)) : Math.round(45 + rand() * 25);
-        return { date: g.date, season: g.season, oppId: opp, home: g.home, minutes, stats, without: g.starOut && id !== star ? [star] : [] };
-      });
+        return { date: g.date, season: g.season, oppId: opp, home: g.home, minutes, stats, teamId: tid };
+      }).filter((_, i) => id !== star || !sched[i].starOut);
     }
   }
 

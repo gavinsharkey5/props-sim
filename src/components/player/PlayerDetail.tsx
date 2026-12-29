@@ -7,12 +7,15 @@ import { useEvaluated } from "@/lib/useEvaluated";
 import { dvpRankFor, marketSeries, hitRate, type Side } from "@/lib/evaluate";
 import { marketOrder } from "@/lib/markets";
 import { SPORTS, type Sport } from "@/lib/types";
+import { ord } from "@/lib/model/lookup";
 import { americanToProb, formatOdds, formatPct } from "@/lib/odds";
 import GameChart, { type Matchup } from "./GameChart";
 import { mergeCareer, useCareer } from "@/lib/career";
 import SimHistogram from "./SimHistogram";
 import LineHistory from "./LineHistory";
 import PlayerLog from "./PlayerLog";
+import TeammateFilter, { type Mates } from "./TeammateFilter";
+import { together, useMateGames } from "@/lib/teammates";
 import DefensePanel from "./DefensePanel";
 import ModelPanel from "../model/ModelPanel";
 import { simulatorHref } from "@/lib/nbaSim/link";
@@ -39,9 +42,11 @@ export default function PlayerDetail() {
 
   const [range, setRange] = useState<Range>("l10");
   const [venue, setVenue] = useState<"all" | "home" | "away">("all");
-  const [without, setWithout] = useState<string>("");
+  const [mates, setMates] = useState<Mates>({}); // teammates the games are filtered by
   const [minMin, setMinMin] = useState(0);
   const [sideOverride, setSideOverride] = useState<Side | null>(null);
+  const [tile, setTile] = useState<"edge" | "fair">("edge"); // what the first tile shows
+  const [pickedBook, setPickedBook] = useState<string | null>(null); // book shown in the price tile; null = the best price
   const [showOther, setShowOther] = useState(false);
   const [history, setHistory] = useState<string | null>(null);
   const [overrideText, setOverrideText] = useState("");
@@ -65,6 +70,8 @@ export default function PlayerDetail() {
   const e = lines.find((x) => String(x.line) === lineParam) ?? main;
 
   const career = useCareer(sport, id, e?.opp.id);
+  const mateGames = useMateGames(sport, Object.keys(mates), e?.opp.id, slate?.logs);
+  useEffect(() => setMates({}), [id]);
 
   // phones: the market tabs scroll sideways, so bring the chosen one into view
   const tabs = useRef<HTMLDivElement>(null);
@@ -74,7 +81,7 @@ export default function PlayerDetail() {
     if (box && on) box.scrollLeft += on.getBoundingClientRect().left - box.getBoundingClientRect().left - 40;
   }, [marketKey, ready]);
 
-  useEffect(() => { setSideOverride(null); setOverrideText(""); setShowOther(false); }, [marketKey, e?.line]);
+  useEffect(() => { setSideOverride(null); setOverrideText(""); setShowOther(false); setPickedBook(null); }, [id, marketKey, e?.line]);
 
   if (loading || !slate) return <div className="p-8 text-muted">Loading…</div>;
   const player = slate.players[id];
@@ -90,13 +97,20 @@ export default function PlayerDetail() {
   const team = slate.teams[player.teamId];
   const { logs, older } = mergeCareer(slate.logs[id] ?? [], career?.games ?? []);
   const allVals = marketSeries(logs, e.market);
-  const teammates = Object.values(slate.players).filter((p) => p.teamId === player.teamId && p.id !== id && logs.some((g) => g.without?.includes(p.id)));
+  // sports without ESPN game logs we trust for who played (CFB) don't get the filter
+  const mins = (pid: string) => { const l = (slate.logs[pid] ?? []).slice(-10); return l.reduce((a, g) => a + (g.minutes ?? 0), 0) / Math.max(1, l.length); };
+  const teammates = Object.values(slate.players).filter((p) => p.teamId === player.teamId && p.id !== id && slate.logs[p.id]?.length).sort((a, b) => mins(b.id) - mins(a.id));
   const cs = slate.currentSeason;
 
   // filters apply to every range so the hit rates on the range bar match the chart
   let base = logs.map((_, i) => i);
   if (venue !== "all") base = base.filter((i) => logs[i].home === (venue === "home"));
-  if (without) base = base.filter((i) => logs[i].without?.includes(without));
+  // a teammate whose games haven't loaded isn't filtered on; the note under the chart says so
+  for (const [mid, m] of Object.entries(mates)) {
+    const g = mateGames[mid];
+    if (g) base = base.filter((i) => together(logs[i], player.teamId, g, player.teamId, cs - 1, cs) === m.how);
+  }
+  const mateNote = Object.entries(mates).flatMap(([mid, m]) => (mateGames[mid] ? [] : [mateGames[mid] === null ? `${m.name}'s games couldn't be loaded, so they aren't filtered.` : `Loading ${m.name}'s games…`])).join(" ");
   const hasMin = logs.some((g) => g.minutes != null); // snaps aren't known for every sport
   if (minMin && hasMin) base = base.filter((i) => (logs[i].minutes ?? -1) >= minMin);
   const recent = base.filter((i) => !older.has(logs[i])); // older games are only loaded against this opponent
@@ -134,7 +148,9 @@ export default function PlayerDetail() {
     .map((b) => ({ book: b.book, odds: isOver ? b.over : b.under, edge: isOver ? b.edgeOver : b.edgeUnder }))
     .filter((b): b is { book: string; odds: number; edge: number | undefined } => b.odds != null)
     .sort((a, b) => b.odds - a.odds);
-  const best = sidePrices[0];
+  const at = Math.max(0, sidePrices.findIndex((b) => b.book === pickedBook)); // a book that pulls its price falls back to the best
+  const shown = sidePrices[at];
+  const step = (by: number) => { const i = (at + by + sidePrices.length) % sidePrices.length; setPickedBook(i ? sidePrices[i].book : null); };
   const fair = e.fair ? (isOver ? e.fair.over : e.fair.under) : null;
   const watchOn = app.watchlist.includes(e.watchKey);
   const setQuery = (m: string, l?: number) => router.replace(`/player/${id}?market=${m}${l != null ? `&line=${l}` : ""}${backTo ? `&from=${from}` : ""}`, { scroll: false });
@@ -150,9 +166,9 @@ export default function PlayerDetail() {
   const bookRow = (b: (typeof sortedBooks)[number]) => {
     const offLine = b.line !== e.line;
     const cell = (odds: number | null | undefined, edge: number | null | undefined, isBest: boolean, active: boolean) => (
-      <td className={cx("px-2 text-right tabular-nums", !active && "opacity-55")}>
+      <td className={cx("px-2 text-center tabular-nums", !active && "opacity-55")}>
         <span className={cx("text-[14.5px]", isBest ? "font-bold text-strong" : "font-medium text-fg")}>{formatOdds(odds, fmt)}</span>
-        <span className={cx("block text-[12.5px] @[460px]:ml-2 @[460px]:inline-block @[460px]:w-[62px]", (edge ?? 0) > 0 ? "font-semibold text-pos" : "text-dim")}>{edge != null && odds != null ? formatPct(edge) : ""}</span>
+        <span className={cx("block text-[12.5px] ", (edge ?? 0) > 0 ? "font-semibold text-pos" : "text-dim")}>{edge != null && odds != null ? formatPct(edge) : ""}</span>
       </td>
     );
     return (
@@ -163,7 +179,7 @@ export default function PlayerDetail() {
             {b.liquidity != null && <span className="text-[11.5px] tabular-nums text-dim" title="Money available at this price">${b.liquidity.toLocaleString()}</span>}
           </div>
         </td>
-        {!e.market.binary && <td className={cx("px-2 text-right tabular-nums", offLine ? "font-semibold text-warn" : "text-muted")} title={offLine ? "This book has a different line" : undefined}>{fmtLine(b.line)}</td>}
+        {!e.market.binary && <td className={cx("px-2 text-center tabular-nums", offLine ? "font-semibold text-warn" : "text-muted")} title={offLine ? "This book has a different line" : undefined}>{fmtLine(b.line)}</td>}
         {cell(b.over, b.edgeOver, !offLine && e.best.over?.odds === b.over, isOver)}
         {cell(b.under, b.edgeUnder, !offLine && e.best.under?.odds === b.under, !isOver)}
         {hasHistory && <td className="w-10 pr-3 text-right">
@@ -173,9 +189,10 @@ export default function PlayerDetail() {
     );
   };
   const shownHit = hitRate(chartVals, e.line, side);
-  const edge = best?.edge ?? null;
+  const edge = shown?.edge ?? null;
   const l10Vals = pick("l10").map((i) => allVals[i]), l10 = hitRate(l10Vals, e.line, side);
-  const bestPrice = best ? <span className="flex items-center gap-2 text-[22px]">{formatOdds(best.odds, fmt)}<BookBadge book={best.book} size="sm" className="text-[13px]! font-medium text-muted" /></span> : "—";
+  const noEdge = !e.fair && e.projection == null;
+  const bestPrice = shown ? <span className={cx("flex min-w-0 max-w-full items-center justify-center gap-x-2 max-sm:gap-x-1", noEdge ? "text-[20px]" : "text-[20px] sm:text-[28px]")}>{formatOdds(shown.odds, fmt)}<BookBadge book={shown.book} size="sm" className="text-[13px]! font-medium text-muted max-sm:gap-1! max-sm:text-[11.5px]!" /></span> : "—";
   const simArgs = { name: player.name, pos: player.pos, values: projections[player.id]?.values, market: e.market.key, line: e.line, over: e.best.over?.odds, under: e.best.under?.odds };
   const simHref = sport === "NBA" ? simulatorHref(simArgs) : nflSimulatorHref(simArgs);
 
@@ -187,7 +204,7 @@ export default function PlayerDetail() {
         {simHref && <Link href={simHref} className="text-[13px] font-medium text-muted hover:text-fg hover:underline">Open in Simulator</Link>}
         {e.model && !e.market.binary && (
           <form className="ml-auto flex items-center gap-2 text-[13px]" onSubmit={(ev) => { ev.preventDefault(); const v = parseFloat(overrideText); app.setOverride(e.watchKey, isFinite(v) ? v : null); }}>
-            <label className="flex items-center gap-2 text-muted">Your projection
+            <label className="flex items-center gap-2 text-muted">Your Projection
               <input inputMode="decimal" value={overrideText} onChange={(ev) => setOverrideText(ev.target.value)} placeholder={e.projection?.toFixed(1)} className="h-9 w-20 rounded-lg border border-line bg-bg px-2.5 text-fg outline-none placeholder:text-dim focus:border-muted" />
             </label>
             <button className="h-9 rounded-lg border border-line px-3 font-medium text-fg hover:bg-panel-2">Set</button>
@@ -202,6 +219,147 @@ export default function PlayerDetail() {
       )}
     </section>
   );
+
+  // ---------- the bet ----------
+  const picker = (
+        <div className="flex items-center gap-2 max-sm:w-full">
+          <div role="radiogroup" aria-label="Side" className="flex rounded-lg bg-bg p-1 max-sm:flex-1">
+            {(["over", "under"] as Side[]).map((s) => (
+              <button key={s} role="radio" aria-checked={side === s} onClick={() => { setSideOverride(s); setPickedBook(null); }} className={cx("h-9 rounded-md px-4 text-[14px] font-semibold max-sm:flex-1", side === s ? "bg-panel-2 text-strong ring-1 ring-inset ring-line-2" : "text-muted hover:text-fg")}>{lean(s)}</button>
+            ))}
+          </div>
+          {!e.market.binary && (
+            // the closed picker is drawn here because a native option can only hold text; the real select sits on top, invisible
+            <div className="relative h-11 rounded-lg bg-bg focus-within:ring-2 focus-within:ring-inset focus-within:ring-line-2 max-sm:flex-1" title={e.prop.alt ? "Alt line" : "Main line"}>
+              <div aria-hidden className="flex h-full items-center gap-2 px-3 text-[17px] font-bold tabular-nums text-strong">
+                {fmtLine(e.line)}
+                {e.prop.alt ? <IAltLadder className="h-4 w-4 text-muted" /> : <IMainHouse className="h-4 w-4 text-muted" />}
+                <IChevronDown className="ml-auto h-4 w-4 text-muted" />
+              </div>
+              <select aria-label="Line" value={e.line} onChange={(ev) => setQuery(e.market.key, +ev.target.value)} className="absolute inset-0 h-full w-full cursor-pointer text-[17px] opacity-0">
+                {lines.map((x) => <option key={x.line} value={x.line} className="bg-panel text-fg">{fmtLine(x.line)}{x.prop.alt ? " (alt)" : ""}</option>)}
+              </select>
+            </div>
+          )}
+        </div>
+  );
+  const matchTile = <Stat label={side === e.side ? "Matchup" : `${lean(e.side)} Matchup`}><a href="#matchup" title="Defense, recent form and history combined, A to F" className={cx(CHIP, "text-[16px]", gradeTint(e.grade))}>{e.grade}</a></Stat>;
+  const edgeTile = (
+    <Stat big label={<>
+      <span role="radiogroup" aria-label="Show Edge or Fair Odds" className="inline-flex rounded bg-panel p-px text-[10.5px] font-semibold leading-none">
+        {([["edge", "Edge"], ["fair", "Fair Odds"]] as const).map(([k, l]) => (
+          <button key={k} type="button" role="radio" aria-checked={tile === k} onClick={() => setTile(k)} className={cx("relative h-4 rounded-[3px] px-1.5 after:absolute after:-inset-y-2 after:inset-x-0", tile === k ? "bg-panel-2 text-strong ring-1 ring-inset ring-line-2" : "text-muted hover:text-fg")}>{l}</button>
+        ))}
+      </span>
+      {tile === "edge" && <Unverified e={e} className="ml-1.5" />}
+    </>}>
+      {/* both are colored by the edge: green when the best price beats the fair odds by enough */}
+      <span className={cx("inline-block rounded-lg text-[26px] font-bold leading-9 tracking-[-0.02em] sm:text-[30px] sm:leading-10", edge != null && "px-2", edgeTint(edge, floor))}>{tile === "fair" ? (fair != null ? formatOdds(fair, fmt) : "—") : edge != null ? formatPct(edge) : "—"}</span>
+    </Stat>
+  );
+  // the middle keeps its width so the arrows stay put while you click through
+  const arrow = "relative flex h-4 w-4 items-center justify-center rounded-[3px] bg-panel text-muted after:absolute after:-inset-2 hover:text-fg";
+  const priceTile = (
+    <Stat big={!noEdge} label={sidePrices.length < 2 ? "Best Price" : (
+      <span role="group" aria-label="Book" className="inline-flex items-center gap-1.5">
+        <button type="button" onClick={() => step(-1)} className={arrow} aria-label="Better price" title="Better Price"><IChevron className="h-3 w-3 rotate-180" /></button>
+        <span aria-live="polite" className="min-w-[72px] tabular-nums">{at ? `${ord(at + 1)} of ${sidePrices.length}` : "Best Price"}</span>
+        <button type="button" onClick={() => step(1)} className={arrow} aria-label="Next best price" title="Next Best Price"><IChevron className="h-3 w-3" /></button>
+      </span>
+    )}>{bestPrice}</Stat>
+  );
+  const projTile = <Stat label="Projection">{e.projection != null ? showNum(e.projection) : "—"}</Stat>;
+  const bet = (
+    <section aria-label="This Bet" className="flex flex-wrap items-center gap-x-5 gap-y-4 px-5 py-4">
+      {picker}
+      <div className={cx("grid min-w-0 flex-1 gap-2 max-sm:w-full max-sm:flex-none", noEdge ? "grid-cols-6 max-lg:[&>*]:col-span-2 max-lg:[&>*:nth-child(-n+2)]:col-span-3 lg:grid-cols-5" : "grid-cols-2 lg:grid-cols-[1.6fr_1.6fr_1fr_1fr]")}>
+      {noEdge ? <>
+      <Stat label="Last 10"><span className={cx((l10.rate ?? 0) >= 0.6 && "text-pos")}>{l10.n ? `${l10.hits}/${l10.n}` : "—"}</span></Stat>
+      {priceTile}
+      <Stat label={<span title="The chance this price implies, with the book's cut included">Implied Chance</span>}>{shown ? `${Math.round(americanToProb(shown.odds) * 100)}%` : "—"}</Stat>
+      <Stat label="Last 10 Avg">{showNum(avg(l10Vals))}</Stat>
+      </> : <>{edgeTile}{priceTile}{projTile}</>}
+      {matchTile}
+      </div>
+    </section>
+  );
+  const games = (
+        <section className="min-w-0 rounded-xl bg-panel">
+          <div className="relative flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
+            <div>
+              <h2 className="text-[16px] font-semibold text-strong">Hit {shownHit.hits} of {chartVals.length}</h2>
+              <p className="mt-0.5 text-[13px] text-muted">{e.market.binary ? `${side === "over" ? "" : "No "}${e.market.label}` : `${lean(side)} ${fmtLine(e.line)} ${e.market.label}`} · Avg {showNum(chartAvg)}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select aria-label="Home or away" value={venue} onChange={(ev) => setVenue(ev.target.value as typeof venue)} className={FIELD}>
+                <option value="all">Home & Away</option><option value="home">Home</option><option value="away">Away</option>
+              </select>
+              {sport !== "CFB" && <TeammateFilter sport={sport} player={player} today={teammates} value={mates} onChange={setMates} className={FIELD} />}
+              {hasMin && <label className={cx(FIELD, "flex items-center gap-1.5 text-muted")}>
+                {sport === "NBA" ? "Min" : "Snaps"} ≥
+                <input type="number" value={minMin || ""} placeholder="0" onChange={(ev) => setMinMin(+ev.target.value || 0)} className="w-10 bg-transparent text-fg outline-none placeholder:text-dim" />
+              </label>}
+            </div>
+          </div>
+          <div className="px-3 pt-3">
+            <GameChart games={chartGames} values={chartVals} line={e.line} teams={slate.teams} side={side} unit={sport === "NBA" ? "min" : "snaps"} matchups={chartMatchups} years={range === "h2h"} />
+            {range === "h2h" && careerNote && <p role="status" className="mt-2 px-2 text-[12px] text-dim">{careerNote}</p>}
+            {mateNote && <p role="status" className="mt-2 px-2 text-[12px] text-dim">{mateNote}</p>}
+            {chartMatchups.some(Boolean) && (
+              <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-2 text-[12px] text-dim">
+                {lean(side)}: Hard <span aria-hidden className="h-1.5 w-20 rounded-full bg-gradient-to-r from-neg via-warn to-pos" /> Easy
+                {chartMatchups.some((m) => !m) && <span>· No Color = No Rank</span>}
+              </p>
+            )}
+          </div>
+          <div role="radiogroup" aria-label="Games" className="grid grid-cols-4 gap-1 p-3 sm:grid-cols-7">
+            {RANGES.map(([r, label]) => {
+              const h = hitRate(pick(r).map((i) => allVals[i]), e.line, side);
+              return (
+                <button key={r} role="radio" aria-checked={range === r} onClick={() => setRange(r)} className={cx("rounded-lg px-1 py-2 text-center", range === r ? "bg-panel-2" : "hover:bg-panel-2/60")}>
+                  <div className={cx("whitespace-nowrap text-[12.5px]", range === r ? "font-semibold text-strong" : "text-muted")}>
+                    {r === "h2h" ? <span role="img" aria-label={label} title={`vs ${e.opp.name}`} className="inline-flex items-center gap-1 align-top">vs <TeamLogo team={e.opp} size={18} /></span> : label}
+                  </div>
+                  <div className={cx("mt-0.5 text-[16px] font-bold tabular-nums", h.rate == null ? "text-dim" : h.rate >= 0.6 ? "text-pos" : "text-fg")}>{h.rate != null ? `${Math.round(h.rate * 100)}%` : "—"}</div>
+                  <div className="text-[11.5px] tabular-nums text-dim">{h.n ? `${h.hits}/${h.n}` : "No Games"}</div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+  );
+  const books = (
+        <section className="@container min-w-0 overflow-hidden rounded-xl bg-panel xl:col-start-1 xl:row-start-2 min-[106rem]:col-start-2 min-[106rem]:row-start-1">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pb-3 pt-5">
+            <h2 className="text-[16px] font-semibold text-strong">Odds</h2>
+            {e.fair && <span className="text-[13px] text-muted">Fair {lean("over")} <b className="text-fg">{formatOdds(e.fair.over, fmt)}</b> · {lean("under")} <b className="text-fg">{formatOdds(e.fair.under, fmt)}</b></span>}
+          </div>
+          <table className="w-full text-[14px]">
+            <thead className="text-[12.5px] text-dim">
+              <tr>
+                <SortTh quiet label="Book" {...bookSp("book")} align="left" className="pb-2 pl-5 pr-2 text-left font-medium" />
+                {!e.market.binary && <SortTh quiet label="Line" {...bookSp("line")} align="center" className="px-2 pb-2 text-center font-medium" />}
+                <SortTh quiet label={lean("over")} {...bookSp("over")} align="center" className={cx("px-2 pb-2 text-center font-medium", isOver && "text-fg")} />
+                <SortTh quiet label={lean("under")} {...bookSp("under")} align="center" className={cx("px-2 pb-2 text-center font-medium", !isOver && "text-fg")} />
+                {hasHistory && <th className="w-10" />}
+              </tr>
+            </thead>
+            <tbody>
+              {sortBooks(mainRows).map(bookRow)}
+              {otherRows.length > 0 && (
+                <tr className="border-t border-line/70">
+                  <td colSpan={5} className="p-0">
+                    <button onClick={() => setShowOther(!showOther)} aria-expanded={showOther} className="h-11 w-full text-[13px] font-semibold text-muted hover:bg-panel-2 hover:text-fg">{showOther ? "Hide Other Lines" : `Other Lines (${otherRows.length})`}</button>
+                  </td>
+                </tr>
+              )}
+              {showOther && sortBooks(otherRows).map(bookRow)}
+            </tbody>
+          </table>
+        </section>
+  );
+  const mastersheet = sport === "NFL" && <ModelPanel name={player.name} team={team.abbr} pos={player.pos} opp={e.opp.abbr} teams={[team, e.opp]} />;
+  const defense = <DefensePanel sport={sport} slate={slate} opp={e.opp} pos={player.pos} market={e.market} line={e.line} side={side} fmt={fmt} />;
 
   return (
     <div className="pb-6 pt-2">
@@ -250,135 +408,14 @@ export default function PlayerDetail() {
         ))}
       </div>
 
-      {/* ---------- the bet ---------- */}
-      <section aria-label="This bet" className="flex flex-wrap items-center gap-x-8 gap-y-4 px-5 py-4">
-        <div className="flex items-center gap-2 max-sm:w-full">
-          <div role="radiogroup" aria-label="Side" className="flex rounded-lg bg-bg p-1 max-sm:flex-1">
-            {(["over", "under"] as Side[]).map((s) => (
-              <button key={s} role="radio" aria-checked={side === s} onClick={() => setSideOverride(s)} className={cx("h-9 rounded-md px-4 text-[14px] font-semibold max-sm:flex-1", side === s ? "bg-panel-2 text-strong ring-1 ring-inset ring-line-2" : "text-muted hover:text-fg")}>{lean(s)}</button>
-            ))}
-          </div>
-          {!e.market.binary && (
-            // the closed picker is drawn here because a native option can only hold text; the real select sits on top, invisible
-            <div className="relative h-11 rounded-lg bg-bg focus-within:ring-2 focus-within:ring-inset focus-within:ring-line-2 max-sm:flex-1" title={e.prop.alt ? "Alt line" : "Main line"}>
-              <div aria-hidden className="flex h-full items-center gap-2 px-3 text-[17px] font-bold tabular-nums text-strong">
-                {fmtLine(e.line)}
-                {e.prop.alt ? <IAltLadder className="h-4 w-4 text-muted" /> : <IMainHouse className="h-4 w-4 text-muted" />}
-                <IChevronDown className="ml-auto h-4 w-4 text-muted" />
-              </div>
-              <select aria-label="Line" value={e.line} onChange={(ev) => setQuery(e.market.key, +ev.target.value)} className="absolute inset-0 h-full w-full cursor-pointer text-[17px] opacity-0">
-                {lines.map((x) => <option key={x.line} value={x.line} className="bg-panel text-fg">{fmtLine(x.line)}{x.prop.alt ? " (alt)" : ""}</option>)}
-              </select>
-            </div>
-          )}
-        </div>
-        <div className="grid min-w-0 flex-1 grid-cols-6 gap-x-4 gap-y-4 max-sm:w-full max-sm:flex-none lg:gap-x-6 lg:grid-cols-[1.1fr_1.6fr_1fr_1fr_1fr] max-lg:[&>*]:col-span-2 max-lg:[&>*:nth-child(-n+2)]:col-span-3">
-          {!e.fair && e.projection == null ? <>
-          <Stat label="Last 10"><span className={cx("text-[26px]", (l10.rate ?? 0) >= 0.6 && "text-pos")}>{l10.n ? `${l10.hits}/${l10.n}` : "—"}</span></Stat>
-          <Stat label="Best Price">{bestPrice}</Stat>
-          <Stat label={<span title="The chance this price implies, with the book's cut included">Implied Chance</span>}>{best ? `${Math.round(americanToProb(best.odds) * 100)}%` : "—"}</Stat>
-          <Stat label="Last 10 Avg">{showNum(avg(l10Vals))}</Stat>
-          </> : <>
-          <Stat label={<>Edge<Unverified e={e} className="ml-1.5" /></>}><span className={cx("inline-block rounded-lg text-[26px] font-bold leading-9 tracking-[-0.02em]", edge != null && "px-2", edgeTint(edge, floor))}>{edge != null ? formatPct(edge) : "—"}</span></Stat>
-          <Stat label="Best Price">{bestPrice}</Stat>
-          <Stat label="Fair Odds">{fair != null ? formatOdds(fair, fmt) : "—"}</Stat>
-          <Stat label="Projection">{e.projection != null ? showNum(e.projection) : "—"}</Stat>
-          </>}
-          <Stat label={side === e.side ? "Matchup" : `Matchup for ${lean(e.side)}`}><a href="#matchup" title="Defense, recent form and history combined, A to F" className={cx(CHIP, "text-[16px]", gradeTint(e.grade))}>{e.grade}</a></Stat>
-        </div>
-      </section>
+      {bet}
       </div>
 
       {/* laptop: games and odds beside the matchup and simulation. Large monitor: odds get their own column. */}
       <div className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px] xl:grid-rows-[auto_1fr] min-[106rem]:grid-cols-[minmax(0,1.5fr)_minmax(440px,1fr)_420px] min-[106rem]:grid-rows-1">
-        <div className="grid min-w-0 gap-4">
-        {/* ---------- recent games ---------- */}
-        <section className="min-w-0 rounded-xl bg-panel">
-          <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
-            <div>
-              <h2 className="text-[16px] font-semibold text-strong">Hit in {shownHit.hits} of {chartVals.length} games</h2>
-              <p className="mt-0.5 text-[13px] text-muted">{e.market.binary ? `${side === "over" ? "" : "No "}${e.market.label}` : `${lean(side)} ${fmtLine(e.line)} ${e.market.label}`} · avg {showNum(chartAvg)}</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <select aria-label="Home or away" value={venue} onChange={(ev) => setVenue(ev.target.value as typeof venue)} className={FIELD}>
-                <option value="all">Home & away</option><option value="home">Home</option><option value="away">Away</option>
-              </select>
-              {teammates.length > 0 && (
-                <select aria-label="Teammates" value={without} onChange={(ev) => setWithout(ev.target.value)} className={cx(FIELD, "max-w-[190px]")}>
-                  <option value="">With All Teammates</option>
-                  {teammates.map((t) => <option key={t.id} value={t.id}>Without {t.name}</option>)}
-                </select>
-              )}
-              {hasMin && <label className={cx(FIELD, "flex items-center gap-1.5 text-muted")}>
-                {sport === "NBA" ? "Min" : "Snaps"} ≥
-                <input type="number" value={minMin || ""} placeholder="0" onChange={(ev) => setMinMin(+ev.target.value || 0)} className="w-10 bg-transparent text-fg outline-none placeholder:text-dim" />
-              </label>}
-            </div>
-          </div>
-          <div className="px-3 pt-3">
-            <GameChart games={chartGames} values={chartVals} line={e.line} teams={slate.teams} side={side} unit={sport === "NBA" ? "min" : "snaps"} matchups={chartMatchups} years={range === "h2h"} />
-            {range === "h2h" && careerNote && <p role="status" className="mt-2 px-2 text-[12px] text-dim">{careerNote}</p>}
-            {chartMatchups.some(Boolean) && (
-              <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-2 text-[12px] text-dim">
-                {lean(side)}: hard <span aria-hidden className="h-1.5 w-20 rounded-full bg-gradient-to-r from-neg via-warn to-pos" /> easy
-                {chartMatchups.some((m) => !m) && <span>· no color = no rank</span>}
-              </p>
-            )}
-          </div>
-          <div role="radiogroup" aria-label="Games" className="grid grid-cols-4 gap-1 p-3 sm:grid-cols-7">
-            {RANGES.map(([r, label]) => {
-              const h = hitRate(pick(r).map((i) => allVals[i]), e.line, side);
-              return (
-                <button key={r} role="radio" aria-checked={range === r} onClick={() => setRange(r)} className={cx("rounded-lg px-1 py-2 text-center", range === r ? "bg-panel-2" : "hover:bg-panel-2/60")}>
-                  <div className={cx("whitespace-nowrap text-[12.5px]", range === r ? "font-semibold text-strong" : "text-muted")}>
-                    {r === "h2h" ? <span role="img" aria-label={label} title={`vs ${e.opp.name}`} className="inline-flex items-center gap-1 align-top">vs <TeamLogo team={e.opp} size={18} /></span> : label}
-                  </div>
-                  <div className={cx("mt-0.5 text-[16px] font-bold tabular-nums", h.rate == null ? "text-dim" : h.rate >= 0.6 ? "text-pos" : "text-fg")}>{h.rate != null ? `${Math.round(h.rate * 100)}%` : "—"}</div>
-                  <div className="text-[11.5px] tabular-nums text-dim">{h.n ? `${h.hits}/${h.n}` : "no games"}</div>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-        {simulation("hidden min-[106rem]:block")}
-        </div>
-
-        {/* ---------- every book ---------- */}
-        <section className="@container min-w-0 overflow-hidden rounded-xl bg-panel xl:col-start-1 xl:row-start-2 min-[106rem]:col-start-2 min-[106rem]:row-start-1">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pb-3 pt-5">
-            <h2 className="text-[16px] font-semibold text-strong">Odds</h2>
-            {e.fair && <span className="text-[13px] text-muted">Fair {lean("over")} <b className="text-fg">{formatOdds(e.fair.over, fmt)}</b> · {lean("under")} <b className="text-fg">{formatOdds(e.fair.under, fmt)}</b></span>}
-          </div>
-          <table className="w-full text-[14px]">
-            <thead className="text-[12.5px] text-dim">
-              <tr>
-                <SortTh quiet label="Book" {...bookSp("book")} align="left" className="pb-2 pl-5 pr-2 text-left font-medium" />
-                {!e.market.binary && <SortTh quiet label="Line" {...bookSp("line")} align="right" className="px-2 pb-2 text-right font-medium" />}
-                <SortTh quiet label={lean("over")} {...bookSp("over")} align="right" className={cx("px-2 pb-2 text-right font-medium", isOver && "text-fg")} />
-                <SortTh quiet label={lean("under")} {...bookSp("under")} align="right" className={cx("px-2 pb-2 text-right font-medium", !isOver && "text-fg")} />
-                {hasHistory && <th className="w-10" />}
-              </tr>
-            </thead>
-            <tbody>
-              {sortBooks(mainRows).map(bookRow)}
-              {otherRows.length > 0 && (
-                <tr className="border-t border-line/70">
-                  <td colSpan={5} className="p-0">
-                    <button onClick={() => setShowOther(!showOther)} aria-expanded={showOther} className="h-11 w-full text-[13px] font-semibold text-muted hover:bg-panel-2 hover:text-fg">{showOther ? "Hide Other Lines" : `Other Lines (${otherRows.length})`}</button>
-                  </td>
-                </tr>
-              )}
-              {showOther && sortBooks(otherRows).map(bookRow)}
-            </tbody>
-          </table>
-        </section>
-
-        {/* ---------- matchup ---------- */}
-        <aside id="matchup" className="min-w-0 scroll-mt-40 grid gap-4 lg:scroll-mt-20 xl:col-start-2 xl:row-span-2 xl:row-start-1 min-[106rem]:col-start-3 min-[106rem]:row-span-1">
-          {sport === "NFL" && <ModelPanel name={player.name} team={team.abbr} pos={player.pos} opp={e.opp.abbr} teams={[team, e.opp]} />}
-          <DefensePanel sport={sport} slate={slate} opp={e.opp} pos={player.pos} market={e.market} line={e.line} side={side} fmt={fmt} />
-          {simulation("min-[106rem]:hidden")}
-        </aside>
+        <div className="grid min-w-0 gap-4">{games}{simulation("hidden min-[106rem]:block")}</div>
+        {books}
+        <aside id="matchup" className="min-w-0 scroll-mt-40 grid gap-4 lg:scroll-mt-20 xl:col-start-2 xl:row-span-2 xl:row-start-1 min-[106rem]:col-start-3 min-[106rem]:row-span-1">{mastersheet}{defense}{simulation("min-[106rem]:hidden")}</aside>
       </div>
       {history && <LineHistory sport={sport} propId={e.prop.id} book={history} onClose={() => setHistory(null)} />}
     </div>
@@ -387,11 +424,11 @@ export default function PlayerDetail() {
 
 const FIELD = "h-9 rounded-lg bg-panel-2 px-2.5 text-[13px] font-medium text-fg outline-none";
 
-function Stat({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
+function Stat({ label, big, children }: { label: React.ReactNode; big?: boolean; children: React.ReactNode }) {
   return (
-    <div className="min-w-0">
-      <div className="text-[13px] text-muted">{label}</div>
-      <div className="flex h-10 items-center text-[20px] font-bold tabular-nums text-strong">{children}</div>
+    <div className="min-w-0 rounded-lg bg-bg px-1 pb-2.5 pt-1.5 text-center sm:px-2">
+      <div className="flex h-5 items-center justify-center whitespace-nowrap text-[13px] text-muted">{label}</div>
+      <div className={cx("mt-2.5 flex items-center justify-center font-bold tabular-nums text-strong", big ? "h-10 text-[28px]" : "h-10 text-[20px]")}>{children}</div>
     </div>
   );
 }

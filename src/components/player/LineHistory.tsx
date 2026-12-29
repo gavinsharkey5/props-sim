@@ -20,7 +20,7 @@ export default function LineHistory({ sport, propId, book, onClose }: { sport: S
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
       <div className="w-full max-w-xl rounded-xl border border-line bg-panel p-4" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="font-semibold">{BOOK_BY_KEY[book]?.name} — Over price, last 24h</h3>
+          <h3 className="font-semibold">{BOOK_BY_KEY[book]?.name} · Over Price, Last 24H</h3>
           <button onClick={onClose} className="rounded p-1 text-muted hover:bg-panel-2"><IX /></button>
         </div>
         {!data ? <div className="h-48 text-muted">Loading…</div> : pts.length < 2 ? <div className="h-48 text-muted">No history.</div> : (

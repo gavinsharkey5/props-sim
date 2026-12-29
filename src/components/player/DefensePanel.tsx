@@ -132,7 +132,7 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line, sid
           <div key={k} className={cx("rounded-lg px-1 py-2.5", stats.includes(k) && "bg-panel-2")}>
             <div className="mb-1 text-[12.5px] text-muted">{label}</div>
             <span className={cx(CHIP, "text-[14px] tabular-nums", rankCls(ranks?.[k], n, side))}>{ranks?.[k] ? ord(ranks[k]) : "—"}</span>
-            <div title="Allowed per game" className="mt-1 text-[11.5px] tabular-nums text-dim">{allowed?.[k] != null ? `${allowed[k].toFixed(1)}/gm` : ""}</div>
+            <div title="Allowed per game" className="mt-1 text-[11.5px] tabular-nums text-dim">{allowed?.[k] != null ? `${allowed[k].toFixed(1)}/GM` : ""}</div>
           </div>
         ))}
       </div>
@@ -154,7 +154,7 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line, sid
         <h3 className="flex items-center gap-1.5 text-[14px] font-semibold text-strong">Recent {group}s vs <TeamMark team={opp} size={18} /></h3>
         <div className="mt-1 text-[13px] leading-relaxed text-muted">
           {usable && shown.length > 0 && (
-            <><b className="text-fg">{beat}/{shown.length}</b> beat avg{!td && <> (<span className={diff >= 0 ? "text-up" : "text-down"}>{diff >= 0 ? "+" : ""}{diff.toFixed(1)}</span>)</>} · <b className="text-fg">{overLine}/{shown.length}</b> {td ? (market.key === "two_td" ? "scored 2+" : "scored") : `over ${fmtLine(line)}`}{lined.length > 0 && <> · <b className="text-fg">{beatLine}/{lined.length}</b> beat line</>}</>
+            <><b className="text-fg">{beat}/{shown.length}</b> Beat Avg{!td && <> (<span className={diff >= 0 ? "text-up" : "text-down"}>{diff >= 0 ? "+" : ""}{diff.toFixed(1)}</span>)</>} · <b className="text-fg">{overLine}/{shown.length}</b> {td ? (market.key === "two_td" ? "Scored 2+" : "Scored") : `Over ${fmtLine(line)}`}{lined.length > 0 && <> · <b className="text-fg">{beatLine}/{lined.length}</b> Beat Line</>}</>
           )}
         </div>
       </div>
@@ -170,12 +170,12 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line, sid
             <thead className="text-[12.5px] text-dim sm:text-[12px]">
               <tr className="border-b border-line">
                 <SortTh quiet label="Player" {...sp("player")} align="left" className={cx("py-2 text-left font-medium", nfl ? "pl-5" : "px-5")} />
-                <SortTh quiet label={td ? "TD" : nfl ? "Result" : market.short ?? market.label} {...sp("val")} align="right" className={cx("text-right font-medium", nfl ? "w-[54px] px-1" : "px-1 sm:px-2")} />
-                {showLine && <SortTh quiet label="Line" {...sp("line")} align="right" className="w-[42px] px-1 text-right font-medium" />}
-                {showOdds && <SortTh quiet label="Odds" {...sp("odds")} align="right" className="w-[48px] px-1 text-right sm:w-[46px] font-medium" />}
-                <SortTh quiet label="Avg" {...sp("avg")} align="right" className={cx("text-right font-medium", nfl ? "w-[44px] px-1 sm:w-[42px]" : "px-1 sm:px-2")} />
-                {!nfl && <SortTh quiet label="Min" {...sp("min")} align="right" className="px-1 text-right sm:px-2 font-medium" />}
-                <SortTh quiet label="Date" {...sp("date")} align="right" className={cx("text-right font-medium", nfl ? "w-[60px] pl-1 pr-5" : "pl-1 pr-5 sm:pl-5")} />
+                <SortTh quiet label={td ? "TD" : nfl ? "Result" : market.short ?? market.label} {...sp("val")} align="center" className={cx("text-center font-medium", nfl ? "w-[54px] px-1" : "px-1 sm:px-2")} />
+                {showLine && <SortTh quiet label="Line" {...sp("line")} align="center" className="w-[42px] px-1 text-center font-medium" />}
+                {showOdds && <SortTh quiet label="Odds" {...sp("odds")} align="center" className="w-[48px] px-1 text-center sm:w-[46px] font-medium" />}
+                <SortTh quiet label="Avg" {...sp("avg")} align="center" className={cx("text-center font-medium", nfl ? "w-[44px] px-1 sm:w-[42px]" : "px-1 sm:px-2")} />
+                {!nfl && <SortTh quiet label="Min" {...sp("min")} align="center" className="px-1 text-center sm:px-2 font-medium" />}
+                <SortTh quiet label="Date" {...sp("date")} align="center" className={cx("text-center font-medium", nfl ? "w-[60px] pl-1 pr-3" : "pl-1 pr-3 sm:pl-3")} />
               </tr>
             </thead>
             <tbody>
@@ -193,12 +193,12 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line, sid
                           : <span className={cx("shrink-0 text-[11px] text-dim", nfl && "max-sm:hidden")}>{r.teamId.split("-")[1]}</span>}
                       </div>
                     </td>
-                    <td className={cx("whitespace-nowrap text-right font-semibold tabular-nums", nfl ? "px-1" : "px-1 sm:px-2", v > goal ? "text-up" : v < goal || !nfl ? "text-down" : "text-muted")}>{v > goal ? "▲" : v < goal || !nfl ? "▼" : ""} {fmtLine(v)}</td>
-                    {showLine && <td className="px-1 text-right tabular-nums text-fg">{f ? fmtLine(f.line) : <span className="text-dim">—</span>}</td>}
-                    {showOdds && <td className="px-1 text-right tabular-nums text-muted">{f?.odds != null ? formatOdds(f.odds, fmt) : <span className="text-dim">—</span>}</td>}
-                    <td className={cx("text-right tabular-nums text-muted", nfl ? "px-1" : "px-1 sm:px-2")}>{a.toFixed(1)}</td>
-                    {!nfl && <td className="px-1 text-right sm:px-2 tabular-nums text-dim">{r.min}</td>}
-                    <td className={cx("text-right tabular-nums text-dim", nfl ? "pl-1 pr-5" : "pl-1 pr-5 sm:pl-5")}>{r.date.slice(5).replace("-", "/")}</td>
+                    <td className={cx("whitespace-nowrap text-center font-semibold tabular-nums", nfl ? "px-1" : "px-1 sm:px-2", v > goal ? "text-up" : v < goal || !nfl ? "text-down" : "text-muted")}>{v > goal ? "▲" : v < goal || !nfl ? "▼" : ""} {fmtLine(v)}</td>
+                    {showLine && <td className="px-1 text-center tabular-nums text-fg">{f ? fmtLine(f.line) : <span className="text-dim">—</span>}</td>}
+                    {showOdds && <td className="px-1 text-center tabular-nums text-muted">{f?.odds != null ? formatOdds(f.odds, fmt) : <span className="text-dim">—</span>}</td>}
+                    <td className={cx("text-center tabular-nums text-muted", nfl ? "px-1" : "px-1 sm:px-2")}>{a.toFixed(1)}</td>
+                    {!nfl && <td className="px-1 text-center sm:px-2 tabular-nums text-dim">{r.min}</td>}
+                    <td className={cx("text-center tabular-nums text-dim", nfl ? "pl-1 pr-3" : "pl-1 pr-3 sm:pl-3")}>{r.date.slice(5).replace("-", "/")}</td>
                   </tr>
                 );
               })}

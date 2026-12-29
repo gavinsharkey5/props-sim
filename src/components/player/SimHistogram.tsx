@@ -16,8 +16,8 @@ export default function SimHistogram({ model, line, binary }: { model: PropModel
           <div className="bg-pos" style={{ width: `${at.over * 100}%` }} />
         </div>
         <div className="flex justify-between text-[13px] text-muted">
-          <span>Yes <b className="text-strong">{(at.over * 100).toFixed(1)}%</b> · fair {formatOdds(probToAmerican(np.over))}</span>
-          <span>No <b className="text-strong">{(at.under * 100).toFixed(1)}%</b> · fair {formatOdds(probToAmerican(np.under))}</span>
+          <span>Yes <b className="text-strong">{(at.over * 100).toFixed(1)}%</b> · Fair {formatOdds(probToAmerican(np.over))}</span>
+          <span>No <b className="text-strong">{(at.under * 100).toFixed(1)}%</b> · Fair {formatOdds(probToAmerican(np.under))}</span>
         </div>
       </div>
     );
@@ -36,8 +36,8 @@ export default function SimHistogram({ model, line, binary }: { model: PropModel
     <div ref={ref}>
       <div className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted">
         <span>Average <b className="text-strong">{model.mean.toFixed(2)}</b></span>
-        <span>Over {fmtLine(line)} <b className="text-strong">{(at.over * 100).toFixed(1)}%</b> · fair {formatOdds(probToAmerican(np.over))}</span>
-        <span>Under {fmtLine(line)} <b className="text-strong">{(at.under * 100).toFixed(1)}%</b> · fair {formatOdds(probToAmerican(np.under))}</span>
+        <span>Over {fmtLine(line)} <b className="text-strong">{(at.over * 100).toFixed(1)}%</b> · Fair {formatOdds(probToAmerican(np.over))}</span>
+        <span>Under {fmtLine(line)} <b className="text-strong">{(at.under * 100).toFixed(1)}%</b> · Fair {formatOdds(probToAmerican(np.under))}</span>
         {at.push > 0 && <span>Push <b className="text-strong">{(at.push * 100).toFixed(1)}%</b></span>}
       </div>
       <svg width={W} height={H}>

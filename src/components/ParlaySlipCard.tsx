@@ -43,7 +43,7 @@ export default function ParlaySlipCard({ onLeave }: { onLeave: () => void }) {
   return (
     <section aria-label="Your parlay" className="gold-chest rounded-xl border border-line bg-panel">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <h2 className="font-semibold text-strong">Your Parlay <span className="text-xs font-normal text-muted">{p.legs.length} leg{p.legs.length === 1 ? "" : "s"}</span></h2>
+        <h2 className="font-semibold text-strong">Your Parlay <span className="text-xs font-normal text-muted">{p.legs.length} Leg{p.legs.length === 1 ? "" : "s"}</span></h2>
         <button type="button" onClick={() => setGrid({ pvBuildPicks: [] })} className="-my-2 -mr-2 px-2 py-2 text-[13px] text-muted hover:text-fg">Clear</button>
       </div>
       <ul className="px-4 py-2">
