@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MARKET_BY_KEY } from "@/lib/markets";
-import { hitLabel, isTrend, rankRate, recentHit, withoutEdgeFilters } from "@/lib/recent";
+import { hitIn, hitLabel, isTrend, rankRate, recentHit, withoutEdgeFilters } from "@/lib/recent";
 import { estOrder } from "@/components/ParlayBuilder";
 import { DEFAULT_FILTERS } from "@/store/app";
 import { last10Csv } from "@/lib/data/last10";
@@ -24,6 +24,11 @@ describe("without projections", () => {
     expect(recentHit(e, 50.5, "under").hits).toBe(2);
     expect(recentHit(ev("anytime_td", [0, 1, 2]), 0, "over").hits).toBe(2);
     expect(hitLabel(recentHit(ev("first_td", [0, 0, 0]), 0.5, "under"))).toBe("—"); // no history, not 3/3
+  });
+  it("counts the last 20 and games against the opponent the same way", () => {
+    expect(hitIn([40, 60, 70], MARKET_BY_KEY.rush_yds, 50.5, "over")).toMatchObject({ hits: 2, n: 3 });
+    expect(hitIn([40, 60, 70], MARKET_BY_KEY.rush_yds, 50.5, "under").hits).toBe(1);
+    expect(hitLabel(hitIn([], MARKET_BY_KEY.rush_yds, 50.5, "over"))).toBe("—"); // never faced them
   });
   it("needs five games before a rate ranks", () => {
     expect(rankRate({ n: 1, rate: 1 })).toBeNull();
