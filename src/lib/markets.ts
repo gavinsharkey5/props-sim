@@ -123,10 +123,10 @@ export const MARKETS: MarketDef[] = [
   NBA("reb", "Rebounds", "REB", s("reb")),
   NBA("ast", "Assists", "AST", s("ast")),
   NBA("fg3m", "3-Pointers Made", "3PM", s("fg3m")),
-  NBA("pa", "Pts+Ast", "P+A", sum("pts", "ast")),
+  NBA("pa", "Pts+Ast", "PA", sum("pts", "ast")),
   NBA("pra", "Pts+Reb+Ast", "PRA", sum("pts", "reb", "ast")),
-  NBA("pr", "Pts+Reb", "P+R", sum("pts", "reb")),
-  NBA("ra", "Reb+Ast", "R+A", sum("reb", "ast")),
+  NBA("pr", "Pts+Reb", "PR", sum("pts", "reb")),
+  NBA("ra", "Reb+Ast", "RA", sum("reb", "ast")),
   NBA("stl", "Steals", "STL", s("stl")),
   NBA("blk", "Blocks", "BLK", s("blk")),
   NBA("sb", "Stl+Blk", "S+B", sum("stl", "blk")),
@@ -251,3 +251,10 @@ export function groupOf(key: string): Exclude<PlayGroup, "all"> {
   if (key === "anytime_td") return "td";
   return "other";
 }
+
+/** Short market names, so the line and market always sit on one line on phones. Markets not listed use their own short name. */
+export const PHONE_NAMES: Record<string, string> = {
+  rush_yds: "Rush Yds", rec_yds: "Rec Yds", rec: "Recs", pass_yds: "Pass Yds", pass_cmp: "Pass Comp", rush_att: "Rush Att", pass_att: "Pass Att",
+  pass_td: "Pass TDs", pass_int: "INTs", rush_rec_yds: "Rush+Rec Yds", pass_rush_yds: "Pass+Rush Yds", rec_long: "Long Rec", rush_long: "Long Rush",
+  pass_long: "Long Comp", kick_pts: "Kick Pts",
+};
