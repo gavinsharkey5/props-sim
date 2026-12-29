@@ -50,12 +50,16 @@ export function useRail() {
   return { rail, wide: rail && !closed };
 }
 
-/** Right-hand panel with player details and the bet slip. Closed, only its edge and the button to reopen it stay. `onClose` clears the selected bet, which would otherwise reopen in the drawer. */
+/**
+ * Right-hand panel with player details and the bet slip. Closed, it takes no room: the page runs to the header's right edge, and a tab in the page's
+ * margin (hence -ml-5, which cancels the row's gap-5) reopens it. `onClose` clears the selected bet, which would otherwise reopen in the drawer.
+ */
 export function SideRail({ open, onClose, children }: { open: boolean; onClose: () => void; children: React.ReactNode }) {
   const setGrid = useApp((s) => s.setGrid);
+  const toggle = () => { if (open) onClose(); setGrid({ railClosed: open }); };
   return (
-    <aside aria-label="Player details and bet slip" className={cx("sticky top-[calc(3.5rem+var(--view-y,0px))] -my-6 -mr-5 h-[calc(var(--view-h,100vh)-56px)] shrink-0 border-l border-line", open ? "w-[372px]" : "w-5")}>
-      <EdgeHandle label={open ? "Hide player details and bet slip" : "Show player details and bet slip"} expanded={open} points={open ? "right" : "left"} className="-left-3.5 top-5" onClick={() => { if (open) onClose(); setGrid({ railClosed: open }); }} />
+    <aside aria-label="Player details and bet slip" className={cx("sticky top-[calc(3.5rem+var(--view-y,0px))] -my-6 -mr-5 h-[calc(var(--view-h,100vh)-56px)] shrink-0", open ? "w-[372px] border-l border-line" : "pointer-events-none z-10 -ml-5 w-5")}>
+      <EdgeHandle label={open ? "Hide player details and bet slip" : "Show player details and bet slip"} expanded={open} points={open ? "right" : "left"} tab={!open} className={open ? "-left-3.5 top-5" : "pointer-events-auto right-0 top-3"} onClick={toggle} />
       {open && <div className="h-full overflow-y-auto px-5 py-6">{children}</div>}
     </aside>
   );

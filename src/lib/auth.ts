@@ -69,8 +69,18 @@ export async function readSession(token: string | undefined, now = Date.now()): 
  * Everyone else sees recent results until they upload projections. Not set: nobody. No login (local): shown.
  */
 export function seesDefaultEdges(email: string | null): boolean {
+  return onList(process.env.EDGE_USERS, email);
+}
+
+/** Who sees the Odds API credits and can re-pull odds (which spends them): the emails in REFRESH_USERS. Not set: nobody. No login (local): everyone. */
+export function canRefresh(email: string | null): boolean {
+  return onList(process.env.REFRESH_USERS, email);
+}
+
+/** Is this email in a comma-separated list? Always yes when the site has no login. */
+function onList(list: string | undefined, email: string | null): boolean {
   if (!authRequired()) return true;
-  return !!email && (process.env.EDGE_USERS ?? "").toLowerCase().split(/[,\n]/).map((x) => x.trim()).filter(Boolean).includes(email.toLowerCase());
+  return !!email && (list ?? "").toLowerCase().split(/[,\n]/).map((x) => x.trim()).filter(Boolean).includes(email.toLowerCase());
 }
 
 export function checkPassword(email: string, password: string): boolean {

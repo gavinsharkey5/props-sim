@@ -211,11 +211,11 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
             <ToggleButton compact icon={<ILadder />} label="Alt Lines" title="Show alt lines" on={alts} onChange={(v) => setGrid({ playsAlts: v })} />
             <ToggleButton compact icon={<IThumb />} label="Agrees" title="Only bets your projection agrees with" on={agree} onChange={(v) => setGrid({ playsAgree: v })} />
           </div>
-          {/* one market's tab has nothing to collapse; the button keeps its space so the switches don't jump */}
-          <button type="button" onClick={toggleAll} aria-label={allOpen ? "Collapse All" : "Expand All"} title={allOpen ? "Collapse All" : "Expand All"}
+          {/* one market's tab has nothing to collapse; the button keeps its space so the switches don't jump. Before projections are loaded there is no list at all, so no button */}
+          {priced && <button type="button" onClick={toggleAll} aria-label={allOpen ? "Collapse All" : "Expand All"} title={allOpen ? "Collapse All" : "Expand All"}
             className={cx("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-panel hover:text-fg", foldKeys.length === 0 && "invisible")}>
             {allOpen ? <ICollapseAll /> : <IExpandAll />}
-          </button>
+          </button>}
           </div>
         </div>
 

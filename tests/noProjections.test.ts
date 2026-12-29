@@ -7,7 +7,7 @@ import { last10Csv } from "@/lib/data/last10";
 import { mockProvider } from "@/lib/data/mock";
 import { autoMap, buildRows, parseCsvText } from "@/lib/projections";
 import { defaultProjections, isOwnSet } from "@/lib/defaults";
-import { seesDefaultEdges } from "@/lib/auth";
+import { canRefresh, seesDefaultEdges } from "@/lib/auth";
 import { resolveSet } from "@/lib/projections";
 import type { ProjectionSet } from "@/store/app";
 import type { Leg } from "@/components/ParlayBoard";
@@ -80,5 +80,13 @@ describe("default mode", () => {
     expect(["a@x.com", "b@x.com", null].map(seesDefaultEdges)).toEqual([true, false, false]);
     vi.stubEnv("EDGE_USERS", "");
     expect(seesDefaultEdges("a@x.com")).toBe(false);
+  });
+  it("only the listed users can refresh odds, apart from who sees edges", () => {
+    vi.stubEnv("AUTH_USERS", "a@x.com:1,b@x.com:2");
+    vi.stubEnv("EDGE_USERS", "a@x.com,b@x.com");
+    vi.stubEnv("REFRESH_USERS", "A@x.com");
+    expect(["a@x.com", "b@x.com", null].map(canRefresh)).toEqual([true, false, false]);
+    vi.stubEnv("REFRESH_USERS", "");
+    expect(canRefresh("a@x.com")).toBe(false);
   });
 });

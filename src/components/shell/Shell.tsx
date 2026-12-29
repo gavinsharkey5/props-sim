@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { useAccess } from "@/store/access";
 import { useApp } from "@/store/app";
 import { usePinchFit } from "@/lib/usePinchFit";
 import NewsTicker from "../NewsTicker";
@@ -12,6 +13,7 @@ import Shine from "../Shine";
 import ParlaySlipCard, { useParlay } from "../ParlaySlipCard";
 import { EdgeHandle, cx } from "../ui";
 import { IChevronDown, IMenu, IStar } from "../icons";
+import OddsRefresh from "./OddsRefresh";
 import { AppearanceMenu, Logo, SignOutButton, SportSwitch, useSections, type Section } from "./nav";
 
 /** Pages whose toolbar already has a search that filters the list in place. */
@@ -132,6 +134,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const small = useApp((s) => !!s.grid.navSmall);
   const setGrid = useApp((s) => s.setGrid);
   const cur = sections.find((s) => s.active);
+  const canRefresh = useAccess((s) => s.canRefresh); // the header search leaves room for the credits and Refresh
   const ownSearch = OWN_SEARCH.includes(path);
   // phones: bring the current page's tab into view when the row is wider than the screen
   const tabsRef = useRef<HTMLElement>(null);
@@ -176,8 +179,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 ))}
               </nav>
             )}
-            {!ownSearch && <SearchBox className="order-2 w-full max-w-none flex-none sm:order-none sm:mx-auto sm:w-auto sm:max-w-md sm:flex-1 lg:mx-0 lg:w-[min(680px,calc(100%-380px))] lg:max-w-none lg:flex-initial" />}
+            {!ownSearch && <SearchBox className={cx("order-2 w-full max-w-none flex-none sm:order-none sm:mx-auto sm:w-auto sm:max-w-md sm:flex-1 lg:mx-0 lg:max-w-none lg:flex-initial",
+              canRefresh ? "lg:w-[min(680px,calc(100%-450px))] xl:w-[min(680px,calc(100%-590px))]" : "lg:w-[min(680px,calc(100%-380px))]")} />}
             <div className={cx("ml-auto flex items-center gap-1.5", !ownSearch && "sm:ml-0 lg:flex-1 lg:basis-0 lg:justify-end")}>
+              <OddsRefresh />
               <SlipMenu />
               <WatchCount />
               <AppearanceMenu />
