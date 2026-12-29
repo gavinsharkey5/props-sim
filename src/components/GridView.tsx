@@ -304,7 +304,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   );
 
   if (layout === "plays" || layout === "player" || layout === "ladders" || layout === "td" || layout === "parlays") {
-    const uploadShown = isDefault && (layout === "player" || layout === "ladders" || layout === "parlays"); // these have their own Upload until a file is in use
+    const uploadShown = isDefault && layout !== "plays"; // these pages have their own Upload until a file is in use
     const hasSets = app.projectionSets.some((x) => x.sport === sport && !x.sample);
     const marketOut = layout === "parlays"; // Parlays shows the market dropdown beside its filters
     const chrome = {

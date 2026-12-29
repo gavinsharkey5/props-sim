@@ -104,7 +104,7 @@ export function UploadInline({ bare, tail, className }: { bare?: boolean; tail?:
   );
   const upload = (label: string, size: string) => (
     <button type="button" onClick={up.open} aria-label="Upload Projections" title="Upload projections to see Fair Odds and Edge %"
-      className={cx("flex items-center justify-center gap-1.5 whitespace-nowrap bg-pos text-[13px] font-semibold text-on-accent hover:brightness-110", size)}>
+      className={cx("flex items-center justify-center gap-1.5 whitespace-nowrap bg-pos font-semibold text-on-accent hover:brightness-110", size)}>
       <IUpload className="h-3.5 w-3.5 shrink-0" />{label}
     </button>
   );
@@ -114,7 +114,7 @@ export function UploadInline({ bare, tail, className }: { bare?: boolean; tail?:
       {!bare && (
         <div className="hidden h-9 items-center whitespace-nowrap rounded-lg bg-panel pl-3.5 pr-1 text-[13px] text-muted sm:flex">
           <span>Showing L10</span><span aria-hidden className="mx-3 h-4 w-px bg-line-2" />
-          {upload("Upload", "h-7 rounded-md px-2.5")}
+          {upload("Upload", "h-7 rounded-md px-2.5 text-[13px]")}
           <span className={cx("ml-2.5 mr-0.5 font-medium text-fg", tail)}>{hideEdges ? "to see Fair Odds and Edge %" : "Your Own Projections"}</span>
           {info}
         </div>
@@ -125,7 +125,7 @@ export function UploadInline({ bare, tail, className }: { bare?: boolean; tail?:
           {!bare && <b className="whitespace-nowrap text-[13px] font-semibold text-fg">Showing L10</b>}
           {info}
         </div>
-        {upload(bare ? "Upload" : "Upload Projections", "h-9 rounded-lg px-3 max-sm:grow")}
+        {upload(bare ? "Upload" : "Upload Projections", "h-9 rounded-lg px-3 text-[13px] max-sm:grow")}
       </div>
       {up.input}
       {open && <div id={id} className="absolute inset-x-3 z-30 mt-2 max-h-[70vh] overflow-y-auto rounded-xl border border-line-2 bg-panel p-4 shadow-2xl sm:inset-x-auto sm:left-0 sm:w-[320px]"><HowItWorks /></div>}
@@ -133,14 +133,29 @@ export function UploadInline({ bare, tail, className }: { bare?: boolean; tail?:
   );
 }
 
-/** Player Cards and Ladders: beside Filters. Phones without edges show it here too; with edges they use UploadPhoneRow. */
-export function UploadByFilters({ priced }: { priced: boolean }) {
-  return priced ? <UploadInline className="max-sm:hidden @max-[939px]:hidden" tail="@max-[1229px]:hidden" /> : <UploadInline className="sm:@max-[803px]:hidden" tail="@max-[979px]:hidden" />;
-}
-
-/** Its stand-in on the tabs row, only while the filters row has no room for it (tablets, or a laptop with the side panel open). */
-export function UploadByTabs({ priced, className }: { priced: boolean; className?: string }) {
-  return <UploadInline className={cx("max-sm:hidden", priced ? "@[940px]:hidden" : "@[804px]:hidden", className)} tail="hidden" />;
+/** Player Cards and Ladders: one button at the end of the filters row, with its help on the "i". Hovering says what it is for. `short`: classes that drop "Projections" where the row is tight. */
+export function UploadBarButton({ short }: { short: string }) {
+  const sport = useApp((s) => s.sport);
+  const { isDefault, hideEdges } = useProjections(sport);
+  const up = useQuickUpload();
+  const { open, setOpen, ref } = usePopup();
+  const id = useId();
+  if (!isDefault) return null;
+  return (
+    <div ref={ref} className="group/up relative shrink-0 max-sm:hidden">
+      <div className="flex h-9 items-center overflow-hidden rounded-lg bg-pos text-on-accent">
+        <button type="button" onClick={up.open} aria-label="Upload Projections" aria-describedby={`${id}-tip`} className="flex h-full items-center gap-1.5 whitespace-nowrap pl-3.5 pr-2.5 text-[13px] font-semibold hover:brightness-110">
+          <IUpload className="h-3.5 w-3.5 shrink-0" /><span>Upload<span className={short}> Projections</span></span>
+        </button>
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={open ? id : undefined} aria-label="How projections work" className="grid h-full w-8 place-items-center border-l border-black/20 hover:brightness-110"><IInfo className="h-4 w-4" /></button>
+      </div>
+      {up.input}
+      <div id={`${id}-tip`} role="tooltip" className={cx("pointer-events-none absolute right-0 top-full z-30 mt-2 hidden w-max rounded-lg border border-line-2 bg-panel px-3 py-2 text-[13px] leading-snug text-muted shadow-2xl", !open && "group-hover/up:block group-focus-within/up:block")}>
+        <b className="block font-semibold text-fg">Showing L10</b>{hideEdges ? "Upload to see Fair Odds and Edge %." : "Upload to use Your Own Projections."}
+      </div>
+      {open && <div id={id} className="absolute right-0 z-30 mt-2 max-h-[70vh] w-[320px] overflow-y-auto rounded-xl border border-line-2 bg-panel p-4 shadow-2xl"><HowItWorks /></div>}
+    </div>
+  );
 }
 
 /** UploadInline on a row of its own, for phones on the boards whose rows are already full. */
