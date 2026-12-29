@@ -6,7 +6,7 @@ import { formatOdds, formatPct, kellyFraction, probToAmerican } from "@/lib/odds
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import type { EvalProp, Side } from "@/lib/evaluate";
 import { PickButton } from "../common";
-import { BookBadge, Headshot, cx, fmtDay, fmtLine, fmtTime } from "../../ui";
+import { BookBadge, Headshot, cx, fmtLine } from "../../ui";
 
 interface Step {
   e: EvalProp;
@@ -119,7 +119,7 @@ export default function AltLadder({ evals }: { evals: EvalProp[] }) {
                   <Headshot name={p.player.name} color={p.team.color} size={36} src={p.player.headshot} />
                   <div className="min-w-0 flex-1">
                     <Link href={`/player/${p.player.id}`} onClick={(ev) => ev.stopPropagation()} className="text-[16px] font-semibold text-strong hover:text-pos">{p.player.name}</Link>
-                    <div className="text-[12px] text-muted">{p.player.pos && `${p.player.pos} · `}{p.team.abbr} {p.game.homeId === p.team.id ? "vs" : "@"} {p.opp.abbr} · {fmtDay(p.game.start)} {fmtTime(p.game.start)}</div>
+                    <div className="text-[12px] text-muted">{p.player.pos && `${p.player.pos} · `}{p.team.abbr} {p.game.homeId === p.team.id ? "vs" : "@"} {p.opp.abbr}</div>
                   </div>
                   <span className="text-[12px] font-semibold text-pos">Up to {formatPct(pl.best)}</span>
                   <span className="text-[12px] text-dim">{pl.count} line{pl.count > 1 ? "s" : ""}</span>

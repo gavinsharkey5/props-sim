@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { useApp } from "@/store/app";
 import type { EvalProp } from "@/lib/evaluate";
 import { BOOK_BY_KEY, type Team } from "@/lib/types";
-import { BookBadge, EdgeHandle, Headshot, TeamLogo, cx, fmtTime } from "../ui";
+import { BookBadge, EdgeHandle, Headshot, TeamLogo, cx } from "../ui";
 import { IChevronDown, IFilter, IInfo, IStar, IX } from "../icons";
 
 /** Headshot ringed in the team color, with the team logo at the bottom right (or left, in the Slip). */
@@ -30,7 +30,6 @@ export function PosMatchup({ e, size = 18 }: { e: EvalProp; size?: number }) {
 }
 
 export const money = (x: number) => `$${x.toLocaleString("en-US", { minimumFractionDigits: x % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
-export const when = (iso: string) => `${new Date(iso).toLocaleDateString([], { weekday: "short" })} ${fmtTime(iso)}`;
 
 /** Matches the width where the right-hand panel appears (min-[1400px] below). */
 const WIDE = "(min-width: 1400px)";

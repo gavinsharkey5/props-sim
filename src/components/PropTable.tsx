@@ -8,7 +8,7 @@ import { rankRate, recentHit } from "@/lib/recent";
 import MiniChart from "./MiniChart";
 import { PlayerPhoto, PosMatchup } from "./plays/common";
 import Unverified from "./Unverified";
-import { BookBadge, CHIP, Odds, cx, favorTint, fmtLine, fmtTime, gradeTint } from "./ui";
+import { BookBadge, CHIP, Odds, cx, favorTint, fmtLine, gradeTint } from "./ui";
 import { IArrowDown, IArrowUp, IStar } from "./icons";
 
 type SortKey = "player" | "odds" | "season" | "h2h" | "l10" | "dvp" | "grade" | "proj" | "fair" | "edge";
@@ -73,7 +73,7 @@ export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTea
   const href = (e: EvalProp) => `/player/${e.player.id}?market=${e.market.key}&line=${e.line}`;
   const best = (e: EvalProp) => (e.side === "over" ? e.best.over : e.best.under);
   const bet = (e: EvalProp) => (e.market.binary ? `${e.market.label}${e.side === "over" ? "" : ": No"}` : `${e.side === "over" ? "Over" : "Under"} ${fmtLine(e.line)} ${e.market.label}`);
-  const matchup = (e: EvalProp) => <span className="flex items-center gap-1.5"><PosMatchup e={e} size={16} />{fmtTime(e.game.start)}</span>;
+  const matchup = (e: EvalProp) => <PosMatchup e={e} size={16} />;
   const proj = (e: EvalProp) => (e.projection == null ? "—" : e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(1));
   const defense = (e: EvalProp) => `Defense ranks ${e.dvpRank} of ${dvpTeams} against the position (1 = toughest, ${dvpTeams} = softest)`;
 

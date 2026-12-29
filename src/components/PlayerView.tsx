@@ -18,7 +18,7 @@ import GameStrip from "./GameStrip";
 import { isLadderRung, recentHit } from "@/lib/recent";
 import { useProjections } from "@/lib/useProjections";
 import LoadProjections, { UploadHint } from "./LoadProjections";
-import { FiltersButton, PlayerPhoto, money, when } from "./plays/common";
+import { FiltersButton, PlayerPhoto, money } from "./plays/common";
 import InjuryTag from "./InjuryTag";
 import Ladders from "./Ladders";
 import PlayerCards, { type CardsChrome } from "./PlayerCards";
@@ -378,7 +378,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
                         <PlayerPhoto e={r.e} size={44} />
                         <div className="min-w-0">
                           <div className="truncate text-[15px] font-semibold text-strong">{r.e.player.name} <span className="text-[11px] font-normal text-dim">{r.e.player.pos}</span> <InjuryTag player={r.e.player} /></div>
-                          <div className="text-[12.5px] text-muted"><Matchup e={r.e} size={16} /> · {when(r.e.game.start)}</div>
+                          <div className="text-[12.5px] text-muted"><Matchup e={r.e} size={16} /></div>
                         </div>
                       </div>
                     </td>

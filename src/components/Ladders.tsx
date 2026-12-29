@@ -11,7 +11,7 @@ import { UploadHint } from "./LoadProjections";
 import { hitLabel, recentHit } from "@/lib/recent";
 import AllLines from "./plays/AllLines";
 import PlayDetails from "./plays/PlayDetails";
-import { BooksButton, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, SortRow, ToolbarTop, OptRow, PlayerPhoto, PosMatchup, SideRail, useRail, when } from "./plays/common";
+import { BooksButton, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, SortRow, ToolbarTop, OptRow, PlayerPhoto, PosMatchup, SideRail, useRail } from "./plays/common";
 import type { CardsChrome } from "./PlayerCards";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
@@ -188,7 +188,7 @@ function PlayerLadders({ group, star, fmt, showFair, altOpp, paper, picking, onP
         <PlayerPhoto e={e} size={44} />
         <div className="min-w-0 flex-1">
           <h2 className="flex items-center gap-1.5 text-[16px] font-semibold leading-snug tracking-[-0.01em] text-strong"><Link href={`/player/${e.player.id}?market=${e.market.key}&line=${e.line}`} className="truncate hover:underline">{e.player.name}</Link><InjuryTag player={e.player} />{star && <span className="text-[14px] text-warn" title="On your star list">★</span>}</h2>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12.5px] text-dim"><PosMatchup e={e} size={16} /><LowMinutesTag e={e} /><span className="whitespace-nowrap">{when(e.game.start)}</span></div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12.5px] text-dim"><PosMatchup e={e} size={16} /><LowMinutesTag e={e} /></div>
         </div>
       </header>
       <div className="mt-3 min-w-0 space-y-4 @[700px]:mt-0">

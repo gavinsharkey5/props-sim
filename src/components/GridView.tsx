@@ -19,7 +19,7 @@ import PlayerView from "./PlayerView";
 import { parlayBuildOpen } from "./ParlayBoard";
 import { FiltersButton, PlayerPhoto, PosMatchup, RowLabel } from "./plays/common";
 import Unverified from "./Unverified";
-import { BookBadge, cx, edgeBg, fmtDay, fmtLine, fmtTime } from "./ui";
+import { BookBadge, cx, edgeBg, fmtLine } from "./ui";
 import { IChevron, IChevronDown, IDownload, ISearch, IArrowDown, IArrowUp } from "./icons";
 import { SportTitleLogo } from "./shell/nav";
 
@@ -28,7 +28,7 @@ type Row =
   | { kind: "prop"; e: EvalProp; alts: EvalProp[] }
   | { kind: "alt"; e: EvalProp };
 
-type SortCol = "player" | "time" | "proj" | "edge" | string;
+type SortCol = "player" | "proj" | "edge" | string;
 
 /** Which page is showing: a Bet page, or the Odds Grid. */
 export type BoardKey = "plays" | "player" | "ladders" | "td" | "parlays" | "odds";
@@ -116,7 +116,6 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
     const sortVal = (e: EvalProp): number | string | null => {
       switch (sort.col) {
         case "player": return e.player.name;
-        case "time": return e.game.start;
         case "proj": return e.projection ?? null;
         case "edge": return (grid.oddsFull ? e.bestEdge : e.sideEdge)?.edge ?? null; // Compact shows the leaning side's edge
         default: {
@@ -174,12 +173,12 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   const curGroup = groups.find((g) => g.keys.length > 1 && sameSet(g.keys, curTypes));
   const curSingle = curTypes.length === allMarkets.length ? "all" : curGroup ? `g:${curGroup.label}` : curTypes.length === 1 ? curTypes[0] : "custom";
   const setTypes = (list: string[]) => { setGrid(isPV ? { pvBetTypes: list.length === allMarkets.length ? [] : list } : { betTypes: list }); /* empty = all, so "all" on Player Cards doesn't narrow Plays */ app.set({ market: "all" }); };
-  const colCount = (layout === "best" ? 8 : layout === "compact" ? 7 + bookCols.length : 5 + bookCols.length) - (priced ? 0 : layout === "full" ? 2 : 3); // no Proj, Edge or Fair without projections
+  const colCount = (layout === "best" ? 7 : layout === "compact" ? 6 + bookCols.length : 4 + bookCols.length) - (priced ? 0 : layout === "full" ? 2 : 3); // no Proj, Edge or Fair without projections
 
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
 
-  const toggleSort = (col: SortCol) => setSort((s) => ({ col, dir: s.col === col ? (-s.dir as 1 | -1) : col === "player" || col === "time" ? 1 : -1 }));
+  const toggleSort = (col: SortCol) => setSort((s) => ({ col, dir: s.col === col ? (-s.dir as 1 | -1) : col === "player" ? 1 : -1 }));
   const SortIcon = ({ col }: { col: SortCol }) => (sort.col === col ? (sort.dir === 1 ? <IArrowUp className="h-3 w-3" /> : <IArrowDown className="h-3 w-3" />) : null);
 
   const exportGrid = async (type: "csv" | "xlsx") => {
@@ -381,7 +380,6 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
           <thead className="sticky top-0 z-20">
             <tr className="text-left text-[12.5px] text-muted">
               <th className="sticky left-0 z-30 w-44 min-w-44 border-b border-r border-line bg-bg px-2 py-2.5 font-medium sm:w-60 sm:min-w-60 sm:px-3"><button onClick={() => toggleSort("player")} className="flex items-center gap-1">Player <SortIcon col="player" /></button></th>
-              <th className={cx(th, "hidden sm:table-cell")}><button onClick={() => toggleSort("time")} className="flex items-center gap-1">Time <SortIcon col="time" /></button></th>
               {layout !== "full" ? (
                 <>
                   {priced && <th className={cx(th, "hidden text-right sm:table-cell")}><button onClick={() => toggleSort("proj")} className="ml-auto flex items-center gap-1">Proj <SortIcon col="proj" /></button></th>}
@@ -446,7 +444,6 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
                       </div>
                     )}
                   </td>
-                  <td className="hidden whitespace-nowrap border-b border-line px-2.5 text-[11.5px] text-muted sm:table-cell">{isAlt ? "" : <>{fmtDay(e.game.start)}<br />{fmtTime(e.game.start)}</>}</td>
                   {layout !== "full" && <LeanCells priced={priced} e={e} fmt={fmt} layout={layout} bookCols={bookCols} changed={changed} now={now} />}
                   {layout === "full" && <>
                   {priced && <><td className="border-b border-line px-4 text-center font-semibold tabular-nums">
