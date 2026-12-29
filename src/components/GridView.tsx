@@ -217,7 +217,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
             value={curSingle}
             onChange={(e) => { const v = e.target.value; setTypes(v === "all" ? allMarkets.map((m) => m.key) : v.startsWith("g:") ? groups.find((g) => `g:${g.label}` === v)?.keys ?? [] : [v]); }}
             aria-label="Market"
-            className="max-w-[11rem] truncate bg-transparent pr-1 font-semibold text-fg outline-none"
+            className="min-w-0 max-w-[11rem] truncate bg-transparent pr-1 font-semibold text-fg outline-none"
           >
             <option value="all">All Markets</option>
             {groups.map((g) => (
@@ -308,7 +308,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
       priced, slate, notice, search, searching: !!q.trim(), clearSearch: () => setQ(""),
       tools: <><span className="hidden sm:inline-flex"><ProjectionPicker toolbar bar={bar} /></span>{pageMenu}</>,
       filterCount: (grid.phase !== "pregame" ? 1 : 0) + (!atdMode && !marketOut && curTypes.length !== allMarkets.length ? 1 : 0),
-      market: marketOut ? <label className="flex h-9 min-w-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted"><span className="bar-x1 hidden sm:inline">Market</span>{marketSelect}</label> : undefined,
+      market: marketOut ? <label className="flex h-9 min-w-0 items-center gap-1.5 rounded-lg bg-panel px-3 sm:min-w-[8rem] text-[13px] text-muted"><span className="bar-x1 hidden sm:inline">Market</span>{marketSelect}</label> : undefined,
       filters: <>{!atdMode && <>
           {!marketOut && <label className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted"><RowLabel label="Market" info="The type of bet to show." /> <span className="flex h-8 items-center rounded-lg border border-line bg-bg px-2">{marketSelect}</span></label>}
           <details className="text-[13.5px] text-muted"><summary className="flex min-h-9 cursor-pointer items-center justify-between"><RowLabel label="Choose several markets" info="Show more than one type of bet at once." /> <b className="font-semibold text-fg">{curTypes.length} of {allMarkets.length}</b></summary><div className="max-h-56 overflow-y-auto rounded-lg border border-line bg-bg p-1.5">{typeList}</div></details>
