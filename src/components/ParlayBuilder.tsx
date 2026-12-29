@@ -84,9 +84,10 @@ export function groupLegs(legs: Leg[]): LegGroup[] {
  * Build your own parlay: pick legs from the best ones (sorted by chance x edge), and see what the parlay pays
  * at every book that offers all of them, with the chance to hit, fair odds, EV and a suggested stake.
  */
-export default function ParlayBuilder({ free, pool: listed, findHidden, priceFrom, books: myBooks, picks, setPicks, fmt, stakeOf, stars, legHitLabel, mixed, pricedAt }: {
+export default function ParlayBuilder({ tools, free, pool: listed, findHidden, priceFrom, books: myBooks, picks, setPicks, fmt, stakeOf, stars, legHitLabel, mixed, pricedAt }: {
   free?: boolean /* no projections: last-10 results stand in for the edge, and there is no EV */; pool: Leg[]; findHidden?: (name: string) => Leg[] /* lines a name search finds outside the star, game and edge filters */; priceFrom: Leg[] /* your picked legs at every book, whatever the filters */; books: string[]; picks: string[]; setPicks: (ids: string[]) => void; fmt: OddsFormat;
   stakeOf: (odds: number, ev: number, legs?: Leg[]) => number; stars?: Set<string>; legHitLabel: string;
+  tools?: React.ReactNode; // the page menu, beside the search on phones
   pricedAt?: string; // when these prices were pulled
   mixed?: boolean; // legs from main lines, alt lines and Anytime TDs together: show the stat buttons and tags
 }) {
@@ -334,7 +335,7 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
   return (
     <div className="@container min-w-0"><div className="grid gap-4 @[1040px]:grid-cols-[minmax(0,1fr)_408px]">
       {/* the legs to pick from */}
-      <div ref={pageList} style={searching ? { minHeight: holdHeight } : undefined} className="overflow-hidden rounded-xl bg-panel">
+      <div ref={pageList} style={searching ? { minHeight: holdHeight } : undefined} className="rounded-xl bg-panel sm:overflow-hidden" /* phones: the page menu can hang below a short list */>
         {/* stat buttons, then search: on one line only when all of it fits */}
         <div className={cx("grid grid-cols-1 items-center gap-3 border-b border-line px-4 py-3", mixed && "@[1230px]:grid-cols-[max-content_minmax(180px,1fr)]")}>
           {mixed && (
@@ -349,11 +350,14 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
               </div>
             </div>
           )}
-          <div className="relative sm:hidden">
+          <div className="flex items-center gap-2 sm:hidden">
+          <div className="relative min-w-0 flex-1">
             <button type="button" onClick={openSearch} className="flex h-11 w-full items-center gap-2.5 rounded-lg border border-line-2 bg-bg pl-3 pr-11 text-left text-[15px]">
-              <ISearch className="h-[18px] w-[18px] shrink-0 text-muted" /><span className={cx("truncate", q ? "font-semibold text-strong" : "text-muted")}>{q || "Search player, team or market"}</span>
+              <ISearch className="h-[18px] w-[18px] shrink-0 text-muted" /><span className={cx("truncate", q ? "font-semibold text-strong" : "text-muted")}>{q || "Search players, teams…"}</span>
             </button>
             {q && <button type="button" onClick={() => search("")} aria-label="Clear search" className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-muted"><IX className="h-[18px] w-[18px]" /></button>}
+          </div>
+          {tools && <div className="shrink-0 [&>div>.absolute]:top-12 [&>div>button]:h-11">{tools}</div>}
           </div>
           <input value={q} onChange={(e) => { setOnPhone(false); search(e.target.value); }} placeholder="Search player, team or market…"
             className="hidden h-8 w-full sm:block rounded-md border border-line bg-bg px-3 text-[13px] text-fg outline-none placeholder:text-dim focus:border-pos/60" />
