@@ -72,30 +72,39 @@ function Tabs<K extends string>({ label, value, items, onPick }: { label: string
   );
 }
 
-const TITLE = "text-[17px] font-bold tracking-[-0.01em] text-strong";
+/** A small menu in the filter row; tinted while it narrows anything. */
+function Pick<K extends string>({ label, value, items, on, title, onPick }: { label: string; value: K; items: readonly (readonly [K, string, number?])[]; on: boolean; title?: string; onPick: (k: K) => void }) {
+  return (
+    <label title={title} className={cx("inline-flex h-9 max-w-full items-center gap-1.5 rounded-lg px-3 text-[13px] text-muted", on ? "bg-accent/15" : "bg-panel")}>
+      <span className="whitespace-nowrap">{label}</span>
+      <select value={value} onChange={(ev) => onPick(ev.target.value as K)} className={cx("min-w-0 bg-transparent font-semibold outline-none", on ? "text-accent" : "text-fg")}>
+        {items.map(([k, l, n]) => <option key={k} value={k}>{l}{n != null && ` (${n})`}</option>)}
+      </select>
+    </label>
+  );
+}
+
 const CLV_HELP = "Closing line value: how much better the logged price was than the last price before the start";
 const SPLIT_COLS: [string, string, (x: [string, PaperSummary]) => SortVal, string?][] = [
   ["k", "", (x) => x[0]], ["bets", "Bets", (x) => x[1].bets], ["rec", "Record", (x) => x[1].won - x[1].lost], ["profit", "Profit", (x) => x[1].profit],
   ["roi", "ROI", (x) => x[1].roi], ["clv", "CLV", (x) => x[1].avgClv, CLV_HELP], ["staked", "Staked", (x) => x[1].staked], ["edge", "Avg Edge", (x) => x[1].avgEdge],
 ];
-/** Results by category. Clicking a row filters the bets below to it; clicking it again clears that. */
-function SplitTable({ title, first, rows: raw, picked, onPick }: { title: string; first: string; rows: [string, PaperSummary][]; picked: string | null; onPick: (k: string | null) => void }) {
+/** Results by category. Clicking a row opens its bets. */
+function SplitTable({ first, rows: raw, picked, onPick }: { first: string; rows: [string, PaperSummary][]; picked: string | null; onPick: (k: string) => void }) {
   const { sorted: rows, props } = useSort(raw, Object.fromEntries(SPLIT_COLS.map(([k, , g]) => [k, g])), ["k"]);
   const td = "border-t border-line/60 px-2 py-2.5 text-center";
   const pin = "sticky left-0 pl-4 !text-left"; // stays put when the table scrolls sideways
   return (
-    <section className="min-w-0">
-      <h2 className={TITLE}>{title}</h2>
-      <div className="mt-2.5 overflow-x-auto rounded-xl bg-panel">
+      <div className="mt-3 overflow-x-auto rounded-xl bg-panel">
         <table className="w-full min-w-[600px] border-separate border-spacing-0 text-[13.5px] tabular-nums">
           <thead className="text-[12.5px] text-muted">
             <tr>{SPLIT_COLS.map(([k, h, , help], i) => <SortTh key={k} quiet label={h || first} title={help} {...props(k)} align={i ? "center" : "left"} className={cx("whitespace-nowrap px-2 pb-2 pt-3 text-center font-medium", !i && cx(pin, "bg-panel"))} />)}</tr>
           </thead>
           <tbody>
             {rows.map(([k, s]) => (
-              <tr key={k} onClick={() => onPick(picked === k ? null : k)} className={cx("group cursor-pointer", picked === k ? "bg-panel-2" : "hover:bg-panel-2")}>
+              <tr key={k} onClick={() => onPick(k)} className={cx("group cursor-pointer", picked === k ? "bg-panel-2" : "hover:bg-panel-2")}>
                 <td className={cx(td, pin, "whitespace-nowrap font-semibold text-strong group-hover:bg-panel-2", picked === k ? "bg-panel-2" : "bg-panel")}>
-                  <button type="button" aria-pressed={picked === k} title={picked === k ? "Show all bets again" : `Show only ${k} bets below`} className={cx("text-left", picked === k && "text-accent")}>{k}</button>
+                  <button type="button" aria-pressed={picked === k} title={`Show ${k} bets`} className={cx("text-left", picked === k && "text-accent")}>{k}</button>
                 </td>
                 <td className={td}>{s.bets}</td>
                 <td className={cx(td, "whitespace-nowrap")} title={s.voided ? `${s.voided} void or push` : undefined}>{s.won}–{s.lost}</td>
@@ -109,7 +118,6 @@ function SplitTable({ title, first, rows: raw, picked, onPick }: { title: string
           </tbody>
         </table>
       </div>
-    </section>
   );
 }
 
@@ -134,27 +142,29 @@ export default function PaperPage() {
   const hit = useMemo(() => every.filter(scratchHit).length, [every]);
   const scratch = hit ? scratchPick : "all"; // nothing to filter, so the control is hidden
   const all = useMemo(() => (scratch === "all" ? every : every.filter((b) => scratchHit(b) === (scratch === "only"))), [every, scratch]);
-  const total = useMemo(() => summarizePaper(all), [all]);
   // double-doubles and triple-doubles first, then the rest by name
   const markets = useMemo(() => {
     const has = new Set(all.map(marketOf));
     return [...DOUBLE_NAMES.filter((l) => has.has(l)), ...Array.from(has).filter((l) => !DOUBLE_NAMES.includes(l)).sort()];
   }, [all]);
-  const byMarket = useMemo(() => markets.map((l) => [l, summarizePaper(all.filter((b) => marketOf(b) === l))] as [string, PaperSummary]), [all, markets]);
   const buckets = kind === "ladder" ? [LOW, ...BUCKETS] : BUCKETS; // your own rungs can be under the floor
-  const byEdge = useMemo(() => buckets.map(([l, lo, hi]) => [l, summarizePaper(all.filter((b) => b.edge >= lo && b.edge < hi))] as [string, PaperSummary]), [all, kind]); // eslint-disable-line react-hooks/exhaustive-deps
-  // category rows clicked in the two tables; they narrow the bets list only
+  // Market and Edge narrow everything on the page; Status only the bets list
+  const [view, setView] = useState<"bets" | "market" | "edge">("bets");
   const [marketPick, setMarket] = useState<string | null>(null);
   const [edge, setEdge] = useState<string | null>(null);
   useEffect(() => { setMarket(null); setEdge(null); }, [sport, kind]);
-  const market = marketPick && markets.includes(marketPick) ? marketPick : null; // its bets can drop out with the Late Scratches control
+  const market = marketPick && markets.includes(marketPick) ? marketPick : null; // its bets can drop out with the Late Scratches menu
+  const inBucket = (b: PaperBet, [, lo, hi]: [string, number, number]) => b.edge >= lo && b.edge < hi;
   const bucket = buckets.find(([l]) => l === edge);
-  const inEdge = all.filter((b) => !bucket || (b.edge >= bucket[1] && b.edge < bucket[2]));
-  const inStatus = (b: PaperBet) => filter === "all" || (filter === "open" ? b.status === "open" : b.status !== "open");
+  const inEdge = all.filter((b) => !bucket || inBucket(b, bucket));
+  const inMarket = all.filter((b) => !market || marketOf(b) === market);
   const picked = inEdge.filter((b) => !market || marketOf(b) === market);
+  const total = summarizePaper(picked);
+  // each table keeps the other one's filter, so its rows match the bets they open
+  const byMarket = markets.map((l) => [l, summarizePaper(inEdge.filter((b) => marketOf(b) === l))] as [string, PaperSummary]).filter(([, x]) => x.bets > 0);
+  const byEdge = buckets.map((k) => [k[0], summarizePaper(inMarket.filter((b) => inBucket(b, k)))] as [string, PaperSummary]);
   const openCount = picked.filter((b) => b.status === "open").length;
-  const filtered = picked.filter(inStatus);
-  const listed = inEdge.filter(inStatus); // what each market button counts
+  const filtered = picked.filter((b) => filter === "all" || (filter === "open" ? b.status === "open" : b.status !== "open"));
   const betSort = useSort(filtered, {
     date: (b) => b.date, player: (b) => b.player, bet: (b) => b.line, book: (b) => b.book, odds: (b) => oddsKey(b.odds), stake: (b) => b.stake, prob: (b) => b.prob, edge: (b) => b.edge,
     close: (b) => oddsKey(b.close?.odds), clv: (b) => clv(b), proj: (b) => b.proj.mean ?? b.proj.pts, actual: (b) => (typeof b.actual === "number" ? b.actual : b.result?.pts),
@@ -201,13 +211,13 @@ export default function PaperPage() {
       )}
       {bets == null ? <div className="text-muted">Loading…</div> : (
         <>
-          {hit > 0 && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1" title="Bets priced for the wrong lineup. NFL: a starter ahead of him at his position was out. NBA: a teammate was out, or started unexpectedly. This changes every number on this page; nothing is deleted.">
-              <span className="text-[14px] text-muted">Late Scratches</span>
-              <Tabs label="Late Scratches" value={scratch} items={[["all", "Include"], ["hide", "Leave Out"], ["only", "Only These", hit]]} onPick={setScratch} />
-            </div>
-          )}
           <div className="rounded-xl bg-panel px-5 py-4">
+            {(market || edge) && (
+              <div className="mb-3 flex items-center gap-3 text-[14px]">
+                <span className="font-semibold text-accent">{[market, edge && `${edge} Edge`].filter(Boolean).join(" · ")}</span>
+                <button type="button" onClick={() => { setMarket(null); setEdge(null); }} className="text-[13px] font-semibold text-muted hover:text-fg">Clear</button>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-x-4 gap-y-5 @[760px]:grid-cols-5">
               <Stat label="Profit" value={money(total.profit)} cls={tone(total.profit)} sub={`$${total.staked.toLocaleString("en-US", { maximumFractionDigits: 0 })} staked`} />
               <Stat label="ROI" value={pct(total.roi)} cls={tone(total.roi)} sub="profit ÷ staked" />
@@ -220,33 +230,21 @@ export default function PaperPage() {
             )}
           </div>
 
-          {total.bets > 0 && (
-            <div className="grid gap-6 @[1240px]:grid-cols-2 @[1240px]:gap-4">
-              <SplitTable title="By Market" first="Market" rows={byMarket} picked={market} onPick={setMarket} />
-              <SplitTable title="By Edge" first="Edge" rows={byEdge} picked={edge} onPick={setEdge} />
-            </div>
-          )}
-
           <section>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className={TITLE}>Bets</h2>
-                {edge && <button type="button" onClick={() => setEdge(null)} aria-label={`Clear ${edge} Edge`} className="h-8 rounded-lg bg-accent/15 px-2.5 text-[13px] font-semibold text-accent hover:bg-accent/25">{edge} Edge ✕</button>}
-              </div>
-              <Tabs label="Bets Shown" value={filter} items={[["all", "All", picked.length], ["open", "Open", openCount], ["settled", "Settled", picked.length - openCount]]} onPick={setFilter} />
-            </div>
-            {markets.length > 1 && (
-              <div role="group" aria-label="Market" className="mt-2.5 flex gap-1.5 overflow-x-auto pb-1 @[1000px]:flex-wrap">
-                {[null, ...markets].map((m) => (
-                  <button key={m ?? "all"} type="button" aria-pressed={market === m} onClick={() => setMarket(m)} className={cx("h-8 shrink-0 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-semibold", market === m ? "bg-accent/15 text-accent" : "bg-panel text-muted hover:bg-panel-2 hover:text-fg")}>
-                    {m ?? "All Markets"}<span className="ml-1.5 text-[12px] font-medium opacity-70">{m ? listed.filter((b) => marketOf(b) === m).length : listed.length}</span>
-                  </button>
-                ))}
+            {all.length > 0 && <Tabs label="View" value={view} items={[["bets", "Bets"], ["market", "By Market"], ["edge", "By Edge"]]} onPick={setView} />}
+            {every.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {markets.length > 1 && <Pick label="Market" value={market ?? ""} on={!!market} onPick={(k) => setMarket(k || null)} items={[["", "All", inEdge.length], ...markets.map((l) => [l, l, inEdge.filter((b) => marketOf(b) === l).length] as const)]} />}
+                <Pick label="Edge" value={edge ?? ""} on={!!edge} onPick={(k) => setEdge(k || null)} items={[["", "All", inMarket.length], ...byEdge.map(([l, x]) => [l, l, x.bets] as const)]} />
+                {view === "bets" && <Pick label="Status" value={filter} on={filter !== "all"} onPick={setFilter} items={[["all", "All", picked.length], ["open", "Open", openCount], ["settled", "Settled", picked.length - openCount]]} />}
+                {hit > 0 && <Pick label="Late Scratches" value={scratch} on={scratch !== "all"} onPick={setScratch} items={[["all", "Include"], ["hide", "Leave Out"], ["only", "Only These", hit]]} title="Bets priced for the wrong lineup. NFL: a starter ahead of him at his position was out. NBA: a teammate was out, or started unexpectedly. This changes every number on this page; nothing is deleted." />}
               </div>
             )}
-            {shown.length === 0 ? (
+            {view === "market" && all.length > 0 ? <SplitTable first="Market" rows={byMarket} picked={market} onPick={(k) => { setMarket(k); setView("bets"); }} />
+            : view === "edge" && all.length > 0 ? <SplitTable first="Edge" rows={byEdge} picked={edge} onPick={(k) => { setEdge(k); setView("bets"); }} />
+            : shown.length === 0 ? (
               <div className="mt-2.5 rounded-xl bg-panel px-6 py-10 text-center text-[14px] text-muted">
-                {all.length ? (market || edge ? "No bets match these filters." : `No ${filter} bets right now.`) : kind === "ladder" ? <>No ladders added yet. Open <Link href="/ladders" className="font-semibold text-fg underline">Ladders</Link>, press Paper Trade on one, and pick your rungs.</> : <>No bets logged yet. They appear once projections are uploaded and {sport === "NBA" ? "a Double-Double, Triple-Double or alt line" : "an alt line"} reaches {FLOOR}% edge, in the last hour before a game and only after every injury in it is final.</>}
+                {every.length ? (market || edge || scratch !== "all" ? "No bets match these filters." : `No ${filter} bets right now.`) : kind === "ladder" ? <>No ladders added yet. Open <Link href="/ladders" className="font-semibold text-fg underline">Ladders</Link>, press Paper Trade on one, and pick your rungs.</> : <>No bets logged yet. They appear once projections are uploaded and {sport === "NBA" ? "a Double-Double, Triple-Double or alt line" : "an alt line"} reaches {FLOOR}% edge, in the last hour before a game and only after every injury in it is final.</>}
               </div>
             ) : <>
               {/* wide: one row per bet */}
