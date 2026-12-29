@@ -12,17 +12,15 @@ import { PlayerPhoto, PosMatchup } from "./common";
 import { BookBadge, TeamMark, cx, fmtDay, fmtLine, fmtTime } from "../ui";
 import { IUser } from "../icons";
 
-/** Combos shown as PRA, PA, PR and RA in short text. Hover and screen readers keep the full name. */
-const INITIALS = new Set(["pra", "pa", "pr", "ra"]);
 /** Names too long for a phone row, on top of the ones Parlays shortens. */
-const TIGHT: Record<string, string> = { ...PHONE_NAMES, fg3m: "3PM", fga: "FGA", fg3a: "3PA", ftm: "FTM", fgm: "FGM", q1pts: "1Q Pts", q1reb: "1Q Reb", q1ast: "1Q Ast" };
+const TIGHT: Record<string, string> = { ...PHONE_NAMES, q1pts: "1Q Pts", q1reb: "1Q Reb", q1ast: "1Q Ast" };
 
 /** "Over 31.5 Completions" ("o31.5 Completions" when short, "o31.5 Pass Comp" when tight), "Anytime TD", "No Anytime TD". */
 export function betText(pl: Play, short: boolean | "tight" = false): string {
   const m = pl.e.market;
   if (m.binary) return pl.side === "over" ? m.label : `No ${m.label}`;
   const side = pl.side === "over" ? (short ? "o" : "Over ") : short ? "u" : "Under ";
-  const name = short && INITIALS.has(m.key) ? m.short : short === "tight" ? TIGHT[m.key] ?? m.label : m.label;
+  const name = short === "tight" ? TIGHT[m.key] ?? m.label : m.label;
   return `${side}${fmtLine(pl.line)} ${name}`;
 }
 

@@ -9,7 +9,7 @@ import {
   fmtFair, lineText, parseLine, type Fmt, type PricedLine,
 } from "./parts";
 
-const STAT_LABEL: Record<NbaStat, string> = { pts: "Points", reb: "Rebounds", ast: "Assists", blk: "Blocks", stl: "Steals", tov: "Turnovers", fg3m: "Threes made" };
+const STAT_LABEL: Record<NbaStat, string> = { pts: "Points", reb: "Rebounds", ast: "Assists", blk: "Blocks", stl: "Steals", tov: "Turnovers", fg3m: "3PT Made" };
 const POS_LABEL: Record<NbaPosition, string> = { G: "Guard", GF: "Guard / Forward", F: "Forward", FC: "Forward / Center", C: "Center" };
 const EMPTY: Record<NbaStat, string> = { pts: "", reb: "", ast: "", blk: "", stl: "", tov: "", fg3m: "" };
 

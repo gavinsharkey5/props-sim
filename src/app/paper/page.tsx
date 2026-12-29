@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { clv, gameLogHref, kindOf, scratchHit, summarizePaper, ALT_MAX_ODDS, PAPER_FLOOR, STAKE, type PaperBet, type PaperSummary } from "@/lib/paper/types";
 import { BookBadge, CHIP, TINTS, TeamMark, cx } from "@/components/ui";
 import { PlayerPic } from "@/components/plays/common";
+import { MARKET_BY_KEY } from "@/lib/markets";
 import { nflTeam } from "@/components/model/common";
 import { useSportData } from "@/store/data";
 import { useApp } from "@/store/app";
@@ -27,8 +28,10 @@ const LOW: [string, number, number] = ["Under 25%", -Infinity, 0.25];
 const DOUBLES: Record<string, string> = { dd: "Double-double", td: "Triple-double" };
 const isDouble = (b: PaperBet) => kindOf(b) === "doubles";
 const pickText = (b: PaperBet) => (isDouble(b) ? DOUBLES[b.market] ?? b.market.toUpperCase() : `${b.side === "over" ? "Over" : "Under"} ${b.line}`);
-const marketText = (b: PaperBet) => (isDouble(b) ? (b.side === "over" ? "Yes" : "No") : b.label ?? b.market);
-const marketOf = (b: PaperBet) => (isDouble(b) ? DOUBLES[b.market] : b.label) ?? b.market; // its row in the By Market table
+/** Today's name for the market, so bets saved under an older name ("Pts+Ast") group with new ones ("PA"). */
+const nameOf = (b: PaperBet) => MARKET_BY_KEY[b.market]?.label ?? b.label ?? b.market;
+const marketText = (b: PaperBet) => (isDouble(b) ? (b.side === "over" ? "Yes" : "No") : nameOf(b));
+const marketOf = (b: PaperBet) => (isDouble(b) ? DOUBLES[b.market] : null) ?? nameOf(b); // its row in the By Market table
 const projText = (b: PaperBet) => (isDouble(b) ? [b.proj.pts, b.proj.reb, b.proj.ast].map((x) => (x == null ? "–" : x.toFixed(1))).join(" / ") : b.proj.mean != null ? b.proj.mean.toFixed(1) : "—");
 const actualText = (b: PaperBet) => (b.status === "open" ? "—" : b.status === "void" ? "Did not play" : isDouble(b) ? `${b.result?.pts ?? 0} / ${b.result?.reb ?? 0} / ${b.result?.ast ?? 0}` : `${b.actual ?? "—"}`);
 
