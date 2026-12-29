@@ -41,6 +41,10 @@ export interface PaperBet {
   scratchRule?: number; // which version of the rule tagged it; older ones are checked again
 }
 
+/** The player's game log, opened on this bet's market, line and side. */
+export const gameLogHref = (b: Pick<PaperBet, "playerId" | "market" | "line" | "side">) =>
+  `/player/${b.playerId}?market=${b.market}${b.line != null ? `&line=${b.line}` : ""}&side=${b.side}&from=paper`;
+
 export const kindOf = (b: PaperBet) => b.kind ?? "doubles";
 export const PAPER_FLOOR = 0.25;
 export const PAPER_STAKE = 20;

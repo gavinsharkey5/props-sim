@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clv, gradeAlt, gradeBet, summarizePaper, type PaperBet } from "@/lib/paper/types";
+import { clv, gameLogHref, gradeAlt, gradeBet, summarizePaper, type PaperBet } from "@/lib/paper/types";
 
 const bet = (o: Partial<PaperBet>): PaperBet => ({
   id: "x", date: "2026-12-17", loggedAt: "", market: "dd", side: "over", playerId: "NBA-1", player: "A", team: "IND", opp: "POR",
@@ -31,5 +31,14 @@ describe("paper trading", () => {
     expect(clv(bet({ odds: 200, close: { book: "fanduel", odds: 150, at: "" } }))).toBeCloseTo(0.2, 6);
     const s = summarizePaper([bet({ status: "won", profit: 40 }), bet({ status: "lost", profit: -20 }), bet({ status: "void", profit: 0 }), bet({})]);
     expect(s).toMatchObject({ bets: 4, won: 1, lost: 1, voided: 1, open: 1, staked: 40, profit: 20, roi: 0.5 });
+  });
+});
+
+describe("game log link", () => {
+  it("opens on the bet's market, line and side", () => {
+    expect(gameLogHref({ playerId: "NBA-3112335", market: "pts", line: 29.5, side: "under" })).toBe("/player/NBA-3112335?market=pts&line=29.5&side=under&from=paper");
+  });
+  it("leaves the line out for a double-double", () => {
+    expect(gameLogHref({ playerId: "NBA-3112335", market: "dd", side: "over" })).toBe("/player/NBA-3112335?market=dd&side=over&from=paper");
   });
 });

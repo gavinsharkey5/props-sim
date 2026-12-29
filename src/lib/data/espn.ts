@@ -2,7 +2,7 @@
  * ESPN public site API (unofficial, no key): teams, rosters, scoreboards and player game logs.
  * Responses are cached through Next's fetch cache so ESPN is hit rarely.
  */
-import type { GameLog, Sport } from "../types";
+import type { GameLog, Player, Sport, Team } from "../types";
 
 export const PATH: Record<Sport, string> = { NBA: "basketball/nba", NFL: "football/nfl", CFB: "football/college-football" };
 
@@ -135,6 +135,33 @@ export async function espnCareerVs(sport: Sport, athleteId: string, oppId: strin
     return d ? parseGameLog(d, toOurs) : [];
   });
   return { games: [...logs.flat(), ...parseGameLog(cur, toOurs)].sort((a, b) => a.date.localeCompare(b.date)), missing: missing.sort() };
+}
+
+export interface PlayerLog { player: Player; teams: Record<string, Team>; logs: GameLog[]; missing: boolean }
+
+/**
+ * One player's games from this season and last, for anyone who isn't on today's slate. `teams` holds his own team and
+ * every opponent. `missing`: a season didn't load. Null when nothing loaded.
+ */
+export async function espnPlayerLog(sport: Sport, athleteId: string, lastSeason: number): Promise<PlayerLog | null> {
+  type A = { athlete?: { displayName: string; position?: { abbreviation?: string }; headshot?: { href?: string }; team?: { id: string } } };
+  const [espn, info, prev, cur] = await Promise.all([
+    espnTeams(sport), getJson<A>(`https://site.web.api.espn.com/apis/common/v3/sports/${PATH[sport]}/athletes/${athleteId}`, 43200),
+    rawGameLog(sport, athleteId, lastSeason), rawGameLog(sport, athleteId),
+  ]);
+  if (!info?.athlete || !espn.length || (!prev && !cur)) return null;
+  const { displayName: name, position, headshot, team } = info.athlete;
+  const teams: Record<string, Team> = {};
+  const toOurs: ToOurs = (espnId) => {
+    const t = espn.find((x) => x.id === espnId);
+    if (!t) return null;
+    const id = `${sport}-${t.abbr}`;
+    teams[id] ??= { id, sport, abbr: t.abbr, name: t.name, color: t.color, logo: t.logo, record: "" };
+    return id;
+  };
+  const byDate = new Map([prev, cur].flatMap((d) => (d ? parseGameLog(d, toOurs) : [])).map((g) => [g.date, g]));
+  const player: Player = { id: `${sport}-${athleteId}`, sport, name, teamId: (team && toOurs(team.id)) ?? "", pos: normPos(sport, position?.abbreviation ?? ""), headshot: headshot?.href };
+  return { player, teams, logs: [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)), missing: !prev || !cur };
 }
 
 export function parseGameLog(d: RawGameLog, teamIdToOurs: ToOurs): GameLog[] {

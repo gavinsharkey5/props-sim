@@ -2,7 +2,7 @@
 import { SortTh, oddsKey, useSort, type SortVal } from "@/components/sortable";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { clv, kindOf, scratchHit, summarizePaper, ALT_MAX_ODDS, PAPER_FLOOR, STAKE, type PaperBet, type PaperSummary } from "@/lib/paper/types";
+import { clv, gameLogHref, kindOf, scratchHit, summarizePaper, ALT_MAX_ODDS, PAPER_FLOOR, STAKE, type PaperBet, type PaperSummary } from "@/lib/paper/types";
 import { BookBadge, CHIP, TINTS, TeamMark, cx } from "@/components/ui";
 import { PlayerPic } from "@/components/plays/common";
 import { nflTeam } from "@/components/model/common";
@@ -162,6 +162,7 @@ export default function PaperPage() {
   const teamOf = (b: PaperBet) => teamFor(b.team);
   const versus = (b: PaperBet) => <>vs {teamFor(b.opp) ? <TeamMark team={teamFor(b.opp)} size={16} /> : b.opp}</>;
   const photo = (b: PaperBet, size: number) => <PlayerPic name={b.player} team={teamOf(b)} src={slate?.players[b.playerId]?.headshot} size={size} />;
+  const nameLink = (b: PaperBet) => <Link href={gameLogHref(b)} title={`${b.player} game log`} className="hover:underline">{b.player}</Link>;
   const main = (b: PaperBet) => b.main != null && <span className="text-dim"> · main line {b.main}</span>;
   const settled = total.won + total.lost;
   const count = (k: Kind) => (bets ?? []).filter((b) => kindOf(b) === k && sportOf(b) === sport).length;
@@ -246,7 +247,7 @@ export default function PaperPage() {
                           <span className="flex items-center gap-3.5">
                             {photo(b, 32)}
                             <span className="min-w-0">
-                              <span className="block max-w-44 truncate font-semibold text-strong">{b.player}</span>
+                              <span className="block max-w-44 truncate font-semibold text-strong">{nameLink(b)}</span>
                               <span className="block whitespace-nowrap text-[12px] text-dim">{versus(b)}</span>
                               <ScratchTag b={b} />
                             </span>
@@ -287,7 +288,7 @@ export default function PaperPage() {
                       <div className="flex items-center gap-3.5">
                         {photo(b, 34)}
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[15px] font-semibold text-strong">{b.player}</span>
+                          <span className="block truncate text-[15px] font-semibold text-strong">{nameLink(b)}</span>
                           <span className="block text-[14px] font-medium leading-snug text-fg">{isDouble(b) ? `${pickText(b)}: ${marketText(b)}` : `${pickText(b)} ${marketText(b)}`}</span>
                           <span className="block text-[12px] text-dim">{day(b)} · {versus(b)}{main(b)}</span>
                           <ScratchTag b={b} />

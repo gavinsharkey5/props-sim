@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mergeCareer } from "@/lib/career";
-import { espnCareerVs } from "@/lib/data/espn";
+import { espnCareerVs, espnPlayerLog } from "@/lib/data/espn";
 import type { GameLog } from "@/lib/types";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -42,5 +42,29 @@ describe("career vs opponent", () => {
     const g = (date: string, minutes?: number): GameLog => ({ date, season: +date.slice(0, 4), oppId: "NFL-NE", home: true, minutes, stats: {} });
     const { logs, older } = mergeCareer([g("2026-10-18", 60)], [g("2024-10-18"), g("2026-10-18")]);
     expect(logs.map((x) => [x.date, x.minutes, older.has(x)])).toEqual([["2024-10-18", undefined, true], ["2026-10-18", 60, false]]);
+  });
+});
+
+describe("game log without a slate", () => {
+  const withInfo = (down: string[] = []) => {
+    stub(down);
+    const logs = globalThis.fetch as unknown as (url: string) => Promise<Response>;
+    vi.stubGlobal("fetch", async (url: string) => (/athletes\/1$/.test(url) ? new Response(JSON.stringify({ athlete: { displayName: "Test Player", position: { abbreviation: "WR" }, team: { id: "2" } } })) : logs(url)));
+  };
+  it("joins this season and last, with his team and every opponent", async () => {
+    withInfo();
+    const r = await espnPlayerLog("NFL", "1", 2025);
+    expect(r?.player).toMatchObject({ id: "NFL-1", name: "Test Player", teamId: "NFL-BUF", pos: "WR" });
+    expect(r?.logs.map((g) => g.date)).toEqual(["2025-10-18", "2025-11-01", "2026-10-18", "2026-11-01"]);
+    expect(Object.keys(r!.teams).sort()).toEqual(["NFL-BUF", "NFL-NE"]);
+    expect(r?.missing).toBe(false);
+  });
+  it("says so when a season didn't load", async () => {
+    withInfo(["2025"]);
+    expect(await espnPlayerLog("NFL", "1", 2025)).toMatchObject({ missing: true });
+  });
+  it("returns null when nothing loaded", async () => {
+    withInfo(["2025", "2026"]);
+    expect(await espnPlayerLog("NFL", "1", 2025)).toBeNull();
   });
 });
