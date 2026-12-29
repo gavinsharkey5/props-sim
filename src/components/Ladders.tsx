@@ -11,7 +11,7 @@ import { UploadHint } from "./LoadProjections";
 import { hitLabel, recentHit } from "@/lib/recent";
 import AllLines from "./plays/AllLines";
 import PlayDetails from "./plays/PlayDetails";
-import { BooksButton, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, SortRow, ToolbarTop, OptRow, PlayerPhoto, PosMatchup, SideRail, TAB_BAR, tabCls, useRail } from "./plays/common";
+import { BooksButton, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, PickRow, SortPick, ClearFilters, ToolbarTop, OptRow, PlayerPhoto, PosMatchup, SideRail, TAB_BAR, tabCls, useRail } from "./plays/common";
 import type { CardsChrome } from "./PlayerCards";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
@@ -43,7 +43,7 @@ export function byPlayer(list: Ladder[]): Ladder[][] {
 }
 
 /** Ladders: overs above the main line where several rungs still carry an edge. */
-export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simulate, priced, slate, notice, search, tools, filters, filterCount }: CardsChrome & {
+export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simulate, priced, slate, notice, search, tools, filters, phoneMarket, filterCount, marketCount }: CardsChrome & {
   ladders: Ladder[]; fmt: OddsFormat; altOpp: (a: AltStep) => EdgeOpp; ladderFor: (playerId: string, marketKey: string) => LadderRow[]; starIds: Set<string>; simulate: (r: MarketRow) => string | null | undefined;
 }) {
   const sport = useApp((s) => s.sport);
@@ -106,9 +106,9 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
       <div className={cx("@container mx-auto min-w-0 flex-1 pt-2", !rail && "max-w-[1180px]")}>
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>
-            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {list.length} {list.length === 1 ? "Ladder" : "Ladders"}</h1>
+            <h1 className="max-sm:sr-only text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {list.length} {list.length === 1 ? "Ladder" : "Ladders"}</h1>
           </div>
-          <DataStatus sport={sport} />
+          <div className="max-sm:hidden"><DataStatus sport={sport} /></div>
         </div>
 
         <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare toRail={rail} /></div>
@@ -118,21 +118,20 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
 
         <div className="mt-3 bar-cards flex flex-wrap items-center gap-2 sm:mt-5">
           <ToolbarTop tools={tools}>{search}</ToolbarTop>
-          <label className="bar-sort hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
-            <span className="bar-x1">Sort</span>
-            <select value={sortBy} onChange={(ev) => setSortBy(ev.target.value as SortKey)} className="min-w-0 bg-transparent font-semibold text-fg outline-none">
-              {sorts.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
-            </select>
-          </label>
-          <BooksButton />
+          <PickRow>
+            <SortPick className="bar-sort" value={sortBy} options={sorts} onChange={setSortBy} />
+            {phoneMarket}
+            <BooksButton />
+          </PickRow>
           {priced && <MinEdgeBox value={min} step={2.5} info="Hides rungs with less edge than this. Rungs also need an 8% chance to hit." onChange={(v) => setGrid({ pvLadderMin: v })} />}
-          <FiltersButton count={nFilters}>
-            <SortRow value={sortBy} options={sorts} onChange={setSortBy} />
+          <FiltersButton className="max-sm:hidden" count={nFilters}>
             {filters}
             <OptRow label="Shortest Odds" step={25} value={minOdds} info="Hides bigger favorites. At -200, a -250 bet is hidden." onChange={(v) => setGrid({ pvMinOdds: v })} />
             <OptRow label="Longest Odds" step={25} value={maxOdds} info="Hides bigger long shots. At +300, a +400 bet is hidden." onChange={(v) => setGrid({ pvMaxOdds: v })} />
           </FiltersButton>
           {priced && <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />}
+          <ClearFilters count={nFilters - marketCount} onClear={() => setGrid({ pvMinOdds: null, pvMaxOdds: null, phase: "pregame" })} />
+          {priced && <div className="ml-auto sm:hidden"><DataStatus sport={sport} /></div>}
         </div>
 
         <div className="mt-4 flex items-center justify-between gap-2">
@@ -144,6 +143,7 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
               </button>
             ))}
           </div>
+          {!priced && <div className="ml-auto sm:hidden"><DataStatus sport={sport} /></div>}
           {list.length > 0 && (
             <button type="button" onClick={toggleAll} aria-label={anyOpen ? "Collapse All" : "Expand All"} title={anyOpen ? "Collapse All" : "Expand All"}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-panel hover:text-fg">

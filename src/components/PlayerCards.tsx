@@ -19,7 +19,7 @@ import AltLadder from "./plays/AltLadder";
 import BookLines, { BookLinesToggle } from "./plays/BookLines";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import AllLines from "./plays/AllLines";
-import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, SortRow, ToolbarTop, OptRow, PlayerPhoto, PosMatchup, SideRail, money, useRail, PRICE, TAB_BAR, tabCls } from "./plays/common";
+import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, PickRow, SortPick, ClearFilters, ToolbarTop, OptRow, PlayerPhoto, PosMatchup, SideRail, money, useRail, PRICE, TAB_BAR, tabCls } from "./plays/common";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
 import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
@@ -30,7 +30,7 @@ import { ICollapseAll, IExpandAll, IFlask, ILadder, IStar } from "./icons";
 import { hasStarList } from "@/lib/stars";
 
 /** The parts of the page GridView owns: search, projections, menu and the shared filters. */
-export interface CardsChrome { priced: boolean; slate: SlateBase; notice?: React.ReactNode; search: React.ReactNode; tools: React.ReactNode; filters: React.ReactNode; market?: React.ReactNode /* the market dropdown, when it sits outside Filters (Parlays) */; filterCount: number; searching: boolean; clearSearch: () => void }
+export interface CardsChrome { priced: boolean; slate: SlateBase; notice?: React.ReactNode; search: React.ReactNode; tools: React.ReactNode; filters: React.ReactNode; market?: React.ReactNode /* the market dropdown, when it sits outside Filters (Parlays) */; phoneMarket?: React.ReactNode /* the same dropdown on phones, on every page with markets */; filterCount: number; marketCount: number /* how much of filterCount is the market pick, which phones show outside Filters */; searching: boolean; clearSearch: () => void }
 
 interface Props extends CardsChrome {
   players: MarketRow[][]; // one list per player, best edge first
@@ -54,7 +54,7 @@ const UNVERIFIED_HELP = "Also list passing TDs, interceptions, longest plays, 2+
 const rowKey = (r: MarketRow) => `${r.e.player.id}|${r.e.market.key}`;
 
 /** Player Cards: each player's plays together, with every other market one click away. */
-export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, stakeOf, toOpp, altOpp, ladderFor, rungsFor, starIds, simulate, priced, slate, notice, search, searching, clearSearch, tools, filters, filterCount }: Props) {
+export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, stakeOf, toOpp, altOpp, ladderFor, rungsFor, starIds, simulate, priced, slate, notice, search, searching, clearSearch, tools, filters, phoneMarket, filterCount, marketCount }: Props) {
   const sport = useApp((s) => s.sport);
   const football = sport !== "NBA";
   const setGrid = useApp((s) => s.setGrid);
@@ -127,7 +127,7 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
     <div className="flex items-start gap-5">
       <div className={cx("@container mx-auto min-w-0 flex-1 pt-2", !rail && "max-w-[1180px]")}>
         <h1 className="sr-only">Player Cards</h1>
-        <div className="flex justify-end"><DataStatus sport={sport} /></div>
+        <div className="hidden justify-end sm:flex"><DataStatus sport={sport} /></div>
 
         <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare toRail={rail} /></div>
         {notice && <div className="mt-4">{notice}</div>}
@@ -136,18 +136,14 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
 
         <div className="mt-3 bar-cards flex flex-wrap items-center gap-2 sm:mt-5">
           <ToolbarTop tools={tools}>{search}</ToolbarTop>
-          <label className="bar-sort hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
-            <span className="bar-x1">Sort</span>
-            <select value={sortBy} onChange={(ev) => setSortBy(ev.target.value as SortKey)} className="min-w-0 bg-transparent font-semibold text-fg outline-none">
-              {sorts.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
-            </select>
-          </label>
-          <BooksButton />
+          <PickRow>
+            <SortPick className="bar-sort" value={sortBy} options={sorts} onChange={setSortBy} />
+            {phoneMarket}
+            <BooksButton />
+          </PickRow>
           {priced && <MinEdgeBox value={floorPct} info="Edge is how much a price beats the fair odds. Higher shows stronger bets." onChange={(v) => setEdgePrefs({ threshold: v })} />}
-          <FiltersButton count={nFilters} phoneCount={nFilters + (sport === "NFL" && unverified ? 1 : 0)}>
-            <SortRow value={sortBy} options={sorts} onChange={setSortBy} />
+          <FiltersButton className="max-sm:hidden" count={nFilters}>
             {filters}
-            {sport === "NFL" && <CheckRow phone label={moreMarkets} info="Adds passing TDs, kicking and other less-tested markets." on={unverified} onChange={(v) => setGrid({ pvUnverified: v })} />}
             {priced && <>{football && <NumberRow label="Minimum Anytime TD Edge" info="Same as Min Edge, but only for Anytime TD." unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}</>}
             <OptRow label="Shortest Odds" step={25} value={minOdds} info="Hides bigger favorites. At -200, a -250 bet is hidden." onChange={(v) => setGrid({ pvMinOdds: v })} />
             <OptRow label="Longest Odds" step={25} value={maxOdds} info="Hides bigger long shots. At +300, a +400 bet is hidden." onChange={(v) => setGrid({ pvMaxOdds: v })} />
@@ -157,6 +153,8 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
             <NumberRow label="Minimum Edge for Stars" unit="%" step={1} value={starMin} info="On the Stars tab, also shows bets with at least this edge." onChange={(v) => setGrid({ pvStarMin: Math.max(0, v) })} /></>}
           </FiltersButton>
           {priced && <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />}
+          <ClearFilters count={nFilters - marketCount + (sport === "NFL" && unverified ? 1 : 0)} onClear={() => { setGrid({ pvMinOdds: null, pvMaxOdds: null, phase: "pregame", pvUnverified: false }); setAltPrefs({ requireAgree: false }); }} />
+          {priced && <div className="ml-auto sm:hidden"><DataStatus sport={sport} /></div>}
         </div>
 
         <div className="mt-4 flex items-center justify-between gap-3">
@@ -169,6 +167,7 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
             ))}
           </div>
           <div className="flex shrink-0 items-center gap-1">
+          {!priced && <div className="sm:hidden"><DataStatus sport={sport} /></div>}
           {sport === "NFL" && (
             <label title={priced ? UNVERIFIED_HELP : undefined} className="hidden h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-semibold text-muted hover:text-fg sm:flex">
               <input type="checkbox" checked={unverified} onChange={(ev) => setGrid({ pvUnverified: ev.target.checked })} className="h-4 w-4 accent-[var(--color-fg)]" />

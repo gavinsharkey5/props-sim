@@ -8,7 +8,7 @@ import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/co
 import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { BookBadge, cx } from "./ui";
-import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, InfoTip, MinEdgeBox, NumberRow, SortRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail, PRICE, TAB_BAR, tabCls } from "./plays/common";
+import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, InfoTip, MinEdgeBox, NumberRow, PickRow, SortPick, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail, PRICE, TAB_BAR, tabCls } from "./plays/common";
 import { IAltLadder, IChevronDown, ICollapseAll, IExpandAll, IFootball, IGoal, IHand, ILadder, IMainHouse, IRun, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
@@ -47,10 +47,10 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 /**
  * `priced`: something on the slate has fair odds (checked before search and filters, so "no matches" isn't mistaken for "no projections").
- * `tools`: search, projections and the page menu. `filters`: the shared filters (market, bet types, live games), shown inside the Filters button; `filterCount` is how many of those are on.
+ * `tools`: search, projections and the page menu. `filters`: the shared filters (market, bet types, live games), shown inside the Filters button; `filterCount` is how many of those are on, and `marketCount` how much of that is the market pick, which phones show outside Filters (`phoneMarket`).
  */
-export default function PlaysList({ evals, fmt, priced, slate, notice, search, tools, filters, filterCount }: {
-  evals: EvalProp[]; fmt: OddsFormat; priced: boolean; slate: SlateBase; notice?: React.ReactNode; search: React.ReactNode; tools: React.ReactNode; filters: React.ReactNode; filterCount: number;
+export default function PlaysList({ evals, fmt, priced, slate, notice, search, tools, filters, phoneMarket, filterCount, marketCount }: {
+  evals: EvalProp[]; fmt: OddsFormat; priced: boolean; slate: SlateBase; notice?: React.ReactNode; search: React.ReactNode; tools: React.ReactNode; filters: React.ReactNode; phoneMarket?: React.ReactNode; filterCount: number; marketCount: number;
 }) {
   const floorPct = useApp((s) => s.edgePrefs.threshold);
   const setEdgePrefs = useApp((s) => s.setEdgePrefs);
@@ -159,16 +159,13 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
 
         <div className="bar-cards mt-3 flex flex-wrap items-center gap-2 sm:mt-5">
           <ToolbarTop tools={tools}>{search}</ToolbarTop>
-          <label className="bar-sort hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex">
-            <span className="bar-x1">Sort</span>
-            <select value={sortBy} onChange={(ev) => setSortBy(ev.target.value as SortKey)} className="min-w-0 bg-transparent font-semibold text-fg outline-none">
-              {SORTS.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
-            </select>
-          </label>
-          <BooksButton />
+          <PickRow>
+            <SortPick className="bar-sort" value={sortBy} options={SORTS} onChange={setSortBy} />
+            {phoneMarket}
+            <BooksButton />
+          </PickRow>
           <MinEdgeBox value={floorPct} info="Edge is how much a price beats the fair odds. Higher shows stronger bets." onChange={(v) => setEdgePrefs({ threshold: v })} />
-          <FiltersButton count={nFilters} phoneCount={nFilters + (agree ? 1 : 0) + (alts ? 0 : 1)}>
-            <SortRow value={sortBy} options={SORTS} onChange={setSortBy} />
+          <FiltersButton count={nFilters} phoneCount={nFilters - marketCount + (agree ? 1 : 0) + (alts ? 0 : 1)}>
             {filters}
             {football && <NumberRow label="Minimum Anytime TD Edge" info="Same as Min Edge, but only for Anytime TD." unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}
             <NumberRow label={`1 unit for ${sport}`} info={`Your normal bet size.${football ? " Anytime TD stakes are set separately." : ""}`} unit="$" before step={5} value={unit} onChange={(v) => setSettings({ flatStakes: { ...flatStakes, [sport]: Math.max(1, v || 1) } })} />
