@@ -167,7 +167,7 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
             ))}
           </div>
           <div className="flex shrink-0 items-center gap-1">
-          {!priced && <div className="sm:hidden"><DataStatus sport={sport} /></div>}
+          {!priced && <div className="shrink-0 sm:hidden"><DataStatus sport={sport} /></div>}
           {sport === "NFL" && (
             <label title={priced ? UNVERIFIED_HELP : undefined} className="hidden h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-semibold text-muted hover:text-fg sm:flex">
               <input type="checkbox" checked={unverified} onChange={(ev) => setGrid({ pvUnverified: ev.target.checked })} className="h-4 w-4 accent-[var(--color-fg)]" />

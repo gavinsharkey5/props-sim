@@ -213,9 +213,9 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
           <>
             <section aria-label="Plays" className={CARD}>
               <div className={HEAD}>
-                <h2 className="text-[17px] font-bold tracking-[-0.015em] text-strong" title={`Plays at ${floorPct}%+ edge${football ? `, ${atdPct}%+ on Anytime TD` : ""}. Change it with Min Edge.`}>{mainPlays.length} {mainPlays.length === 1 ? "Play" : "Plays"}</h2>
-                <div className="max-sm:order-last max-sm:w-full"><DataStatus sport={sport} /></div>
-                {mainPlays.length > 0 && <span className="ml-auto flex items-baseline gap-2 pr-7 text-[13px] text-muted"><span>Total Stake</span><b className="text-[15px] font-bold tabular-nums text-strong">{money(total)}</b></span>}
+                <h2 className="text-[17px] font-bold tracking-[-0.015em] text-strong max-[389px]:text-[15px]" title={`Plays at ${floorPct}%+ edge${football ? `, ${atdPct}%+ on Anytime TD` : ""}. Change it with Min Edge.`}>{mainPlays.length} {mainPlays.length === 1 ? "Play" : "Plays"}</h2>
+                <div className="shrink-0"><DataStatus sport={sport} /></div>
+                {mainPlays.length > 0 && <span className="ml-auto flex items-baseline gap-2 pr-7 max-[389px]:gap-1 text-[13px] text-muted"><span><span className="max-sm:hidden">Total </span>Stake</span><b className="text-[15px] font-bold tabular-nums text-strong max-[389px]:text-[14px]">{money(total)}</b></span>}
               </div>
               {mainSections.map((x) => <PlaySection key={x.key} s={x} {...fold("main", x)} {...row} />)}
               {mainSections.length === 0 && (
@@ -260,7 +260,7 @@ const COLS = "@[640px]:grid-cols-[56px_minmax(0,1fr)_78px_196px_44px_98px] @[760
 
 /** Main plays and alt lines each get one card: totals on top, then a row per market. */
 const CARD = "mt-3 rounded-xl border border-line-2 bg-panel px-3 sm:px-4";
-const HEAD = "flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 py-2";
+const HEAD = "flex min-h-12 flex-wrap items-center gap-x-2 sm:gap-x-3 gap-y-1 py-2";
 
 /** One market's plays: a row with its count and stake, which opens the list under it. */
 function PlaySection({ s, open, onToggle, ...row }: { s: Section; open: boolean; onToggle: () => void } & RowProps) {

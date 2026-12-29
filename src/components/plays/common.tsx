@@ -328,17 +328,27 @@ export function MinEdgeBox({ value, info, step = 0.5, onChange }: { value: numbe
   );
 }
 
-/** Units to bet on each parlay, on the phone toolbar. A blank box changes nothing while typing, same as Min Edge. */
-export function StakeBox({ value, each, info, onChange }: { value: number; each: string; info: string; onChange: (v: number) => void }) {
+/** A number typed into a roomy phone box. A blank box changes nothing while typing, and leaving it blank puts the old number back. 16px text, so iPhones don't zoom in on it. */
+export function PhoneNumber({ label, value, min, step, onChange, className, style }: { label: string; value: number; min: number; step: number; onChange: (v: number) => void; className?: string; style?: (text: string) => React.CSSProperties }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
-    <label className="flex h-9 shrink-0 cursor-text items-center gap-1 whitespace-nowrap rounded-lg bg-panel px-2 text-[13px] text-muted focus-within:bg-panel-2 sm:hidden">
-      Stake <InfoTip label="Stake" text={info} />
-      <input type="number" inputMode="decimal" min={0} step={0.25} aria-label="Stake each, units" value={draft ?? value} style={{ width: `${Math.max(2, (draft ?? String(value)).length)}ch`, boxSizing: "content-box" }}
-        onChange={(ev) => { setDraft(ev.target.value); if (ev.target.value !== "") onChange(Math.max(0, +ev.target.value)); }} onBlur={() => setDraft(null)}
-        className="h-6 rounded-md bg-line px-0.5 text-center font-semibold tabular-nums text-fg outline-none ring-inset ring-line-2 focus:ring-2" />
-      <span className="font-semibold text-fg">u</span> <span className="tabular-nums">{each}</span>
-    </label>
+    <input type="number" inputMode="decimal" min={min} step={step} aria-label={label} value={draft ?? value} style={style?.(draft ?? String(value))} onFocus={(ev) => ev.target.select()}
+      onChange={(ev) => { setDraft(ev.target.value); if (ev.target.value !== "" && +ev.target.value >= min) onChange(+ev.target.value); }} onBlur={() => setDraft(null)}
+      className={cx("bg-transparent text-[16px] font-semibold tabular-nums text-fg outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none", className)} />
+  );
+}
+
+/** Units to bet on each parlay: its own row on the phone toolbar. */
+export function StakeBox({ value, each, info, onChange }: { value: number; each: string; info: string; onChange: (v: number) => void }) {
+  return (
+    <div className="order-1 flex h-14 w-full items-center gap-3 rounded-xl bg-panel px-3 text-[14px] text-muted sm:hidden">
+      <span className="flex items-center gap-1.5 font-semibold text-fg">Stake Each <InfoTip label="Stake" text={info} /></span>
+      <label className="ml-auto flex h-10 w-28 cursor-text items-center gap-2 rounded-lg border border-line-2 bg-bg px-3 focus-within:border-muted">
+        <PhoneNumber label="Stake each, units" value={value} min={0} step={0.25} onChange={onChange} className="w-full min-w-0 text-center" />
+        <span className="font-semibold">u</span>
+      </label>
+      <span className="min-w-12 text-right text-[16px] font-bold tabular-nums text-strong">{each}</span>
+    </div>
   );
 }
 

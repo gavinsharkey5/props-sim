@@ -101,6 +101,13 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
     [false, "All Players", ladders.length, "Every ladder on the slate, stars first"],
   ];
 
+  const foldAll = (
+    <button type="button" onClick={toggleAll} aria-label={anyOpen ? "Collapse All" : "Expand All"} title={anyOpen ? "Collapse All" : "Expand All"}
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-panel hover:text-fg">
+      {anyOpen ? <ICollapseAll /> : <IExpandAll />}
+    </button>
+  );
+
   return (
     <div className="flex items-start gap-5">
       <div className={cx("@container mx-auto min-w-0 flex-1 pt-2", !rail && "max-w-[1180px]")}>
@@ -117,7 +124,7 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
         <LowMinutesLine slate={slate} listed={list.map((l) => l.r.e)} />
 
         <div className="mt-3 bar-cards flex flex-wrap items-center gap-2 sm:mt-5">
-          <ToolbarTop tools={tools}>{search}</ToolbarTop>
+          <ToolbarTop tools={priced || !list.length ? tools : <><div className="sm:hidden">{foldAll}</div>{tools}</> /* phones: the live badge needs its spot beside the tabs */}>{search}</ToolbarTop>
           <PickRow>
             <SortPick className="bar-sort" value={sortBy} options={sorts} onChange={setSortBy} />
             {phoneMarket}
@@ -143,13 +150,8 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
               </button>
             ))}
           </div>
-          {!priced && <div className="ml-auto sm:hidden"><DataStatus sport={sport} /></div>}
-          {list.length > 0 && (
-            <button type="button" onClick={toggleAll} aria-label={anyOpen ? "Collapse All" : "Expand All"} title={anyOpen ? "Collapse All" : "Expand All"}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-panel hover:text-fg">
-              {anyOpen ? <ICollapseAll /> : <IExpandAll />}
-            </button>
-          )}
+          {!priced && <div className="ml-auto shrink-0 sm:hidden"><DataStatus sport={sport} /></div>}
+          {list.length > 0 && <div className={priced ? undefined : "max-sm:hidden"}>{foldAll}</div>}
         </div>
 
         <div className="mt-4">

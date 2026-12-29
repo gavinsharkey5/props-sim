@@ -295,7 +295,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
 
   return (
     <div className="@container mx-auto max-w-[1400px] pb-6 pt-2">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+      <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-2 sm:gap-x-6">
         <div>
           <h1 className={cx("text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]", !build && "max-sm:sr-only")}><SportTitleLogo sport={sport} /> {build ? "Build a Parlay" : `${allowed.length.toLocaleString("en-US")} ${allowed.length === 1 ? "Parlay" : "Parlays"}`}</h1>
         </div>

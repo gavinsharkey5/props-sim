@@ -11,10 +11,11 @@ import SearchBox from "../SearchBox";
 import { Slip } from "../edges/common";
 import Shine from "../Shine";
 import ParlaySlipCard, { useParlay } from "../ParlaySlipCard";
+import { PhoneNumber } from "../plays/common";
 import { EdgeHandle, cx } from "../ui";
 import { IChevronDown, IMenu, IStar } from "../icons";
 import OddsRefresh from "./OddsRefresh";
-import { AppearanceMenu, Logo, SignOutButton, SportSwitch, useSections, type Section } from "./nav";
+import { AppearanceMenu, LookOptions, Logo, SignedIn, SignOutButton, SportSwitch, useSections, type Section } from "./nav";
 
 /** Pages whose toolbar already has a search that filters the list in place. */
 const OWN_SEARCH = ["/", "/cards", "/ladders", "/td", "/parlays", "/odds"];
@@ -25,6 +26,7 @@ function SlipMenu() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const parlay = useParlay();
+  const canRefresh = useAccess((s) => s.canRefresh); // phones: the Refresh button needs the room
   const singles = Object.keys(slip).length;
   const legs = parlay?.legs.length ?? 0;
   const total = Object.values(slip).reduce((a, p) => a + p.stake, 0);
@@ -40,7 +42,7 @@ function SlipMenu() {
     <div ref={ref}>
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} title={legs ? `Your parlay: ${legs} leg${legs === 1 ? "" : "s"}${singles ? `, plus ${singles} single bet${singles === 1 ? "" : "s"}` : ""}` : "Bet slip"}
         className={cx("flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-semibold", legs > 0 && "gold-slip", legs > 1 && "gold-glow", legs || singles ? "border-line-2 bg-panel-2 text-strong" : "border-line text-muted hover:text-fg")}>
-        <Shine n={legs} />{legs ? <>Your Parlay {legs}{singles > 0 && ` +${singles}`}</> : <>Bet Slip {singles}</>}{singles ? <span className="hidden font-normal sm:inline">· ${total}</span> : null}
+        <Shine n={legs} />{legs ? <><span className="max-sm:hidden">Your </span>Parlay {legs}{singles > 0 && ` +${singles}`}</> : <span><span className={canRefresh ? "max-sm:hidden" : "max-[359px]:hidden"}>Bet </span>Slip {singles}</span>}{singles ? <span className="hidden font-normal sm:inline">· ${total}</span> : null}
       </button>
       {open && <div className={cx("absolute right-3 top-14 z-50 max-h-[calc(var(--view-h,100vh)-72px)] w-[min(400px,calc(100vw-24px))] overflow-y-auto rounded-xl shadow-2xl sm:right-5", legs > 1 && "gold-glow")}><div className="space-y-2"><ParlaySlipCard onLeave={() => setOpen(false)} />{(singles > 0 || !parlay) && <Slip />}</div></div>}
     </div>
@@ -64,6 +66,19 @@ function SideLink({ t, small }: { small: boolean; t: { label: string; icon: Reac
       <span className="flex [&>svg]:h-[18px] [&>svg]:w-[18px]">{t.icon}</span>
       {!small && t.label}
     </Link>
+  );
+}
+
+/** Phone header: what 1 unit is worth for this sport, in dollars. The same number as on Settings. */
+function UnitBox() {
+  const sport = useApp((s) => s.sport);
+  const flatStakes = useApp((s) => s.settings.flatStakes);
+  const setSettings = useApp((s) => s.setSettings);
+  return (
+    <label title={`1 unit for ${sport}, in dollars`} className="mx-auto flex h-9 shrink-0 cursor-text items-center gap-1.5 rounded-lg border border-line bg-panel pl-2 pr-1 text-[13px] font-semibold text-muted focus-within:border-muted sm:hidden">
+      1u
+      <span className="flex h-7 items-center rounded-md bg-line px-1.5 text-[14px] text-fg">$<PhoneNumber key={sport} label={`1 unit for ${sport}, in dollars`} value={flatStakes?.[sport] ?? 20} min={1} step={5} onChange={(v) => setSettings({ flatStakes: { ...flatStakes, [sport]: v } })} className="text-center" style={(t) => ({ width: `${Math.min(5, Math.max(2, t.length)) + 0.3}ch` })} /></span>
+    </label>
   );
 }
 
@@ -113,7 +128,12 @@ function MobileMenu({ sections, onClose }: { sections: Section[]; onClose: () =>
               </div>
             ))}
           </nav>
-          <div ref={gamesRef} className="mt-4 border-t border-line">
+          <div className="mt-4 border-t border-line px-4 py-3 sm:hidden">
+            <div className="px-1 pb-2 text-[10px] font-semibold uppercase tracking-wider text-dim">Look</div>
+            <LookOptions />
+            <div className="mt-3"><SignedIn /></div>
+          </div>
+          <div ref={gamesRef} className="border-t border-line sm:mt-4">
             <button onClick={() => setGamesOpen((o) => !o)} aria-expanded={gamesOpen} className="flex w-full items-center justify-between px-5 py-3 text-[10px] font-semibold uppercase tracking-wider text-dim hover:text-fg">
               Today&apos;s games <IChevronDown className={cx("h-3.5 w-3.5", gamesOpen && "rotate-180")} />
             </button>
@@ -165,9 +185,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <header className="sticky top-[var(--view-y,0px)] z-40 border-b border-line bg-bg/95 backdrop-blur">
           {/* small screens: the page tabs (and, on phones, search) get their own row */}
           <div className="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:gap-x-3 sm:px-5">
-            <button className="rounded-lg p-2 text-muted hover:bg-panel-2 lg:hidden" onClick={() => setMenu(true)} aria-label="Menu"><IMenu className="h-5 w-5" /></button>
+            <button className="rounded-lg p-2 text-muted hover:bg-panel-2 max-sm:-ml-2 lg:hidden" onClick={() => setMenu(true)} aria-label="Menu"><IMenu className="h-5 w-5" /></button>
             {/* computers: this and the buttons on the right take equal room, so the search sits in the middle */}
             <div className={cx("flex shrink-0", !ownSearch && "lg:flex-1 lg:basis-0")}><SportSwitch /></div>
+            <UnitBox />
             {cur && cur.tabs.length > 0 && (
               <nav ref={tabsRef} className="no-scrollbar order-3 -mx-1 flex w-full gap-1.5 overflow-x-auto px-1 lg:hidden" aria-label={`${cur.label} pages`}>
                 {cur.tabs.map((t) => (
@@ -181,11 +202,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             )}
             {!ownSearch && <SearchBox className={cx("order-2 w-full max-w-none flex-none sm:order-none sm:mx-auto sm:w-auto sm:max-w-md sm:flex-1 lg:mx-0 lg:max-w-none lg:flex-initial",
               canRefresh ? "lg:w-[min(680px,calc(100%-450px))] xl:w-[min(680px,calc(100%-590px))]" : "lg:w-[min(680px,calc(100%-380px))]")} />}
-            <div className={cx("ml-auto flex items-center gap-1.5", !ownSearch && "sm:ml-0 lg:flex-1 lg:basis-0 lg:justify-end")}>
+            <div className={cx("flex items-center gap-1.5", ownSearch ? "sm:ml-auto" : "lg:flex-1 lg:basis-0 lg:justify-end")}>
               <OddsRefresh />
               <SlipMenu />
               <WatchCount />
-              <AppearanceMenu />
+              <div className="max-sm:hidden"><AppearanceMenu /></div>
             </div>
           </div>
         </header>
