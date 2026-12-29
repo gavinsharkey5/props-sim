@@ -83,7 +83,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
     [evals, myBooks, floorPct, minOdds, maxOdds, football, atdPct, minLiquidity, agree],
   );
   const altPlays = useMemo(
-    () => (alts ? collectPlays(evals, { myBooks, floor: floorPct / 100, alts: false, altsOnly: true, minOdds, maxOdds: Math.min(maxOdds ?? Infinity, altMax), minLiquidity, requireAgree: agree, overStars: altStars ? (name, id) => isStar(sport, name) || myStars.includes(id) : undefined }) : []),
+    () => (alts ? collectPlays(evals, { myBooks, floor: floorPct / 100, alts: false, altsOnly: true, minOdds, maxOdds, lineMax: altMax, minLiquidity, requireAgree: agree, overStars: altStars ? (name, id) => isStar(sport, name) || myStars.includes(id) : undefined }) : []),
     [evals, sport, altStars, myStars, myBooks, floorPct, alts, minOdds, maxOdds, altMax, minLiquidity, agree],
   );
   const groupPref = useApp((s) => (s.grid.playsGroup ?? "all") as PlayGroup);
@@ -184,7 +184,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
             <NumberRow label="Minimum Liquidity" unit="$" before step={10} value={minLiquidity} info="Skips exchange prices with less money available than this." onChange={(v) => setEdgePrefs({ minLiquidity: Math.max(0, v) })} />
             <CheckRow phone label="Projection Agrees" info="Only bets that win if your projection is right." on={agree} onChange={(v) => setGrid({ playsAgree: v })} />
             <CheckRow phone label="Show Alt Lines" info="Also lists bets at lines other than the main one." on={alts} onChange={(v) => setGrid({ playsAlts: v })} />
-            {alts && <NumberRow label="Longest Alt Odds" unit="+" before step={50} value={altMax} info="Hides alt lines priced above this." onChange={(v) => setGrid({ playsAltMax: Math.max(100, v || 100) })} />}
+            {alts && <NumberRow label="Longest Alt Odds" unit="+" before step={50} value={altMax} info="Hides an alt line when every book is above this. Listed lines always show the best price." onChange={(v) => setGrid({ playsAltMax: Math.max(100, v || 100) })} />}
           </FiltersButton>
           <FairOddsCheck on={showFair} onChange={(v) => setGrid({ playsFair: v })} />
         </div>
@@ -235,7 +235,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
                       <h2 className="text-[22px] font-bold tracking-[-0.02em] text-strong">Alt Lines</h2>
                       {hasStarList(sport) && <StarsCheck on={altStars} onChange={(v) => setGrid({ playsAltStars: v })} />}
                     </div>
-                    <p className="mt-0.5 text-[13px] text-muted">{shownAlts.length === 0 ? "None of your stars have an alt over right now. Uncheck the star to see every alt line." : <>{plural(shownAlts.length, "play")} priced up to +{altMax}, the best one per player and bet.</>}</p>
+                    <p className="mt-0.5 text-[13px] text-muted">{shownAlts.length === 0 ? "None of your stars have an alt over right now. Uncheck the star to see every alt line." : <>{plural(shownAlts.length, "play")} available at +{altMax} or shorter, each at its best price. One per player and bet.</>}</p>
                   </div>
                   {altSections.map((x) => <PlaySection key={x.key} s={x} {...fold("alt", x)} {...row} />)}
                 </>

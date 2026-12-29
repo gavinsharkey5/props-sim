@@ -42,6 +42,20 @@ describe("plays list", () => {
     expect(collectPlays(list, opts).map((p) => p.line)).toEqual([11.5]);
     expect(collectPlays(list, { ...opts, altsOnly: true, maxOdds: 400 }).map((p) => p.line)).toEqual([14.5]);
   });
+  it("shows a listed alt at its best price, even past the alt limit (Saddiq Bey o5.5: +400 and +450)", () => {
+    const alt = { ...opts, altsOnly: true, lineMax: 400 };
+    const main = ev("q", "reb", 3.5, [["dk", -110, 0]]);
+    const [pl] = collectPlays([main, ev("q", "reb", 5.5, [["dk", 400, 0.289], ["fd", 450, 0.417]], true)], alt);
+    expect(pl).toMatchObject({ line: 5.5, edge: 0.417 });
+    expect(pl.books.map((b) => b.odds)).toEqual([450, 400]);
+    // the two prices can sit on different props for the same line
+    const split = collectPlays([main, ev("q", "reb", 5.5, [["dk", 400, 0.289]], true), ev("q", "reb", 5.5, [["fd", 450, 0.417]], true)], alt);
+    expect(split.map((p) => p.books.map((b) => b.odds))).toEqual([[450, 400]]);
+    // every price past the limit: still hidden
+    expect(collectPlays([main, ev("q", "reb", 7.5, [["dk", 900, 0.8]], true)], alt)).toHaveLength(0);
+    // Longest Odds stays a hard limit
+    expect(collectPlays([main, ev("q", "reb", 5.5, [["dk", 400, 0.289], ["fd", 450, 0.417]], true)], { ...alt, maxOdds: 400 })[0].books.map((b) => b.odds)).toEqual([400]);
+  });
   it("can require the projection on the bet's side, and a liquidity minimum", () => {
     const over = { ...ev("p", "pts", 20.5, [["dk", 120, 0.3]]), projection: 18 } as EvalProp;
     expect(collectPlays([over], opts)).toHaveLength(1);
