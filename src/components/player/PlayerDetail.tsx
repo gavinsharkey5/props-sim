@@ -10,6 +10,7 @@ import { SPORTS, type Sport } from "@/lib/types";
 import { ord } from "@/lib/model/lookup";
 import { americanToProb, formatOdds, formatPct } from "@/lib/odds";
 import GameChart, { type Matchup } from "./GameChart";
+import { espnGameHref } from "@/lib/espnGame";
 import { mergeCareer, useCareer } from "@/lib/career";
 import SimHistogram from "./SimHistogram";
 import LineHistory from "./LineHistory";
@@ -395,7 +396,7 @@ export default function PlayerDetail() {
               <span className="truncate text-[15px] font-semibold text-strong">{e.opp.name}</span>
               {e.opp.record && <span className="whitespace-nowrap text-[13px] text-muted">{e.opp.record}{e.opp.confRank ? <span className="max-sm:hidden"> · #{e.opp.confRank} in {e.opp.conference}</span> : ""}</span>}
             </div>
-            <p className="mt-0.5 whitespace-nowrap text-[13px] text-muted">{fmtGameTime(e.game.start)}</p>
+            <a href={espnGameHref(sport, e.game.start, e.opp.id)} target="_blank" rel="noopener noreferrer" title="Open on ESPN" className="mt-0.5 block w-fit whitespace-nowrap text-[13px] text-muted hover:text-fg hover:underline">{fmtGameTime(e.game.start)}</a>
           </div>
           {!!e.opp.recent?.length && (
             <div className="flex gap-1 max-sm:hidden sm:ml-2" title="Last five games">

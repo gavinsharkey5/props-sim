@@ -1,13 +1,14 @@
 "use client";
 import { useEffect } from "react";
-import type { GameLog, Team } from "@/lib/types";
+import type { GameLog, Sport, Team } from "@/lib/types";
+import { espnGameHref } from "@/lib/espnGame";
 import { TeamLogo, cx as cls, favorTint, fmtLine } from "../ui";
 import { useWidth } from "@/lib/useWidth";
 
 /** How that opponent defends the position, for this bet: favor 0 = hardest, 1 = easiest. Null when there's no rank. */
 export type Matchup = { favor: number; note: string } | null;
 
-/** One bar per game with the opponent's logo under it; long ranges scroll sideways, starting at the newest game. */
+/** One bar per game with the opponent's logo and date under it, which open the game on ESPN; long ranges scroll sideways, starting at the newest game. */
 export default function GameChart({ games, values, line, teams, side, unit, matchups, years }: { games: GameLog[]; values: number[]; line: number; teams: Record<string, Team>; side: "over" | "under"; unit: "min" | "snaps"; matchups: Matchup[]; years?: boolean }) {
   const [ref, cw, el] = useWidth<HTMLDivElement>();
   const n = values.length;
@@ -59,12 +60,12 @@ export default function GameChart({ games, values, line, teams, side, unit, matc
         {games.map((g, i) => {
           const opp = teams[g.oppId];
           return (
-            <div key={i} className="flex shrink-0 flex-col items-center" style={{ width: per }} title={about(i)}>
-              <span role="img" aria-label={`${g.home ? "vs" : "at"} ${opp?.name ?? "unknown opponent"}${matchups[i] ? `, ${matchups[i].note}` : ""}`} className="flex h-[26px] items-center text-muted">{opp ? <TeamLogo team={opp} size={logo} /> : "?"}</span>
+            <a key={i} href={espnGameHref(g.oppId.split("-")[0] as Sport, g.date, g.oppId)} target="_blank" rel="noopener noreferrer" className="group flex shrink-0 flex-col items-center" style={{ width: per }} title={`${about(i)} · Open on ESPN`}>
+              <span role="img" aria-label={`${g.home ? "vs" : "at"} ${opp?.name ?? "unknown opponent"}${matchups[i] ? `, ${matchups[i].note}` : ""}, ${g.date}, open on ESPN`} className="flex h-[26px] items-center text-muted">{opp ? <TeamLogo team={opp} size={logo} /> : "?"}</span>
               <span aria-hidden className="font-medium text-muted sm:hidden">{g.home ? "H" : "A"}</span>
               <span aria-hidden className="font-medium text-muted max-sm:hidden">{g.home ? "vs" : "@"}</span>
-              {i % labelEvery === 0 && (per >= (years ? 48 : 34) || i < n - 1) && <span className={cls("whitespace-nowrap text-dim", years && i === 0 && per < 48 && "self-start")}>{g.date.slice(5).replace("-", "/")}{years && `/${g.date.slice(2, 4)}`}</span>}
-            </div>
+              {i % labelEvery === 0 && (per >= (years ? 48 : 34) || i < n - 1) && <span className={cls("whitespace-nowrap text-dim group-hover:text-fg group-hover:underline", years && i === 0 && per < 48 && "self-start")}>{g.date.slice(5).replace("-", "/")}{years && `/${g.date.slice(2, 4)}`}</span>}
+            </a>
           );
         })}
       </div>

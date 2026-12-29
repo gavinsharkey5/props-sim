@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { defenseStats, type MarketDef } from "@/lib/markets";
 import { dvpRankFor, type Side } from "@/lib/evaluate";
 import { POS_GROUP_LABEL, posGroup, posGroupsFor, type PosGroup } from "@/lib/positions";
+import { espnGameHref } from "@/lib/espnGame";
 import { shortName } from "@/lib/names";
 import type { Slate, Sport, Team } from "@/lib/types";
 import { formatOdds, type OddsFormat } from "@/lib/odds";
@@ -198,7 +199,7 @@ export default function DefensePanel({ sport, slate, opp, pos, market, line, sid
                     {showOdds && <td className="px-1 text-center tabular-nums text-muted">{f?.odds != null ? formatOdds(f.odds, fmt) : <span className="text-dim">—</span>}</td>}
                     <td className={cx("text-center tabular-nums text-muted", nfl ? "px-1" : "px-1 sm:px-2")}>{a.toFixed(1)}</td>
                     {!nfl && <td className="px-1 text-center sm:px-2 tabular-nums text-dim">{r.min}</td>}
-                    <td className={cx("text-center tabular-nums text-dim", nfl ? "pl-1 pr-3" : "pl-1 pr-3 sm:pl-3")}>{r.date.slice(5).replace("-", "/")}</td>
+                    <td className={cx("text-center tabular-nums text-dim", nfl ? "pl-1 pr-3" : "pl-1 pr-3 sm:pl-3")}><a href={espnGameHref(sport, r.date, opp.id)} target="_blank" rel="noopener noreferrer" title="Open on ESPN" className="hover:text-fg hover:underline">{r.date.slice(5).replace("-", "/")}</a></td>
                   </tr>
                 );
               })}
