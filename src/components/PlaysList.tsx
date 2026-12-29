@@ -152,7 +152,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
 
   return (
     <div className="flex items-start gap-5">
-      <div className={cx("@container mx-auto min-w-0 flex-1 pt-2", !rail && "max-w-[1180px]")}>
+      <div className={cx("@container mx-auto -mt-1 min-w-0 flex-1", !rail && "max-w-[1180px]")}>
         <h1 className="sr-only">{sport} Plays</h1>
         <GameStrip slate={slate} bare toRail={rail} />
         {notice && <div className="mt-4">{notice}</div>}

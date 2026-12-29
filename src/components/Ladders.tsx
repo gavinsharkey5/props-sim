@@ -20,7 +20,6 @@ import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
 import Unverified from "./Unverified";
 import { unverified } from "@/lib/verified";
 import { BookBadge, cx, fmtLine } from "./ui";
-import { SportTitleLogo } from "./shell/nav";
 import { IChevronDown, ICollapseAll, IExpandAll, IFlask, IReceipt, IStar } from "./icons";
 import { hasStarList } from "@/lib/stars";
 import { canPaper, ladderId } from "@/lib/paper/ladders";
@@ -111,15 +110,9 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
 
   return (
     <div className="flex items-start gap-5">
-      <div className={cx("@container mx-auto min-w-0 flex-1 pt-2", !rail && "max-w-[1180px]")}>
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-          <div>
-            <h1 className="max-sm:sr-only text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {list.length} {list.length === 1 ? "Ladder" : "Ladders"}</h1>
-          </div>
-          <div className="max-sm:hidden"><DataStatus sport={sport} /></div>
-        </div>
-
-        <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare toRail={rail} /></div>
+      <div className={cx("@container mx-auto -mt-1 min-w-0 flex-1", !rail && "max-w-[1180px]")}>
+        <h1 className="sr-only">{sport} Ladders</h1>
+        <GameStrip slate={slate} bare toRail={rail} />
         {notice && <div className="mt-4">{notice}</div>}
         <UploadHint />
         <LowMinutesLine slate={slate} listed={list.map((l) => l.r.e)} />
@@ -153,7 +146,7 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
               </button>
             ))}
           </div>
-          {!priced && <div className="ml-auto shrink-0 sm:hidden"><DataStatus sport={sport} /></div>}
+          <div className={cx("ml-auto shrink-0", priced && "max-sm:hidden")}><DataStatus sport={sport} /></div>
           {list.length > 0 && <div className={priced ? undefined : "max-sm:hidden"}>{foldAll}</div>}
         </FitRow>
 
