@@ -1,8 +1,8 @@
 import { fixAbbr } from "../data/espn";
 import { athleteId, type EspnInjury } from "../data/news";
 import type { GameLog } from "../types";
-import { newestEntries, ruledOut, SETTLED, type FileRow } from "./injuries";
-import { sameName, type Lineups } from "./lineups";
+import { newestEntries, ruledOut, SETTLED } from "./injuries";
+import { sameName, type FileRow, type Lineups } from "./lineups";
 
 /** NBA players seen questionable lately: player id (NBA-123) -> when the site last saw it undecided. */
 export type Seen = Record<string, { name: string; team: string; at: string }>;
