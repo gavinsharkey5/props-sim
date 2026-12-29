@@ -222,7 +222,7 @@ export default function PlayerDetail() {
 
   // ---------- the bet ----------
   const picker = (
-        <div className="flex items-center gap-2 max-sm:w-full">
+        <div className="flex items-center gap-2 rounded-xl bg-panel p-4 max-sm:col-span-2">
           <div role="radiogroup" aria-label="Side" className="flex rounded-lg bg-bg p-1 max-sm:flex-1">
             {(["over", "under"] as Side[]).map((s) => (
               <button key={s} role="radio" aria-checked={side === s} onClick={() => { setSideOverride(s); setPickedBook(null); }} className={cx("h-9 rounded-md px-4 text-[14px] font-semibold max-sm:flex-1", side === s ? "bg-panel-2 text-strong ring-1 ring-inset ring-line-2" : "text-muted hover:text-fg")}>{lean(s)}</button>
@@ -245,20 +245,21 @@ export default function PlayerDetail() {
   );
   const matchTile = <Stat label={side === e.side ? "Matchup" : `${lean(e.side)} Matchup`}><a href="#matchup" title="Defense, recent form and history combined, A to F" className={cx(CHIP, "text-[16px]", gradeTint(e.grade))}>{e.grade}</a></Stat>;
   const edgeTile = (
-    <Stat big label={<>
-      <span role="radiogroup" aria-label="Show Edge or Fair Odds" className="inline-flex rounded bg-panel p-px text-[10.5px] font-semibold leading-none">
+    <Stat big className="min-[106rem]:flex-1" label={<>
+      <span role="radiogroup" aria-label="Show Edge or Fair Odds" className="inline-flex rounded bg-bg p-px text-[10.5px] font-semibold leading-none">
         {([["edge", "Edge"], ["fair", "Fair Odds"]] as const).map(([k, l]) => (
           <button key={k} type="button" role="radio" aria-checked={tile === k} onClick={() => setTile(k)} className={cx("relative h-4 rounded-[3px] px-1.5 after:absolute after:-inset-y-2 after:inset-x-0", tile === k ? "bg-panel-2 text-strong ring-1 ring-inset ring-line-2" : "text-muted hover:text-fg")}>{l}</button>
         ))}
       </span>
-      {tile === "edge" && <Unverified e={e} className="ml-1.5" />}
+      {/* under the number, so the toggle stays centered */}
+      {tile === "edge" && <Unverified e={e} className="absolute inset-x-0 bottom-1 text-[10.5px] leading-none" />}
     </>}>
       {/* both are colored by the edge: green when the best price beats the fair odds by enough */}
       <span className={cx("inline-block rounded-lg text-[26px] font-bold leading-9 tracking-[-0.02em] sm:text-[30px] sm:leading-10", edge != null && "px-2", edgeTint(edge, floor))}>{tile === "fair" ? (fair != null ? formatOdds(fair, fmt) : "—") : edge != null ? formatPct(edge) : "—"}</span>
     </Stat>
   );
   // the middle keeps its width so the arrows stay put while you click through
-  const arrow = "relative flex h-4 w-4 items-center justify-center rounded-[3px] bg-panel text-muted after:absolute after:-inset-2 hover:text-fg";
+  const arrow = "relative flex h-4 w-4 items-center justify-center rounded-[3px] bg-bg text-muted after:absolute after:-inset-2 hover:text-fg";
   const priceTile = (
     <Stat big={!noEdge} label={sidePrices.length < 2 ? "Best Price" : (
       <span role="group" aria-label="Book" className="inline-flex items-center gap-1.5">
@@ -269,17 +270,20 @@ export default function PlayerDetail() {
     )}>{bestPrice}</Stat>
   );
   const projTile = <Stat label="Projection">{e.projection != null ? showNum(e.projection) : "—"}</Stat>;
+  const l10Tile = <Stat className="min-[106rem]:flex-1" label="Last 10"><span className={cx((l10.rate ?? 0) >= 0.6 && "text-pos")}>{l10.n ? `${l10.hits}/${l10.n}` : "—"}</span></Stat>;
+  // same columns as the cards below (COLS), so each tile's edges line up with the card under it
   const bet = (
-    <section aria-label="This Bet" className="flex flex-wrap items-center gap-x-5 gap-y-4 px-5 py-4">
-      {picker}
-      <div className={cx("grid min-w-0 flex-1 gap-2 max-sm:w-full max-sm:flex-none", noEdge ? "grid-cols-6 max-lg:[&>*]:col-span-2 max-lg:[&>*:nth-child(-n+2)]:col-span-3 lg:grid-cols-5" : "grid-cols-2 lg:grid-cols-[1.6fr_1.6fr_1fr_1fr]")}>
-      {noEdge ? <>
-      <Stat label="Last 10"><span className={cx((l10.rate ?? 0) >= 0.6 && "text-pos")}>{l10.n ? `${l10.hits}/${l10.n}` : "—"}</span></Stat>
-      {priceTile}
-      <Stat label={<span title="The chance this price implies, with the book's cut included">Implied Chance</span>}>{shown ? `${Math.round(americanToProb(shown.odds) * 100)}%` : "—"}</Stat>
-      <Stat label="Last 10 Avg">{showNum(avg(l10Vals))}</Stat>
-      </> : <>{edgeTile}{priceTile}{projTile}</>}
-      {matchTile}
+    <section aria-label="This Bet" className={cx("mt-4 grid gap-4", COLS)}>
+      <div className="grid min-w-0 grid-cols-2 gap-4 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] min-[106rem]:contents">
+        <div className="contents min-[106rem]:flex min-[106rem]:min-w-0 min-[106rem]:gap-4">{picker}{noEdge ? l10Tile : edgeTile}</div>
+        {priceTile}
+      </div>
+      <div className={cx("grid min-w-0 gap-4", noEdge ? "grid-cols-3 max-sm:gap-2" : "grid-cols-2")}>
+        {noEdge ? <>
+        <Stat label={<span title="The chance this price implies, with the book's cut included">Implied Chance</span>}>{shown ? `${Math.round(americanToProb(shown.odds) * 100)}%` : "—"}</Stat>
+        <Stat label="Last 10 Avg">{showNum(avg(l10Vals))}</Stat>
+        </> : projTile}
+        {matchTile}
       </div>
     </section>
   );
@@ -364,7 +368,7 @@ export default function PlayerDetail() {
   return (
     <div className="pb-6 pt-2">
       {back}
-      {/* ---------- who, which market, the bet: one card ---------- */}
+      {/* ---------- who and which market: one card ---------- */}
       <div className="overflow-hidden rounded-xl bg-panel">
       <header className="flex flex-wrap items-center gap-x-5 gap-y-4 px-5 py-4">
         <div className="flex min-w-0 items-center gap-5 max-sm:w-full max-sm:gap-4">
@@ -401,18 +405,18 @@ export default function PlayerDetail() {
         </div>
       </header>
 
-      <div ref={tabs} role="tablist" aria-label="Market" className="no-scrollbar flex gap-x-1 overflow-x-auto border-y border-line px-2 sm:flex-wrap">
+      <div ref={tabs} role="tablist" aria-label="Market" className="no-scrollbar flex gap-x-1 overflow-x-auto border-t border-line px-2 sm:flex-wrap">
         {markets.map((m) => (
           <button key={m.key} role="tab" aria-selected={m.key === marketKey} onClick={() => setQuery(m.key)}
             className={cx("h-11 shrink-0 whitespace-nowrap border-b-2 px-3 text-[14px] font-semibold", m.key === marketKey ? "border-strong text-strong" : "border-transparent text-muted hover:text-fg")}>{m.label}</button>
         ))}
       </div>
 
-      {bet}
       </div>
+      {bet}
 
       {/* laptop: games and odds beside the matchup and simulation. Large monitor: odds get their own column. */}
-      <div className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px] xl:grid-rows-[auto_1fr] min-[106rem]:grid-cols-[minmax(0,1.5fr)_minmax(440px,1fr)_420px] min-[106rem]:grid-rows-1">
+      <div className={cx("mt-4 grid items-start gap-4 xl:grid-rows-[auto_1fr] min-[106rem]:grid-rows-1", COLS)}>
         <div className="grid min-w-0 gap-4">{games}{simulation("hidden min-[106rem]:block")}</div>
         {books}
         <aside id="matchup" className="min-w-0 scroll-mt-40 grid gap-4 lg:scroll-mt-20 xl:col-start-2 xl:row-span-2 xl:row-start-1 min-[106rem]:col-start-3 min-[106rem]:row-span-1">{mastersheet}{defense}{simulation("min-[106rem]:hidden")}</aside>
@@ -422,11 +426,13 @@ export default function PlayerDetail() {
   );
 }
 
+/** The page's columns, shared by the bet row and the cards under it. */
+const COLS = "xl:grid-cols-[minmax(0,1fr)_400px] min-[106rem]:grid-cols-[minmax(0,1.5fr)_minmax(440px,1fr)_420px]";
 const FIELD = "h-9 rounded-lg bg-panel-2 px-2.5 text-[13px] font-medium text-fg outline-none";
 
-function Stat({ label, big, children }: { label: React.ReactNode; big?: boolean; children: React.ReactNode }) {
+function Stat({ label, big, className, children }: { label: React.ReactNode; big?: boolean; className?: string; children: React.ReactNode }) {
   return (
-    <div className="min-w-0 rounded-lg bg-bg px-1 pb-2.5 pt-1.5 text-center sm:px-2">
+    <div className={cx("relative min-w-0 rounded-xl bg-panel px-1 pb-4 pt-2.5 text-center sm:px-2", className)}>
       <div className="flex h-5 items-center justify-center whitespace-nowrap text-[13px] text-muted">{label}</div>
       <div className={cx("mt-2.5 flex items-center justify-center font-bold tabular-nums text-strong", big ? "h-10 text-[28px]" : "h-10 text-[20px]")}>{children}</div>
     </div>

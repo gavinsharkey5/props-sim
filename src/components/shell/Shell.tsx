@@ -163,7 +163,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           {/* small screens: the page tabs (and, on phones, search) get their own row */}
           <div className="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:gap-x-3 sm:px-5">
             <button className="rounded-lg p-2 text-muted hover:bg-panel-2 lg:hidden" onClick={() => setMenu(true)} aria-label="Menu"><IMenu className="h-5 w-5" /></button>
-            <SportSwitch />
+            {/* computers: this and the buttons on the right take equal room, so the search sits in the middle */}
+            <div className={cx("flex shrink-0", !ownSearch && "lg:flex-1 lg:basis-0")}><SportSwitch /></div>
             {cur && cur.tabs.length > 0 && (
               <nav ref={tabsRef} className="no-scrollbar order-3 -mx-1 flex w-full gap-1 overflow-x-auto px-1 lg:hidden" aria-label={`${cur.label} pages`}>
                 {cur.tabs.map((t) => (
@@ -175,8 +176,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 ))}
               </nav>
             )}
-            {!ownSearch && <SearchBox className="order-2 w-full max-w-none flex-none sm:order-none sm:ml-auto sm:w-auto sm:max-w-md sm:flex-1" />}
-            <div className={cx("ml-auto flex items-center gap-1.5", !ownSearch && "sm:ml-0")}>
+            {!ownSearch && <SearchBox className="order-2 w-full max-w-none flex-none sm:order-none sm:mx-auto sm:w-auto sm:max-w-md sm:flex-1 lg:mx-0 lg:w-[min(680px,calc(100%-380px))] lg:max-w-none lg:flex-initial" />}
+            <div className={cx("ml-auto flex items-center gap-1.5", !ownSearch && "sm:ml-0 lg:flex-1 lg:basis-0 lg:justify-end")}>
               <SlipMenu />
               <WatchCount />
               <AppearanceMenu />

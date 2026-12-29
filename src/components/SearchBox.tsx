@@ -28,14 +28,14 @@ export default function SearchBox({ className }: { className?: string }) {
 
   return (
       <div className={cx("relative max-w-xl flex-1", className)}>
-        <ISearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-dim" />
+        <ISearch className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-dim" />
         <input
           value={q}
           onChange={(e) => { setQ(e.target.value); setOpen(true); }}
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
           placeholder="Search players, teams, props…"
-          className="h-9 w-full rounded-lg border border-line bg-panel pl-9 pr-3 text-sm outline-none placeholder:text-dim focus:border-line-2"
+          className="h-10 w-full rounded-lg border border-line bg-panel pl-10 pr-3 text-[15px] outline-none placeholder:text-dim focus:border-line-2"
         />
         {open && results && (
           <div className="absolute left-0 right-0 top-11 z-50 max-h-96 overflow-y-auto rounded-xl border border-line bg-panel p-1 shadow-2xl">
