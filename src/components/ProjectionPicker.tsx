@@ -37,7 +37,7 @@ export function useQuickUpload() {
   return { open: () => ref.current?.click(), input };
 }
 
-export default function ProjectionPicker({ compact, toolbar, prominent, bar, fileOnly }: { fileOnly?: boolean /* just the file menu, where another Upload button is in view */; compact?: boolean; toolbar?: boolean; prominent?: boolean /* green until projections are uploaded, and on phones only until then */; bar?: boolean /* on a one-line toolbar: shrinks with it (see .bar-x1 in globals.css) */ }) {
+export default function ProjectionPicker({ compact, toolbar, prominent, bar, fileOnly, noPhoneUpload }: { noPhoneUpload?: boolean /* in the page menu: phones get the file list only */; fileOnly?: boolean /* just the file menu, where another Upload button is in view */; compact?: boolean; toolbar?: boolean; prominent?: boolean /* green until projections are uploaded, and on phones only until then */; bar?: boolean /* on a one-line toolbar: shrinks with it (see .bar-x1 in globals.css) */ }) {
   const { sport, projectionSets, activeSet, set } = useApp();
   const up = useQuickUpload();
   const sets = projectionSets.filter((s) => s.sport === sport && !s.sample);
@@ -55,7 +55,7 @@ export default function ProjectionPicker({ compact, toolbar, prominent, bar, fil
           </select>
         )}
         {!fileOnly && <button onClick={up.open} aria-label="Upload" title="Upload a RotoGrinders / FantasyPros / Unabated CSV — columns are detected automatically"
-          className={cx("inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold", glow ? "upload-glow bg-pos text-on-accent" : "bg-panel-2 text-fg ring-1 ring-line-2 hover:bg-line")}>
+          className={cx("inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold", noPhoneUpload && "max-sm:hidden", glow ? "upload-glow bg-pos text-on-accent" : "bg-panel-2 text-fg ring-1 ring-line-2 hover:bg-line")}>
           <IUpload className="h-3.5 w-3.5" /> {glow ? <span>Upload<span className="bar-x1"> Projections</span></span> : <span className={bar ? "bar-x1" : undefined}>Upload</span>}
         </button>}
         {up.input}
