@@ -18,7 +18,7 @@ import { simulatorHref } from "@/lib/nbaSim/link";
 import { nflSimulatorHref } from "@/lib/nflSim/link";
 import Unverified from "../Unverified";
 import { BookBadge, CHIP, Headshot, TeamLogo, cx, edgeTint, fmtDay, fmtLine, fmtTime, gradeTint } from "../ui";
-import { IChart, IChevron, IShare, IStar } from "../icons";
+import { IAltLadder, IChart, IChevron, IChevronDown, IMainHouse, IShare, IStar } from "../icons";
 import { SortTh, oddsKey, sortControl, sortRows, type SortState } from "../sortable";
 
 /** Tab order: passing, rushing, receiving, touchdowns. Receivers and tight ends start with receiving. */
@@ -250,9 +250,17 @@ export default function PlayerDetail() {
             ))}
           </div>
           {!e.market.binary && (
-            <select aria-label="Line" value={e.line} onChange={(ev) => setQuery(e.market.key, +ev.target.value)} className="h-11 rounded-lg bg-bg px-3 text-[17px] font-bold tabular-nums text-strong outline-none max-sm:flex-1">
-              {lines.map((x) => <option key={x.line} value={x.line} className="bg-panel">{fmtLine(x.line)}{x.prop.alt ? " (alt)" : ""}</option>)}
-            </select>
+            // the closed picker is drawn here because a native option can only hold text; the real select sits on top, invisible
+            <div className="relative h-11 rounded-lg bg-bg focus-within:ring-2 focus-within:ring-inset focus-within:ring-line-2 max-sm:flex-1" title={e.prop.alt ? "Alt line" : "Main line"}>
+              <div aria-hidden className="flex h-full items-center gap-2 px-3 text-[17px] font-bold tabular-nums text-strong">
+                {fmtLine(e.line)}
+                {e.prop.alt ? <IAltLadder className="h-4 w-4 text-muted" /> : <IMainHouse className="h-4 w-4 text-muted" />}
+                <IChevronDown className="ml-auto h-4 w-4 text-muted" />
+              </div>
+              <select aria-label="Line" value={e.line} onChange={(ev) => setQuery(e.market.key, +ev.target.value)} className="absolute inset-0 h-full w-full cursor-pointer text-[17px] opacity-0">
+                {lines.map((x) => <option key={x.line} value={x.line} className="bg-panel text-fg">{fmtLine(x.line)}{x.prop.alt ? " (alt)" : ""}</option>)}
+              </select>
+            </div>
           )}
         </div>
         <div className="grid min-w-0 flex-1 grid-cols-6 gap-x-4 gap-y-4 max-sm:w-full max-sm:flex-none lg:gap-x-6 lg:grid-cols-[1.1fr_1.6fr_1fr_1fr_1fr] max-lg:[&>*]:col-span-2 max-lg:[&>*:nth-child(-n+2)]:col-span-3">
