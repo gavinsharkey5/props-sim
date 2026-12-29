@@ -9,12 +9,13 @@ import { parlayProb } from "@/lib/sgpCorr";
 import { BookBadge, GameMark, cx } from "./ui";
 import { PlacedToggle } from "./edges/common";
 import DataStatus from "./DataStatus";
+import FitRow from "./FitRow";
 import GameStrip from "./GameStrip";
 import { UploadHint } from "./LoadProjections";
 import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
 import ParlayBuilder from "./ParlayBuilder";
 import type { CardsChrome } from "./PlayerCards";
-import { BooksButton, CheckRow, FiltersButton, NumberRow, OptRow, PlayerPhoto, PosMatchup, ROW, PickRow, SortPick, StakeBox, StarsCheck, ToolbarTop, money, TAB_BAR, tabCls } from "./plays/common";
+import { BooksButton, CheckRow, FiltersButton, NumberRow, OptRow, PlayerPhoto, PosMatchup, ROW, PickRow, FilterRow, SortPick, StakeBox, StarsCheck, ToolbarTop, money, TAB_BAR, tabCls } from "./plays/common";
 import { SportTitleLogo } from "./shell/nav";
 
 /** Exchanges don't take parlays. */
@@ -295,12 +296,12 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
 
   return (
     <div className="@container mx-auto max-w-[1400px] pb-6 pt-2">
-      <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-2 sm:gap-x-6">
-        <div>
-          <h1 className={cx("text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]", !build && "max-sm:sr-only")}><SportTitleLogo sport={sport} /> {build ? "Build a Parlay" : `${allowed.length.toLocaleString("en-US")} ${allowed.length === 1 ? "Parlay" : "Parlays"}`}</h1>
+      <FitRow className="items-end justify-between gap-x-2 gap-y-2 sm:flex-wrap sm:gap-x-6">
+        <div className="max-sm:shrink-0">
+          <h1 className={cx("max-sm:whitespace-nowrap text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]", !build && "max-sm:sr-only")}><SportTitleLogo sport={sport} /> {build ? "Build a Parlay" : `${allowed.length.toLocaleString("en-US")} ${allowed.length === 1 ? "Parlay" : "Parlays"}`}</h1>
         </div>
         <div className={build ? undefined : "max-sm:hidden"}><DataStatus sport={sport} /></div>
-      </div>
+      </FitRow>
 
       <div className={build ? "mt-5" : "mt-3 sm:mt-5"}><GameStrip slate={chrome.slate} bare /></div>
       {chrome.notice && <div className="mt-4">{chrome.notice}</div>}
@@ -317,6 +318,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
           <BooksButton />
         </PickRow>
         {!atdUi && <StakeBox value={stakeU} each={money(stakeEach)} info={stakeHelp} onChange={(v) => set({ stakeU: v })} />}
+        <FilterRow>
         <FiltersButton label={<><span className="bar-x2">More </span>Filters</>} count={nFilters}>
           {chrome.filters}
           {!free && <NumberRow label={atdUi ? "Minimum Chance to Score" : "Minimum Leg Hit Chance"} info={atdUi ? "Hides players less likely to score than this." : "Hides legs less likely to hit than this."} unit="%" step={5} value={pr.minLegHit} onChange={(v) => set({ minLegHit: Math.max(0, v) })} />}
@@ -338,22 +340,23 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
           <span className="bar-x2"><span className="bar-x1">Allow </span>Legs without an Edge</span><span className="bar-only2">No Edge</span>
         </label>}
         {stars && <StarsCheck on={!!pr.starsOnly} onChange={(v) => (free ? setGrid({ freeStars: v }) : set({ starsOnly: v }))} />}
+        </FilterRow>
       </div>
 
       {!free && <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div role="tablist" aria-label="Parlay legs from" className={cx("flex", TAB_BAR)}>
+        <FitRow className="max-sm:w-full sm:contents"><div role="tablist" aria-label="Parlay legs from" className={cx("flex", TAB_BAR)}>
           {sources.map(([k, l, help]) => (
             <button key={k} role="tab" aria-selected={!build && kind === k} title={help} onClick={() => setGrid({ parlaySource: k, [PREFS[k]]: { ...(grid[PREFS[k]] ?? {}), build: false } })} className={tabCls(!build && kind === k)}>{l}</button>
           ))}
           <button role="tab" aria-selected={build} title="Pick your own legs and price them at every book" onClick={() => { chrome.clearSearch(); set({ build: true }); }} className={tabCls(build)}>Build</button>
-        </div>
-        {!build && (
+        </div></FitRow>
+        {!build && <FitRow className="items-center gap-x-3 max-sm:w-full sm:contents">
           <div role="radiogroup" aria-label="Legs per parlay" className={cx("flex items-center text-[13px] text-muted", TAB_BAR)}>
             <span className="ml-2 mr-1">Legs</span>
             {counts.map((n) => <button key={n} role="radio" aria-checked={pr.legs === n} onClick={() => set({ legs: n, minHit: HIT_FLOOR[kind][n] })} className={cx("h-8 w-9 rounded-lg text-[14px] font-semibold", pr.legs === n ? "bg-line-2 text-strong" : "text-muted hover:bg-panel-2 hover:text-fg")}>{n}</button>)}
           </div>
-        )}
-        {!build && <div className="ml-auto sm:hidden"><DataStatus sport={sport} /></div>}
+          <div className="ml-auto sm:hidden"><DataStatus sport={sport} /></div>
+        </FitRow>}
       </div>}
 
       <div className="mt-4">
@@ -407,11 +410,11 @@ function ParlayRow({ x, fmt, stake, stars, warn, pct }: { x: Parlay; fmt: OddsFo
           <div key={l.e.player.id} className="flex items-center gap-3.5">
             <PlayerPhoto e={l.e} size={30} />
             <div className={cx("min-w-0 flex-1 @[1040px]:items-baseline", LEG)}>
-              <div className="flex min-w-0 items-baseline gap-2">
-                <span className="max-w-full shrink-0 truncate text-[15px] font-semibold text-strong">{l.e.player.name}{stars?.has(l.e.player.id) && <span className="text-warn" title="On your star list"> ★</span>}</span>
-                <span className="min-w-0 truncate text-[12.5px] text-dim @[1040px]:hidden @[1160px]:inline"><PosMatchup e={l.e} size={16} /></span>
+              <FitRow className="min-w-0 items-baseline gap-2">
+                <span className="shrink-0 whitespace-nowrap text-[15px] sm:max-w-full sm:truncate font-semibold text-strong">{l.e.player.name}{stars?.has(l.e.player.id) && <span className="text-warn" title="On your star list"> ★</span>}</span>
+                <span className="min-w-0 max-sm:shrink-0 sm:truncate text-[12.5px] text-dim @[1040px]:hidden @[1160px]:inline"><PosMatchup e={l.e} size={16} /></span>
                 <LowMinutesTag e={l.e} className="self-center @max-[1040px]:hidden" />
-              </div>
+              </FitRow>
               <div className="text-[14px] font-medium leading-snug text-fg @[1040px]:truncate @[1040px]:text-center">{legText(l)}<LowMinutesTag e={l.e} className="ml-2 @[1040px]:hidden" /></div>
             </div>
             <span className={cx("text-right text-[14px] font-semibold text-fg", LEG_PRICE)}>{formatOdds(l.odds, fmt)}</span>
@@ -420,13 +423,13 @@ function ParlayRow({ x, fmt, stake, stars, warn, pct }: { x: Parlay; fmt: OddsFo
         ))}
         {warn && <span className="text-[12px] text-warn">Same game: the book will reprice this</span>}
       </div>
-      <div className="flex items-center justify-between gap-3 @[1040px]:contents">
+      <FitRow className="items-center justify-between gap-3 max-sm:whitespace-nowrap @[1040px]:contents">
         <span className="text-[17px] font-bold text-pos @[1040px]:text-center" title="Expected profit per $1 staked">{formatPct(x.ev, 1)}</span>
         <span className="flex items-center gap-1.5 text-[16px] font-bold text-strong @[1040px]:mx-auto @[1040px]:w-[160px]"><span className="@[1040px]:w-[50px] @[1040px]:text-right">{formatOdds(Math.round(x.odds), fmt)}</span><BookBadge book={x.book} size="sm" className="text-[12.5px]! text-fg [&>span:last-child]:hidden @[1040px]:[&>span:last-child]:inline" /></span>
         <span className="text-[13.5px] text-fg @[1040px]:text-center" title={Math.abs(x.p - x.pInd) >= 0.005 ? `${(x.pInd * 100).toFixed(1)}% if the legs were independent` : "Chance every leg hits"}>{pct(x.p)}% to hit<span className="block text-[12px] text-dim">fair {formatOdds(Math.round(probToAmerican(x.p)), fmt)}</span></span>
         <span className="text-right text-[14px] font-semibold text-fg @[1040px]:text-center">{money(stake)}<span className="block text-[12px] font-normal text-dim">wins {money(Math.round(stake * (x.dec - 1)))}</span></span>
         <span className="flex justify-center"><PlacedToggle k={`parlay|${x.key}`} /></span>
-      </div>
+      </FitRow>
     </li>
   );
 }

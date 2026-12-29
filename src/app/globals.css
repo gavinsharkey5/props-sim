@@ -102,6 +102,9 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 @container (max-width: 1359px) { .bar-parlays .bar-x1 { display: none; } .bar-parlays .bar-shrink { width: 7rem; } }
 @container (max-width: 1059px) { .bar-parlays .bar-x2 { display: none; } .bar-parlays .bar-only2 { display: revert; } }
 
+/* The smallest phones (under 360px): the page is drawn a little smaller, so its rows keep the layout of a normal phone instead of breaking. */
+@media (max-width: 359.9px) { main { zoom: 0.885; } }
+
 /* A parlay with legs in it glows like a chest of gold: the header button, the open slip and Your Parlay. Two or more legs add a slow glow. Unlayered, so these win over the utility classes. */
 :root { --gold: #f5b83d; --gold-text: #ffd978; }
 html[data-theme="daylight"] { --gold: #e09a10; --gold-text: #7a4a00; }

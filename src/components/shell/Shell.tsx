@@ -11,6 +11,7 @@ import SearchBox from "../SearchBox";
 import { Slip } from "../edges/common";
 import Shine from "../Shine";
 import ParlaySlipCard, { useParlay } from "../ParlaySlipCard";
+import FitRow from "../FitRow";
 import { PhoneNumber } from "../plays/common";
 import { EdgeHandle, cx } from "../ui";
 import { IChevronDown, IMenu, IStar } from "../icons";
@@ -185,10 +186,18 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <header className="sticky top-[var(--view-y,0px)] z-40 border-b border-line bg-bg/95 backdrop-blur">
           {/* small screens: the page tabs (and, on phones, search) get their own row */}
           <div className="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:gap-x-3 sm:px-5">
-            <button className="rounded-lg p-2 text-muted hover:bg-panel-2 max-sm:-ml-2 lg:hidden" onClick={() => setMenu(true)} aria-label="Menu"><IMenu className="h-5 w-5" /></button>
+            <FitRow className="w-full items-center gap-x-2 sm:contents">
+            <button className="rounded-lg p-2 text-muted hover:bg-panel-2 max-sm:-ml-2 max-sm:shrink-0 lg:hidden" onClick={() => setMenu(true)} aria-label="Menu"><IMenu className="h-5 w-5" /></button>
             {/* computers: this and the buttons on the right take equal room, so the search sits in the middle */}
             <div className={cx("flex shrink-0", !ownSearch && "lg:flex-1 lg:basis-0")}><SportSwitch /></div>
             <UnitBox />
+            <div className={cx("flex shrink-0 items-center gap-1.5 sm:order-2", ownSearch ? "sm:ml-auto" : "lg:flex-1 lg:basis-0 lg:justify-end")}>
+              <OddsRefresh />
+              <SlipMenu />
+              <WatchCount />
+              <div className="max-sm:hidden"><AppearanceMenu /></div>
+            </div>
+            </FitRow>
             {cur && cur.tabs.length > 0 && (
               <nav ref={tabsRef} className="no-scrollbar order-3 -mx-1 flex w-full gap-1.5 overflow-x-auto px-1 lg:hidden" aria-label={`${cur.label} pages`}>
                 {cur.tabs.map((t) => (
@@ -200,14 +209,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 ))}
               </nav>
             )}
-            {!ownSearch && <SearchBox className={cx("order-2 w-full max-w-none flex-none sm:order-none sm:mx-auto sm:w-auto sm:max-w-md sm:flex-1 lg:mx-0 lg:max-w-none lg:flex-initial",
+            {!ownSearch && <SearchBox className={cx("order-2 w-full max-w-none flex-none sm:order-1 sm:mx-auto sm:w-auto sm:max-w-md sm:flex-1 lg:mx-0 lg:max-w-none lg:flex-initial",
               canRefresh ? "lg:w-[min(680px,calc(100%-450px))] xl:w-[min(680px,calc(100%-590px))]" : "lg:w-[min(680px,calc(100%-380px))]")} />}
-            <div className={cx("flex items-center gap-1.5", ownSearch ? "sm:ml-auto" : "lg:flex-1 lg:basis-0 lg:justify-end")}>
-              <OddsRefresh />
-              <SlipMenu />
-              <WatchCount />
-              <div className="max-sm:hidden"><AppearanceMenu /></div>
-            </div>
           </div>
         </header>
         <main className="min-w-0 flex-1 px-3 pb-6 pt-4 sm:px-5"><NewsTicker />{children}</main>

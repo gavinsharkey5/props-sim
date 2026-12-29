@@ -10,6 +10,7 @@ import { bookLines, type BookLine, type Rung } from "@/lib/plays";
 import type { SlateBase } from "@/lib/data/provider";
 import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/common";
 import DataStatus from "./DataStatus";
+import FitRow from "./FitRow";
 import GameStrip from "./GameStrip";
 import { UploadHint } from "./LoadProjections";
 import { hitIn, hitLabel, rankRate, recentHit } from "@/lib/recent";
@@ -19,7 +20,7 @@ import AltLadder from "./plays/AltLadder";
 import BookLines, { BookLinesToggle } from "./plays/BookLines";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import AllLines from "./plays/AllLines";
-import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, PickRow, SortPick, ClearFilters, ToolbarTop, OptRow, PlayerPhoto, PosMatchup, SideRail, money, useRail, PRICE, TAB_BAR, tabCls } from "./plays/common";
+import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, PickRow, FilterRow, SortPick, ClearFilters, ToolbarTop, OptRow, PlayerPhoto, PosMatchup, SideRail, money, useRail, PRICE, TAB_BAR, tabCls } from "./plays/common";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
 import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
@@ -137,10 +138,11 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
         <div className="mt-3 bar-cards flex flex-wrap items-center gap-2 sm:mt-5">
           <ToolbarTop tools={tools}>{search}</ToolbarTop>
           <PickRow>
-            <SortPick className="bar-sort" value={sortBy} options={sorts} onChange={setSortBy} />
+            <SortPick className="bar-sort max-sm:hidden!" value={sortBy} options={sorts} onChange={setSortBy} />
             {phoneMarket}
             <BooksButton />
           </PickRow>
+          <FilterRow>
           {priced && <MinEdgeBox value={floorPct} info="Edge is how much a price beats the fair odds. Higher shows stronger bets." onChange={(v) => setEdgePrefs({ threshold: v })} />}
           <FiltersButton className="max-sm:hidden" count={nFilters}>
             {filters}
@@ -155,10 +157,11 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
           {priced && <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />}
           <ClearFilters count={nFilters - marketCount + (sport === "NFL" && unverified ? 1 : 0)} onClear={() => { setGrid({ pvMinOdds: null, pvMaxOdds: null, phase: "pregame", pvUnverified: false }); setAltPrefs({ requireAgree: false }); }} />
           {priced && <div className="ml-auto sm:hidden"><DataStatus sport={sport} /></div>}
+          </FilterRow>
         </div>
 
-        <div className="mt-4 flex items-center justify-between gap-3">
-          <div role="tablist" aria-label="Players shown" className={cx("no-scrollbar flex min-w-0 overflow-x-auto", TAB_BAR)}>
+        <FitRow className="mt-4 items-center justify-between gap-3">
+          <div role="tablist" aria-label="Players shown" className={cx("no-scrollbar flex sm:min-w-0 sm:overflow-x-auto", TAB_BAR)}>
             {TABS.map(([k, l, n, t]) => (
               <button key={k} role="tab" aria-selected={tab === k} title={t} onClick={() => { clearSearch(); setGrid({ pvCardTab: k }); }}
                 className={tabCls(tab === k)}>
@@ -176,7 +179,7 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
           )}
           {list.length > 0 && <button onClick={() => setOpen(allOpen ? new Set() : new Set(list.map((rows) => rows[0].e.player.id)))} aria-label={allOpen ? "Collapse All" : "Expand All"} title={allOpen ? "Collapse All" : "Expand All"} className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-panel hover:text-fg @[520px]:flex">{allOpen ? <ICollapseAll /> : <IExpandAll />}</button>}
           </div>
-        </div>
+        </FitRow>
 
         <div className="mt-4 space-y-3">
           {list.map((rows) => {

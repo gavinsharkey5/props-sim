@@ -6,12 +6,13 @@ import { formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/od
 import type { EdgeOpp } from "@/lib/edges";
 import { PickButton, Slip } from "./edges/common";
 import DataStatus from "./DataStatus";
+import FitRow from "./FitRow";
 import GameStrip from "./GameStrip";
 import { UploadHint } from "./LoadProjections";
 import { hitLabel, recentHit } from "@/lib/recent";
 import AllLines from "./plays/AllLines";
 import PlayDetails from "./plays/PlayDetails";
-import { BooksButton, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, PickRow, SortPick, ClearFilters, ToolbarTop, OptRow, PlayerPhoto, PosMatchup, SideRail, TAB_BAR, tabCls, useRail } from "./plays/common";
+import { BooksButton, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, PickRow, FilterRow, SortPick, ClearFilters, ToolbarTop, OptRow, PlayerPhoto, PosMatchup, SideRail, TAB_BAR, tabCls, useRail } from "./plays/common";
 import type { CardsChrome } from "./PlayerCards";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
@@ -126,10 +127,11 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
         <div className="mt-3 bar-cards flex flex-wrap items-center gap-2 sm:mt-5">
           <ToolbarTop tools={priced || !list.length ? tools : <><div className="sm:hidden">{foldAll}</div>{tools}</> /* phones: the live badge needs its spot beside the tabs */}>{search}</ToolbarTop>
           <PickRow>
-            <SortPick className="bar-sort" value={sortBy} options={sorts} onChange={setSortBy} />
+            <SortPick className="bar-sort max-sm:hidden!" value={sortBy} options={sorts} onChange={setSortBy} />
             {phoneMarket}
             <BooksButton />
           </PickRow>
+          <FilterRow>
           {priced && <MinEdgeBox value={min} step={2.5} info="Hides rungs with less edge than this. Rungs also need an 8% chance to hit." onChange={(v) => setGrid({ pvLadderMin: v })} />}
           <FiltersButton className="max-sm:hidden" count={nFilters}>
             {filters}
@@ -139,10 +141,11 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
           {priced && <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />}
           <ClearFilters count={nFilters - marketCount} onClear={() => setGrid({ pvMinOdds: null, pvMaxOdds: null, phase: "pregame" })} />
           {priced && <div className="ml-auto sm:hidden"><DataStatus sport={sport} /></div>}
+          </FilterRow>
         </div>
 
-        <div className="mt-4 flex items-center justify-between gap-2">
-          <div role="tablist" aria-label="Players shown" className={cx("flex w-fit max-w-full", TAB_BAR)}>
+        <FitRow className="mt-4 items-center justify-between gap-2">
+          <div role="tablist" aria-label="Players shown" className={cx("flex w-fit sm:max-w-full", TAB_BAR)}>
             {TABS.map(([k, l, n, t]) => (
               <button key={l} role="tab" aria-selected={starsOnly === k} title={t} onClick={() => setGrid({ pvLadStarsOnly: k })}
                 className={tabCls(starsOnly === k)}>
@@ -152,7 +155,7 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
           </div>
           {!priced && <div className="ml-auto shrink-0 sm:hidden"><DataStatus sport={sport} /></div>}
           {list.length > 0 && <div className={priced ? undefined : "max-sm:hidden"}>{foldAll}</div>}
-        </div>
+        </FitRow>
 
         <div className="mt-4">
           {list.length ? (
@@ -197,7 +200,7 @@ function PlayerLadders({ alone, open, onToggle, group, star, fmt, showFair, altO
         <PlayerPhoto e={e} size={44} />
         <div className="min-w-0 flex-1">
           <h2 className="flex items-center gap-1.5 text-[16px] font-semibold leading-snug tracking-[-0.01em] text-strong"><Link href={`/player/${e.player.id}?market=${e.market.key}&line=${e.line}`} className="truncate hover:underline">{e.player.name}</Link><InjuryTag player={e.player} />{star && <span className="text-[14px] text-warn" title="On your star list">★</span>}</h2>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12.5px] text-dim"><PosMatchup e={e} size={16} /><LowMinutesTag e={e} /><span>{group.length} {group.length === 1 ? "Ladder" : "Ladders"} · {group.map((l) => l.r.e.market.label).join(", ")}</span></div>
+          <FitRow className="mt-0.5 flex-wrap items-center gap-x-2 text-[12.5px] text-dim"><PosMatchup e={e} size={16} /><LowMinutesTag e={e} /><span className="max-sm:whitespace-nowrap">{group.length} {group.length === 1 ? "Ladder" : "Ladders"} · {group.map((l) => l.r.e.market.label).join(", ")}</span></FitRow>
         </div>
         {!open && paper && !showFair && <span className="hidden shrink-0 text-[13px] tabular-nums text-muted @[480px]:inline">Best Edge <b className="text-pos">{formatPct(best, 1)}</b></span>}
         <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle} aria-label={`${open ? "Collapse" : "Show"} ${e.player.name} ladders`} title={open ? "Collapse" : "Show Ladders"} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted group-hover:text-fg hover:bg-panel">

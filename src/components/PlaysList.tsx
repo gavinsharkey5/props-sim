@@ -8,9 +8,10 @@ import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/co
 import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { BookBadge, cx } from "./ui";
-import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, InfoTip, MinEdgeBox, NumberRow, PickRow, SortPick, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail, PRICE, TAB_BAR, tabCls } from "./plays/common";
+import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, InfoTip, MinEdgeBox, NumberRow, PickRow, FilterRow, SortPick, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail, PRICE, TAB_BAR, tabCls } from "./plays/common";
 import { IAltLadder, IChevronDown, ICollapseAll, IExpandAll, IFootball, IGoal, IHand, ILadder, IMainHouse, IRun, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
+import FitRow from "./FitRow";
 import GameStrip from "./GameStrip";
 import AltLadder from "./plays/AltLadder";
 import BookLines, { BookLinesToggle } from "./plays/BookLines";
@@ -164,6 +165,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
             {phoneMarket}
             <BooksButton />
           </PickRow>
+          <FilterRow>
           <MinEdgeBox value={floorPct} info="Edge is how much a price beats the fair odds. Higher shows stronger bets." onChange={(v) => setEdgePrefs({ threshold: v })} />
           <FiltersButton count={nFilters} phoneCount={nFilters - marketCount + (agree ? 1 : 0) + (alts ? 0 : 1)}>
             {filters}
@@ -175,6 +177,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
             {alts && <NumberRow label="Longest Alt Odds" unit="+" before step={50} value={altMax} info="Hides an alt line when every book is above this. Listed lines always show the best price." onChange={(v) => setGrid({ playsAltMax: Math.max(100, v || 100) })} />}
           </FiltersButton>
           <FairOddsCheck on={showFair} onChange={(v) => setGrid({ playsFair: v })} />
+          </FilterRow>
         </div>
 
         <div className="mt-4 flex items-center justify-between gap-3">
@@ -212,11 +215,11 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
         ) : (
           <>
             <section aria-label="Plays" className={CARD}>
-              <div className={HEAD}>
-                <h2 className="text-[17px] font-bold tracking-[-0.015em] text-strong max-[389px]:text-[15px]" title={`Plays at ${floorPct}%+ edge${football ? `, ${atdPct}%+ on Anytime TD` : ""}. Change it with Min Edge.`}>{mainPlays.length} {mainPlays.length === 1 ? "Play" : "Plays"}</h2>
-                <div className="shrink-0"><DataStatus sport={sport} /></div>
-                {mainPlays.length > 0 && <span className="ml-auto flex items-baseline gap-2 pr-7 max-[389px]:gap-1 text-[13px] text-muted"><span><span className="max-sm:hidden">Total </span>Stake</span><b className="text-[15px] font-bold tabular-nums text-strong max-[389px]:text-[14px]">{money(total)}</b></span>}
-              </div>
+              <FitRow className={HEAD}>
+                <h2 className="whitespace-nowrap text-[17px] font-bold tracking-[-0.015em] text-strong" title={`Plays at ${floorPct}%+ edge${football ? `, ${atdPct}%+ on Anytime TD` : ""}. Change it with Min Edge.`}>{mainPlays.length} {mainPlays.length === 1 ? "Play" : "Plays"}</h2>
+                <DataStatus sport={sport} />
+                {mainPlays.length > 0 && <span className="ml-auto flex items-baseline gap-2 whitespace-nowrap pr-7 text-[13px] text-muted"><span><span className="max-sm:hidden">Total </span>Stake</span><b className="text-[15px] font-bold tabular-nums text-strong">{money(total)}</b></span>}
+              </FitRow>
               {mainSections.map((x) => <PlaySection key={x.key} s={x} {...fold("main", x)} {...row} />)}
               {mainSections.length === 0 && (
                 <p className="border-t border-line px-3 py-8 text-center text-sm text-muted">
@@ -226,10 +229,10 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
             </section>
             {alts && (altSections.length > 0 || altStars) && (
               <section aria-label="Alt lines" className={CARD}>
-                <div className={HEAD}>
-                  <h2 className="flex items-center gap-1 text-[17px] font-bold tracking-[-0.015em] text-strong">{nAlts} Alt {nAlts === 1 ? "Line" : "Lines"} <InfoTip label="Alt lines" text={`Bets at +${altMax} or shorter, each at its best price. One per player and bet.`} /></h2>
+                <FitRow className={HEAD}>
+                  <h2 className="flex items-center gap-1 whitespace-nowrap text-[17px] font-bold tracking-[-0.015em] text-strong">{nAlts} Alt {nAlts === 1 ? "Line" : "Lines"} <InfoTip label="Alt lines" text={`Bets at +${altMax} or shorter, each at its best price. One per player and bet.`} /></h2>
                   {hasStarList(sport) && <StarsCheck on={altStars} onChange={(v) => setGrid({ playsAltStars: v })} />}
-                </div>
+                </FitRow>
                 {altSections.map((x) => <PlaySection key={x.key} s={x} {...fold("alt", x)} {...row} />)}
                 {altSections.length === 0 && <p className="border-t border-line px-3 py-8 text-center text-sm text-muted">None of your stars have an alt over right now. Uncheck the star to see every alt line.</p>}
               </section>
@@ -260,7 +263,7 @@ const COLS = "@[640px]:grid-cols-[56px_minmax(0,1fr)_78px_196px_44px_98px] @[760
 
 /** Main plays and alt lines each get one card: totals on top, then a row per market. */
 const CARD = "mt-3 rounded-xl border border-line-2 bg-panel px-3 sm:px-4";
-const HEAD = "flex min-h-12 flex-wrap items-center gap-x-2 sm:gap-x-3 gap-y-1 py-2";
+const HEAD = "min-h-12 sm:flex-wrap items-center gap-x-2 sm:gap-x-3 gap-y-1 py-2";
 
 /** One market's plays: a row with its count and stake, which opens the list under it. */
 function PlaySection({ s, open, onToggle, ...row }: { s: Section; open: boolean; onToggle: () => void } & RowProps) {
@@ -272,8 +275,8 @@ function PlaySection({ s, open, onToggle, ...row }: { s: Section; open: boolean;
           <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle} title={open ? `Collapse ${s.label}` : `Show ${s.label}`}
             className="group -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center rounded-lg px-2 text-left text-[13px] tabular-nums text-muted hover:bg-panel-2">
             <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-strong">{s.label}</span>
-            <span className="w-20 text-right">{plural(s.plays.length, "play")}</span>
-            <span className="w-20 text-right font-semibold text-fg">{money(s.plays.reduce((t, pl) => t + row.stakeOf(pl).amt, 0))}</span>
+            <span className="w-20 text-right max-[359px]:w-16">{plural(s.plays.length, "play")}</span>
+            <span className="w-20 text-right font-semibold text-fg max-[359px]:w-[72px]">{money(s.plays.reduce((t, pl) => t + row.stakeOf(pl).amt, 0))}</span>
             <IChevronDown className={cx("ml-3 h-4 w-4 shrink-0 text-muted transition-transform group-hover:text-fg", !open && "-rotate-90")} />
           </button>
         </h3>
