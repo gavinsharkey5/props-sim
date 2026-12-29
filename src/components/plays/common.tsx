@@ -343,7 +343,7 @@ export function StakeBox({ value, each, info, onChange }: { value: number; each:
 }
 
 /** The toolbar's first row on phones: search and the page menu. The dropdowns, Filters and the checkboxes wrap to the rows under it. Wider screens ignore it, so the toolbar stays on one line. */
-export function ToolbarTop({ tools, children }: { tools: React.ReactNode; children?: React.ReactNode /* the search; without one, phones put the page menu at the end of the last row */ }) {
+export function ToolbarTop({ tools, children }: { tools: React.ReactNode; children?: React.ReactNode /* the search; without one, put this inside PickRow, and phones show the page menu at the end of that row */ }) {
   return (
     <div className={children ? "flex w-full items-center gap-2 sm:contents" : "contents"}>
       {children}

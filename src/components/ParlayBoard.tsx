@@ -297,19 +297,20 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
     <div className="@container mx-auto max-w-[1400px] pb-6 pt-2">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
-          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {build ? "Build a Parlay" : `${allowed.length.toLocaleString("en-US")} ${allowed.length === 1 ? "Parlay" : "Parlays"}`}</h1>
+          <h1 className={cx("text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]", !build && "max-sm:sr-only")}><SportTitleLogo sport={sport} /> {build ? "Build a Parlay" : `${allowed.length.toLocaleString("en-US")} ${allowed.length === 1 ? "Parlay" : "Parlays"}`}</h1>
         </div>
-        <DataStatus sport={sport} />
+        <div className={build ? undefined : "max-sm:hidden"}><DataStatus sport={sport} /></div>
       </div>
 
-      <div className="mt-5"><GameStrip slate={chrome.slate} bare /></div>
+      <div className={build ? "mt-5" : "mt-3 sm:mt-5"}><GameStrip slate={chrome.slate} bare /></div>
       {chrome.notice && <div className="mt-4">{chrome.notice}</div>}
       <UploadHint />
       <LowMinutesLine slate={chrome.slate} listed={build ? buildPool.map((l) => l.e) : list.flatMap((x) => x.legs.map((l) => l.e))} />
 
       <div className="bar-parlays mt-5 flex flex-wrap items-center gap-x-1.5 gap-y-2 sm:gap-x-2">
-        <ToolbarTop tools={chrome.tools}>{!build && chrome.search}</ToolbarTop>
+        {!build && <ToolbarTop tools={chrome.tools}>{chrome.search}</ToolbarTop>}
         <PickRow>
+          {build && <ToolbarTop tools={chrome.tools} />}
           {!build && <SortPick title="Balanced ranks by EV × chance to hit" value={pr.sort} options={SORTS} onChange={(k) => set({ sort: k })} />}
           {chrome.phoneMarket}
           {chrome.market}
@@ -352,6 +353,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
             {counts.map((n) => <button key={n} role="radio" aria-checked={pr.legs === n} onClick={() => set({ legs: n, minHit: HIT_FLOOR[kind][n] })} className={cx("h-8 w-9 rounded-lg text-[14px] font-semibold", pr.legs === n ? "bg-line-2 text-strong" : "text-muted hover:bg-panel-2 hover:text-fg")}>{n}</button>)}
           </div>
         )}
+        {!build && <div className="ml-auto sm:hidden"><DataStatus sport={sport} /></div>}
       </div>}
 
       <div className="mt-4">
