@@ -92,8 +92,8 @@ export default function PlayerLog({ sport, id, back, market, line: lineParam, si
             </label>
           )}
           <div>
-            <h2 className="text-[16px] font-semibold text-strong">Hit in {hit.hits} of {hit.n} games</h2>
-            <p className="mt-0.5 text-[13px] text-muted">{m.binary ? `${side === "over" ? "" : "No "}${m.label}` : `${lean(side)} ${fmtLine(line)} ${m.label}`}{shown.length > 0 && ` · avg ${m.binary ? `${Math.round(mean(shown) * 100)}%` : mean(shown).toFixed(1)}`}</p>
+            <h2 className="text-[16px] font-semibold text-strong">Hit {hit.hits} of {hit.n}</h2>
+            <p className="mt-0.5 text-[13px] text-muted">{m.binary ? `${side === "over" ? "" : "No "}${m.label}` : `${lean(side)} ${fmtLine(line)} ${m.label}`}{shown.length > 0 && ` · Avg ${m.binary ? `${Math.round(mean(shown) * 100)}%` : mean(shown).toFixed(1)}`}</p>
           </div>
         </div>
         <div className="px-3 pt-3">
@@ -107,7 +107,7 @@ export default function PlayerLog({ sport, id, back, market, line: lineParam, si
               <button key={r} role="radio" aria-checked={range === r} onClick={() => setRange(r)} className={cx("rounded-lg px-1 py-2 text-center", range === r ? "bg-panel-2" : "hover:bg-panel-2/60")}>
                 <div className={cx("whitespace-nowrap text-[12.5px]", range === r ? "font-semibold text-strong" : "text-muted")}>{label}</div>
                 <div className={cx("mt-0.5 text-[16px] font-bold tabular-nums", h.rate == null ? "text-dim" : h.rate >= 0.6 ? "text-pos" : "text-fg")}>{h.rate != null ? `${Math.round(h.rate * 100)}%` : "—"}</div>
-                <div className="text-[11.5px] tabular-nums text-dim">{h.n ? `${h.hits}/${h.n}` : "no games"}</div>
+                <div className="text-[11.5px] tabular-nums text-dim">{h.n ? `${h.hits}/${h.n}` : "No Games"}</div>
               </button>
             );
           })}

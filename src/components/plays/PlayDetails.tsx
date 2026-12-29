@@ -43,7 +43,7 @@ function Last10({ pl }: { pl: Play }) {
         ))}
         <span className="absolute inset-x-0 border-t border-dashed border-muted" style={{ bottom: `${(line / max) * 100}%` }} />
       </div>
-      <p className="mt-2 text-[13px] text-muted">Hit in <b className="text-strong">{n} of the last {vals.length}</b> games</p>
+      <p className="mt-2 text-[13px] text-muted">Hit <b className="text-strong">{n} of Last {vals.length}</b></p>
     </div>
   );
 }

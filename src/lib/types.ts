@@ -41,7 +41,7 @@ export interface GameLog {
   home: boolean;
   minutes?: number; // minutes (NBA) or offensive snaps (NFL); blank when unknown
   stats: Record<string, number>;
-  without?: string[]; // teammate player ids who did not play
+  teamId?: string; // the team he played this game for
 }
 
 export interface BookPrice {

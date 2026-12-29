@@ -128,7 +128,7 @@ export default function ProjectionsPage() {
         <section className="mt-5 rounded-xl bg-panel p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <h2 className={H2}>Step 1 of 2: Check columns</h2>
+              <h2 className={H2}>Step 1 of 2: Check Columns</h2>
               <p className="mt-0.5 text-[13.5px] text-muted">{fileName} · {parsed.rows.length} rows · {found} of {mainFields.length} columns found</p>
             </div>
             <div className="flex gap-2">
@@ -171,7 +171,7 @@ export default function ProjectionsPage() {
         <section className="mt-5 rounded-xl bg-panel p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className={H2}>Step 2 of 2: Check players</h2>
+              <h2 className={H2}>Step 2 of 2: Check Players</h2>
               <p className="mt-0.5 text-[13.5px] text-muted">{matched} of {rows.length} matched{unmatched.length > 0 && <span className="font-semibold text-warn"> · {unmatched.length} not matched</span>}</p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -199,7 +199,7 @@ export default function ProjectionsPage() {
       )}
 
       <section className="mt-8">
-        <h2 className={H2}>Your {sport} files</h2>
+        <h2 className={H2}>Your {sport} Files</h2>
         {!sets.length ? <p className="mt-2 text-[14px] text-muted">None yet. Files you upload show up here.</p> : (
           <ul className="mt-3 border-b border-line">
             {sets.map((s) => {

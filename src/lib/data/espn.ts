@@ -52,6 +52,14 @@ export async function espnRoster(sport: Sport, teamId: string): Promise<EspnAthl
   return flat.map((a) => ({ id: a.id, name: a.fullName, pos: normPos(sport, a.position?.abbreviation ?? ""), headshot: a.headshot?.href, teamId }));
 }
 
+/** A team's players as ours, for the with/without filter. Football keeps the positions that share the ball. */
+export async function teammatePool(sport: Sport, team: string): Promise<Player[]> {
+  const t = (await espnTeams(sport)).find((x) => `${sport}-${x.abbr}` === team);
+  if (!t) return [];
+  return (await espnRoster(sport, t.id)).filter((a) => sport === "NBA" || ["QB", "RB", "FB", "WR", "TE"].includes(a.pos))
+    .map((a) => ({ id: `${sport}-${a.id}`, sport, name: a.name, teamId: team, pos: a.pos, headshot: a.headshot }));
+}
+
 function normPos(sport: Sport, p: string): string {
   if (sport === "NBA") {
     if (p === "G") return "SG";
@@ -101,7 +109,7 @@ function num(s: string | undefined): number {
 type RawGameLog = {
   filters?: { name: string; value?: string; options?: { value: string }[] }[];
   names?: string[];
-  events?: Record<string, { gameDate: string; atVs: string; opponent: { id: string } }>;
+  events?: Record<string, { gameDate: string; atVs: string; opponent: { id: string }; team?: { abbreviation?: string } }>;
   seasonTypes?: { displayName: string; categories?: { events?: { eventId: string; stats: string[] }[] }[] }[];
 };
 type ToOurs = (espnTeamId: string) => string | null;
@@ -192,7 +200,8 @@ export function parseGameLog(d: RawGameLog, teamIdToOurs: ToOurs): GameLog[] {
         });
         const opp = teamIdToOurs(ev.opponent.id);
         if (!opp) continue;
-        out.push({ date: easternDate(ev.gameDate), season: seasonYear, oppId: opp, home: ev.atVs !== "@", minutes, stats, without: [] });
+        const sport = opp.split("-")[0] as Sport, own = ev.team?.abbreviation;
+        out.push({ date: easternDate(ev.gameDate), season: seasonYear, oppId: opp, home: ev.atVs !== "@", minutes, stats, teamId: own ? `${sport}-${fixAbbr(sport, own)}` : undefined });
       }
     }
   }

@@ -58,7 +58,7 @@ export default function PaperPopup() {
   return (
     <div role="status" className="fixed inset-x-3 bottom-3 z-40 rounded-xl border border-line-2 bg-panel p-4 shadow-2xl sm:left-auto sm:right-5 sm:bottom-5 sm:w-[340px]">
       <div className="flex items-start justify-between gap-3">
-        <h2 className="text-[14px] font-semibold text-strong">Paper Trades run complete</h2>
+        <h2 className="text-[14px] font-semibold text-strong">Paper Trades Run Complete</h2>
         <button onClick={close} aria-label="Close" className="-mr-1.5 -mt-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-panel-2 hover:text-fg"><IX className="h-4 w-4" /></button>
       </div>
       {news?.added.map((a) => (
