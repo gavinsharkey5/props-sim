@@ -18,7 +18,7 @@ import DataStatus from "./DataStatus";
 import PlaysList from "./PlaysList";
 import PlayerView from "./PlayerView";
 import { parlayBuildOpen } from "./ParlayBoard";
-import { FiltersButton, PhoneMarket, PlayerPhoto, PosMatchup, RowLabel } from "./plays/common";
+import { FiltersButton, MarketMenu, PhoneMarket, PlayerPhoto, PosMatchup, RowLabel } from "./plays/common";
 import Unverified from "./Unverified";
 import { BookBadge, cx, edgeBg, fmtLine } from "./ui";
 import { IChevron, IChevronDown, IDownload, ISearch, IArrowDown, IArrowUp } from "./icons";
@@ -306,17 +306,18 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   if (layout === "plays" || layout === "player" || layout === "ladders" || layout === "td" || layout === "parlays") {
     const uploadShown = isDefault && layout !== "plays"; // these pages have their own Upload until a file is in use
     const hasSets = app.projectionSets.some((x) => x.sport === sport && !x.sample);
-    const marketOut = layout === "parlays"; // Parlays shows the market dropdown beside its filters
+    const marketMenu = !atdMode && (layout === "player" || layout === "ladders"); // these show the market checklist on the toolbar at every width
+    const marketOut = layout === "parlays" || marketMenu; // so the market isn't inside Filters
     const chrome = {
       priced, slate, notice, search, searching: !!q.trim(), clearSearch: () => setQ(""),
       tools: <>{(!uploadShown || hasSets) && <span className={layout === "plays" && priced ? "inline-flex" : "hidden sm:inline-flex"}><ProjectionPicker toolbar bar={bar} prominent={layout === "plays" && priced} fileOnly={uploadShown} /></span>}{pageMenu}</>,
       filterCount: (grid.phase !== "pregame" ? 1 : 0) + (!atdMode && !marketOut && curTypes.length !== allMarkets.length ? 1 : 0),
-      phoneMarket: atdMode ? undefined : <PhoneMarket value={curSingle} options={marketOptions} list={typeList} onChange={pickMarket} />,
+      phoneMarket: atdMode ? undefined : marketMenu ? <MarketMenu groups={groups.map((g) => ({ label: g.label, markets: g.keys.map((k) => ({ key: k, label: MARKET_BY_KEY[k].label })) }))} picked={curTypes.length === allMarkets.length ? [] : curTypes} onChange={(list) => setTypes(list.length ? list : allMarkets.map((m) => m.key))} /> : <PhoneMarket value={curSingle} options={marketOptions} list={typeList} onChange={pickMarket} />,
       marketCount: !atdMode && !marketOut && curTypes.length !== allMarkets.length ? 1 : 0,
-      market: marketOut ? <label className="hidden h-9 min-w-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex sm:min-w-[8rem]"><span className="bar-x1">Market</span>{marketSelect}</label> : undefined,
+      market: layout === "parlays" ? <label className="hidden h-9 min-w-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex sm:min-w-[8rem]"><span className="bar-x1">Market</span>{marketSelect}</label> : undefined,
       filters: <>{!atdMode && <>
           {!marketOut && <label className="hidden min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted sm:flex"><RowLabel label="Market" info="The type of bet to show." /> <span className="flex h-8 items-center rounded-lg border border-line bg-bg px-2">{marketSelect}</span></label>}
-          <details className="text-[13.5px] text-muted max-sm:hidden"><summary className="flex min-h-9 cursor-pointer items-center justify-between"><RowLabel label="Choose several markets" info="Show more than one type of bet at once." /> <b className="font-semibold text-fg">{curTypes.length} of {allMarkets.length}</b></summary><div className="max-h-56 overflow-y-auto rounded-lg border border-line bg-bg p-1.5">{typeList}</div></details>
+          {!marketMenu && <details className="text-[13.5px] text-muted max-sm:hidden"><summary className="flex min-h-9 cursor-pointer items-center justify-between"><RowLabel label="Choose several markets" info="Show more than one type of bet at once." /> <b className="font-semibold text-fg">{curTypes.length} of {allMarkets.length}</b></summary><div className="max-h-56 overflow-y-auto rounded-lg border border-line bg-bg p-1.5">{typeList}</div></details>}
           </>}
           <div className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted"><RowLabel label="Games" info="Games that haven't started, are live now, or both." /> {phase}</div>
         </>,

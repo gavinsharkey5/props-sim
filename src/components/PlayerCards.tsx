@@ -12,7 +12,8 @@ import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/co
 import DataStatus from "./DataStatus";
 import FitRow from "./FitRow";
 import GameStrip from "./GameStrip";
-import { UploadBarButton, UploadInline, UploadPhoneRow } from "./LoadProjections";
+import { UploadBarButton } from "./LoadProjections";
+import { countBetFilters, favorFor, passesBet, type BetFilters } from "@/lib/betFilters";
 import { hitIn, hitLabel, rankRate, recentHit } from "@/lib/recent";
 import { marketOrder } from "@/lib/markets";
 import ModelChips from "./model/ModelChips";
@@ -20,7 +21,7 @@ import AltLadder from "./plays/AltLadder";
 import BookLines, { BookLinesToggle } from "./plays/BookLines";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import AllLines from "./plays/AllLines";
-import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, PickRow, FilterRow, SortPick, ClearFilters, ToolbarTop, OptRow, PlayerPhoto, PosMatchup, SideRail, money, useRail, PRICE, TAB_BAR, tabCls } from "./plays/common";
+import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ClearFilters, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, money, useRail, PRICE, TAB_BAR, tabCls } from "./plays/common";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
 import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
@@ -52,10 +53,11 @@ const SORTS = [["edge", "Best Edge"], ["count", "Most Plays"], ["time", "Game Ti
 type SortKey = (typeof SORTS)[number][0];
 const NONE: string[] = [];
 const UNVERIFIED_HELP = "Also list passing TDs, interceptions, longest plays, 2+ TDs, kicking and other markets.";
+const NO_BET: BetFilters = {};
 const rowKey = (r: MarketRow) => `${r.e.player.id}|${r.e.market.key}`;
 
 /** Player Cards: each player's plays together, with every other market one click away. */
-export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, stakeOf, toOpp, altOpp, ladderFor, rungsFor, starIds, simulate, priced, slate, notice, search, searching, clearSearch, tools, filters, phoneMarket, filterCount, marketCount }: Props) {
+export default function PlayerCards({ players: given, fmt, inEdge, floorOf, stakeOf, toOpp, altOpp, ladderFor, rungsFor, starIds, simulate, priced, slate, notice, search, searching, clearSearch, tools, filters, phoneMarket, filterCount, marketCount }: Props) {
   const sport = useApp((s) => s.sport);
   const football = sport !== "NBA";
   const setGrid = useApp((s) => s.setGrid);
@@ -75,6 +77,11 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
   const allMyBooks = useApp((s) => s.settings.myBooks);
   const minLiquidity = useApp((s) => s.edgePrefs.minLiquidity ?? 10);
   const linesOf = (e: EvalProp, side: Side) => bookLines(e, side, { myBooks: allMyBooks.filter((b) => !hidden.includes(b)), minLiquidity });
+
+  const bet = useApp((s) => s.grid.pvBet) ?? NO_BET;
+  const ranked = useMemo(() => (countBetFilters(bet, sport) ? given.map((rows) => rows
+    .filter((r) => passesBet(r.e, r.over ? "over" : "under", r.best?.line ?? r.e.line, bet))
+    .map((r) => (r.alts.length ? { ...r, alts: r.alts.filter((a) => passesBet(a.e, a.side, a.line, bet)) } : r))).filter((rows) => rows.length) : given), [given, bet, sport]);
 
   // no projections: nothing to rank by edge, so markets go in the site's order and players by game time
   const players = useMemo(() => (priced ? ranked : ranked.map((rows) => [...rows].sort((a, b) => marketOrder(a.e.market.key, a.e.player.pos) - marketOrder(b.e.market.key, b.e.player.pos)))), [priced, ranked]);
@@ -115,7 +122,8 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
       link={sim ? <Link href={sim} className="flex items-center gap-1.5 hover:text-fg hover:underline"><IFlask className="h-3.5 w-3.5" />Simulate</Link> : undefined} />
   );
 
-  const nFilters = filterCount + (minOdds != null || maxOdds != null ? 1 : 0) + (priced && ap.requireAgree ? 1 : 0) + (sport === "NFL" && unverified ? 1 : 0);
+  const resetFilters = () => { setGrid({ pvMinOdds: null, pvMaxOdds: null, phase: "pregame", pvUnverified: false, pvBet: {} }); setAltPrefs({ requireAgree: false }); };
+  const nFilters = filterCount + countBetFilters(bet, sport) + (minOdds != null || maxOdds != null ? 1 : 0) + (priced && ap.requireAgree ? 1 : 0) + (sport === "NFL" && unverified ? 1 : 0);
   const allOpen = list.length > 0 && list.every((rows) => open.has(rows[0].e.player.id));
   const TABS = ([
     ["plays", "With Plays", withPlays.length, `Players with a main line at ${floorPct}%+ edge${football ? `, or Anytime TD at ${atdPct}%+` : ""}`],
@@ -149,29 +157,29 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
         <div className={cx("bar-cards bar-grow mt-3 flex flex-wrap items-center gap-2", !priced && "bar-free")}>
           <ToolbarTop tools={tools}>{search}</ToolbarTop>
           <PickRow>
-            <SortPick className="bar-sort max-sm:hidden!" value={sortBy} options={sorts} onChange={setSortBy} />
             {phoneMarket}
             <BooksButton />
+            <UploadBarButton className="sm:hidden" short="hidden" />
           </PickRow>
-          <FilterRow>
+          <FilterRow empty={!priced && nFilters === marketCount}>
           {priced && <MinEdgeBox value={floorPct} info="Edge is how much a price beats the fair odds. Higher shows stronger bets." onChange={(v) => setEdgePrefs({ threshold: v })} />}
-          <FiltersButton className="max-sm:hidden" menuClass={priced ? "@[804px]:left-auto! @[804px]:right-0" : "@[600px]:left-auto! @[600px]:right-0"} count={nFilters}>
+          <FiltersButton className="max-sm:hidden" menuClass={priced ? "sm:w-[380px]! @[804px]:left-auto! @[804px]:right-0" : "sm:w-[380px]! @[600px]:left-auto! @[600px]:right-0"} count={nFilters}>
+            <FiltersHead count={nFilters - marketCount} onReset={resetFilters} />
+            <SortRow value={sortBy} options={sorts} onChange={setSortBy} />
+            <BetFilterRows sport={sport} value={bet} onChange={(v) => setGrid({ pvBet: v })} />
+            <OddsRangeRow min={minOdds} max={maxOdds} onChange={(a, b) => setGrid({ pvMinOdds: a, pvMaxOdds: b })} />
             {filters}
             {sport === "NFL" && <CheckRow label={priced ? "Include Unverified Markets" : "Include More Markets"} info={UNVERIFIED_HELP} on={unverified} onChange={(v) => setGrid({ pvUnverified: v })} />}
             {priced && <>{football && <NumberRow label="Minimum Anytime TD Edge" info="Same as Min Edge, but only for Anytime TD." unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}</>}
-            <OptRow label="Shortest Odds" step={25} value={minOdds} info="Hides bigger favorites. At -200, a -250 bet is hidden." onChange={(v) => setGrid({ pvMinOdds: v })} />
-            <OptRow label="Longest Odds" step={25} value={maxOdds} info="Hides bigger long shots. At +300, a +400 bet is hidden." onChange={(v) => setGrid({ pvMaxOdds: v })} />
             {priced && <><NumberRow label="Minimum Alt Line Edge" info="Same as Min Edge, but only for alt lines." unit="%" step={2.5} value={ap.threshold} onChange={(v) => setAltPrefs({ threshold: v })} />
             <NumberRow label="Minimum Alt Line Hit Chance" info="Hides alt lines less likely to hit than this." unit="%" step={5} value={ap.minProb} onChange={(v) => setAltPrefs({ minProb: v })} />
             <CheckRow label="Projection Agrees with Alt Line" info="Only alt lines that win if your projection is right." on={ap.requireAgree} onChange={(v) => setAltPrefs({ requireAgree: v })} />
             <NumberRow label="Minimum Edge for Stars" unit="%" step={1} value={starMin} info="On the Stars tab, also shows bets with at least this edge." onChange={(v) => setGrid({ pvStarMin: Math.max(0, v) })} /></>}
           </FiltersButton>
           {priced && <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />}
-          <ClearFilters count={nFilters - marketCount} onClear={() => { setGrid({ pvMinOdds: null, pvMaxOdds: null, phase: "pregame", pvUnverified: false }); setAltPrefs({ requireAgree: false }); }} />
-          <UploadBarButton short={priced ? "@max-[979px]:hidden" : "@max-[803px]:hidden"} />
-          {!priced && <UploadInline className="sm:hidden" />}
+          <ClearFilters count={nFilters - marketCount} onClear={resetFilters} />
+          <UploadBarButton className="max-sm:hidden" short={priced ? "@max-[979px]:hidden" : "@max-[803px]:hidden"} />
           </FilterRow>
-          {priced && <UploadPhoneRow />}
         </div>
 
         <div className="mt-4 space-y-3">
@@ -183,7 +191,7 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
           })}
           {!list.length && (
             <div className="rounded-xl bg-panel px-6 py-10 text-center text-sm text-muted">
-              {players.length ? <>No {tab === "stars" ? "stars" : "players with plays"} match right now. <button onClick={() => setGrid({ pvCardTab: "all" })} className="font-semibold text-fg underline">Show all {players.length}</button></> : "No players match your search and filters."}
+              {players.length ? <>No {tab === "stars" ? "stars" : "players with plays"} match right now. <button onClick={() => setGrid({ pvCardTab: "all" })} className="font-semibold text-fg underline">Show all {players.length}</button></> : <>No players match your search and filters.{nFilters > marketCount && <> <button onClick={resetFilters} className="font-semibold text-fg underline">Reset Filters</button></>}</>}
             </div>
           )}
         </div>
@@ -281,7 +289,7 @@ function MarketLine({ r, priced, dvpTeams, star, fmt, showFair, linesOf, rungsFo
   const fair = r.fair != null ? formatOdds(r.fair, fmt) : "—";
   const line = r.best?.line ?? r.e.line;
   const hit = recentHit(r.e, line, side);
-  const favor = r.e.dvpFavor != null && side !== r.e.side ? 1 - r.e.dvpFavor : r.e.dvpFavor; // for the side on this row
+  const favor = favorFor(r.e, side);
   // one or two good games against a team prove little, so that column only turns green from 5 games
   const wide = priced ? [] : [
     { key: "l20", h: hitIn(r.e.last20, r.e.market, line, side), of: (n: number) => `the last ${n} games` },
