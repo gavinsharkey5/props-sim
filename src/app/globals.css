@@ -146,6 +146,10 @@ html[data-theme="daylight"] { --gold: #e09a10; --gold-text: #7a4a00; }
   .gold-shine { animation: none; }
   .gold-glow { animation: none; box-shadow: 0 0 18px color-mix(in srgb, var(--gold) 45%, transparent); }
 }
+/* the live odds dot: a ring that spreads and fades */
+.live-dot { animation: live-dot 1.8s ease-out infinite; }
+@keyframes live-dot { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-pos) 70%, transparent); } 70%, to { box-shadow: 0 0 0 6px transparent; } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
 /* the green light behind Upload Projections */
 .upload-glow { box-shadow: 0 0 22px 2px color-mix(in srgb, var(--color-pos) 50%, transparent); }
 .upload-glow:hover { box-shadow: 0 0 28px 5px color-mix(in srgb, var(--color-pos) 65%, transparent); }

@@ -1,12 +1,13 @@
 "use client";
 import { useId, useState } from "react";
 import Link from "next/link";
-import { IDownload, IInfo, IUpload } from "./icons";
+import { IChevronDown, IDownload, IInfo, IUpload } from "./icons";
 import { useApp } from "@/store/app";
 import { useSportData } from "@/store/data";
 import { templateCsv } from "@/lib/projectionTemplate";
 import { useProjections } from "@/lib/useProjections";
 import { useQuickUpload } from "./ProjectionPicker";
+import { usePopup } from "./plays/common";
 import { cx } from "./ui";
 
 /** Downloads a blank projections file listing today's players. */
@@ -62,7 +63,7 @@ const INFO: [string, string[]][] = [
   ["What it does", [
     "Projections are a forecast of each player's stats for today.",
     "The site compares yours with every book's price.",
-    "You see fair odds, edges and suggested plays.",
+    "You see Fair Odds, Edge % and suggested plays.",
     "Until you upload, it uses each player's last 10 games.",
   ]],
   ["What to upload", [
@@ -72,7 +73,66 @@ const INFO: [string, string[]][] = [
   ]],
 ];
 
-/** Shown on every board while the last-10 default is in use, i.e. until projections are uploaded. */
+function HowItWorks({ className }: { className?: string }) {
+  return (
+    <div className="text-[13px] leading-relaxed text-muted">
+      <div className={cx("grid gap-x-10 gap-y-3", className)}>
+        {INFO.map(([title, items]) => (
+          <div key={title}>
+            <p className="font-semibold text-fg">{title}</p>
+            <ul className="mt-1 list-disc space-y-1 pl-4 marker:text-dim">{items.map((t) => <li key={t}>{t}</li>)}</ul>
+          </div>
+        ))}
+      </div>
+      <TemplateButton className="mt-3" />
+    </div>
+  );
+}
+
+/** The same hint as one small control, for the filters row on Plays without projections and on Props. `bare`: a file menu beside it already says what is in use. */
+export function UploadInline({ bare, className }: { bare?: boolean; className?: string }) {
+  const sport = useApp((s) => s.sport);
+  const { isDefault, hideEdges } = useProjections(sport);
+  const up = useQuickUpload();
+  const { open, setOpen, ref } = usePopup();
+  const id = useId();
+  if (!isDefault) return null;
+  const info = (
+    <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={open ? id : undefined} aria-label="How projections work" title="How projections work"
+      className={cx("grid h-9 w-8 shrink-0 place-items-center hover:text-fg", open ? "text-fg" : "text-muted")}><IInfo className="h-4 w-4" /></button>
+  );
+  const upload = (label: string, size: string) => (
+    <button type="button" onClick={up.open} aria-label="Upload Projections" title="Upload projections to see Fair Odds and Edge %"
+      className={cx("flex items-center justify-center gap-1.5 whitespace-nowrap bg-pos text-[13px] font-semibold text-on-accent hover:brightness-110", size)}>
+      <IUpload className="h-3.5 w-3.5 shrink-0" />{label}
+    </button>
+  );
+  return (
+    <div ref={ref} className={cx("shrink-0 max-sm:grow sm:relative", className)}>
+      {/* one sentence, with the button as its verb */}
+      {!bare && (
+        <div className="hidden h-9 items-center whitespace-nowrap rounded-lg bg-panel pl-3.5 pr-1 text-[13px] text-muted sm:flex">
+          <span>Showing L10</span><span aria-hidden className="mx-3 h-4 w-px bg-line-2" />
+          {upload("Upload", "h-7 rounded-md px-2.5")}
+          <span className="ml-2.5 mr-0.5 font-medium text-fg">{hideEdges ? "to see Fair Odds and Edge %" : "Your Own Projections"}</span>
+          {info}
+        </div>
+      )}
+      {/* phones, or beside a file menu: no room for the sentence */}
+      <div className={cx("flex items-center gap-1.5 sm:gap-2", !bare && "sm:hidden")}>
+        <div className={cx("flex h-9 items-center rounded-lg bg-panel", bare ? "px-0.5" : "pl-2.5 pr-0.5")}>
+          {!bare && <b className="whitespace-nowrap text-[13px] font-semibold text-fg">Showing L10</b>}
+          {info}
+        </div>
+        {upload(bare ? "Upload" : "Upload Projections", "h-9 rounded-lg px-3 max-sm:grow")}
+      </div>
+      {up.input}
+      {open && <div id={id} className="absolute inset-x-3 z-30 mt-2 max-h-[70vh] overflow-y-auto rounded-xl border border-line-2 bg-panel p-4 shadow-2xl sm:inset-x-auto sm:left-0 sm:w-[320px]"><HowItWorks /></div>}
+    </div>
+  );
+}
+
+/** Shown on the other boards while the last-10 default is in use, i.e. until projections are uploaded. */
 export function UploadHint() {
   const sport = useApp((s) => s.sport);
   const { isDefault, hideEdges } = useProjections(sport);
@@ -80,31 +140,25 @@ export function UploadHint() {
   const [info, setInfo] = useState(false);
   const id = useId();
   if (!isDefault) return null;
+  const toggle = { type: "button" as const, onClick: () => setInfo(!info), "aria-expanded": info, "aria-controls": info ? id : undefined };
   return (
-    <div className="mt-4 rounded-xl bg-panel px-3 py-2 sm:px-4 sm:py-3">
+    <div className="mt-4 rounded-xl bg-panel px-3 py-2 sm:px-4 sm:py-2.5">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-1">
-          <p className="text-[13px] text-muted sm:text-[14px]">
-            <b className="font-semibold text-strong sm:hidden">{hideEdges ? "Last 10 games" : "Last 10 averages"}</b>
-            <span className="max-sm:hidden"><b className="font-semibold text-strong">{hideEdges ? "Based on last 10 games." : "Edges use last 10 averages."}</b> {hideEdges ? "Upload projections to see fair odds and edges." : "Upload projections for today's edges."}</span>
-          </p>
-          <button onClick={() => setInfo(!info)} aria-expanded={info} aria-controls={info ? id : undefined} aria-label="What uploading projections does" title="What uploading projections does"
-            className={cx("relative grid h-7 w-7 shrink-0 place-items-center rounded-full after:absolute after:-inset-1.5 hover:text-fg", info ? "text-fg" : "text-muted")}><IInfo className="h-4 w-4" /></button>
+        <div className="flex min-w-0 items-center gap-1 md:hidden">
+          <b className="whitespace-nowrap text-[13px] font-semibold text-strong">{hideEdges ? "L10 results" : "L10 averages"}</b>
+          <button {...toggle} aria-label="How projections work" className={cx("relative grid h-7 w-7 shrink-0 place-items-center rounded-full after:absolute after:-inset-1.5 hover:text-fg", info ? "text-fg" : "text-muted")}><IInfo className="h-4 w-4" /></button>
         </div>
-        <UploadButton up={up} slim />
+        <div className="min-w-0 max-md:hidden">
+          <p className="text-[15px] font-semibold leading-snug text-strong">{hideEdges ? "See Fair Odds and Edge %" : "Use Your Own Projections"}</p>
+          <p className="text-[13px] leading-snug text-muted">{hideEdges ? "Showing L10 results until you upload." : "Edges use L10 averages until you do."}</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <button {...toggle} className={cx("flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-[13px] font-medium hover:text-fg max-md:hidden", info ? "text-fg" : "text-muted")}>How It Works<IChevronDown className={cx("h-3.5 w-3.5 transition-transform", info && "rotate-180")} /></button>
+          <UploadButton up={up} slim />
+        </div>
       </div>
       {info && (
-        <div id={id} className="mt-2 border-t border-line pb-1 pt-3 text-[13px] leading-relaxed text-muted">
-          <div className="grid gap-x-10 gap-y-3 sm:grid-cols-2">
-            {INFO.map(([title, items]) => (
-              <div key={title}>
-                <p className="font-semibold text-fg">{title}</p>
-                <ul className="mt-1 list-disc space-y-1 pl-4 marker:text-dim">{items.map((t) => <li key={t}>{t}</li>)}</ul>
-              </div>
-            ))}
-          </div>
-          <TemplateButton className="mt-3" />
-        </div>
+        <div id={id} className="mt-2 border-t border-line pb-1 pt-3"><HowItWorks className="sm:grid-cols-2" /></div>
       )}
     </div>
   );
