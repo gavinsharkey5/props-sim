@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-const { files, world } = vi.hoisted(() => ({ files: new Map<string, unknown>(), world: { uploadedAt: "", star: 0, questionable: false, confirmed: false } }));
+const { files, world } = vi.hoisted(() => ({ files: new Map<string, unknown>(), world: { uploadedAt: "", star: 0, questionable: false, confirmed: false, alts: false } }));
 vi.mock("@/lib/archive/server", () => ({
   readJson: async (p: string) => files.get(p) ?? null,
   writeJson: async (p: string, d: unknown) => void files.set(p, d),
@@ -22,7 +22,11 @@ vi.mock("@/lib/data/provider", () => ({ getProvider: () => {
   return {
     getSlate: async () => ({ sport: "NBA", updatedAt: "", teams: { p: team("p", "PHI"), l: team("l", "LAC") }, players: { "NBA-1": player("NBA-1", "Joel Embiid"), "NBA-2": player("NBA-2", "Role Player") },
       games: [{ id: "g", sport: "NBA", homeId: "p", awayId: "l", start: "2026-12-29T00:30:00Z", spread: 0, total: 225, status: "pregame" }], logs: { "NBA-1": log(26), "NBA-2": log(8) }, dvp: { p: {}, l: {} }, allowed: { p: {}, l: {} } }),
-    getOdds: async () => ({ updatedAt: "", props: [{ id: "x", playerId: "NBA-2", gameId: "g", market: "dd", line: 0.5, alt: false, books: [{ book: "fanduel", line: 0.5, over: 300, under: -450 }] }] }),
+    getOdds: async () => ({ updatedAt: "", props: [{ id: "x", playerId: "NBA-2", gameId: "g", market: "dd", line: 0.5, alt: false, books: [{ book: "fanduel", line: 0.5, over: 300, under: -450 }] }, ...(world.alts ? [
+      { id: "m", playerId: "NBA-2", gameId: "g", market: "reb", line: 11.5, alt: false, books: [{ book: "fanduel", line: 11.5, over: -110, under: -110 }] },
+      { id: "a", playerId: "NBA-2", gameId: "g", market: "reb", line: 14.5, alt: true, books: [{ book: "fanduel", line: 14.5, over: 2000, under: null }] },
+      { id: "b", playerId: "NBA-2", gameId: "g", market: "reb", line: 15.5, alt: true, books: [{ book: "fanduel", line: 15.5, over: 5000, under: null }] },
+    ] : [])] }),
   };
 } }));
 import { logBets } from "@/lib/paper/server";
@@ -48,4 +52,13 @@ describe("a night with a questionable star, 7:30 PM tip", () => {
   });
   it("bets as usual when nobody was questionable", async () => expect((await run("00:00", { uploadedAt: at("23:00").toISOString(), questionable: false, confirmed: true })).bets).toEqual(["Role Player"]));
   it("waits for lineups", async () => expect((await run("00:00", { uploadedAt: at("23:00").toISOString(), questionable: false, confirmed: false })).bets).toEqual([]));
+});
+
+it("logs alt lines up to +2000 and skips longer ones", async () => {
+  files.clear();
+  Object.assign(world, { uploadedAt: at("23:00").toISOString(), questionable: false, confirmed: true, alts: true });
+  const bets: PaperBet[] = [];
+  await logBets(bets, at("00:00"));
+  expect(bets.find((b) => b.kind === "alt")).toMatchObject({ market: "reb", line: 14.5, side: "over", odds: 2000, close: { odds: 2000 } });
+  world.alts = false;
 });

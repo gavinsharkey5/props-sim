@@ -19,7 +19,7 @@ import { ALT_MAX_ODDS, PAPER_FLOOR, STAKE, gradeAlt, gradeBet, kindOf, type Pape
 /**
  * Paper trading. Server only.
  * - NBA double-doubles / triple-doubles priced by our simulation (not the file's DD/TD numbers), 25%+ edge.
- * - Alt lines (NBA + NFL) at 25%+ edge up to +400, picked exactly like the Plays tab's Alt lines section.
+ * - Alt lines (NBA + NFL) at 25%+ edge up to +2000, picked like the Plays tab's Alt lines section (which has its own odds limit).
  * A bet is only logged once every injury in its game is final (NBA: and both lineups are confirmed) and the projections
  * match who is playing (see injuries.ts).
  * - Ladder rungs people add themselves, kept in one file per person so they never mix with the bets above.
