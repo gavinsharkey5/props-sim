@@ -2,7 +2,7 @@
 import { SortTh, oddsKey, useSort, type SortVal } from "@/components/sortable";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { clv, gameLogHref, kindOf, scratchHit, summarizePaper, ALT_MAX_ODDS, ATD_FLOOR, PAPER_FLOOR, STAKE, type PaperBet, type PaperSummary } from "@/lib/paper/types";
+import { clv, gameLogHref, kindOf, scratchHit, summarizePaper, ALT_MAX_ODDS, ATD_FLOOR, PAPER_FLOOR, STAKE, STAR_MAX_ODDS, stakeFor, type PaperBet, type PaperSummary } from "@/lib/paper/types";
 import { REPLAY_MAX_EDGE, REPLAY_TYPES, replayType, unpackReplay, winRates, type ReplayType } from "@/lib/paper/replay";
 import { BookBadge, CHIP, TINTS, TeamMark, cx } from "@/components/ui";
 import FitRow from "@/components/FitRow";
@@ -22,6 +22,7 @@ const am = (v: number) => (v > 0 ? `+${v}` : `${v}`);
 const zero = (x: number, d: number) => Number(x.toFixed(d)) === 0; // rounds to 0, so no sign and no color
 const pct = (x: number | null, d = 1) => (x == null ? "—" : zero(x * 100, d) ? `${(0).toFixed(d)}%` : `${x > 0 ? "+" : ""}${(x * 100).toFixed(d)}%`);
 const money = (x: number) => `${x < 0 ? "−" : x > 0 ? "+" : ""}$${Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const dollars = (x: number) => (Number.isInteger(x) ? `${x}` : x.toFixed(2)); // 25, 12.50
 const tone = (x: number | null) => (x == null ? "text-dim" : zero(x * 100, 1) ? "text-fg" : x > 0 ? "text-pos" : "text-neg");
 const day = (b: PaperBet) => new Date(`${b.date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const BUCKETS: [string, number, number][] = [["25–30%", 0.25, 0.3], ["30–40%", 0.3, 0.4], ["40–60%", 0.4, 0.6], ["60%+", 0.6, Infinity]];
@@ -215,7 +216,7 @@ export default function PaperPage() {
         <div>
           <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> Paper Trades</h1>
           <p className="mt-1 text-[14px] text-muted" title={replay ? "Built afterward from saved odds and the projections made before each game. Nothing was ever placed." : kind === "ladder" ? "Practice bets you added from the Ladders page. Only you see these. Nothing is ever placed." : "Practice bets the site logs by itself in the last hour before a game, once every injury in it is final. Nothing is ever placed."}>
-            {replay ? <>Past games run through today&apos;s rules, apart from your live record</> : kind === "ladder" ? "Practice rungs you added from Ladders" : kind === "star" ? `Practice star player ladders up to +${ALT_MAX_ODDS} at ${FLOOR}%+ edge` : kind === "main" ? `Practice main lines at ${FLOOR}%+ edge${sport === "NFL" ? `, Anytime TDs at ${ATD_FLOOR * 100}%+` : ""}` : <>Practice {sport === "NBA" && "Double-Doubles, Triple-Doubles and "}alt lines up to +{ALT_MAX_ODDS} at {FLOOR}%+ edge</>} · ${STAKE[sport]} {kind === "star" || kind === "ladder" ? "a rung" : "each"}
+            {replay ? <>Past games run through the Paper Trades rules, apart from your live record</> : kind === "ladder" ? "Practice rungs you added from Ladders" : kind === "star" ? `Practice star player ladders up to +${STAR_MAX_ODDS} at ${FLOOR}%+ edge` : kind === "main" ? `Practice main lines at ${FLOOR}%+ edge${sport === "NFL" ? `, Anytime TDs at ${ATD_FLOOR * 100}%+` : ""}` : <>Practice {sport === "NBA" && "Double-Doubles, Triple-Doubles and "}alt lines up to +{ALT_MAX_ODDS} at {FLOOR}%+ edge</>} · ${dollars(replay ? STAKE[sport] : stakeFor(kind, sport))} {kind === "star" ? "a ladder" : kind === "ladder" ? "a rung" : "each"}{kind === "main" && sport === "NFL" && ", TDs by your TD Allocation table"}
             {appSport === "CFB" && " · No CFB paper trades, showing NBA"}
           </p>
         </div>
@@ -295,7 +296,7 @@ export default function PaperPage() {
                         <td className="px-2 text-right text-[15px] font-bold text-pos">{pct(b.edge)}</td>
                         <td className="px-2 text-right text-[15px] font-bold text-strong">{am(b.odds)}</td>
                         <td className="px-2"><BookBadge book={b.book} size="sm" className="text-muted" /></td>
-                        <td className="px-2 text-right">${b.stake}</td>
+                        <td className="px-2 text-right">${dollars(b.stake)}</td>
                         <td className="px-2 text-right">{(b.prob * 100).toFixed(1)}%</td>
                         {!replay && <td className="px-2 text-right text-muted">{b.close ? am(b.close.odds) : "—"}</td>}
                         {!replay && <td className={cx("px-2 text-right", tone(clv(b)))}>{pct(clv(b))}</td>}
@@ -331,7 +332,7 @@ export default function PaperPage() {
                         <span className="shrink-0 text-right">
                           <span className="block text-[16px] font-bold text-pos">{pct(b.edge)}</span>
                           <span className="flex items-center justify-end gap-1.5 text-[14px] font-semibold text-strong">{am(b.odds)}<BookBadge book={b.book} size="sm" iconOnly /></span>
-                          <span className="block text-[12.5px] text-muted">${b.stake} stake</span>
+                          <span className="block text-[12.5px] text-muted">${dollars(b.stake)} stake</span>
                         </span>
                       </div>
                       <div className={cx("mt-2.5 items-end gap-3 text-[13px]", isDouble(b) ? "flex justify-between" : replay ? "grid grid-cols-[46px_1fr_1fr_auto]" : "grid grid-cols-[46px_46px_1fr_1fr_auto]")}>
@@ -355,9 +356,9 @@ export default function PaperPage() {
           <section className="max-w-[760px] text-[13px] leading-relaxed text-muted">
             <h2 className="text-[14px] font-semibold text-fg">How It Works</h2>
             <p className="mt-1">
-              {replay ? <>Finished games run through the same rules as your live paper bets, using prices from about 5 to 10 minutes before each start and the last projections made before that. Bets already in your live record are left out, and so are edges over {REPLAY_MAX_EDGE * 100}%, which were stray prices. Injury news from the time can&apos;t be fully rebuilt, so trust these a little less than live bets. There is one price per bet, so there is no CLV. Star Ladders and Alternates can include the same bet.</>
+              {replay ? <>Finished games run through the Paper Trades rules as they were before the Dec 29, 2026 stake change: a full unit on every bet, and star ladder rungs up to +{ALT_MAX_ODDS}. It uses prices from about 5 to 10 minutes before each start and the last projections made before that. Bets already in your live record are left out, and so are edges over {REPLAY_MAX_EDGE * 100}%, which were stray prices. Injury news from the time can&apos;t be fully rebuilt, so trust these a little less than live bets. There is one price per bet, so there is no CLV. Star Ladders and Alternates can include the same bet.</>
                 : kind === "ladder" ? "You pick these on the Ladders page, at the best price shown when you add them. Injuries aren't checked first. You can take a rung off there until its game starts."
-                : kind === "star" ? `Every over above the main line at ${FLOOR}%+ edge, for players on your star list, when at least two rungs on a ladder qualify. Each rung is its own bet at the best book. Rungs on one player tend to win and lose together, and a rung can also be in Alternates.`
+                : kind === "star" ? `Overs above the main line at ${FLOOR}%+ edge, up to +${STAR_MAX_ODDS}, for players on your star list, when at least two rungs on a ladder qualify. One unit covers the whole ladder, with more on the lower rungs so each pays about the same. Before Dec 29, 2026, every rung was a full unit and went up to +${ALT_MAX_ODDS}. Rungs on one player tend to win and lose together, and a rung can also be in Alternates.`
                 : kind === "main" ? `Main lines are picked like the ones on Plays: the best market when a player's markets overlap, logged at the best book.${sport === "NFL" ? " Anytime TDs are Yes only. Kicking, interception and longest completion bets are left out: they can't be graded." : " First quarter bets are left out: they can't be graded."}`
                 : <>Alt lines are picked like the ones on Plays: the best line for each player and market, logged at the best book.{sport === "NBA" && " Double-Doubles and Triple-Doubles are priced by our simulation, not the projection file's numbers; their Projection and Actual show points / rebounds / assists."}</>}
               {!replay && <>{" "}The price is tracked until the start, then each bet is graded from the ESPN box score. The site checks every 15 minutes.</>}{!replay && kind !== "ladder" && <> New bets wait until every injury in the game is final{sport === "NBA" ? ", both lineups are confirmed, and the projections are newer than the injury news and match who is playing" : ", and until the projections leave out any ruled-out starter ahead of the player at his position"}.</>}

@@ -60,7 +60,7 @@ it("logs alt lines up to +2000 and skips longer ones", async () => {
   Object.assign(world, { uploadedAt: at("23:00").toISOString(), questionable: false, confirmed: true, alts: true });
   const bets: PaperBet[] = [];
   await logBets(bets, at("00:00"));
-  expect(bets.find((b) => b.kind === "alt")).toMatchObject({ market: "reb", line: 14.5, side: "over", odds: 2000, close: { odds: 2000 } });
+  expect(bets.find((b) => b.kind === "alt")).toMatchObject({ market: "reb", line: 14.5, side: "over", odds: 2000, stake: 12.5, close: { odds: 2000 } }); // half a unit
   world.alts = false;
 });
 
@@ -98,13 +98,14 @@ describe("star ladders", () => {
     return bets.filter((b) => b.kind === "star");
   };
   const main = prop("s0", "NBA-1", 24.5, -110, false);
-  it("logs every rung at 25%+ edge above the main line, up to +2000, once", async () => {
+  it("logs rungs at 25%+ edge above the main line, up to +500, once, on one unit", async () => {
     const all: PaperBet[] = [];
-    const rungs = [main, prop("s1", "NBA-1", 29.5, 400), prop("s2", "NBA-1", 34.5, 1200), prop("s3", "NBA-1", 39.5, 5000), prop("s4", "NBA-1", 27.5, -200), prop("s5", "NBA-1", 19.5, 300)];
+    const rungs = [main, prop("s1", "NBA-1", 29.5, 400), prop("s2", "NBA-1", 31.5, 500), prop("s6", "NBA-1", 34.5, 1200), prop("s3", "NBA-1", 39.5, 5000), prop("s4", "NBA-1", 27.5, -200), prop("s5", "NBA-1", 19.5, 300)];
     const got = await night(rungs, all);
-    expect(got.map((b) => b.line)).toEqual([29.5, 34.5]);
-    expect(got[0]).toMatchObject({ player: "Joel Embiid", side: "over", main: 24.5, odds: 400, stake: 25 });
-    expect((await night(rungs, all, "00:15")).length).toBe(2);
+    expect(got.map((b) => b.line)).toEqual([29.5, 31.5]);
+    expect(got[0]).toMatchObject({ player: "Joel Embiid", side: "over", main: 24.5, odds: 400, stake: 13.75 });
+    expect(got.reduce((a, b) => a + b.stake, 0)).toBe(25);
+    expect((await night([...rungs, prop("s7", "NBA-1", 30.5, 450)], all, "00:15")).length).toBe(2); // a rung that turns up later would go past one unit
   });
   it("needs two rungs, and a player on the star list", async () => {
     expect(await night([main, prop("s1", "NBA-1", 29.5, 400)])).toEqual([]);
