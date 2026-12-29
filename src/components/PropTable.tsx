@@ -54,11 +54,12 @@ export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTea
     return arr;
   }, [rows, sort, priced]);
 
-  const H = ({ k, children, title, right }: { k: SortKey; children: React.ReactNode; title?: string; right?: boolean }) => (
-    <th aria-sort={sort.key === k ? (sort.dir === 1 ? "ascending" : "descending") : undefined} className={cx("whitespace-nowrap px-2 pb-2.5 font-medium", right ? "text-right" : "text-left")}>
-      <button title={title} onClick={() => setSort({ key: k, dir: sort.key === k ? (-sort.dir as 1 | -1) : k === "player" ? 1 : -1 })} className="inline-flex items-center gap-1 hover:text-fg">
+  const H = ({ k, children, title }: { k: SortKey; children: React.ReactNode; title?: string }) => (
+    <th aria-sort={sort.key === k ? (sort.dir === 1 ? "ascending" : "descending") : undefined} className="whitespace-nowrap px-2 pb-2.5 text-center font-medium">
+      <button title={title} onClick={() => setSort({ key: k, dir: sort.key === k ? (-sort.dir as 1 | -1) : k === "player" ? 1 : -1 })} className="relative hover:text-fg">
         {children}
-        {sort.key === k && (sort.dir === 1 ? <IArrowUp className="h-3 w-3" /> : <IArrowDown className="h-3 w-3" />)}
+        {/* outside the label, so the heading stays centered over its column */}
+        {sort.key === k && <span className="absolute left-full top-1/2 ml-1 -translate-y-1/2">{sort.dir === 1 ? <IArrowUp className="h-3 w-3" /> : <IArrowDown className="h-3 w-3" />}</span>}
       </button>
     </th>
   );
@@ -88,15 +89,15 @@ export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTea
             <tr className="text-[12.5px] text-dim">
               <th className="w-8" />
               <H k="player">Player</H>
-              <th className="px-2 pb-2.5 text-left font-medium">Bet</th>
+              <th className="px-2 pb-2.5 text-center font-medium">Bet</th>
               <H k="l10" title="Last 10 games. Green bars beat the line">Last 10</H>
-              <H k="season" right>Season</H>
-              <H k="h2h" right title="Games against this opponent, this season and last. The player page has the full career.">Vs Opp</H>
-              <H k="dvp" right title={`Defense against the position: 1 = toughest, ${dvpTeams} = softest. Green is good for this bet, red is bad`}>Defense</H>
-              <H k="grade" right title="Defense, recent form and history combined, A to F">Matchup</H>
-              {priced && <><H k="proj" right>Proj</H>
-              <H k="fair" right>Fair</H>
-              <H k="edge" right>Edge</H></>}
+              <H k="season">Season</H>
+              <H k="h2h" title="Games against this opponent, this season and last. The player page has the full career.">Vs Opp</H>
+              <H k="dvp" title={`Defense against the position: 1 = toughest, ${dvpTeams} = softest. Green is good for this bet, red is bad`}>Defense</H>
+              <H k="grade" title="Defense, recent form and history combined, A to F">Matchup</H>
+              {priced && <><H k="proj">Proj</H>
+              <H k="fair">Fair</H>
+              <H k="edge">Edge</H></>}
               <H k="odds">Best Price</H>
             </tr>
           </thead>
@@ -107,30 +108,30 @@ export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTea
                 <tr key={e.prop.id + e.side} className="border-t border-line hover:bg-panel/60">
                   <td>{star(e)}</td>
                   <td className="px-2 py-2.5">
-                    <Link href={href(e)} className="group flex items-center gap-3.5">
+                    <Link href={href(e)} className="group flex items-center justify-center gap-3.5">
                       <PlayerPhoto e={e} size={32} />
-                      <span className="min-w-0">
+                      <span className="min-w-0 text-center">
                         <span className="block max-w-44 truncate font-semibold text-strong group-hover:underline">{e.player.name}</span>
                         <span className="block whitespace-nowrap text-[12px] text-dim">{matchup(e)}</span>
                       </span>
                     </Link>
                   </td>
-                  <td className="whitespace-nowrap px-2">
+                  <td className="whitespace-nowrap px-2 text-center">
                     {e.market.binary ? <span className="font-medium text-fg">{bet(e)}</span> : <>
                       <span className="block font-semibold text-fg">{e.side === "over" ? "Over" : "Under"} {fmtLine(e.line)}{e.prop.alt && <span className="ml-1.5 text-[12px] font-normal text-dim">alt</span>}</span>
                       <span className="block text-[12.5px] text-muted">{e.market.label}</span>
                       <Unverified e={e} className="block text-[12px]" />
                     </>}
                   </td>
-                  <td className="px-2"><span className="flex items-center gap-2.5"><MiniChart values={e.last10} line={e.line} width={70} height={26} /><span className={cx("text-[12.5px]", tone(e.hit.l10.rate))}>{e.hit.l10.rate == null ? "—" : `${e.hit.l10.hits}/${e.hit.l10.n}`}</span></span></td>
-                  <td className="px-2 text-right"><Rate h={e.hit.season} /></td>
-                  <td className="px-2 text-right"><Rate h={e.hit.h2h} /></td>
-                  <td className="px-2 text-right">{e.dvpRank == null ? <span className="text-dim">—</span> : <span title={defense(e)} className={cx(CHIP, favorTint(e.dvpFavor))}>{e.dvpRank}</span>}</td>
-                  <td className="px-2 text-right"><span className={cx(CHIP, gradeTint(e.grade))}>{e.grade}</span></td>
-                  {priced && <><td className="px-2 text-right font-semibold text-fg">{proj(e)}</td>
-                  <td className="px-2 text-right text-muted"><Odds v={e.fair ? (e.side === "over" ? e.fair.over : e.fair.under) : null} fmt={fmt} /></td>
-                  <td className={cx("px-2 text-right text-[15px] font-bold", (e.sideEdge?.edge ?? 0) > 0 ? "text-pos" : "text-dim")}>{e.sideEdge ? formatPct(e.sideEdge.edge) : "—"}</td></>}
-                  <td className="whitespace-nowrap px-2">{odds ? <span className="flex items-center gap-2"><b className="text-[15px] text-strong"><Odds v={odds.odds} fmt={fmt} /></b><BookBadge book={odds.book} size="sm" className="text-muted" /></span> : <span className="text-dim">—</span>}</td>
+                  <td className="px-2"><span className="flex items-center justify-center gap-2.5"><MiniChart values={e.last10} line={e.line} width={70} height={26} /><span className={cx("text-[12.5px]", tone(e.hit.l10.rate))}>{e.hit.l10.rate == null ? "—" : `${e.hit.l10.hits}/${e.hit.l10.n}`}</span></span></td>
+                  <td className="px-2 text-center"><Rate h={e.hit.season} /></td>
+                  <td className="px-2 text-center"><Rate h={e.hit.h2h} /></td>
+                  <td className="px-2 text-center">{e.dvpRank == null ? <span className="text-dim">—</span> : <span title={defense(e)} className={cx(CHIP, favorTint(e.dvpFavor))}>{e.dvpRank}</span>}</td>
+                  <td className="px-2 text-center"><span className={cx(CHIP, gradeTint(e.grade))}>{e.grade}</span></td>
+                  {priced && <><td className="px-2 text-center font-semibold text-fg">{proj(e)}</td>
+                  <td className="px-2 text-center text-muted"><Odds v={e.fair ? (e.side === "over" ? e.fair.over : e.fair.under) : null} fmt={fmt} /></td>
+                  <td className={cx("px-2 text-center text-[15px] font-bold", (e.sideEdge?.edge ?? 0) > 0 ? "text-pos" : "text-dim")}>{e.sideEdge ? formatPct(e.sideEdge.edge) : "—"}</td></>}
+                  <td className="whitespace-nowrap px-2 text-center">{odds ? <span className="flex items-center justify-center gap-2"><b className="text-[15px] text-strong"><Odds v={odds.odds} fmt={fmt} /></b><BookBadge book={odds.book} size="sm" className="text-muted" /></span> : <span className="text-dim">—</span>}</td>
                 </tr>
               );
             })}

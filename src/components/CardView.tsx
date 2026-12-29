@@ -42,8 +42,8 @@ export default function CardView({ slate, evals: all, trends }: { slate: SlateBa
     <div className="mx-auto max-w-[1400px] pb-6 pt-2">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
-          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {rows.length.toLocaleString("en-US")} {trends ? (rows.length === 1 ? "Trend" : "Trends") : rows.length === 1 ? "Prop" : "Props"}</h1>
-          {trends && <p className="mt-1 text-[14px] text-muted">Lines that hit in {TREND.rate * 100}% or more of the last 10 games, at {TREND.minOdds} or better</p>}
+          {trends ? <h1 className="sr-only">{sport} Plays</h1> : <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {rows.length.toLocaleString("en-US")} {rows.length === 1 ? "Prop" : "Props"}</h1>}
+          {trends && <p className="text-[14px] text-muted">Lines that hit in {TREND.rate * 100}% or more of the last 10 games, at {TREND.minOdds} or better</p>}
           {source && priced && <p className="mt-1 text-[14px] text-muted">{source}</p>}
         </div>
         <DataStatus sport={sport} />
