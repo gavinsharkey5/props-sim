@@ -111,6 +111,19 @@ html[data-theme="daylight"] { --gold: #e09a10; --gold-text: #7a4a00; }
   background: linear-gradient(160deg, color-mix(in srgb, var(--gold) 38%, var(--color-panel)), color-mix(in srgb, var(--gold) 14%, var(--color-panel)));
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gold) 45%, transparent);
 }
+/* Page tabs under the header on phones and tablets: every tab blends gold, coral and orchid, drifting slowly; stronger on the open page. */
+.sunset-tab {
+  --edge: 42%; --tint: 13%;
+  --sun: var(--gold); --glow: #ff7b54; --dusk: #c86bd6;
+  border-color: transparent;
+  background:
+    linear-gradient(100deg, color-mix(in srgb, var(--sun) var(--tint), var(--color-bg)), color-mix(in srgb, var(--glow) var(--tint), var(--color-bg)), color-mix(in srgb, var(--dusk) var(--tint), var(--color-bg)), color-mix(in srgb, var(--glow) var(--tint), var(--color-bg)), color-mix(in srgb, var(--sun) var(--tint), var(--color-bg))) 0 0 / 200% 100% padding-box,
+    linear-gradient(100deg, color-mix(in srgb, var(--sun) var(--edge), var(--color-bg)), color-mix(in srgb, var(--glow) var(--edge), var(--color-bg)), color-mix(in srgb, var(--dusk) var(--edge), var(--color-bg)), color-mix(in srgb, var(--glow) var(--edge), var(--color-bg)), color-mix(in srgb, var(--sun) var(--edge), var(--color-bg))) 0 0 / 200% 100% border-box;
+  animation: sunset-drift 8s ease-in-out infinite alternate;
+}
+.sunset-tab[aria-current="page"] { --edge: 85%; --tint: 32%; }
+@keyframes sunset-drift { to { background-position: 100% 0; } }
+@media (prefers-reduced-motion: reduce) { .sunset-tab { animation: none; } }
 .gold-chest {
   border-color: color-mix(in srgb, var(--gold) 50%, transparent);
   background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 20%, var(--color-panel)), var(--color-panel) 180px);
