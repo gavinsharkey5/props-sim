@@ -222,13 +222,13 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
           <thead className={cx("whitespace-nowrap text-[12px] text-dim", searching && "sr-only")}>
             <tr className="border-b border-line">
               <SortTh label="Player" {...famSort.props("player")} align="left" className="px-2 py-2 text-left @[640px]:px-4 font-semibold" />
-              <SortTh label="Market" {...famSort.props("market")} align="left" className="hidden @[640px]:table-cell px-2 py-2 text-left font-semibold" />
-              <SortTh label="Bet" {...famSort.props("bet")} align="left" className="hidden @[640px]:table-cell px-2 py-2 text-left font-semibold" title={free ? "The main line (or the one you picked)" : "The line with the best chance × edge (or the one you picked)"} />
-              <SortTh label="Best Price" {...famSort.props("price")} align="right" className="px-2 py-2 text-right font-semibold" />
-              <SortTh label={free ? "Last 10" : "Edge"} {...famSort.props("edge")} className="hidden @[640px]:table-cell pl-5 pr-2 py-2 text-center font-semibold" />
-              <SortTh title={hitHelp} label={hitHead} {...famSort.props("hit")} className="hidden @[640px]:table-cell px-2 py-2 text-center font-semibold" />
-              <SortTh label="Lines" {...famSort.props("lines")} className="hidden px-2 @[640px]:table-cell py-2 text-center font-semibold" />
-              <SortTh label="Add" {...famSort.props("added")} align="right" className="w-12 px-2 py-2 text-right @[640px]:w-16 @[640px]:px-3 font-semibold" />
+              <SortTh label="Market" {...famSort.props("market")} className="hidden @[640px]:table-cell @[640px]:w-[12%] px-2 py-2 text-center font-semibold" />
+              <SortTh label="Bet" {...famSort.props("bet")} className="hidden @[640px]:table-cell @[640px]:w-[9%] px-2 py-2 text-center font-semibold" title={free ? "The main line (or the one you picked)" : "The line with the best chance × edge (or the one you picked)"} />
+              <SortTh label="Best Price" {...famSort.props("price")} className="px-2 py-2 text-right font-semibold @[640px]:w-[13%] @[640px]:text-center" />
+              <SortTh label={free ? "Last 10" : "Edge"} {...famSort.props("edge")} className="hidden @[640px]:table-cell @[640px]:w-[11%] px-2 py-2 text-center font-semibold" />
+              <SortTh title={hitHelp} label={hitHead} {...famSort.props("hit")} className="hidden @[640px]:table-cell @[640px]:w-[8%] px-2 py-2 text-center font-semibold" />
+              <SortTh label="Lines" {...famSort.props("lines")} className="hidden px-2 @[640px]:table-cell @[640px]:w-[8%] py-2 text-center font-semibold" />
+              <SortTh label="Add" {...famSort.props("added")} className="w-12 px-2 py-2 text-right @[640px]:w-[8%] @[640px]:text-center font-semibold" />
             </tr>
           </thead>
           {famSort.sorted.slice(0, limit).map((f) => {
@@ -248,7 +248,7 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
                       <span className={cx("w-3 shrink-0 text-[11px] text-dim transition-transform", isOpen && "rotate-90")}>{single ? "" : "›"}</span>
                       {photo(show.first)}
                       <span className="ml-0.5 min-w-0 @[640px]:ml-1.5">
-                        <span className="text-[13px] font-medium text-fg @[640px]:text-[14px] @[640px]:font-semibold @[640px]:text-strong">{l.e.player.name}</span>
+                        <span className="text-[13px] font-medium text-fg @[640px]:whitespace-nowrap @[640px]:text-[14px] @[640px]:font-semibold @[640px]:text-strong">{l.e.player.name}</span>
                         {stars?.has(l.e.player.id) && <span className="ml-1.5 text-[12px] text-warn" title="On your star list">★</span>}
                         <LowMinutesTag e={l.e} className="ml-1.5" />
                         <span className="block whitespace-nowrap text-[16px] font-bold leading-snug tracking-[-0.02em] text-strong @[640px]:hidden">{phoneText(show.first)}</span>
@@ -256,14 +256,14 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
                       </span>
                     </span>
                   </td>
-                  <td className="hidden whitespace-nowrap px-2 py-2.5 text-muted @[640px]:table-cell">{atd ? "ATD" : l.e.market.label}</td>
-                  <td className="hidden whitespace-nowrap px-2 py-2.5 text-[14px] font-semibold text-strong @[640px]:table-cell">{atd ? "Yes" : shortText(show.first)}</td>
-                  <td className="whitespace-nowrap px-2 py-2.5 text-right"><span className="inline-flex items-center gap-1.5"><BookBadge book={show.best.book} size="xs" iconOnly /><b className="tabular-nums text-strong">{formatOdds(show.best.odds, fmt)}</b></span>
+                  <td className="hidden whitespace-nowrap px-2 py-2.5 text-center text-muted @[640px]:table-cell">{atd ? "ATD" : l.e.market.label}</td>
+                  <td className="hidden whitespace-nowrap px-2 py-2.5 text-center text-[14px] font-semibold text-strong @[640px]:table-cell">{atd ? "Yes" : shortText(show.first)}</td>
+                  <td className="whitespace-nowrap px-2 py-2.5 text-right @[640px]:text-center"><span className="inline-flex items-center gap-1.5"><BookBadge book={show.best.book} size="xs" iconOnly /><b className="tabular-nums text-strong">{formatOdds(show.best.odds, fmt)}</b></span>
                     <span className={cx("block text-[12px] tabular-nums @[640px]:hidden", edgeTone(show))}>{edgeCell(show)}{free ? " last 10" : !show.first.est && " edge"}</span></td>
                   <td className={cx("hidden whitespace-nowrap px-2 py-2.5 text-center tabular-nums @[640px]:table-cell", edgeTone(show))} title={edgeHelp(show)}>{edgeCell(show)}</td>
                   <td className="hidden px-2 py-2.5 text-center tabular-nums text-muted @[640px]:table-cell" title={hitHelp ?? (show.first.est ? EST_HELP : undefined)}>{chance(show)}</td>
                   <td className="hidden px-2 py-2.5 text-center @[640px]:table-cell"><span className="rounded-full border border-line px-2 py-0.5 text-[11px] tabular-nums text-muted">{f.rows.length}</span></td>
-                  <td className="px-2 py-2.5 text-right @[640px]:px-3">
+                  <td className="px-2 py-2.5 text-right @[640px]:text-center">
                     <button type="button" onClick={(ev) => { ev.stopPropagation(); toggle(show.id); }} aria-pressed={!!picked} aria-label={`${picked ? "Remove" : "Add"} ${l.e.player.name} ${legText(show.first)}`}
                       title={picked ? "In your parlay: click to remove" : clash ? "Add to your parlay (this player already has a leg in it)" : "Add this bet to your parlay"}
                       className={cx("relative inline-flex h-8 w-9 before:absolute before:-inset-2 before:content-[''] items-center justify-center rounded-md border text-[14px] font-semibold", picked ? "border-pos bg-pos text-on-accent" : clash ? "border-line text-dim hover:text-fg" : "border-pos/50 text-pos hover:bg-pos/10")}>{picked ? "✓" : "+"}</button>
@@ -285,7 +285,7 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
                         )}
                         <table className="w-full text-[13px]">
                           <thead className="text-[10px] text-dim">
-                            <tr><th className="py-1 text-left font-semibold">Line</th><th title={hitHelp} className="py-1 text-left font-semibold">{hitHead}</th><th className="py-1 text-center font-semibold">Best Price</th><th className="hidden py-1 text-center font-semibold @[640px]:table-cell">Books</th><th className="py-1 text-center font-semibold">{free ? "Last 10" : "Edge"}</th><th className="w-12 py-1" /></tr>
+                            <tr><th className="py-1 text-left font-semibold">Line</th><th title={hitHelp} className="py-1 text-center @[640px]:w-[20%] font-semibold">{hitHead}</th><th className="py-1 text-center font-semibold @[640px]:w-[20%]">Best Price</th><th className="hidden py-1 text-center font-semibold @[640px]:table-cell @[640px]:w-[14%]">Books</th><th className="py-1 text-center font-semibold @[640px]:w-[18%]">{free ? "Last 10" : "Edge"}</th><th className="w-12 py-1" /></tr>
                           </thead>
                           <tbody>
                             {rungs.map((g) => {
@@ -297,7 +297,7 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
                                     {main && <span className="ml-1.5 text-[10px] font-normal text-dim">main</span>}
                                     {g.first.type === "alt" && mixed && <span className={cx("ml-1.5 rounded px-1 py-px text-[9px] font-bold bg-warn/15 text-warn")}>ALT</span>}
                                   </td>
-                                  <td className="py-1.5 pr-2 tabular-nums text-muted">
+                                  <td className="px-2 py-1.5 text-center tabular-nums text-muted">
                                     <span className="inline-flex items-center gap-2">{chance(g)}<span className="hidden h-1 w-16 overflow-hidden @[640px]:block rounded bg-line"><span className="block h-full bg-pos" style={{ width: `${Math.min(100, g.p * 100)}%` }} /></span></span>
                                   </td>
                                   <td className="whitespace-nowrap py-1.5 text-center"><span className="inline-flex items-center gap-1.5"><BookBadge book={g.best.book} size="xs" iconOnly /><b className="tabular-nums text-strong">{formatOdds(g.best.odds, fmt)}</b></span></td>
