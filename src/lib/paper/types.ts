@@ -1,3 +1,4 @@
+import { atdStake, isAtdYes } from "../atd";
 import { americanToDecimal } from "../odds";
 import type { Sport } from "../types";
 
@@ -51,7 +52,19 @@ export const kindOf = (b: PaperBet) => b.kind ?? "doubles";
 export const PAPER_FLOOR = 0.25;
 export const ATD_FLOOR = 0.001; // Anytime TD "Yes"
 export const STAKE: Record<Sport, number> = { NBA: 25, NFL: 30, CFB: 30 };
+/** Everything under Alternates (alt lines, double-doubles, triple-doubles) is half a unit; Anytime TDs follow the TD Allocation table; the rest is a full unit. Star ladders split theirs: ladderStakes. */
+export const stakeFor = (kind: ReturnType<typeof kindOf>, sport: Sport, b?: Pick<PaperBet, "market" | "side" | "odds" | "edge">) =>
+  b && isAtdYes(b.market, b.side) ? atdStake(b.odds, b.edge) : STAKE[sport] * (kind === "alt" || kind === "doubles" ? 0.5 : 1);
 export const ALT_MAX_ODDS = 2000;
+/** Star ladders stop here: on past games, rungs at +1000 and longer lost about 40% in both sports. */
+export const STAR_MAX_ODDS = 500;
+/** One unit across a whole ladder, split so every rung pays back about the same. To the quarter, adding up to the unit exactly. */
+export function ladderStakes(unit: number, odds: number[]): number[] {
+  const w = odds.map((o) => 1 / americanToDecimal(o)), sum = w.reduce((a, b) => a + b, 0);
+  const out = w.map((x) => Math.round((unit * x * 4) / sum) / 4);
+  if (out.length) out[0] += unit - out.reduce((a, b) => a + b, 0);
+  return out;
+}
 
 type Box = Record<string, number>;
 const win = (b: Pick<PaperBet, "stake" | "odds">) => ({ status: "won" as const, profit: +(b.stake * (americanToDecimal(b.odds) - 1)).toFixed(2) });

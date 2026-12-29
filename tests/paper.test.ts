@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clv, gameLogHref, gradeAlt, gradeBet, summarizePaper, type PaperBet } from "@/lib/paper/types";
+import { clv, gameLogHref, gradeAlt, gradeBet, ladderStakes, stakeFor, summarizePaper, type PaperBet } from "@/lib/paper/types";
 
 const bet = (o: Partial<PaperBet>): PaperBet => ({
   id: "x", date: "2026-12-17", loggedAt: "", market: "dd", side: "over", playerId: "NBA-1", player: "A", team: "IND", opp: "POR",
@@ -41,4 +41,18 @@ describe("game log link", () => {
   it("leaves the line out for a double-double", () => {
     expect(gameLogHref({ playerId: "NBA-3112335", market: "dd", side: "over" })).toBe("/player/NBA-3112335?market=dd&side=over&from=paper");
   });
+});
+
+it("stakes half a unit on alternates and a full unit on everything else", () => {
+  expect([stakeFor("alt", "NBA"), stakeFor("doubles", "NBA"), stakeFor("alt", "NFL")]).toEqual([12.5, 12.5, 15]);
+  expect([stakeFor("main", "NBA"), stakeFor("star", "NBA"), stakeFor("ladder", "NFL"), stakeFor("main", "NFL")]).toEqual([25, 25, 30, 30]);
+});
+it("splits one unit over a ladder so each rung pays about the same", () => {
+  expect(ladderStakes(25, [150, 250, 450])).toEqual([11.5, 8.25, 5.25]);
+  for (const odds of [[-120, 140, 300], [300, 400, 450, 500], [110, 500]]) expect(ladderStakes(30, odds).reduce((a, b) => a + b, 0)).toBe(30);
+});
+it("stakes Anytime TDs from the TD Allocation table", () => {
+  const td = (odds: number, edge: number, side: "over" | "under" = "over") => stakeFor("main", "NFL", { market: "anytime_td", side, odds, edge });
+  expect([td(160, 0.05), td(300, 0.12), td(700, 0.2), td(900, 0.002), td(1500, 0.3)]).toEqual([20, 20, 20, 7.5, 15]);
+  expect(stakeFor("main", "NFL", { market: "rec_yds", side: "over", odds: 300, edge: 0.3 })).toBe(30);
 });

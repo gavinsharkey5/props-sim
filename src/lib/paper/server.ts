@@ -15,7 +15,7 @@ import { noteUndecided, ruledInSince, usual, type Seen } from "./freshness";
 import { fetchLineups, surpriseStarters, type FileRow, type Lineups } from "./lineups";
 import { canPaper, canRemove, ladderBets, mergeLadders, type LadderInput } from "./ladders";
 import { shouldReadOdds } from "./schedule";
-import { ALT_MAX_ODDS, ATD_FLOOR, PAPER_FLOOR, STAKE, gradeAlt, gradeBet, kindOf, type PaperBet } from "./types";
+import { ALT_MAX_ODDS, ATD_FLOOR, PAPER_FLOOR, STAKE, STAR_MAX_ODDS, ladderStakes, stakeFor, gradeAlt, gradeBet, kindOf, type PaperBet } from "./types";
 
 /**
  * Paper trading. Server only.
@@ -91,7 +91,7 @@ function logDoubles(bets: PaperBet[], byId: Map<string, PaperBet>, evals: EvalPr
       const bet: PaperBet = {
         id, kind: "doubles", sport: "NBA", date: etDay(e.game.start), loggedAt: now.toISOString(), market: e.market.key, label: e.market.label, side,
         playerId: e.player.id, player: e.player.name, team: e.team.abbr, opp: e.opp.abbr, start: e.game.start,
-        book: best.book, odds: best.odds, prob, edge: best.edge, stake: STAKE.NBA,
+        book: best.book, odds: best.odds, prob, edge: best.edge, stake: stakeFor("doubles", "NBA"),
         proj: { pts: v.pts, reb: v.reb, ast: v.ast }, projFile: p.file,
         close: { book: best.book, odds: best.odds, at: now.toISOString() }, status: "open",
       };
@@ -135,7 +135,7 @@ function logLines(kind: "main" | "alt", sport: Sport, bets: PaperBet[], byId: Ma
     const bet: PaperBet = {
       id, kind, sport, date, loggedAt: now.toISOString(), market: e.market.key, label: e.market.label, side: pl.side,
       line: pl.line, main: pl.main, playerId: e.player.id, player: e.player.name, team: e.team.abbr, opp: e.opp.abbr, start: e.game.start,
-      book: top.book, odds: top.odds, prob: pl.p, edge: top.edge, stake: STAKE[sport],
+      book: top.book, odds: top.odds, prob: pl.p, edge: top.edge, stake: stakeFor(kind, sport, { market: e.market.key, side: pl.side, odds: top.odds, edge: top.edge }),
       proj: { mean: e.projection }, projFile: file,
       close: { book: top.book, odds: top.odds, at: now.toISOString() }, status: "open",
     };
@@ -145,8 +145,8 @@ function logLines(kind: "main" | "alt", sport: Sport, bets: PaperBet[], byId: Ma
 }
 
 /**
- * Ladders for the players on the star list: every over above the main line at 25%+ edge, up to +2000, once two or more rungs qualify
- * (what the Ladders page counts as a ladder). Kept apart from the alt lines, since rungs on one player win and lose together.
+ * Ladders for the players on the star list: overs above the main line at 25%+ edge, up to +500, once two or more rungs qualify.
+ * One unit covers the whole ladder, so it is logged in one go and never grows. Kept apart from the alt lines, since rungs on one player win and lose together.
  */
 function logStars(sport: Sport, bets: PaperBet[], byId: Map<string, PaperBet>, evals: EvalProp[], file: string, now: Date, final: (e: EvalProp) => boolean) {
   let added = 0;
@@ -160,16 +160,16 @@ function logStars(sport: Sport, bets: PaperBet[], byId: Map<string, PaperBet>, e
     const prefix = `${etDay(m.game.start)}|star|${m.player.id}|${m.market.key}|over|`;
     const rungs = ladderRungs(list, "over", m.line, { myBooks: BOOKS, minLiquidity: 10 }).flatMap((r) => {
       const top = r.prices.find((x) => x.odds <= ALT_MAX_ODDS); // best price first
-      return r.line > m.line && top && top.edge >= PAPER_FLOOR ? [{ line: r.line, p: r.p, top }] : [];
+      return r.line > m.line && top && top.odds <= STAR_MAX_ODDS && top.edge >= PAPER_FLOOR ? [{ line: r.line, p: r.p, top }] : [];
     });
-    if (rungs.length < 2 && !bets.some((b) => b.id.startsWith(prefix))) continue;
-    for (const { line, p, top } of rungs) {
+    if (rungs.length < 2 || bets.some((b) => b.id.startsWith(prefix))) continue;
+    const stakes = ladderStakes(STAKE[sport], rungs.map((r) => r.top.odds));
+    for (const [i, { line, p, top }] of rungs.entries()) {
       const id = `${prefix}${line}`;
-      if (byId.has(id)) continue;
       const bet: PaperBet = {
         id, kind: "star", sport, date: etDay(m.game.start), loggedAt: now.toISOString(), market: m.market.key, label: m.market.label, side: "over",
         line, main: m.line, playerId: m.player.id, player: m.player.name, team: m.team.abbr, opp: m.opp.abbr, start: m.game.start,
-        book: top.book, odds: top.odds, prob: p, edge: top.edge, stake: STAKE[sport], proj: { mean: m.projection }, projFile: file,
+        book: top.book, odds: top.odds, prob: p, edge: top.edge, stake: stakes[i], proj: { mean: m.projection }, projFile: file,
         close: { book: top.book, odds: top.odds, at: now.toISOString() }, status: "open",
       };
       bets.push(bet); byId.set(id, bet); added++;
