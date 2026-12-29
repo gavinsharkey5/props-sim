@@ -7,6 +7,7 @@ import { useSportData } from "@/store/data";
 import { templateCsv } from "@/lib/projectionTemplate";
 import { useProjections } from "@/lib/useProjections";
 import { useQuickUpload } from "./ProjectionPicker";
+import FitRow from "./FitRow";
 import { usePopup } from "./plays/common";
 import { cx } from "./ui";
 
@@ -89,8 +90,8 @@ function HowItWorks({ className }: { className?: string }) {
   );
 }
 
-/** The same hint as one small control, for the filters row on Plays without projections and on Props. `bare`: a file menu beside it already says what is in use. */
-export function UploadInline({ bare, className }: { bare?: boolean; className?: string }) {
+/** The same hint as one small control, for a toolbar row. `tail`: classes for the words after the button, to drop them where the row is tight. `bare`: a file menu beside it already says what is in use. */
+export function UploadInline({ bare, tail, className }: { bare?: boolean; tail?: string; className?: string }) {
   const sport = useApp((s) => s.sport);
   const { isDefault, hideEdges } = useProjections(sport);
   const up = useQuickUpload();
@@ -114,7 +115,7 @@ export function UploadInline({ bare, className }: { bare?: boolean; className?: 
         <div className="hidden h-9 items-center whitespace-nowrap rounded-lg bg-panel pl-3.5 pr-1 text-[13px] text-muted sm:flex">
           <span>Showing L10</span><span aria-hidden className="mx-3 h-4 w-px bg-line-2" />
           {upload("Upload", "h-7 rounded-md px-2.5")}
-          <span className="ml-2.5 mr-0.5 font-medium text-fg">{hideEdges ? "to see Fair Odds and Edge %" : "Your Own Projections"}</span>
+          <span className={cx("ml-2.5 mr-0.5 font-medium text-fg", tail)}>{hideEdges ? "to see Fair Odds and Edge %" : "Your Own Projections"}</span>
           {info}
         </div>
       )}
@@ -132,7 +133,24 @@ export function UploadInline({ bare, className }: { bare?: boolean; className?: 
   );
 }
 
-/** Shown on the other boards while the last-10 default is in use, i.e. until projections are uploaded. */
+/** Player Cards and Ladders: beside Filters. Phones without edges show it here too; with edges they use UploadPhoneRow. */
+export function UploadByFilters({ priced }: { priced: boolean }) {
+  return priced ? <UploadInline className="max-sm:hidden @max-[939px]:hidden" tail="@max-[1229px]:hidden" /> : <UploadInline className="sm:@max-[803px]:hidden" tail="@max-[979px]:hidden" />;
+}
+
+/** Its stand-in on the tabs row, only while the filters row has no room for it (tablets, or a laptop with the side panel open). */
+export function UploadByTabs({ priced, className }: { priced: boolean; className?: string }) {
+  return <UploadInline className={cx("max-sm:hidden", priced ? "@[940px]:hidden" : "@[804px]:hidden", className)} tail="hidden" />;
+}
+
+/** UploadInline on a row of its own, for phones on the boards whose rows are already full. */
+export function UploadPhoneRow() {
+  const sport = useApp((s) => s.sport);
+  const { isDefault } = useProjections(sport);
+  return isDefault ? <FitRow className="w-full items-center sm:hidden"><UploadInline /></FitRow> : null;
+}
+
+/** Shown on TD Allocation while the last-10 default is in use, i.e. until projections are uploaded. */
 export function UploadHint() {
   const sport = useApp((s) => s.sport);
   const { isDefault, hideEdges } = useProjections(sport);

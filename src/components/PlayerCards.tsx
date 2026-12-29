@@ -12,7 +12,7 @@ import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/co
 import DataStatus from "./DataStatus";
 import FitRow from "./FitRow";
 import GameStrip from "./GameStrip";
-import { UploadHint } from "./LoadProjections";
+import { UploadByFilters, UploadByTabs, UploadPhoneRow } from "./LoadProjections";
 import { hitIn, hitLabel, rankRate, recentHit } from "@/lib/recent";
 import { marketOrder } from "@/lib/markets";
 import ModelChips from "./model/ModelChips";
@@ -128,9 +128,8 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
     <div className="flex items-start gap-5">
       <div className={cx("@container mx-auto -mt-1 min-w-0 flex-1", !rail && "max-w-[1180px]")}>
         <h1 className="sr-only">Player Cards</h1>
-        <GameStrip slate={slate} bare toRail={rail} />
+        <GameStrip slate={slate} bare toRail={rail} phoneStatus />
         {notice && <div className="mt-4">{notice}</div>}
-        <UploadHint />
         <LowMinutesLine slate={slate} listed={list.map((rows) => rows[0].e)} />
 
         <div className="mt-3 bar-cards flex flex-wrap items-center gap-2 sm:mt-5">
@@ -142,6 +141,7 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
           </PickRow>
           <FilterRow>
           {priced && <MinEdgeBox value={floorPct} info="Edge is how much a price beats the fair odds. Higher shows stronger bets." onChange={(v) => setEdgePrefs({ threshold: v })} />}
+          {priced && <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />}
           <FiltersButton className="max-sm:hidden" count={nFilters}>
             {filters}
             {priced && <>{football && <NumberRow label="Minimum Anytime TD Edge" info="Same as Min Edge, but only for Anytime TD." unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}</>}
@@ -152,10 +152,10 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
             <CheckRow label="Projection Agrees with Alt Line" info="Only alt lines that win if your projection is right." on={ap.requireAgree} onChange={(v) => setAltPrefs({ requireAgree: v })} />
             <NumberRow label="Minimum Edge for Stars" unit="%" step={1} value={starMin} info="On the Stars tab, also shows bets with at least this edge." onChange={(v) => setGrid({ pvStarMin: Math.max(0, v) })} /></>}
           </FiltersButton>
-          {priced && <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />}
           <ClearFilters count={nFilters - marketCount + (sport === "NFL" && unverified ? 1 : 0)} onClear={() => { setGrid({ pvMinOdds: null, pvMaxOdds: null, phase: "pregame", pvUnverified: false }); setAltPrefs({ requireAgree: false }); }} />
-          {priced && <div className="ml-auto sm:hidden"><DataStatus sport={sport} /></div>}
+          <UploadByFilters priced={priced} />
           </FilterRow>
+          {priced && <UploadPhoneRow />}
         </div>
 
         <FitRow className="mt-4 flex-wrap items-center justify-between gap-3">
@@ -167,8 +167,10 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
               </button>
             ))}
           </div>
-          <div className="flex shrink-0 items-center gap-1">
-          <div className={cx("shrink-0", priced && "max-sm:hidden")}><DataStatus sport={sport} /></div>
+          {/* when the tabs row is full too, the prompt takes a centered line of its own */}
+          <UploadByTabs priced={priced} className={sport === "NFL" ? "order-last mx-auto" : priced ? "@max-[799px]:order-last @max-[799px]:mx-auto" : undefined} />
+          <div className={cx("flex shrink-0 items-center gap-1", (sport === "NFL" || priced) && "ml-auto")}>
+          <div className="shrink-0 max-sm:hidden"><DataStatus sport={sport} stacked /></div>
           {sport === "NFL" && (
             <label title={priced ? UNVERIFIED_HELP : undefined} className="hidden h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-semibold text-muted hover:text-fg sm:flex">
               <input type="checkbox" checked={unverified} onChange={(ev) => setGrid({ pvUnverified: ev.target.checked })} className="h-4 w-4 accent-[var(--color-fg)]" />

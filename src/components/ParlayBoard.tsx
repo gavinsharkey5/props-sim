@@ -11,7 +11,7 @@ import { PlacedToggle } from "./edges/common";
 import DataStatus from "./DataStatus";
 import FitRow from "./FitRow";
 import GameStrip from "./GameStrip";
-import { UploadHint } from "./LoadProjections";
+import { UploadInline, UploadPhoneRow } from "./LoadProjections";
 import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
 import ParlayBuilder from "./ParlayBuilder";
 import type { CardsChrome } from "./PlayerCards";
@@ -300,12 +300,11 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
         <div className="max-sm:shrink-0">
           <h1 className={cx("max-sm:whitespace-nowrap text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]", !build && "max-sm:sr-only")}><SportTitleLogo sport={sport} /> {build ? "Build a Parlay" : `${allowed.length.toLocaleString("en-US")} ${allowed.length === 1 ? "Parlay" : "Parlays"}`}</h1>
         </div>
-        <div className={build ? undefined : "max-sm:hidden"}><DataStatus sport={sport} /></div>
+        <div className="max-sm:hidden"><DataStatus sport={sport} stacked /></div>
       </FitRow>
 
-      <div className={build ? "mt-5" : "sm:mt-5"}><GameStrip slate={chrome.slate} bare /></div>
+      <div className={build ? "mt-5" : "sm:mt-5"}><GameStrip slate={chrome.slate} bare phoneStatus /></div>
       {chrome.notice && <div className="mt-4">{chrome.notice}</div>}
-      <UploadHint />
       <LowMinutesLine slate={chrome.slate} listed={build ? buildPool.map((l) => l.e) : list.flatMap((x) => x.legs.map((l) => l.e))} />
 
       <div className="bar-parlays mt-2 flex flex-wrap items-center gap-1.5 sm:mt-5 sm:gap-2">
@@ -341,6 +340,8 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
         </label>}
         {stars && <StarsCheck on={!!pr.starsOnly} onChange={(v) => (free ? setGrid({ freeStars: v }) : set({ starsOnly: v }))} />}
         </FilterRow>
+        {free && <UploadInline className="max-sm:hidden sm:mx-auto" tail="@max-[939px]:hidden" />}
+        <UploadPhoneRow />
       </div>
 
       {!free && <div className="mt-2 sm:mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -355,8 +356,8 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
             <span className="ml-2 mr-1">Legs</span>
             {counts.map((n) => <button key={n} role="radio" aria-checked={pr.legs === n} onClick={() => set({ legs: n, minHit: HIT_FLOOR[kind][n] })} className={cx("h-8 w-9 rounded-lg text-[14px] font-semibold", pr.legs === n ? "bg-line-2 text-strong" : "text-muted hover:bg-panel-2 hover:text-fg")}>{n}</button>)}
           </div>
-          <div className="ml-auto sm:hidden"><DataStatus sport={sport} /></div>
         </FitRow>}
+        <UploadInline className="ml-auto max-sm:hidden" />
       </div>}
 
       <div className="mt-2 sm:mt-4">
