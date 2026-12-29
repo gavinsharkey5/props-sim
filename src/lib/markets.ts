@@ -242,9 +242,17 @@ export const MARKET_GROUPS: Record<"NBA" | "FB", { label: string; keys: string[]
 export const MIN_LINE: Record<string, number> = { pass_yds: 99.5 };
 export const belowMinLine = (market: string, line: number) => line < (MIN_LINE[market] ?? -Infinity);
 
-/** Football market groups for Plays and the parlay builder. Combos go with their first stat (Pass+Rush → Passing, Rush+Rec → Rushing); First TD, 2+ TDs and kicking are "Other". */
-export type PlayGroup = "all" | "pass" | "rush" | "rec" | "td" | "other";
+const NBA_GROUPS: Record<string, "pts" | "reb" | "ast" | "threes" | "combos" | "defense"> = {
+  pts: "pts", reb: "reb", ast: "ast", fg3m: "threes", pra: "combos", pr: "combos", pa: "combos", ra: "combos", stl: "defense", blk: "defense", sb: "defense", tov: "defense",
+};
+
+/**
+ * Market groups for Plays (every sport) and the parlay builder (football). Football combos go with their first stat (Pass+Rush → Passing, Rush+Rec → Rushing);
+ * First TD, 2+ TDs and kicking are "Other". NBA attempts, free throws and 1st quarter markets are "Other" too.
+ */
+export type PlayGroup = "all" | "pass" | "rush" | "rec" | "td" | "pts" | "reb" | "ast" | "threes" | "combos" | "defense" | "other";
 export function groupOf(key: string): Exclude<PlayGroup, "all"> {
+  if (NBA_GROUPS[key]) return NBA_GROUPS[key];
   if (key.startsWith("pass")) return "pass";
   if (key.startsWith("rush")) return "rush";
   if (key.startsWith("rec")) return "rec";

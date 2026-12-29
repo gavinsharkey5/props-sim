@@ -110,6 +110,10 @@ describe("plays market groups", () => {
     expect(["rush_yds", "rush_att", "rush_rec_yds"].map(groupOf)).toEqual(["rush", "rush", "rush"]);
     expect(["rec", "rec_yds", "rec_long"].map(groupOf)).toEqual(["rec", "rec", "rec"]);
     expect(groupOf("anytime_td")).toBe("td");
+    expect(["pts", "reb", "ast", "fg3m"].map(groupOf)).toEqual(["pts", "reb", "ast", "threes"]);
+    expect(["pra", "pr", "pa", "ra"].map(groupOf)).toEqual(["combos", "combos", "combos", "combos"]);
+    expect(["stl", "blk", "sb", "tov"].map(groupOf)).toEqual(["defense", "defense", "defense", "defense"]);
+    expect(["fga", "ftm", "q1pts", "dd", "td"].map(groupOf)).toEqual(["other", "other", "other", "other", "other"]);
     expect(["first_td", "two_td", "kick_pts"].map(groupOf)).toEqual(["other", "other", "other"]);
   });
 });

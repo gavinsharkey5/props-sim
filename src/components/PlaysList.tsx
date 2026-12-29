@@ -34,10 +34,10 @@ const edgeCls = (x: number) => (x >= 0.5 ? "text-up" : "text-pos");
 import { groupOf, type PlayGroup } from "@/lib/markets";
 export { groupOf, type PlayGroup };
 
-const GROUPS: [PlayGroup, string][] = [["all", "All"], ["pass", "Passing"], ["rush", "Rushing"], ["rec", "Receiving"], ["td", "Anytime TD"], ["other", "Other"]];
+/** Tabs and sections, in the order they're drawn. */
+const FB_GROUPS: [PlayGroup, string][] = [["all", "All"], ["pass", "Passing"], ["rush", "Rushing"], ["rec", "Receiving"], ["td", "Anytime TD"], ["other", "Other"]];
+const NBA_GROUPS: [PlayGroup, string][] = [["all", "All"], ["pts", "Points"], ["reb", "Rebounds"], ["ast", "Assists"], ["threes", "Threes"], ["combos", "Combos"], ["defense", "Defense"], ["other", "Other"]];
 const GROUP_ICON: Partial<Record<PlayGroup, typeof IRun>> = { pass: IFootball, rush: IRun, rec: IHand, td: IGoal };
-const GROUP_LABEL = Object.fromEntries(GROUPS) as Record<PlayGroup, string>;
-const SECTION_ORDER: Exclude<PlayGroup, "all">[] = ["pass", "rush", "rec", "td", "other"];
 
 const SORTS = [["edge", "Best Edge"], ["price", "Longest Odds"], ["stake", "Biggest Stake"], ["time", "Game Time"], ["player", "Player"], ["team", "Team"], ["market", "Market"], ["placed", "Not Placed First"]] as const;
 type SortKey = (typeof SORTS)[number][0];
@@ -89,15 +89,16 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   );
   const groupPref = useApp((s) => (s.grid.playsGroup ?? "all") as PlayGroup);
   const counts = useMemo(() => {
-    const c: Record<PlayGroup, number> = { all: 0, pass: 0, rush: 0, rec: 0, td: 0, other: 0 };
-    for (const pl of [...plays, ...altPlays]) { c.all++; c[groupOf(pl.e.market.key)]++; }
+    const c: Partial<Record<PlayGroup, number>> = {};
+    for (const pl of [...plays, ...altPlays]) for (const g of ["all", groupOf(pl.e.market.key)] as const) c[g] = (c[g] ?? 0) + 1;
     return c;
   }, [plays, altPlays]);
-  const group: PlayGroup = !football || (groupPref === "other" && counts.other === 0) ? "all" : groupPref;
+  const groups = (football ? FB_GROUPS : NBA_GROUPS).filter(([g]) => g !== "other" || counts.other);
+  const group: PlayGroup = groups.some(([g]) => g === groupPref) ? groupPref : "all"; // the saved tab can belong to another sport
   const inGroup = (pl: Play) => group === "all" || groupOf(pl.e.market.key) === group;
-  const shownPlays = football ? plays.filter(inGroup) : plays;
-  const shownAlts = football ? altPlays.filter(inGroup) : altPlays;
-  const groupLabel = GROUPS.find(([g]) => g === group)?.[1] ?? "";
+  const shownPlays = plays.filter(inGroup);
+  const shownAlts = altPlays.filter(inGroup);
+  const groupLabel = groups.find(([g]) => g === group)?.[1] ?? "";
 
   const toOpp = (pl: Play): EdgeOpp => ({
     key: `${pl.e.prop.id}|${pl.side}|${pl.line}`, e: pl.e, side: pl.side, line: pl.line, book: pl.books[0].book, odds: pl.books[0].odds,
@@ -114,8 +115,8 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   // sections in the order they're drawn, so the first row on screen is the one the panel opens on
   const split = (list: Play[]): Section[] => {
     const l = order(list);
-    if (!football || group !== "all") return l.length ? [{ key: "all", label: null, plays: l }] : [];
-    return SECTION_ORDER.map((g) => ({ key: g, label: GROUP_LABEL[g], plays: l.filter((pl) => groupOf(pl.e.market.key) === g) })).filter((x) => x.plays.length);
+    if (group !== "all") return l.length ? [{ key: "all", label: null, plays: l }] : [];
+    return groups.map(([g, label]) => ({ key: g, label, plays: l.filter((pl) => groupOf(pl.e.market.key) === g) })).filter((x) => x.plays.length);
   };
   const mainSections = split(shownPlays), altSections = split(shownAlts);
   const every = [...mainSections, ...altSections].flatMap((x) => x.plays);
@@ -191,41 +192,37 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
           <FairOddsCheck on={showFair} onChange={(v) => setGrid({ playsFair: v })} />
         </div>
 
-        <div className={cx("mt-4 items-center justify-between gap-3", football ? "flex" : "hidden sm:flex")}>
-        {football && (
+        <div className="mt-4 flex items-center justify-between gap-3">
           <div role="tablist" aria-label="Market group" className="no-scrollbar flex min-w-0 gap-1 overflow-x-auto">
-            {GROUPS.filter(([g]) => g !== "other" || counts.other > 0).map(([g, l]) => {
+            {groups.map(([g, l]) => {
               const Icon = GROUP_ICON[g];
               return (
               <button key={g} role="tab" aria-selected={group === g} onClick={() => setGrid({ playsGroup: g })}
                 className={cx("flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[14px] font-semibold sm:px-3", group === g ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>
                 {Icon && <Icon className="h-4 w-4 shrink-0" />}
                 {l}
-                <span className={cx("font-normal tabular-nums", group === g ? "text-muted" : "text-dim")}>{counts[g]}</span>
+                <span className={cx("font-normal tabular-nums", group === g ? "text-muted" : "text-dim")}>{counts[g] ?? 0}</span>
               </button>
               );
             })}
           </div>
-        )}
           <div className="flex shrink-0 items-center gap-1">
           <div role="group" aria-label="Quick switches" className="hidden shrink-0 gap-1 sm:flex">
-            <ToggleButton compact={football} icon={<ILadder />} label="Alt Lines" title="Show alt lines" on={alts} onChange={(v) => setGrid({ playsAlts: v })} />
-            <ToggleButton compact={football} icon={<IThumb />} label="Agrees" title="Only bets your projection agrees with" on={agree} onChange={(v) => setGrid({ playsAgree: v })} />
+            <ToggleButton compact icon={<ILadder />} label="Alt Lines" title="Show alt lines" on={alts} onChange={(v) => setGrid({ playsAlts: v })} />
+            <ToggleButton compact icon={<IThumb />} label="Agrees" title="Only bets your projection agrees with" on={agree} onChange={(v) => setGrid({ playsAgree: v })} />
           </div>
           {/* one market's tab has nothing to collapse; the button keeps its space so the switches don't jump */}
-          {football && (
-            <button type="button" onClick={toggleAll} aria-label={allOpen ? "Collapse All" : "Expand All"} title={allOpen ? "Collapse All" : "Expand All"}
-              className={cx("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-panel hover:text-fg", foldKeys.length === 0 && "invisible")}>
-              {allOpen ? <ICollapseAll /> : <IExpandAll />}
-            </button>
-          )}
+          <button type="button" onClick={toggleAll} aria-label={allOpen ? "Collapse All" : "Expand All"} title={allOpen ? "Collapse All" : "Expand All"}
+            className={cx("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-panel hover:text-fg", foldKeys.length === 0 && "invisible")}>
+            {allOpen ? <ICollapseAll /> : <IExpandAll />}
+          </button>
           </div>
         </div>
 
         <div className="mt-4">
           {!priced ? <LoadProjections /> : every.length === 0 && !(alts && altStars) ? (
             <div className={box}>
-              No {football && group !== "all" ? `${groupLabel} ` : ""}plays at {floorPct}%+ edge{football ? ` (${atdPct}%+ on Anytime TD)` : ""} right now. Try a lower Min Edge{agree ? ", or turn off Projection agrees" : ""}.
+              No {group !== "all" ? `${groupLabel} ` : ""}plays at {floorPct}%+ edge{football ? ` (${atdPct}%+ on Anytime TD)` : ""} right now. Try a lower Min Edge{agree ? ", or turn off Projection agrees" : ""}.
             </div>
           ) : (
             <>
