@@ -335,11 +335,11 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
     <div className="@container min-w-0"><div className="grid gap-4 @[1040px]:grid-cols-[minmax(0,1fr)_408px]">
       {/* the legs to pick from */}
       <div ref={pageList} style={searching ? { minHeight: holdHeight } : undefined} className="overflow-hidden rounded-xl bg-panel">
-        {/* stat buttons + count, then search: on one line only when all of it fits */}
-        <div className="grid grid-cols-1 items-center gap-3 border-b border-line px-4 py-3 @[1230px]:grid-cols-[max-content_minmax(180px,1fr)]">
-          <div className="flex min-w-0 flex-col gap-3 @[640px]:flex-row @[640px]:items-center">
-            {mixed && (
-              <div className="flex h-10 shrink-0 items-center rounded-md border border-line bg-bg/40 p-0.5 text-[12px] @[640px]:h-8" role="tablist" aria-label="Stat">
+        {/* stat buttons, then search: on one line only when all of it fits */}
+        <div className={cx("grid grid-cols-1 items-center gap-3 border-b border-line px-4 py-3", mixed && "@[1230px]:grid-cols-[max-content_minmax(180px,1fr)]")}>
+          {mixed && (
+            <div className="flex min-w-0">
+              <div className="flex h-10 w-full shrink-0 items-center rounded-md border border-line bg-bg/40 p-0.5 text-[12px] @[640px]:h-8 @[640px]:w-auto" role="tablist" aria-label="Stat">
                 {tabs.map(([k, l]) => (
                   <button key={k} role="tab" aria-selected={type === k} onClick={() => { setType(k); setLimit(PAGE); }}
                     className={cx("h-full flex-auto whitespace-nowrap rounded px-1 text-[11px] font-semibold @[340px]:px-1.5 @[340px]:text-[12px] @[640px]:flex-none @[640px]:px-2", type === k ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>
@@ -347,9 +347,8 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
                   </button>
                 ))}
               </div>
-            )}
-            <div className="whitespace-nowrap text-[14px] font-semibold text-strong" title="One row per player and market. Click + to add the bet shown, or click a row to see every line and pick another.">Legs <span className="font-normal text-muted">· {families.length} markets</span></div>
-          </div>
+            </div>
+          )}
           <div className="relative sm:hidden">
             <button type="button" onClick={openSearch} className="flex h-11 w-full items-center gap-2.5 rounded-lg border border-line-2 bg-bg pl-3 pr-11 text-left text-[15px]">
               <ISearch className="h-[18px] w-[18px] shrink-0 text-muted" /><span className={cx("truncate", q ? "font-semibold text-strong" : "text-muted")}>{q || "Search player, team or market"}</span>

@@ -56,7 +56,7 @@ export default function GameStrip({ slate, bare, toRail }: { slate: SlateBase; b
               const all = ids.every((id) => selectedGames.includes(id));
               set({ selectedGames: all ? selectedGames.filter((x) => !ids.includes(x)) : Array.from(new Set([...selectedGames, ...ids])) });
             }}
-            className="flex min-w-[88px] shrink-0 flex-col justify-center rounded-xl border border-line bg-panel-2 px-3 text-left"
+            className="flex min-w-[88px] shrink-0 flex-col items-center justify-center rounded-xl border border-line bg-panel-2 px-3 text-center"
           >
             <span className="text-xs font-semibold">{grp.day}</span>
             <span className="text-[10px] text-muted">{grp.games.length} {grp.games.length === 1 ? "Game" : "Games"}</span>
