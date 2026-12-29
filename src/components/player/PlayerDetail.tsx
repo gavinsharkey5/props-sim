@@ -18,7 +18,7 @@ import ModelPanel from "../model/ModelPanel";
 import { simulatorHref } from "@/lib/nbaSim/link";
 import { nflSimulatorHref } from "@/lib/nflSim/link";
 import Unverified from "../Unverified";
-import { BookBadge, CHIP, Headshot, TeamLogo, cx, edgeTint, fmtLine, fmtTime, gradeTint } from "../ui";
+import { BookBadge, CHIP, Headshot, TeamLogo, cx, edgeTint, fmtGameTime, fmtLine, gradeTint } from "../ui";
 import { IAltLadder, IChart, IChevron, IChevronDown, IMainHouse, IShare, IStar } from "../icons";
 import { SortTh, oddsKey, sortControl, sortRows, type SortState } from "../sortable";
 
@@ -221,19 +221,22 @@ export default function PlayerDetail() {
             <button onClick={() => navigator.clipboard?.writeText(window.location.href)} className="shrink-0 rounded-md p-1.5 text-dim hover:bg-panel-2 hover:text-fg" aria-label="Copy link" title="Copy link"><IShare className="h-[18px] w-[18px]" /></button>
           </div>
           <p className="mt-1 text-[14px] text-muted">
-            {player.pos && `${player.pos} · `}<span className="max-sm:hidden">{team.name} · </span>{fmtTime(e.game.start)}
+            {[player.pos, team.name].filter(Boolean).join(" · ")}
           </p>
         </div>
         </div>
-        <div className="flex items-center gap-3 max-sm:w-full sm:ml-auto">
+        <div className="flex items-center gap-3 max-sm:w-full xl:border-l xl:border-line xl:pl-5">
           <span className="text-[13px] text-dim">{e.game.homeId === team.id ? "vs" : "at"}</span>
           <TeamLogo team={e.opp} size={36} />
-          <div className="min-w-0">
-            <div className="truncate text-[15px] font-semibold text-strong max-sm:hidden">{e.opp.name}</div>
-            <p className="whitespace-nowrap text-[13px] text-muted">{e.opp.record}{e.opp.confRank ? <span className="max-sm:hidden"> · #{e.opp.confRank} in {e.opp.conference}</span> : ""}</p>
+          <div className="min-w-0 max-sm:flex-1">
+            <div className="flex items-center gap-2">
+              <span className="truncate text-[15px] font-semibold text-strong">{e.opp.name}</span>
+              {e.opp.record && <span className="whitespace-nowrap text-[13px] text-muted">{e.opp.record}{e.opp.confRank ? <span className="max-sm:hidden"> · #{e.opp.confRank} in {e.opp.conference}</span> : ""}</span>}
+            </div>
+            <p className="mt-0.5 whitespace-nowrap text-[13px] text-muted">{fmtGameTime(e.game.start)}</p>
           </div>
           {!!e.opp.recent?.length && (
-            <div className="flex gap-1 max-sm:ml-auto sm:ml-2" title="Last five games">
+            <div className="flex gap-1 max-sm:hidden sm:ml-2" title="Last five games">
               {e.opp.recent.map((r, i) => <span key={i} className={cx("flex h-6 w-6 items-center justify-center rounded-md bg-panel-2 text-[11.5px] font-bold", r === "W" ? "text-strong" : "text-dim")}>{r}</span>)}
             </div>
           )}
