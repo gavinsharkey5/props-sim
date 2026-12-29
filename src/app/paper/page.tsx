@@ -26,7 +26,7 @@ const BUCKETS: [string, number, number][] = [["25–30%", 0.25, 0.3], ["30–40%
 const LOW: [string, number, number] = ["Under 25%", -Infinity, 0.25];
 
 /* ---------- wording for one bet ---------- */
-const DOUBLES: Record<string, string> = { dd: "Double-double", td: "Triple-double" };
+const DOUBLES: Record<string, string> = { dd: "Double-Double", td: "Triple-Double" };
 const DOUBLE_NAMES = Object.values(DOUBLES);
 const isDouble = (b: PaperBet) => kindOf(b) === "doubles";
 const pickText = (b: PaperBet) => (isDouble(b) ? DOUBLES[b.market] ?? b.market.toUpperCase() : `${b.side === "over" ? "Over" : "Under"} ${b.line}`);
@@ -187,7 +187,7 @@ export default function PaperPage() {
         <div>
           <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> Paper Trades</h1>
           <p className="mt-1 text-[14px] text-muted" title={kind === "ladder" ? "Practice bets you added from the Ladders page. Only you see these. Nothing is ever placed." : "Practice bets the site logs by itself in the last hour before a game, once every injury in it is final. Nothing is ever placed."}>
-            {kind === "ladder" ? "Practice rungs you added from Ladders" : <>Practice {sport === "NBA" && "double-doubles, triple-doubles and "}alt lines up to +{ALT_MAX_ODDS} at {FLOOR}%+ edge</>} · ${STAKE[sport]} each
+            {kind === "ladder" ? "Practice rungs you added from Ladders" : <>Practice {sport === "NBA" && "Double-Doubles, Triple-Doubles and "}alt lines up to +{ALT_MAX_ODDS} at {FLOOR}%+ edge</>} · ${STAKE[sport]} each
             {appSport === "CFB" && " · No CFB paper trades, showing NBA"}
           </p>
         </div>
@@ -246,7 +246,7 @@ export default function PaperPage() {
             )}
             {shown.length === 0 ? (
               <div className="mt-2.5 rounded-xl bg-panel px-6 py-10 text-center text-[14px] text-muted">
-                {all.length ? (market || edge ? "No bets match these filters." : `No ${filter} bets right now.`) : kind === "ladder" ? <>No ladders added yet. Open <Link href="/ladders" className="font-semibold text-fg underline">Ladders</Link>, press Paper Trade on one, and pick your rungs.</> : <>No bets logged yet. They appear once projections are uploaded and {sport === "NBA" ? "a double-double, triple-double or alt line" : "an alt line"} reaches {FLOOR}% edge, in the last hour before a game and only after every injury in it is final.</>}
+                {all.length ? (market || edge ? "No bets match these filters." : `No ${filter} bets right now.`) : kind === "ladder" ? <>No ladders added yet. Open <Link href="/ladders" className="font-semibold text-fg underline">Ladders</Link>, press Paper Trade on one, and pick your rungs.</> : <>No bets logged yet. They appear once projections are uploaded and {sport === "NBA" ? "a Double-Double, Triple-Double or alt line" : "an alt line"} reaches {FLOOR}% edge, in the last hour before a game and only after every injury in it is final.</>}
               </div>
             ) : <>
               {/* wide: one row per bet */}
@@ -337,7 +337,7 @@ export default function PaperPage() {
             <h2 className="text-[14px] font-semibold text-fg">How It Works</h2>
             <p className="mt-1">
               {kind === "ladder" ? "You pick these on the Ladders page, at the best price shown when you add them. Injuries aren't checked first. You can take a rung off there until its game starts."
-                : <>Alt lines are picked like the ones on Plays: the best line for each player and market, logged at the best book.{sport === "NBA" && " Double-doubles and triple-doubles are priced by our simulation, not the projection file's numbers; their Projection and Actual show points / rebounds / assists."}</>}
+                : <>Alt lines are picked like the ones on Plays: the best line for each player and market, logged at the best book.{sport === "NBA" && " Double-Doubles and Triple-Doubles are priced by our simulation, not the projection file's numbers; their Projection and Actual show points / rebounds / assists."}</>}
               {" "}The price is tracked until the start, then each bet is graded from the ESPN box score. The site checks every 15 minutes.{kind !== "ladder" && <> New bets wait until every injury in the game is final{sport === "NBA" ? ", both lineups are confirmed, and the projections are newer than the injury news and match who is playing" : ", and until the projections leave out any ruled-out starter ahead of the player at his position"}.</>}
             </p>
           </section>

@@ -122,7 +122,7 @@ function Summary({ result, market, fmt }: { result: ReturnType<typeof simulateNb
     <div className="space-y-5">
       <Tiles items={[
         ["Average", mr.mean.toFixed(2)], ["Median", String(mr.median)], ["Std dev", mr.sd.toFixed(2)],
-        ["Double-double", fmtFair(result.doubleDouble, fmt)], ["Triple-double", fmtFair(result.tripleDouble, fmt)],
+        ["Double-Double", fmtFair(result.doubleDouble, fmt)], ["Triple-Double", fmtFair(result.tripleDouble, fmt)],
       ]} />
       <div className="overflow-x-auto">
         <table className="w-full text-[14px] tabular-nums">

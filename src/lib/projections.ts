@@ -70,8 +70,8 @@ export function targetFields(sport: Sport): TargetField[] {
   for (const s of STATS[sport]) f.push({ key: s.key, label: s.label, kind: "stat" });
   if (sport !== "NBA") f.push({ key: "anytime_td", label: "Total TDs (anytime TD mean)", kind: "stat" });
   if (sport === "NBA") {
-    f.push({ key: "dd", label: "Double-double probability", kind: "stat" });
-    f.push({ key: "td", label: "Triple-double probability", kind: "stat" });
+    f.push({ key: "dd", label: "Double-Double probability", kind: "stat" });
+    f.push({ key: "td", label: "Triple-Double probability", kind: "stat" });
   }
   for (const s of STATS[sport]) f.push({ key: `sd_${s.key}`, label: `${s.label} — std dev`, kind: "sd" });
   return f;
