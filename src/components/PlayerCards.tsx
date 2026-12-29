@@ -131,7 +131,9 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
         {notice && <div className="mt-4">{notice}</div>}
         <LowMinutesLine slate={slate} listed={list.map((rows) => rows[0].e)} />
 
-        <FitRow className={"mt-3 flex-wrap items-center justify-between gap-3 sm:mt-5"}>
+        {/* phones: the tabs go last, right above the list they filter */}
+        <div className="flex flex-col">
+        <FitRow className="mt-3 flex-wrap items-center justify-between gap-3 sm:mt-5 max-sm:order-last">
           <div role="tablist" aria-label="Players shown" className={cx("no-scrollbar flex sm:min-w-0 sm:overflow-x-auto", TAB_BAR)}>
             {TABS.map(([k, l, n, t]) => (
               <button key={k} role="tab" aria-selected={tab === k} title={t} onClick={() => { clearSearch(); setGrid({ pvCardTab: k }); }}
@@ -140,7 +142,7 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
               </button>
             ))}
           </div>
-          <div className={"flex shrink-0 items-center gap-1"}>
+          <div className="flex shrink-0 items-center gap-1">
           <div className="shrink-0 max-sm:hidden"><DataStatus sport={sport} /></div>
           {list.length > 0 && <button onClick={() => setOpen(allOpen ? new Set() : new Set(list.map((rows) => rows[0].e.player.id)))} aria-label={allOpen ? "Collapse All" : "Expand All"} title={allOpen ? "Collapse All" : "Expand All"} className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-panel hover:text-fg @[520px]:flex">{allOpen ? <ICollapseAll /> : <IExpandAll />}</button>}
           </div>
@@ -172,6 +174,7 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
           {!priced && <UploadInline className="sm:hidden" />}
           </FilterRow>
           {priced && <UploadPhoneRow />}
+        </div>
         </div>
 
         <div className="mt-4 space-y-3">

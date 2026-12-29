@@ -116,7 +116,9 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
         {notice && <div className="mt-4">{notice}</div>}
         <LowMinutesLine slate={slate} listed={list.map((l) => l.r.e)} />
 
-        <FitRow className={"mt-3 items-center justify-between gap-3 sm:mt-5"}>
+        {/* phones: the tabs go last, right above the list they filter */}
+        <div className="flex flex-col">
+        <FitRow className="mt-3 items-center justify-between gap-3 sm:mt-5 max-sm:order-last">
           <div role="tablist" aria-label="Players shown" className={cx("flex w-fit sm:max-w-full", TAB_BAR)}>
             {TABS.map(([k, l, n, t]) => (
               <button key={l} role="tab" aria-selected={starsOnly === k} title={t} onClick={() => setGrid({ pvLadStarsOnly: k })}
@@ -125,7 +127,7 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
               </button>
             ))}
           </div>
-          <div className={"flex shrink-0 items-center gap-1"}>
+          <div className="flex shrink-0 items-center gap-1">
             <div className="max-sm:hidden"><DataStatus sport={sport} /></div>
             {list.length > 0 && foldAll}
           </div>
@@ -151,6 +153,7 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
           {!priced && <UploadInline className="sm:hidden" />}
           </FilterRow>
           {priced && <UploadPhoneRow />}
+        </div>
         </div>
 
         <div className="mt-4">
