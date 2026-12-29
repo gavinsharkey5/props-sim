@@ -303,12 +303,12 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
         <div className={build ? undefined : "max-sm:hidden"}><DataStatus sport={sport} /></div>
       </FitRow>
 
-      <div className={build ? "mt-5" : "mt-3 sm:mt-5"}><GameStrip slate={chrome.slate} bare /></div>
+      <div className={build ? "mt-5" : "sm:mt-5"}><GameStrip slate={chrome.slate} bare /></div>
       {chrome.notice && <div className="mt-4">{chrome.notice}</div>}
       <UploadHint />
       <LowMinutesLine slate={chrome.slate} listed={build ? buildPool.map((l) => l.e) : list.flatMap((x) => x.legs.map((l) => l.e))} />
 
-      <div className="bar-parlays mt-5 flex flex-wrap items-center gap-x-1.5 gap-y-2 sm:gap-x-2">
+      <div className="bar-parlays mt-2 flex flex-wrap items-center gap-1.5 sm:mt-5 sm:gap-2">
         {!build && <ToolbarTop tools={chrome.tools}>{chrome.search}</ToolbarTop>}
         <PickRow>
           {build && <ToolbarTop tools={chrome.tools} />}
@@ -343,7 +343,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
         </FilterRow>
       </div>
 
-      {!free && <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+      {!free && <div className="mt-2 sm:mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
         <FitRow className="max-sm:w-full sm:contents"><div role="tablist" aria-label="Parlay legs from" className={cx("flex", TAB_BAR)}>
           {sources.map(([k, l, help]) => (
             <button key={k} role="tab" aria-selected={!build && kind === k} title={help} onClick={() => setGrid({ parlaySource: k, [PREFS[k]]: { ...(grid[PREFS[k]] ?? {}), build: false } })} className={tabCls(!build && kind === k)}>{l}</button>
@@ -359,7 +359,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
         </FitRow>}
       </div>}
 
-      <div className="mt-4">
+      <div className="mt-2 sm:mt-4">
         {build ? (
           <ParlayBuilder free={free} pool={buildPool} findHidden={findHidden} priceFrom={priceFrom ?? buildFrom ?? pool} books={parlayBooks} picks={buildFrom ? buildPicks : pr.picks ?? []} setPicks={(ids) => (buildFrom ? setGrid({ pvBuildPicks: ids }) : set({ picks: ids }))} fmt={fmt} stakeOf={stakeFor} stars={stars}
             legHitLabel={buildFrom ? "Hit" : kind === "atd" ? "Score" : "Leg hit"} mixed={!!buildFrom} pricedAt={pricedAt} />
