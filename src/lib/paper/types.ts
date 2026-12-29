@@ -49,7 +49,7 @@ export const kindOf = (b: PaperBet) => b.kind ?? "doubles";
 export const PAPER_FLOOR = 0.25;
 export const PAPER_STAKE = 20;
 export const STAKE: Record<Sport, number> = { NBA: 20, NFL: 30, CFB: 30 };
-export const ALT_MAX_ODDS = 400;
+export const ALT_MAX_ODDS = 2000;
 
 type Box = Record<string, number>;
 const win = (b: Pick<PaperBet, "stake" | "odds">) => ({ status: "won" as const, profit: +(b.stake * (americanToDecimal(b.odds) - 1)).toFixed(2) });
