@@ -76,9 +76,9 @@ function UnitBox() {
   const flatStakes = useApp((s) => s.settings.flatStakes);
   const setSettings = useApp((s) => s.setSettings);
   return (
-    <label title={`1 unit for ${sport}, in dollars`} className="mx-auto flex h-9 shrink-0 cursor-text items-center gap-1 rounded-lg border border-line bg-panel pl-1.5 pr-1 text-[11px] font-semibold text-muted focus-within:border-muted sm:hidden">
+    <label title={`1 unit for ${sport}, in dollars`} className="mx-auto flex h-9 shrink-0 cursor-text items-center gap-1.5 rounded-lg border border-line bg-panel pl-2.5 pr-1.5 text-[11px] font-semibold text-muted focus-within:border-muted sm:hidden">
       1u
-      <span className="flex h-7 items-center rounded-md bg-line pl-1.5 pr-0.5 text-[14px] text-fg">$<PhoneNumber key={sport} label={`1 unit for ${sport}, in dollars`} value={flatStakes?.[sport] ?? 20} min={1} step={5} onChange={(v) => setSettings({ flatStakes: { ...flatStakes, [sport]: v } })} className="p-0 text-left" style={(t) => ({ width: `calc(${Math.min(6, Math.max(2, t.length))}ch + 6px)` })} /></span>
+      <span className="flex h-7 items-center rounded-md bg-line pl-2 pr-1 text-[14px] text-fg">$<PhoneNumber key={sport} label={`1 unit for ${sport}, in dollars`} value={flatStakes?.[sport] ?? 20} min={1} step={5} onChange={(v) => setSettings({ flatStakes: { ...flatStakes, [sport]: v } })} className="p-0 text-left" style={(t) => ({ width: `calc(${Math.min(6, Math.max(2, t.length))}ch + 6px)` })} /></span>
     </label>
   );
 }
