@@ -3,14 +3,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAccess } from "@/store/access";
 import { useApp, type ProjectionRow, type ProjectionSet } from "@/store/app";
 import { useSportData } from "@/store/data";
-import { autoMap, buildRows, normName, parseFile, targetFields, type ParsedFile } from "@/lib/projections";
+import { autoMap, buildRows, parseFile, targetFields, type ParsedFile } from "@/lib/projections";
 import type { Sport } from "@/lib/types";
 import { cx } from "../ui";
 import { TemplateButton } from "../LoadProjections";
 import { IArchive, ITrash, IUpload } from "../icons";
 import { MARKET_BY_KEY } from "@/lib/markets";
 import Link from "next/link";
-import { archiveNow } from "@/lib/archive/client";
+import { applyNewSet, trackUpload } from "@/store/upload";
 import { SportTitleLogo } from "@/components/shell/nav";
 
 type Step = "idle" | "map" | "review";
@@ -65,13 +65,8 @@ export default function ProjectionsPage() {
   const save = () => {
     const id = `set-${Date.now().toString(36)}`;
     const s: ProjectionSet = { id, name: setName || "Untitled", sport, createdAt: new Date().toISOString(), rows, fileName };
-    app.upsertSet(s);
-    archiveNow(s);
-    app.set({ activeSet: { ...activeSet, [sport]: id } });
-    // remember manual matches as aliases
-    const al = { ...aliases };
-    for (const r of rows) if (r.playerId && (r.matchScore ?? 0) < 0.93) al[`${normName(r.name)}|${r.team.toUpperCase()}`] = r.playerId;
-    app.set({ aliases: al });
+    const up = trackUpload(sport, fileName, 2);
+    applyNewSet(s, up).catch((e) => up.fail(`Couldn't load this file. ${e instanceof Error ? e.message : String(e)}`));
     setStep("idle");
     setParsed(null);
   };
