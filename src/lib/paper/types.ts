@@ -2,22 +2,24 @@ import { americanToDecimal } from "../odds";
 import type { Sport } from "../types";
 
 /**
- * A paper (logged, not placed) bet. Three kinds:
+ * A paper (logged, not placed) bet. Five kinds:
  * - "doubles": NBA double-double / triple-double priced by our simulation
  * - "alt": an alt-ladder line at 25%+ edge, as shown in the Plays tab's Alt lines section
+ * - "main": a main line at 25%+ edge, picked like the Plays tab's main section, or an Anytime TD "Yes" at 0.1%+
+ * - "star": a rung of a star player's ladder (overs above the main line, 25%+ edge); several per player and market
  * - "ladder": a rung you added yourself from the Ladders page (see ladders.ts); kept apart from the bets the site picks
  * Bets logged before alts existed have no kind / sport: they are NBA doubles.
  */
 export interface PaperBet {
   id: string;
-  kind?: "doubles" | "alt" | "ladder";
+  kind?: "doubles" | "alt" | "main" | "star" | "ladder";
   sport?: Sport;
   date: string; // game day, ET (YYYY-MM-DD)
   loggedAt: string;
   market: string; // our market key: dd / td, or pts, pra, rec_yds...
   label?: string; // market name, e.g. "Pts+Ast"
   side: "over" | "under"; // over = Yes for DD/TD
-  line?: number; // alt line (DD/TD: none)
+  line?: number; // the line bet on (DD/TD: none)
   main?: number; // the main line when the alt was logged
   playerId: string;
   player: string;
@@ -47,8 +49,8 @@ export const gameLogHref = (b: Pick<PaperBet, "playerId" | "market" | "line" | "
 
 export const kindOf = (b: PaperBet) => b.kind ?? "doubles";
 export const PAPER_FLOOR = 0.25;
-export const PAPER_STAKE = 20;
-export const STAKE: Record<Sport, number> = { NBA: 20, NFL: 30, CFB: 30 };
+export const ATD_FLOOR = 0.001; // Anytime TD "Yes"
+export const STAKE: Record<Sport, number> = { NBA: 25, NFL: 30, CFB: 30 };
 export const ALT_MAX_ODDS = 2000;
 
 type Box = Record<string, number>;

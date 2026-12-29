@@ -5,21 +5,24 @@ import { createHash } from "node:crypto";
 import { listArchive, listPaths, getArchived, readJson, updateJson, writeJson } from "../archive/server";
 import { evaluateAll, type EvalProp } from "../evaluate";
 import { MARKET_BY_KEY, marketStats } from "../markets";
-import { collectPlays } from "../plays";
+import { collectPlays, ladderRungs } from "../plays";
+import { isStar } from "../stars";
 import { DEFAULT_SIM_SETTINGS } from "../sim";
 import type { ResolvedProj } from "../projections";
 import type { Sport } from "../types";
 import { FINAL_WINDOW_MS, injuriesFinal, missingAhead, ruledOut, undecidedByTeam } from "./injuries";
 import { noteUndecided, ruledInSince, usual, type Seen } from "./freshness";
 import { fetchLineups, surpriseStarters, type FileRow, type Lineups } from "./lineups";
-import { canRemove, ladderBets, mergeLadders, type LadderInput } from "./ladders";
+import { canPaper, canRemove, ladderBets, mergeLadders, type LadderInput } from "./ladders";
 import { shouldReadOdds } from "./schedule";
-import { ALT_MAX_ODDS, PAPER_FLOOR, STAKE, gradeAlt, gradeBet, kindOf, type PaperBet } from "./types";
+import { ALT_MAX_ODDS, ATD_FLOOR, PAPER_FLOOR, STAKE, gradeAlt, gradeBet, kindOf, type PaperBet } from "./types";
 
 /**
  * Paper trading. Server only.
  * - NBA double-doubles / triple-doubles priced by our simulation (not the file's DD/TD numbers), 25%+ edge.
  * - Alt lines (NBA + NFL) at 25%+ edge up to +2000, picked like the Plays tab's Alt lines section (which has its own odds limit).
+ * - Main lines (NBA + NFL) at 25%+ edge, picked like the Plays tab's main section, plus Anytime TD "Yes" at 0.1%+.
+ * - Star ladders (NBA + NFL): every rung at 25%+ edge for players on the star list.
  * A bet is only logged once every injury in its game is final (NBA: and both lineups are confirmed) and the projections
  * match who is playing (see injuries.ts).
  * - Ladder rungs people add themselves, kept in one file per person so they never mix with the bets above.
@@ -98,34 +101,79 @@ function logDoubles(bets: PaperBet[], byId: Map<string, PaperBet>, evals: EvalPr
   return { added, updated };
 }
 
-function logAlts(sport: Sport, bets: PaperBet[], byId: Map<string, PaperBet>, evals: EvalProp[], file: string, now: Date, final: (e: EvalProp) => boolean) {
-  let added = 0, updated = 0;
-  const live = evals.filter((e) => pregame(e, now));
-  // closing prices for alt bets already logged
+/** Closing prices for bets of one kind already logged. `maxOdds` is the price cap they were logged under. */
+function closeLines(kind: "main" | "alt" | "star", sport: Sport, bets: PaperBet[], live: EvalProp[], now: Date, maxOdds?: number): number {
+  let updated = 0;
   for (const b of bets) {
-    if (kindOf(b) !== "alt" || b.sport !== sport || b.status !== "open" || new Date(b.start) <= now) continue;
-    let best: ReturnType<typeof bestPrice> = null; // an alt rung can sit on several props (one per line), so take the best across them
+    if (kindOf(b) !== kind || b.sport !== sport || b.status !== "open" || new Date(b.start) <= now) continue;
+    let best: ReturnType<typeof bestPrice> = null; // a line can sit on several props, so take the best across them
     for (const e of live) {
       if (e.player.id !== b.playerId || e.market.key !== b.market) continue;
-      const p = bestPrice(e, b.side, b.line, ALT_MAX_ODDS); // same price cap as when it was logged
+      const p = bestPrice(e, b.side, b.line, maxOdds);
       if (p && (!best || p.odds > best.odds)) best = p;
     }
     if (best) { b.close = { book: best.book, odds: best.odds, at: now.toISOString() }; updated++; }
   }
-  const plays = collectPlays(live.filter(final), { myBooks: BOOKS, floor: PAPER_FLOOR, alts: false, altsOnly: true, maxOdds: ALT_MAX_ODDS, unchecked: true });
+  return updated;
+}
+
+/** Main lines or alt lines, picked like that section of the Plays tab. */
+function logLines(kind: "main" | "alt", sport: Sport, bets: PaperBet[], byId: Map<string, PaperBet>, evals: EvalProp[], file: string, now: Date, final: (e: EvalProp) => boolean) {
+  let added = 0;
+  const maxOdds = kind === "alt" ? ALT_MAX_ODDS : undefined;
+  const live = evals.filter((e) => pregame(e, now) && (canPaper(sport, e.market.key) || e.market.key === "anytime_td")); // only what the box score can grade
+  const updated = closeLines(kind, sport, bets, live, now, maxOdds);
+  const sameBet = (b: Pick<PaperBet, "date" | "playerId" | "market" | "side" | "line">) => [b.date, b.playerId, b.market, b.side, b.line].join("|");
+  // when the main line moves, the same bet can turn from main to alt (or back): it is only logged once
+  const other = new Set(bets.filter((b) => kindOf(b) === (kind === "main" ? "alt" : "main")).map(sameBet));
+  const plays = collectPlays(live.filter(final), { myBooks: BOOKS, floor: PAPER_FLOOR, atdFloor: kind === "main" ? ATD_FLOOR : null, alts: false, altsOnly: kind === "alt", maxOdds, unchecked: true });
   for (const pl of plays) {
-    const e = pl.e;
-    const id = `${etDay(e.game.start)}|alt|${e.player.id}|${e.market.key}|${pl.side}`; // one alt per player, market and side per day
-    if (byId.has(id)) continue;
+    const e = pl.e, date = etDay(e.game.start);
+    const id = `${date}|${kind}|${e.player.id}|${e.market.key}|${pl.side}`; // one of each kind per player, market and side per day
+    if (byId.has(id) || other.has(sameBet({ date, playerId: e.player.id, market: e.market.key, side: pl.side, line: pl.line }))) continue;
     const top = pl.books[0];
     const bet: PaperBet = {
-      id, kind: "alt", sport, date: etDay(e.game.start), loggedAt: now.toISOString(), market: e.market.key, label: e.market.label, side: pl.side,
+      id, kind, sport, date, loggedAt: now.toISOString(), market: e.market.key, label: e.market.label, side: pl.side,
       line: pl.line, main: pl.main, playerId: e.player.id, player: e.player.name, team: e.team.abbr, opp: e.opp.abbr, start: e.game.start,
       book: top.book, odds: top.odds, prob: pl.p, edge: top.edge, stake: STAKE[sport],
       proj: { mean: e.projection }, projFile: file,
       close: { book: top.book, odds: top.odds, at: now.toISOString() }, status: "open",
     };
     bets.push(bet); byId.set(id, bet); added++;
+  }
+  return { added, updated };
+}
+
+/**
+ * Ladders for the players on the star list: every over above the main line at 25%+ edge, up to +2000, once two or more rungs qualify
+ * (what the Ladders page counts as a ladder). Kept apart from the alt lines, since rungs on one player win and lose together.
+ */
+function logStars(sport: Sport, bets: PaperBet[], byId: Map<string, PaperBet>, evals: EvalProp[], file: string, now: Date, final: (e: EvalProp) => boolean) {
+  let added = 0;
+  const live = evals.filter((e) => pregame(e, now) && canPaper(sport, e.market.key) && isStar(sport, e.player.name));
+  const updated = closeLines("star", sport, bets, live, now, ALT_MAX_ODDS);
+  const ladders = new Map<string, EvalProp[]>();
+  for (const e of live.filter(final)) { const k = `${e.game.id}|${e.player.id}|${e.market.key}`; ladders.set(k, [...(ladders.get(k) ?? []), e]); }
+  for (const list of ladders.values()) {
+    const m = list.find((e) => !e.prop.alt);
+    if (!m) continue; // no main line to climb from
+    const prefix = `${etDay(m.game.start)}|star|${m.player.id}|${m.market.key}|over|`;
+    const rungs = ladderRungs(list, "over", m.line, { myBooks: BOOKS, minLiquidity: 10 }).flatMap((r) => {
+      const top = r.prices.find((x) => x.odds <= ALT_MAX_ODDS); // best price first
+      return r.line > m.line && top && top.edge >= PAPER_FLOOR ? [{ line: r.line, p: r.p, top }] : [];
+    });
+    if (rungs.length < 2 && !bets.some((b) => b.id.startsWith(prefix))) continue;
+    for (const { line, p, top } of rungs) {
+      const id = `${prefix}${line}`;
+      if (byId.has(id)) continue;
+      const bet: PaperBet = {
+        id, kind: "star", sport, date: etDay(m.game.start), loggedAt: now.toISOString(), market: m.market.key, label: m.market.label, side: "over",
+        line, main: m.line, playerId: m.player.id, player: m.player.name, team: m.team.abbr, opp: m.opp.abbr, start: m.game.start,
+        book: top.book, odds: top.odds, prob: p, edge: top.edge, stake: STAKE[sport], proj: { mean: m.projection }, projFile: file,
+        close: { book: top.book, odds: top.odds, at: now.toISOString() }, status: "open",
+      };
+      bets.push(bet); byId.set(id, bet); added++;
+    }
   }
   return { added, updated };
 }
@@ -169,8 +217,10 @@ export async function logBets(bets: PaperBet[], now = new Date()) {
         return !missingAhead(sport, p.rows, e.player.id, team, (id) => gone.has(id)).length;
       };
       const d = sport === "NBA" ? logDoubles(bets, byId, evals, p, now, final) : { added: 0, updated: 0 };
-      const a = logAlts(sport, bets, byId, evals, p.file, now, final);
-      out[sport] = { added: d.added + a.added, updated: d.updated + a.updated, ...(!undecided ? { note: "injury list unavailable, no new bets" } : sport === "NBA" && soon && !lineups.size ? { note: "lineups unavailable, no new bets" } : {}), outdated: Object.fromEntries([...outdated].filter(([t]) => upcoming.has(t))) };
+      const m = logLines("main", sport, bets, byId, evals, p.file, now, final);
+      const a = logLines("alt", sport, bets, byId, evals, p.file, now, final);
+      const s = logStars(sport, bets, byId, evals, p.file, now, final);
+      out[sport] = { added: d.added + m.added + a.added + s.added, updated: d.updated + m.updated + a.updated + s.updated, ...(!undecided ? { note: "injury list unavailable, no new bets" } : sport === "NBA" && soon && !lineups.size ? { note: "lineups unavailable, no new bets" } : {}), outdated: Object.fromEntries([...outdated].filter(([t]) => upcoming.has(t))) };
     } catch (e) {
       out[sport] = { added: 0, updated: 0, note: `log failed: ${String(e)}` };
     }
@@ -250,8 +300,14 @@ export async function gradeBets(bets: PaperBet[], now = new Date()): Promise<num
     const b0 = list[0];
     const box = await boxScore(b0.sport ?? "NBA", b0.date, b0.team, b0.opp).catch(() => null);
     if (!box?.final) continue;
+    // ESPN's NFL box score leaves out anyone without a stat. If he was on the field his total is 0, not a void.
+    const blank = b0.sport === "NFL" ? list.filter((b) => !box.players.has(b.playerId)) : [];
+    const played = new Map<string, Set<string> | null>();
+    for (const b of blank) if (!played.has(b.team)) played.set(b.team, await nflPlayed(b.date, b.team, b.opp).catch(() => null));
     for (const b of list) {
-      const r = box.players.get(b.playerId) ?? null;
+      const who = blank.includes(b) ? played.get(b.team) : undefined;
+      if (who === null && now.getTime() - new Date(b.start).getTime() < 24 * 3600e3) continue; // roster not readable yet: try again next run
+      const r = box.players.get(b.playerId) ?? (who?.has(b.playerId) ? { min: 1 } : null);
       if (kindOf(b) === "doubles") {
         const g = gradeBet(b, r ? { pts: r.pts ?? 0, reb: r.reb ?? 0, ast: r.ast ?? 0, min: r.min ?? 0 } : null);
         Object.assign(b, g, { result: r ?? undefined });
