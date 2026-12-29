@@ -102,9 +102,9 @@ const MAP: Record<string, (p: Proj, line: number) => [string, Record<string, num
   tripledouble: (p) => ["td", { pts: find(p, /^p/i), reb: find(p, /^r/i), ast: find(p, /^a/i) }],
 };
 const ALIAS: Record<string, string> = {
-  rushattempts: "rushingattempts", completions: "passingcompletions", recyards: "receivingyards", rushyards: "rushingyards", passyards: "passingyards",
+  rushattempts: "rushingattempts", rushatt: "rushingattempts", passyds: "passingyards", passcomp: "passingcompletions", rushyds: "rushingyards", recyds: "receivingyards", recs: "receptions", completions: "passingcompletions", recyards: "receivingyards", rushyards: "rushingyards", passyards: "passingyards",
   ptsast: "pointsassists", pa: "pointsassists", ptsreb: "pointsrebounds", pr: "pointsrebounds", ptsrebast: "pointsreboundsassists", pra: "pointsreboundsassists",
-  rebast: "reboundsassists", ra: "reboundsassists", stlblk: "stealsblocks", "3pointersmade": "threepointersmade", threepointers: "threepointersmade",
+  rebast: "reboundsassists", ra: "reboundsassists", stlblk: "stealsblocks", "3pointersmade": "threepointersmade", "3ptmade": "threepointersmade", threepointers: "threepointersmade",
 };
 const mapFor = (market: string): (typeof MAP)[string] | undefined => { const k = norm(market).replace(/\+/g, ""); return MAP[k] ?? MAP[ALIAS[k] ?? ""]; };
 
