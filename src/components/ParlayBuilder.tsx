@@ -16,7 +16,7 @@ import { useApp } from "@/store/app";
 import { currentParlay, useParlaySlip } from "@/store/parlaySlip";
 import { SortTh, oddsKey, useSort, type SortState } from "./sortable";
 import { legText, type Leg } from "./ParlayBoard";
-import { groupOf, type PlayGroup } from "@/lib/markets";
+import { PHONE_NAMES, groupOf, type PlayGroup } from "@/lib/markets";
 import { hitLabel, rankRate, recentHit } from "@/lib/recent";
 
 /** One bet (player + label) with every book's price for it. */
@@ -25,15 +25,9 @@ interface LegGroup { id: string; first: Leg; p: number; byBook: Map<string, Leg>
 const legId = (l: Leg) => `${l.e.player.id}|${l.label}`;
 /** A leg without its market: "o16.5", "Yes". */
 const shortText = (l: Leg) => legText(l).replace(` ${l.e.market.label}`, "");
-/** Short market names, so the line and market always sit on one line on phones. Markets not listed use their own short name. */
-const PHONE: Record<string, string> = {
-  rush_yds: "Rush Yds", rec_yds: "Rec Yds", rec: "Recs", pass_yds: "Pass Yds", pass_cmp: "Pass Comp", rush_att: "Rush Att", pass_att: "Pass Att",
-  pass_td: "Pass TDs", pass_int: "INTs", rush_rec_yds: "Rush+Rec Yds", pass_rush_yds: "Pass+Rush Yds", rec_long: "Long Rec", rush_long: "Long Rush",
-  pass_long: "Long Comp", kick_pts: "Kick Pts",
-};
 /** "o14.5 Rec Yds", "ATD". */
 export const phoneText = (l: Leg) => {
-  const m = l.e.market, name = PHONE[m.key] ?? m.short;
+  const m = l.e.market, name = PHONE_NAMES[m.key] ?? m.short;
   return m.key === "anytime_td" ? name : m.binary ? `${name} ${sideOf(l) === "over" ? "Yes" : "No"}` : `${/^[ou][\d.]+/.exec(l.label)?.[0] ?? ""} ${name}`.trim();
 };
 /** The buttons above the list. Football splits by stat; NBA has none of those, so it splits by main and alt lines. */

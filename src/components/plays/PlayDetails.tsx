@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { Play } from "@/lib/plays";
-import { marketValue } from "@/lib/markets";
+import { PHONE_NAMES, marketValue } from "@/lib/markets";
 import { formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { useData } from "@/store/data";
 import InjuryTag from "../InjuryTag";
@@ -12,11 +12,18 @@ import { PlayerPhoto, PosMatchup } from "./common";
 import { BookBadge, TeamMark, cx, fmtDay, fmtLine, fmtTime } from "../ui";
 import { IUser } from "../icons";
 
-/** "Over 31.5 Completions" ("o31.5 Completions" when short), "Anytime TD", "No Anytime TD". */
-export function betText(pl: Play, short = false): string {
-  if (pl.e.market.binary) return pl.side === "over" ? pl.e.market.label : `No ${pl.e.market.label}`;
+/** Combos shown as PRA, PA, PR and RA in short text. Hover and screen readers keep the full name. */
+const INITIALS = new Set(["pra", "pa", "pr", "ra"]);
+/** Names too long for a phone row, on top of the ones Parlays shortens. */
+const TIGHT: Record<string, string> = { ...PHONE_NAMES, fg3m: "3PM", fga: "FGA", fg3a: "3PA", ftm: "FTM", fgm: "FGM", q1pts: "1Q Pts", q1reb: "1Q Reb", q1ast: "1Q Ast" };
+
+/** "Over 31.5 Completions" ("o31.5 Completions" when short, "o31.5 Pass Comp" when tight), "Anytime TD", "No Anytime TD". */
+export function betText(pl: Play, short: boolean | "tight" = false): string {
+  const m = pl.e.market;
+  if (m.binary) return pl.side === "over" ? m.label : `No ${m.label}`;
   const side = pl.side === "over" ? (short ? "o" : "Over ") : short ? "u" : "Under ";
-  return `${side}${fmtLine(pl.line)} ${pl.e.market.label}`;
+  const name = short && INITIALS.has(m.key) ? m.short : short === "tight" ? TIGHT[m.key] ?? m.label : m.label;
+  return `${side}${fmtLine(pl.line)} ${name}`;
 }
 
 const ordinal = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
