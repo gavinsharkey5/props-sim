@@ -36,6 +36,11 @@ export const ITrendUp = (p: P) => base(<path d="M3 17l6-6 4 4 8-8M15 7h6v6" />, 
 export const ITarget = (p: P) => base(<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>, p);
 export const ISliders = (p: P) => base(<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4" />, p);
 export const ILadder = (p: P) => base(<path d="M7 3v18M17 3v18M7 7h10M7 12h10M7 17h10" />, p);
+// Line picker on the player page: the main line is a house, alt lines are the ladder up to it, each with its word inside.
+// Thin outline and a brighter word, so the word can be read at 16px
+const word = (y: number, size: number, text: string) => <text x="12" y={y} textAnchor="middle" fontSize={size} fontWeight="800" className="fill-strong" stroke="none">{text}</text>;
+export const IMainHouse = (p: P) => base(<><path strokeWidth={1.3} d="M1 10.5 12 2l11 8.5V22H1zM16.8 5.7V2h3.4v6.3" />{word(18, 6.9, "MAIN")}</>, p);
+export const IAltLadder = (p: P) => base(<><path strokeWidth={1.3} d="M2.5 2v20M21.5 2v20M2.5 5.5h19M2.5 18.5h19" />{word(15, 8.3, "ALT")}</>, p);
 export const ILink = (p: P) => base(<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />, p);
 export const ICoins = (p: P) => base(<><ellipse cx="9" cy="7" rx="6" ry="3" /><path d="M3 7v5c0 1.7 2.7 3 6 3s6-1.3 6-3V7" /><path d="M9 15v2c0 1.7 2.7 3 6 3s6-1.3 6-3v-5c0-1.7-2.7-3-6-3" /></>, p);
 export const ICard = (p: P) => base(<><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="M6 16c.6-1.6 1.8-2.4 3-2.4s2.4.8 3 2.4M14 9h4M14 13h4" /></>, p);
