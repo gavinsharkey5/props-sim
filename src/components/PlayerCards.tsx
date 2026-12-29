@@ -12,7 +12,7 @@ import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/co
 import DataStatus from "./DataStatus";
 import FitRow from "./FitRow";
 import GameStrip from "./GameStrip";
-import { UploadByFilters, UploadByTabs, UploadPhoneRow } from "./LoadProjections";
+import { UploadBarButton, UploadInline, UploadPhoneRow } from "./LoadProjections";
 import { hitIn, hitLabel, rankRate, recentHit } from "@/lib/recent";
 import { marketOrder } from "@/lib/markets";
 import ModelChips from "./model/ModelChips";
@@ -51,7 +51,7 @@ type Tab = "plays" | "stars" | "all";
 const SORTS = [["edge", "Best Edge"], ["count", "Most Plays"], ["time", "Game Time"], ["player", "Player"], ["team", "Team"]] as const;
 type SortKey = (typeof SORTS)[number][0];
 const NONE: string[] = [];
-const UNVERIFIED_HELP = "Also list passing TDs, interceptions, longest plays, 2+ TDs, kicking and other markets";
+const UNVERIFIED_HELP = "Also list passing TDs, interceptions, longest plays, 2+ TDs, kicking and other markets.";
 const rowKey = (r: MarketRow) => `${r.e.player.id}|${r.e.market.key}`;
 
 /** Player Cards: each player's plays together, with every other market one click away. */
@@ -107,7 +107,6 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
   const visible = list.flatMap(shownOf);
   const sel = visible.find((r) => rowKey(r) === selKey && toOpp(r)) ?? (wide ? visible.find((r) => toOpp(r)) : undefined);
   const selOpp = sel && toOpp(sel);
-  const moreMarkets = priced ? "Include Unverified Markets" : "Include More Markets";
   const sim = sel && priced && simulate(sel);
   const details = sel && selOpp && (
     <PlayDetails key={rowKey(sel)} short fmt={fmt} action={<PickButton o={selOpp} />}
@@ -116,7 +115,7 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
       link={sim ? <Link href={sim} className="flex items-center gap-1.5 hover:text-fg hover:underline"><IFlask className="h-3.5 w-3.5" />Simulate</Link> : undefined} />
   );
 
-  const nFilters = filterCount + (minOdds != null || maxOdds != null ? 1 : 0) + (priced && ap.requireAgree ? 1 : 0);
+  const nFilters = filterCount + (minOdds != null || maxOdds != null ? 1 : 0) + (priced && ap.requireAgree ? 1 : 0) + (sport === "NFL" && unverified ? 1 : 0);
   const allOpen = list.length > 0 && list.every((rows) => open.has(rows[0].e.player.id));
   const TABS = ([
     ["plays", "With Plays", withPlays.length, `Players with a main line at ${floorPct}%+ edge${football ? `, or Anytime TD at ${atdPct}%+` : ""}`],
@@ -132,33 +131,7 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
         {notice && <div className="mt-4">{notice}</div>}
         <LowMinutesLine slate={slate} listed={list.map((rows) => rows[0].e)} />
 
-        <div className="mt-3 bar-cards flex flex-wrap items-center gap-2 sm:mt-5">
-          <ToolbarTop tools={tools}>{search}</ToolbarTop>
-          <PickRow>
-            <SortPick className="bar-sort max-sm:hidden!" value={sortBy} options={sorts} onChange={setSortBy} />
-            {phoneMarket}
-            <BooksButton />
-          </PickRow>
-          <FilterRow>
-          {priced && <MinEdgeBox value={floorPct} info="Edge is how much a price beats the fair odds. Higher shows stronger bets." onChange={(v) => setEdgePrefs({ threshold: v })} />}
-          {priced && <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />}
-          <FiltersButton className="max-sm:hidden" count={nFilters}>
-            {filters}
-            {priced && <>{football && <NumberRow label="Minimum Anytime TD Edge" info="Same as Min Edge, but only for Anytime TD." unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}</>}
-            <OptRow label="Shortest Odds" step={25} value={minOdds} info="Hides bigger favorites. At -200, a -250 bet is hidden." onChange={(v) => setGrid({ pvMinOdds: v })} />
-            <OptRow label="Longest Odds" step={25} value={maxOdds} info="Hides bigger long shots. At +300, a +400 bet is hidden." onChange={(v) => setGrid({ pvMaxOdds: v })} />
-            {priced && <><NumberRow label="Minimum Alt Line Edge" info="Same as Min Edge, but only for alt lines." unit="%" step={2.5} value={ap.threshold} onChange={(v) => setAltPrefs({ threshold: v })} />
-            <NumberRow label="Minimum Alt Line Hit Chance" info="Hides alt lines less likely to hit than this." unit="%" step={5} value={ap.minProb} onChange={(v) => setAltPrefs({ minProb: v })} />
-            <CheckRow label="Projection Agrees with Alt Line" info="Only alt lines that win if your projection is right." on={ap.requireAgree} onChange={(v) => setAltPrefs({ requireAgree: v })} />
-            <NumberRow label="Minimum Edge for Stars" unit="%" step={1} value={starMin} info="On the Stars tab, also shows bets with at least this edge." onChange={(v) => setGrid({ pvStarMin: Math.max(0, v) })} /></>}
-          </FiltersButton>
-          <ClearFilters count={nFilters - marketCount + (sport === "NFL" && unverified ? 1 : 0)} onClear={() => { setGrid({ pvMinOdds: null, pvMaxOdds: null, phase: "pregame", pvUnverified: false }); setAltPrefs({ requireAgree: false }); }} />
-          <UploadByFilters priced={priced} />
-          </FilterRow>
-          {priced && <UploadPhoneRow />}
-        </div>
-
-        <FitRow className="mt-4 flex-wrap items-center justify-between gap-3">
+        <FitRow className={"mt-3 flex-wrap items-center justify-between gap-3 sm:mt-5"}>
           <div role="tablist" aria-label="Players shown" className={cx("no-scrollbar flex sm:min-w-0 sm:overflow-x-auto", TAB_BAR)}>
             {TABS.map(([k, l, n, t]) => (
               <button key={k} role="tab" aria-selected={tab === k} title={t} onClick={() => { clearSearch(); setGrid({ pvCardTab: k }); }}
@@ -167,19 +140,39 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
               </button>
             ))}
           </div>
-          {/* when the tabs row is full too, the prompt takes a centered line of its own */}
-          <UploadByTabs priced={priced} className={sport === "NFL" ? "order-last mx-auto" : priced ? "@max-[799px]:order-last @max-[799px]:mx-auto" : undefined} />
-          <div className={cx("flex shrink-0 items-center gap-1", (sport === "NFL" || priced) && "ml-auto")}>
-          <div className="shrink-0 max-sm:hidden"><DataStatus sport={sport} stacked /></div>
-          {sport === "NFL" && (
-            <label title={priced ? UNVERIFIED_HELP : undefined} className="hidden h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-semibold text-muted hover:text-fg sm:flex">
-              <input type="checkbox" checked={unverified} onChange={(ev) => setGrid({ pvUnverified: ev.target.checked })} className="h-4 w-4 accent-[var(--color-fg)]" />
-              {moreMarkets}
-            </label>
-          )}
+          <div className={"flex shrink-0 items-center gap-1"}>
+          <div className="shrink-0 max-sm:hidden"><DataStatus sport={sport} /></div>
           {list.length > 0 && <button onClick={() => setOpen(allOpen ? new Set() : new Set(list.map((rows) => rows[0].e.player.id)))} aria-label={allOpen ? "Collapse All" : "Expand All"} title={allOpen ? "Collapse All" : "Expand All"} className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-panel hover:text-fg @[520px]:flex">{allOpen ? <ICollapseAll /> : <IExpandAll />}</button>}
           </div>
         </FitRow>
+
+        <div className={cx("bar-cards bar-grow mt-3 flex flex-wrap items-center gap-2", !priced && "bar-free")}>
+          <ToolbarTop tools={tools}>{search}</ToolbarTop>
+          <PickRow>
+            <SortPick className="bar-sort max-sm:hidden!" value={sortBy} options={sorts} onChange={setSortBy} />
+            {phoneMarket}
+            <BooksButton />
+          </PickRow>
+          <FilterRow>
+          {priced && <MinEdgeBox value={floorPct} info="Edge is how much a price beats the fair odds. Higher shows stronger bets." onChange={(v) => setEdgePrefs({ threshold: v })} />}
+          <FiltersButton className="max-sm:hidden" menuClass={priced ? "@[804px]:left-auto! @[804px]:right-0" : "@[600px]:left-auto! @[600px]:right-0"} count={nFilters}>
+            {filters}
+            {sport === "NFL" && <CheckRow label={priced ? "Include Unverified Markets" : "Include More Markets"} info={UNVERIFIED_HELP} on={unverified} onChange={(v) => setGrid({ pvUnverified: v })} />}
+            {priced && <>{football && <NumberRow label="Minimum Anytime TD Edge" info="Same as Min Edge, but only for Anytime TD." unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}</>}
+            <OptRow label="Shortest Odds" step={25} value={minOdds} info="Hides bigger favorites. At -200, a -250 bet is hidden." onChange={(v) => setGrid({ pvMinOdds: v })} />
+            <OptRow label="Longest Odds" step={25} value={maxOdds} info="Hides bigger long shots. At +300, a +400 bet is hidden." onChange={(v) => setGrid({ pvMaxOdds: v })} />
+            {priced && <><NumberRow label="Minimum Alt Line Edge" info="Same as Min Edge, but only for alt lines." unit="%" step={2.5} value={ap.threshold} onChange={(v) => setAltPrefs({ threshold: v })} />
+            <NumberRow label="Minimum Alt Line Hit Chance" info="Hides alt lines less likely to hit than this." unit="%" step={5} value={ap.minProb} onChange={(v) => setAltPrefs({ minProb: v })} />
+            <CheckRow label="Projection Agrees with Alt Line" info="Only alt lines that win if your projection is right." on={ap.requireAgree} onChange={(v) => setAltPrefs({ requireAgree: v })} />
+            <NumberRow label="Minimum Edge for Stars" unit="%" step={1} value={starMin} info="On the Stars tab, also shows bets with at least this edge." onChange={(v) => setGrid({ pvStarMin: Math.max(0, v) })} /></>}
+          </FiltersButton>
+          {priced && <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />}
+          <ClearFilters count={nFilters - marketCount} onClear={() => { setGrid({ pvMinOdds: null, pvMaxOdds: null, phase: "pregame", pvUnverified: false }); setAltPrefs({ requireAgree: false }); }} />
+          <UploadBarButton short={priced ? "@max-[979px]:hidden" : "@max-[803px]:hidden"} />
+          {!priced && <UploadInline className="sm:hidden" />}
+          </FilterRow>
+          {priced && <UploadPhoneRow />}
+        </div>
 
         <div className="mt-4 space-y-3">
           {list.map((rows) => {

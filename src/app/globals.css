@@ -93,6 +93,8 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .bar-only2 { display: none; }
 @container (min-width: 680px) { :is(.bar-cards, .bar-parlays) .bar-search { min-width: 6.5rem; } }
 @container (min-width: 804px) { .bar-cards { flex-wrap: nowrap; } }
+@container (min-width: 600px) { .bar-free { flex-wrap: nowrap; } .bar-free .bar-search { flex-shrink: 1000; min-width: 6.5rem; } .bar-free.bar-grow .bar-search { flex-grow: 1; } } /* no edges, so fewer controls: one line on tablets too */
+@container (min-width: 804px) { .bar-grow .bar-search { flex-grow: 1; } } /* search fills the row, so the bar ends flush with the list below */
 @container (min-width: 804px) { .bar-cards .bar-search { flex-shrink: 1000; } .bar-cards .bar-sort { flex-shrink: 1; min-width: 5.5rem; } } /* search gives up its room first, then Sort, so the bar never runs under the right panel */
 @container (min-width: 804px) and (max-width: 969px) { .bar-cards :is(.bar-chevron, .bar-min) { display: none; } } /* keeps 1440px laptops on one line */
 @container (max-width: 379px) { .bar-cards { column-gap: 0.375rem; } .bar-cards .bar-chevron { display: none; } } /* phones: Books, Edge, Filters and Fair share one row */
