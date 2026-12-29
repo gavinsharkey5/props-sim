@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import AppShell from "@/components/AppShell";
-import { inter, interExt, plex, plexExt } from "./fonts";
+import { inter, interExt } from "./fonts";
 
 // on <html>, not <body>: --font-sans is set there and can only use font variables from the same element
-const fonts = [inter, interExt, plex, plexExt].map((f) => f.variable).join(" ");
+const fonts = [inter, interExt].map((f) => f.variable).join(" ");
 // apply the saved look before first paint (no flash)
 const themeScript = `try{var st=JSON.parse(localStorage.getItem("propsim-v1")||"{}").state?.settings||{};if(st.theme)document.documentElement.dataset.theme=st.theme}catch(e){}`;
 
