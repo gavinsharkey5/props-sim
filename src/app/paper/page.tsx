@@ -120,7 +120,8 @@ export default function PaperPage() {
   const sportOf = (b: PaperBet) => b.sport ?? "NBA";
   const kinds = sport === "NBA" ? ([["doubles", "Double-doubles"], ["alt", "Alt Lines"]] as const) : ([["alt", "Alt Lines"]] as const);
   const load = () => fetch("/api/paper", { cache: "no-store" }).then((r) => r.json()).then((d) => { setEnabled(d.enabled !== false); setBets(d.bets ?? []); }).catch(() => setBets([]));
-  useEffect(() => { void fetch("/api/paper/run", { cache: "no-store" }).catch(() => null).finally(load); }, []);
+  const [outdated, setOutdated] = useState<Record<string, string[]>>({}); // NBA teams waiting for a newer projection file
+  useEffect(() => { void fetch("/api/paper/run", { cache: "no-store" }).then((r) => r.json()).then((d) => setOutdated(d?.NBA?.outdated ?? {})).catch(() => null).finally(load); }, []);
 
   const every = useMemo(() => (bets ?? []).filter((b) => kindOf(b) === kind && sportOf(b) === sport).sort((a, b) => b.start.localeCompare(a.start) || b.edge - a.edge), [bets, kind, sport]);
   const hit = useMemo(() => every.filter(scratchHit).length, [every]);
@@ -179,6 +180,11 @@ export default function PaperPage() {
         {kinds.length > 1 && <Tabs label="Bet Type" value={kind} items={kinds.map(([k, l]) => [k, l, bets ? count(k) : undefined] as const)} onPick={pickKind} />}
       </div>
       {!enabled && <div className="rounded-xl bg-neg/12 px-4 py-3 text-[14px] text-neg">Storage isn&apos;t configured, so nothing can be logged.</div>}
+      {sport === "NBA" && Object.keys(outdated).length > 0 && (
+        <div className="rounded-xl bg-warn/15 px-4 py-3 text-[14px] text-warn">
+          Upload new projections. Ruled in since your last upload: {Object.entries(outdated).map(([t, who]) => `${who.join(", ")} (${t})`).join("; ")}. No new bets on {Object.keys(outdated).length > 1 ? "these teams" : "this team"} until then.
+        </div>
+      )}
       {bets == null ? <div className="text-muted">Loading…</div> : (
         <>
           {hit > 0 && (
@@ -312,7 +318,7 @@ export default function PaperPage() {
               {kind === "doubles"
                 ? "Bets are priced by our simulation, not the projection file's double-double numbers, and logged at the best book. Projection and Actual show points / rebounds / assists."
                 : "Bets are picked like the alt lines on Plays: the best line for each player and market, logged at the best book."}
-              {" "}The price is tracked until the start, then each bet is graded from the ESPN box score. The site checks every 15 minutes. New bets wait until every injury in the game is final{sport === "NBA" ? ", both lineups are confirmed, and the projections match who is playing" : ", and until the projections leave out any ruled-out starter ahead of the player at his position"}.
+              {" "}The price is tracked until the start, then each bet is graded from the ESPN box score. The site checks every 15 minutes. New bets wait until every injury in the game is final{sport === "NBA" ? ", both lineups are confirmed, and the projections are newer than the injury news and match who is playing" : ", and until the projections leave out any ruled-out starter ahead of the player at his position"}.
             </p>
           </section>
         </>

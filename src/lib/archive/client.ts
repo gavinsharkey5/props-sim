@@ -40,6 +40,8 @@ export async function postArchive(a: { id: string; sport: Sport; name: string; s
 export function archiveNow(s: ProjectionSet) {
   void archiveSet(s).then((ok) => {
     if (!ok) return;
+    // check paper trades against the new file now, not at the next 15-minute run: tip can be minutes away
+    void fetch("/api/paper/run", { cache: "no-store" }).catch(() => null);
     const cur = useApp.getState().projectionSets.find((x) => x.id === s.id);
     if (cur) useApp.getState().upsertSet({ ...cur, archived: true });
   });

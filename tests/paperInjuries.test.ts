@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import type { EspnInjury } from "@/lib/data/news";
 import { injuriesFinal, isKeyPlayer, missingAhead, ruledOut, surpriseStarters, undecidedByTeam, type FileRow } from "@/lib/paper/injuries";
+import { noteUndecided, ruledInSince, usual } from "@/lib/paper/freshness";
+import type { GameLog } from "@/lib/types";
 import { fetchLineups, parseNba, parseRotowire } from "@/lib/paper/lineups";
 
 const inj = (id: string, team: string, status: string, date = "2026-12-27T12:00Z"): EspnInjury =>
@@ -110,5 +112,39 @@ describe("NBA lineups", () => {
         expect((await fetchLineups("2026-12-28")).get("DEN")!.confirmed).toBe(true);
       }
     } finally { vi.unstubAllGlobals(); quiet.mockRestore(); }
+  });
+});
+
+describe("NBA projections older than the injury news", () => {
+  const tag = (status: string, date = "2026-12-28T22:00Z", id = "7"): EspnInjury => ({ id: `${id}${date}`, status, date, athlete: { id, displayName: "Joel Embiid", team: { abbreviation: "PHI" } } });
+  const t = (hm: string) => `2026-12-28T${hm}:00.000Z`;
+  const none = new Map(), five = new Map([["PHI", { confirmed: true, starters: ["Joel Embiid"] }]]);
+  const seen = noteUndecided({}, [tag("Questionable")], none, new Date(t("23:45")));
+  const file = (pts?: number): FileRow[] => (pts == null ? [] : [{ playerId: "NBA-7", name: "Joel Embiid", team: "PHI", values: { pts } }]);
+  const stale = (list: EspnInjury[], uploaded: string, rows = file(), avg: number | null = 35, l: typeof five = none) => [...ruledInSince(seen, list, l, rows, t(uploaded), () => avg)];
+  it("skips the team when he's ruled in after the upload", () => expect(stale([], "23:00")).toEqual([["PHI", ["Joel Embiid"]]]));
+  it("counts it when he had reduced minutes in the file", () => expect(stale([], "23:00", file(18)).length).toBe(1));
+  it("clears with a newer file, or one that already had him at his usual", () => {
+    expect(stale([], "23:50")).toEqual([]);
+    expect(stale([], "23:00", file(33))).toEqual([]);
+  });
+  it("goes by the time of the news when ESPN gives it", () => {
+    expect(stale([tag("Active", t("23:10"))], "23:20")).toEqual([]);
+    expect(stale([tag("Active", t("23:30"))], "23:20").length).toBe(1);
+  });
+  it("leaves out players who are out, still undecided, or barely play", () => {
+    expect(stale([tag("Out")], "23:00")).toEqual([]);
+    expect(stale([tag("Questionable")], "23:00")).toEqual([]);
+    expect(stale([], "23:00", file(), 6)).toEqual([]);
+  });
+  it("treats a confirmed starter as in, even with a leftover tag", () => {
+    expect(stale([tag("Questionable")], "23:00", file(), 35, five).length).toBe(1);
+    expect(noteUndecided(seen, [tag("Questionable")], five, new Date(t("23:59")))["NBA-7"].at).toBe(t("23:45"));
+  });
+  it("forgets yesterday, and averages the last 10 games he played", () => {
+    expect(noteUndecided(seen, [], none, new Date("2026-12-29T20:00:00Z"))).toEqual({});
+    const g = (date: string, pts: number, minutes: number): GameLog => ({ date, season: 2027, oppId: "x", home: true, minutes, stats: { pts } });
+    expect(usual([g("2026-12-01", 10, 30), g("2026-12-02", 20, 30), g("2026-12-03", 0, 0)])).toBe(15);
+    expect(usual([])).toBeNull();
   });
 });
