@@ -40,7 +40,7 @@ const LINK = "flex h-9 items-center rounded-lg bg-panel-2 px-3 text-[13px] font-
 /** For pages that only work with projections (`page` names it): upload them, or go to a page that doesn't need them. */
 export default function LoadProjections({ page = "Plays" }: { page?: string }) {
   const sport = useApp((s) => s.sport);
-  const up = useQuickUpload(true);
+  const up = useQuickUpload();
   const other: [string, string][] = [["/parlays", "Build a Parlay"], ["/cards", "Player Cards"], ["/ladders", "Ladders"], ["/props", "Props"], ["/odds", "Odds Grid"], ...(sport === "NFL" ? [["/compare", "Compare Players"] as [string, string]] : [])];
   return (
     <div className="rounded-xl border border-dashed border-line-2 bg-panel p-6 text-center sm:p-8">
@@ -50,7 +50,6 @@ export default function LoadProjections({ page = "Plays" }: { page?: string }) {
         <UploadButton up={up} />
         <TemplateButton className="h-10" />
       </div>
-      {up.toast && <div className="mt-3">{up.toast}</div>}
       <div className="mt-6 border-t border-line pt-5">
         <p className="mb-3 text-sm text-muted">No projections? These work without them:</p>
         <div className="flex flex-wrap justify-center gap-2">{other.map(([href, l]) => <Link key={href} href={href} className={LINK}>{l}</Link>)}</div>
@@ -77,10 +76,10 @@ const INFO: [string, string[]][] = [
 export function UploadHint() {
   const sport = useApp((s) => s.sport);
   const { isDefault, hideEdges } = useProjections(sport);
-  const up = useQuickUpload(true);
+  const up = useQuickUpload();
   const [info, setInfo] = useState(false);
   const id = useId();
-  if (!isDefault) return up.toast ? <div className="mt-4">{up.toast}</div> : null;
+  if (!isDefault) return null;
   return (
     <div className="mt-4 rounded-xl bg-panel px-3 py-2 sm:px-4 sm:py-3">
       <div className="flex items-center justify-between gap-3">
@@ -107,7 +106,6 @@ export function UploadHint() {
           <TemplateButton className="mt-3" />
         </div>
       )}
-      {up.toast && <div className="mt-2">{up.toast}</div>}
     </div>
   );
 }
