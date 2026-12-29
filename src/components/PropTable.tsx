@@ -16,7 +16,8 @@ type SortKey = "player" | "odds" | "season" | "h2h" | "l10" | "dvp" | "grade" | 
 const PAGE = 60;
 const SORTS: [SortKey, string][] = [["edge", "Best Edge"], ["l10", "Last 10"], ["season", "Season"], ["h2h", "Vs Opponent"], ["dvp", "Defense"], ["grade", "Matchup"], ["odds", "Longest Odds"], ["player", "Player"]];
 
-export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTeams: number }) {
+/** `status` sits beside the sort menu in the narrow layout; at 980px and up the page shows it in its own toolbar. */
+export default function PropTable({ rows, dvpTeams, status }: { rows: EvalProp[]; dvpTeams: number; status?: React.ReactNode }) {
   const { watchlist, toggleWatch, settings } = useApp();
   const [picked, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "edge", dir: -1 });
   // no projections: no Proj, Fair or Edge columns, and the list starts with the lines that hit most often lately
@@ -141,12 +142,15 @@ export default function PropTable({ rows, dvpTeams }: { rows: EvalProp[]; dvpTea
 
       {/* narrow: stacked, with a sort menu in place of the headings */}
       <div className="@[980px]:hidden">
-        <label className="mb-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted">
+        <div className="mb-3 flex items-center justify-between gap-3">
+        <label className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted">
           Sort
           <select value={sort.key} onChange={(ev) => { const key = ev.target.value as SortKey; setSort({ key, dir: key === "player" ? 1 : -1 }); }} className="bg-transparent font-semibold text-fg outline-none">
             {sorts.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </label>
+        {status}
+        </div>
         <ul className="tabular-nums">
           {sorted.slice(0, limit).map((e) => {
             const odds = best(e);
