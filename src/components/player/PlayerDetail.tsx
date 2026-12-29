@@ -12,6 +12,7 @@ import GameChart, { type Matchup } from "./GameChart";
 import { mergeCareer, useCareer } from "@/lib/career";
 import SimHistogram from "./SimHistogram";
 import LineHistory from "./LineHistory";
+import PlayerLog from "./PlayerLog";
 import DefensePanel from "./DefensePanel";
 import ModelPanel from "../model/ModelPanel";
 import { simulatorHref } from "@/lib/nbaSim/link";
@@ -56,9 +57,10 @@ export default function PlayerDetail() {
   const main = lines.find((e) => !e.prop.alt) ?? lines[0];
   const lineParam = search.get("line");
   const sideParam = search.get("side");
-  const fromBuild = search.get("from") === "build"; // opened from a headshot in the parlay builder
-  const back = fromBuild && (
-    <Link href="/parlays" scroll={false} className="mb-3 inline-flex h-10 items-center gap-1.5 rounded-lg bg-panel pl-2.5 pr-4 text-[14px] font-semibold text-fg hover:bg-panel-2"><IChevron className="h-4 w-4 rotate-180 text-muted" /> Back to Parlay Build</Link>
+  const from = search.get("from"); // the page whose player link opened this one
+  const backTo = from === "build" ? ["/parlays", "Parlay Build"] : from === "paper" ? ["/paper", "Paper Trades"] : null;
+  const back = backTo && (
+    <Link href={backTo[0]} scroll={false} className="mb-3 inline-flex h-10 items-center gap-1.5 rounded-lg bg-panel pl-2.5 pr-4 text-[14px] font-semibold text-fg hover:bg-panel-2"><IChevron className="h-4 w-4 rotate-180 text-muted" /> Back to {backTo[1]}</Link>
   );
   const e = lines.find((x) => String(x.line) === lineParam) ?? main;
 
@@ -76,8 +78,12 @@ export default function PlayerDetail() {
 
   if (loading || !slate) return <div className="p-8 text-muted">Loading…</div>;
   const player = slate.players[id];
-  if (!player) return <div className="p-8 text-muted">{back && <div>{back}</div>}Player not found on today&apos;s {sport} slate. <Link className="text-pos" href="/props">Back to Props</Link></div>;
-  if (!e) return <div className="p-8 text-muted">{back && <div>{back}</div>}No props posted for {player.name}.</div>;
+  const wanted = search.get("market");
+  // no props today, or a paper bet's market isn't posted today: his games alone, on the bet that was clicked
+  if (!player || !e || (from === "paper" && wanted && wanted !== marketKey)) return (
+    <PlayerLog key={id} sport={sport} id={id} back={back} market={wanted} line={lineParam} side={sideParam === "under" ? "under" : "over"}
+      empty={player ? <>No props posted for {player.name}.</> : <>Player not found on today&apos;s {sport} slate. <Link className="text-pos" href="/props">Back to Props</Link></>} />
+  );
 
   const side: Side = sideOverride ?? (sideParam === "over" || sideParam === "under" ? sideParam : e.side);
   const isOver = side === "over";
@@ -131,7 +137,7 @@ export default function PlayerDetail() {
   const best = sidePrices[0];
   const fair = e.fair ? (isOver ? e.fair.over : e.fair.under) : null;
   const watchOn = app.watchlist.includes(e.watchKey);
-  const setQuery = (m: string, l?: number) => router.replace(`/player/${id}?market=${m}${l != null ? `&line=${l}` : ""}${fromBuild ? "&from=build" : ""}`, { scroll: false });
+  const setQuery = (m: string, l?: number) => router.replace(`/player/${id}?market=${m}${l != null ? `&line=${l}` : ""}${backTo ? `&from=${from}` : ""}`, { scroll: false });
   const bookSp = sortControl(bookSort, setBookSort, ["book"]);
   const sortedBooks = [...e.books].sort((a, b) => Math.abs(a.line - e.line) - Math.abs(b.line - e.line) || (isOver ? (b.over ?? -9999) - (a.over ?? -9999) : (b.under ?? -9999) - (a.under ?? -9999)));
   // one row per book, at its line closest to this one; its other lines go in a collapsed list

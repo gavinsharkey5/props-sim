@@ -104,7 +104,7 @@ function findTeam(teams: EspnTeam[], oddsName: string): EspnTeam | undefined {
 const ourTeamId = (sport: Sport, t: EspnTeam) => `${sport}-${t.abbr}`;
 
 /** ESPN's `season` value for last season: NBA seasons are named by end year, football by start year. */
-function lastSeasonEspn(sport: Sport, now = new Date()) {
+export function lastSeasonEspn(sport: Sport, now = new Date()) {
   const y = now.getUTCFullYear(), m = now.getUTCMonth() + 1;
   if (sport === "NBA") return (m >= 8 ? y + 1 : y) - 1;
   return (m >= 3 ? y : y - 1) - 1;
