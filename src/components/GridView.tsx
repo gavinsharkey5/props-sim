@@ -237,15 +237,16 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
         </div>
   );
   const bar = layout === "plays" || layout === "player" || layout === "ladders" || layout === "parlays"; // pages with a one-line toolbar
+  const hasSets = app.projectionSets.some((x) => x.sport === sport && !x.sample);
   const pageMenu = (
           <div className="relative">
             <button className={cx(ctl, "px-3 font-bold text-fg")} onClick={() => setMenu(menu === "more" ? null : "more")} title="Projections, export, odds format, updates" aria-label="Page menu">⋯{nChanged > 0 && <span className="h-1.5 w-1.5 rounded-full bg-warn" />}</button>
             {menu === "more" && (
               <Menu onClose={() => setMenu(null)} right>
                 {page !== "odds" && (
-                  <div className={cx("mb-2 border-b border-line px-2 pb-2.5 [&_select]:w-[124px]", bar ? "bar-only2" : "sm:hidden")}>
+                  <div className={cx("mb-2 border-b border-line px-2 pb-2.5 [&_select]:w-[124px]", bar ? "bar-only2" : "sm:hidden", !hasSets && "max-sm:hidden!" /* phones have no Upload here, so nothing to show without files */)}>
                     <div className="pb-1.5 pt-1 text-[10px] font-bold uppercase tracking-wider text-dim">Projections</div>
-                    <ProjectionPicker toolbar />
+                    <ProjectionPicker toolbar noPhoneUpload />
                   </div>
                 )}
                 <div className="px-2 pb-1 pt-1 text-[10px] font-bold uppercase tracking-wider text-dim">Odds Format</div>
@@ -305,7 +306,6 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
 
   if (layout === "plays" || layout === "player" || layout === "ladders" || layout === "td" || layout === "parlays") {
     const uploadShown = isDefault && (layout !== "plays" || priced); // these pages have their own Upload until a file is in use
-    const hasSets = app.projectionSets.some((x) => x.sport === sport && !x.sample);
     const chrome = {
       priced, slate, notice, search, searching: !!q.trim(), clearSearch: () => setQ(""),
       tools: <>{(!uploadShown || hasSets) && <span className={layout === "plays" && priced ? "inline-flex" : "hidden sm:inline-flex"}><ProjectionPicker toolbar bar={bar} prominent={layout === "plays" && priced} fileOnly={uploadShown} /></span>}{pageMenu}</>,
