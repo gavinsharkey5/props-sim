@@ -286,7 +286,7 @@ async function nflPlayed(date: string, team: string, opp: string): Promise<Set<s
 
 const SCRATCH_GAMES = 12; // team-games checked per run; older bets catch up over a few runs
 
-const SCRATCH_RULE = 2; // raise it when the rule changes and every graded bet is checked again
+const SCRATCH_RULE = 3; // raise it when the rule changes and every graded bet is checked again
 
 /** Mark graded bets priced for a different lineup than the one that played. Anything that fails is retried next run. */
 export async function markScratches(bets: PaperBet[]): Promise<number> {
