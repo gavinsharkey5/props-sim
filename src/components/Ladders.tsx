@@ -8,7 +8,7 @@ import { PickButton, Slip } from "./edges/common";
 import DataStatus from "./DataStatus";
 import FitRow from "./FitRow";
 import GameStrip from "./GameStrip";
-import { UploadHint } from "./LoadProjections";
+import { UploadByFilters, UploadByTabs, UploadPhoneRow } from "./LoadProjections";
 import { hitLabel, recentHit } from "@/lib/recent";
 import AllLines from "./plays/AllLines";
 import PlayDetails from "./plays/PlayDetails";
@@ -112,13 +112,12 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
     <div className="flex items-start gap-5">
       <div className={cx("@container mx-auto -mt-1 min-w-0 flex-1", !rail && "max-w-[1180px]")}>
         <h1 className="sr-only">{sport} Ladders</h1>
-        <GameStrip slate={slate} bare toRail={rail} />
+        <GameStrip slate={slate} bare toRail={rail} phoneStatus />
         {notice && <div className="mt-4">{notice}</div>}
-        <UploadHint />
         <LowMinutesLine slate={slate} listed={list.map((l) => l.r.e)} />
 
         <div className="mt-3 bar-cards flex flex-wrap items-center gap-2 sm:mt-5">
-          <ToolbarTop tools={priced || !list.length ? tools : <><div className="sm:hidden">{foldAll}</div>{tools}</> /* phones: the live badge needs its spot beside the tabs */}>{search}</ToolbarTop>
+          <ToolbarTop tools={tools}>{search}</ToolbarTop>
           <PickRow>
             <SortPick className="bar-sort max-sm:hidden!" value={sortBy} options={sorts} onChange={setSortBy} />
             {phoneMarket}
@@ -126,18 +125,19 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
           </PickRow>
           <FilterRow>
           {priced && <MinEdgeBox value={min} step={2.5} info="Hides rungs with less edge than this. Rungs also need an 8% chance to hit." onChange={(v) => setGrid({ pvLadderMin: v })} />}
+          {priced && <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />}
           <FiltersButton className="max-sm:hidden" count={nFilters}>
             {filters}
             <OptRow label="Shortest Odds" step={25} value={minOdds} info="Hides bigger favorites. At -200, a -250 bet is hidden." onChange={(v) => setGrid({ pvMinOdds: v })} />
             <OptRow label="Longest Odds" step={25} value={maxOdds} info="Hides bigger long shots. At +300, a +400 bet is hidden." onChange={(v) => setGrid({ pvMaxOdds: v })} />
           </FiltersButton>
-          {priced && <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />}
           <ClearFilters count={nFilters - marketCount} onClear={() => setGrid({ pvMinOdds: null, pvMaxOdds: null, phase: "pregame" })} />
-          {priced && <div className="ml-auto sm:hidden"><DataStatus sport={sport} /></div>}
+          <UploadByFilters priced={priced} />
           </FilterRow>
+          {priced && <UploadPhoneRow />}
         </div>
 
-        <FitRow className="mt-4 items-center justify-between gap-2">
+        <FitRow className="mt-4 items-center justify-between gap-2 sm:flex-wrap">
           <div role="tablist" aria-label="Players shown" className={cx("flex w-fit sm:max-w-full", TAB_BAR)}>
             {TABS.map(([k, l, n, t]) => (
               <button key={l} role="tab" aria-selected={starsOnly === k} title={t} onClick={() => setGrid({ pvLadStarsOnly: k })}
@@ -146,8 +146,11 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
               </button>
             ))}
           </div>
-          <div className={cx("ml-auto shrink-0", priced && "max-sm:hidden")}><DataStatus sport={sport} /></div>
-          {list.length > 0 && <div className={priced ? undefined : "max-sm:hidden"}>{foldAll}</div>}
+          <UploadByTabs priced={priced} />
+          <div className="flex shrink-0 items-center gap-1">
+            <div className="max-sm:hidden"><DataStatus sport={sport} stacked /></div>
+            {list.length > 0 && foldAll}
+          </div>
         </FitRow>
 
         <div className="mt-4">
