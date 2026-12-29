@@ -8,7 +8,7 @@ import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/co
 import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { BookBadge, cx } from "./ui";
-import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, SortRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail } from "./plays/common";
+import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, SortRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail, PRICE, TAB_BAR, tabCls } from "./plays/common";
 import { IAltLadder, IChevronDown, ICollapseAll, IExpandAll, IFootball, IGoal, IHand, ILadder, IMainHouse, IRun, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
@@ -193,12 +193,12 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
         </div>
 
         <div className="mt-4 flex items-center justify-between gap-3">
-          <div role="tablist" aria-label="Market group" className="no-scrollbar flex min-w-0 gap-1 overflow-x-auto">
+          <div role="tablist" aria-label="Market group" className={cx("no-scrollbar flex min-w-0 overflow-x-auto", TAB_BAR)}>
             {groups.map(([g, l]) => {
               const Icon = GROUP_ICON[g];
               return (
               <button key={g} role="tab" aria-selected={group === g} onClick={() => setGrid({ playsGroup: g })}
-                className={cx("flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[14px] font-semibold sm:px-3", group === g ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>
+                className={cx("flex items-center gap-1.5", tabCls(group === g))}>
                 {Icon && <Icon className="h-4 w-4 shrink-0" />}
                 {l}
                 <span className={cx("font-normal tabular-nums", group === g ? "text-muted" : "text-dim")}>{counts[g] ?? 0}</span>
@@ -259,9 +259,8 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
 interface Section { key: string; label: string | null; plays: Play[] }
 interface RowProps { fmt: OddsFormat; showFair: boolean; booksOf: (pl: Play) => BookLine[]; rungsOf: (pl: Play) => Rung[]; stakeOf: (pl: Play) => { amt: number; atd: boolean }; toOpp: (pl: Play) => EdgeOpp; selected: string | null; onSelect: (pl: Play) => void }
 
-/** Photo, bet, edge, best price, stake, buttons. Phones stack these on two lines instead. The edge has extra room on its right, same as Player Cards. */
-const COLS = "@[640px]:grid-cols-[56px_minmax(0,1fr)_84px_176px_44px_96px] @[760px]:grid-cols-[56px_minmax(0,1fr)_116px_176px_44px_96px] @[900px]:grid-cols-[56px_minmax(0,1fr)_148px_192px_52px_98px]";
-const EDGE_GAP = "@[760px]:pr-8 @[900px]:pr-14";
+/** Photo, bet, edge, best price, stake, buttons. Phones stack these on two lines instead. Columns after the bet are centered and evenly spaced, same as Player Cards. */
+const COLS = "@[640px]:grid-cols-[56px_minmax(0,1fr)_78px_196px_44px_98px] @[760px]:grid-cols-[56px_minmax(0,1fr)_100px_208px_64px_108px] @[900px]:grid-cols-[56px_minmax(0,1fr)_120px_222px_84px_118px] @[1080px]:grid-cols-[56px_minmax(0,1fr)_160px_262px_124px_138px]";
 
 /** One market's plays. Clicking the heading collapses it. */
 function PlaySection({ s, open, onToggle, ...row }: { s: Section; open: boolean; onToggle: () => void } & RowProps) {
@@ -278,7 +277,7 @@ function PlaySection({ s, open, onToggle, ...row }: { s: Section; open: boolean;
       )}
       <div id={id} hidden={!open}>{open && (<>
       <div aria-hidden className={cx("-mx-3 hidden gap-x-3.5 px-3 pb-1.5 pt-1 text-[11px] font-medium leading-none text-dim @[640px]:grid", COLS)}>
-        <span className="col-span-2">Bet</span><span className={cx("text-right", EDGE_GAP)}>{row.showFair ? "Fair Odds" : "Edge"}</span><span>Best Price</span><span className="text-right">Stake</span>
+        <span className="col-span-2">Bet</span><span className="text-center">{row.showFair ? "Fair Odds" : "Edge"}</span><span className="text-center">Best Price</span><span className="text-center">Stake</span>
       </div>
       <ul>{s.plays.map((pl) => <PlayRow key={playKey(pl)} pl={pl} {...row} />)}</ul>
       </>)}</div>
@@ -341,19 +340,19 @@ function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected
         <Unverified e={e} line={pl.line} className="block text-[12px]" />
         {e.game.sport === "NFL" && <ModelChips name={e.player.name} team={e.team.abbr} pos={e.player.pos} opp={e.opp.abbr} className="mt-0.5" />}
       </div>
-      <div className={cx("flex items-baseline gap-[7px] text-[20px] font-bold leading-[22px] tabular-nums tracking-[-0.02em] @[640px]:block @[640px]:text-right", EDGE_GAP, showFair ? "text-strong" : edgeCls(pl.edge))} title={showFair ? `${formatPct(pl.edge)} edge` : `Fair ${fair}`}>
+      <div className={cx("flex items-baseline gap-[7px] text-[20px] font-bold leading-[22px] tabular-nums tracking-[-0.02em] @[640px]:block @[640px]:text-center", showFair ? "text-strong" : edgeCls(pl.edge))} title={showFair ? `${formatPct(pl.edge)} edge` : `Fair ${fair}`}>
         {showFair ? fair : formatPct(pl.edge, 1)}
         {e.projection != null && !e.market.binary && <div title="Your projection" className="whitespace-nowrap text-[12px] font-medium leading-snug tracking-normal text-muted">Proj {e.projection.toFixed(1)}</div>}
       </div>
       <div className="hidden min-w-0 @[640px]:block" title={allPrices}>
-        <div className="flex items-center gap-2">
+        <div className={cx("flex items-center gap-2", PRICE)}>
           {price}
           <BookBadge book={top.book} size="sm" className="text-[13px]! text-fg" />
           {toggle}
         </div>
-        {next && <div className="truncate text-[12px] text-dim">next {formatOdds(next.odds, fmt)} <BookBadge book={next.book} size="xs" className="align-middle text-[12px]!" /></div>}
+        {next && <div className="mx-auto flex w-[208px] max-w-full items-center gap-2 text-[12px] text-dim"><span className="w-[66px] shrink-0 whitespace-nowrap text-right">next {formatOdds(next.odds, fmt)}</span><BookBadge book={next.book} size="xs" className="align-middle text-[12px]!" /></div>}
       </div>
-      <div className="hidden text-right text-[14px] font-semibold tabular-nums text-muted @[640px]:block" title={st.atd ? "From your Anytime TD stake table" : "1 unit"}>{money(st.amt)}</div>
+      <div className="hidden text-center text-[14px] font-semibold tabular-nums text-muted @[640px]:block" title={st.atd ? "From your Anytime TD stake table" : "1 unit"}>{money(st.amt)}</div>
       <div className="flex items-center justify-end gap-1.5" onClick={(ev) => ev.stopPropagation()}>
         <PickButton o={toOpp(pl)} compact /><PlacedToggle k={placedKey(e.prop.id, pl.side, pl.line)} />
       </div>

@@ -11,7 +11,7 @@ import { UploadHint } from "./LoadProjections";
 import { hitLabel, recentHit } from "@/lib/recent";
 import AllLines from "./plays/AllLines";
 import PlayDetails from "./plays/PlayDetails";
-import { BooksButton, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, SortRow, ToolbarTop, OptRow, PlayerPhoto, PosMatchup, SideRail, useRail } from "./plays/common";
+import { BooksButton, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, SortRow, ToolbarTop, OptRow, PlayerPhoto, PosMatchup, SideRail, TAB_BAR, tabCls, useRail } from "./plays/common";
 import type { CardsChrome } from "./PlayerCards";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
@@ -124,10 +124,10 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
           {priced && <FairOddsCheck on={showFair} onChange={(v) => setGrid({ pvShowFair: v })} />}
         </div>
 
-        <div role="tablist" aria-label="Players shown" className="mt-4 flex gap-1">
+        <div role="tablist" aria-label="Players shown" className={cx("mt-4 flex w-fit max-w-full", TAB_BAR)}>
           {TABS.map(([k, l, n, t]) => (
             <button key={l} role="tab" aria-selected={starsOnly === k} title={t} onClick={() => setGrid({ pvLadStarsOnly: k })}
-              className={cx("h-9 whitespace-nowrap rounded-lg px-3 text-[14px] font-semibold", starsOnly === k ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>
+              className={tabCls(starsOnly === k)}>
               {k && <IStar className="-mt-0.5 mr-1.5 inline h-3.5 w-3.5 text-warn" filled />}{l} <span className={cx("ml-0.5 font-normal tabular-nums", starsOnly === k ? "text-muted" : "text-dim")}>{n}</span>
             </button>
           ))}
@@ -162,18 +162,19 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
   );
 }
 
-/** Column widths shared by the headings and the rows. Narrow: player, then market, then rungs, stacked. */
-const PLAYER = "@[700px]:grid @[700px]:grid-cols-[220px_minmax(0,1fr)] @[700px]:gap-x-5";
-const MARKET = "@[960px]:grid @[960px]:grid-cols-[180px_minmax(0,1fr)] @[960px]:gap-x-5";
-const RUNG = "grid grid-cols-[52px_34px_58px_minmax(0,1fr)_62px] items-center gap-x-2.5 px-2 @[700px]:gap-x-5";
+/** Column widths shared by the headings and the rows. Narrow: player, then market, then rungs, stacked, with no headings. */
+const PLAYER = "@[800px]:grid @[800px]:grid-cols-[208px_minmax(0,1fr)] @[800px]:gap-x-4 @[960px]:grid-cols-[220px_minmax(0,1fr)] @[960px]:gap-x-5";
+const MARKET = "@[800px]:grid @[800px]:grid-cols-[118px_minmax(0,1fr)] @[800px]:gap-x-4 @[960px]:grid-cols-[180px_minmax(0,1fr)] @[960px]:gap-x-5";
+/** Bet, hit, edge, price, Pick: each centered in a fixed width, with the spare room split evenly between them. */
+const RUNG = "grid grid-cols-[52px_34px_58px_minmax(0,1fr)_62px] items-center gap-x-2.5 px-2 @[800px]:grid-cols-[52px_40px_64px_150px_62px] @[960px]:grid-cols-[52px_40px_64px_160px_62px] @[800px]:justify-between";
 
 function LadderHead({ showFair, free }: { showFair: boolean; free: boolean }) {
   return (
     <div className={cx("hidden pb-2 text-[12.5px] text-dim", PLAYER)}>
       <span>Player</span>
       <div className={MARKET}>
-        <span className="hidden @[960px]:block">Market</span>
-        <div className={RUNG}><span>Bet</span><span className="text-right" title={free ? "The chance the price implies" : undefined}>{free ? "Imp." : "Hit"}</span><span className="text-right">{free ? "Last 10" : showFair ? "Fair" : "Edge"}</span><span>Best Price</span><span /></div>
+        <span className="hidden text-center @[800px]:block">Market</span>
+        <div className={cx(RUNG, "text-center")}><span>Bet</span><span title={free ? "The chance the price implies" : undefined}>{free ? "Imp." : "Hit"}</span><span>{free ? "Last 10" : showFair ? "Fair" : "Edge"}</span><span>Best Price</span><span /></div>
       </div>
     </div>
   );
@@ -187,11 +188,11 @@ function PlayerLadders({ group, star, fmt, showFair, altOpp, paper, picking, onP
       <header className="flex items-center gap-3.5 self-start pl-0.5 pt-0.5">
         <PlayerPhoto e={e} size={44} />
         <div className="min-w-0 flex-1">
-          <h2 className="flex items-center gap-1.5 text-[16px] font-semibold leading-snug tracking-[-0.01em] text-strong"><Link href={`/player/${e.player.id}?market=${e.market.key}&line=${e.line}`} className="truncate hover:underline">{e.player.name}</Link><InjuryTag player={e.player} />{star && <span className="text-[14px] text-warn" title="On your star list">★</span>}</h2>
+          <h2 className="flex items-center gap-1.5 text-[16px] font-semibold leading-snug tracking-[-0.01em] text-strong"><Link href={`/player/${e.player.id}?market=${e.market.key}&line=${e.line}`} className="truncate hover:underline @[800px]:whitespace-normal">{e.player.name}</Link><InjuryTag player={e.player} />{star && <span className="text-[14px] text-warn" title="On your star list">★</span>}</h2>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12.5px] text-dim"><PosMatchup e={e} size={16} /><LowMinutesTag e={e} /></div>
         </div>
       </header>
-      <div className="mt-3 min-w-0 space-y-4 @[700px]:mt-0">
+      <div className="mt-3 min-w-0 space-y-4 @[800px]:mt-0">
         {group.map((l) => <LadderRungs key={ladderKey(l)} l={l} fmt={fmt} showFair={showFair} altOpp={altOpp} paper={paper} picking={picking === ladderKey(l)} onPicking={(on) => onPicking(on ? ladderKey(l) : null)} selected={selected?.key === ladderKey(l) ? selected.line : null} onSelect={(line) => onSelect(l, line)} />)}
       </div>
     </section>
@@ -225,13 +226,13 @@ function LadderRungs({ l, fmt, showFair, altOpp, paper, picking, onPicking, sele
   const allUnverified = l.rungs.every((x) => unverified(x.e, x.line)); // one tag by the market instead of one per rung
   return (
     <div className={MARKET}>
-      <div className="flex min-h-10 flex-wrap items-baseline gap-x-2 px-2 pb-1 pt-1 @[960px]:block @[960px]:min-h-0 @[960px]:px-0">
+      <div className="flex min-h-10 flex-wrap items-baseline gap-x-2 px-2 pb-1 pt-1 @[800px]:block @[800px]:min-h-0 @[800px]:px-0 @[800px]:text-center">
         <h3 className="text-[14px] font-semibold leading-snug text-fg">{e.market.label}</h3>
-        <div className="text-[12.5px] leading-snug text-muted">main {fmtLine(e.line)}{e.projection != null && ` · proj ${e.projection.toFixed(1)}`}</div>
+        <div className="text-[12.5px] leading-snug text-muted">main {fmtLine(e.line)}{e.projection != null && <><span className="@[800px]:hidden @[960px]:inline"> · </span><span className="@[800px]:block @[960px]:inline">proj {e.projection.toFixed(1)}</span></>}</div>
         {allUnverified && <Unverified e={l.rungs[0].e} line={l.rungs[0].line} className="text-[12px]" />}
         {canAdd && !choosing && (
           <button onClick={() => start(true)} aria-label={`Paper trade ${e.player.name} ${e.market.label}`} title="Pick rungs to add to Paper Trades. Nothing is placed."
-            className="ml-auto flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg bg-panel px-2.5 text-[12.5px] font-semibold text-muted hover:bg-panel-2 hover:text-fg @[960px]:ml-0 @[960px]:mt-2">
+            className="ml-auto flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg bg-panel px-2.5 text-[12.5px] font-semibold text-muted hover:bg-panel-2 hover:text-fg @[800px]:mx-auto @[800px]:mt-2 @[800px]:h-auto @[800px]:min-h-8 @[800px]:flex-wrap @[800px]:justify-center @[800px]:gap-y-0 @[800px]:px-2 @[800px]:py-1 @[960px]:flex-nowrap @[960px]:px-2.5">
             <IReceipt className="h-3.5 w-3.5" />Paper Trade{onPaper > 0 && <span className="text-pos">· {onPaper} added</span>}
           </button>
         )}
@@ -240,11 +241,11 @@ function LadderRungs({ l, fmt, showFair, altOpp, paper, picking, onPicking, sele
         <ul>
           {(open || choosing ? l.rungs : l.rungs.slice(0, SHOWN)).map((x) => (
             <li key={x.line} onClick={() => (!choosing ? onSelect(x.line) : !busy && !ids.has(idOf(x.line)) && toggle(x.line))} className={cx(RUNG, "h-9 cursor-pointer rounded-lg tabular-nums", (choosing ? checked.includes(x.line) : selected === x.line) ? "bg-panel-2" : "hover:bg-panel-2/50")}>
-              <button aria-label={`Over ${fmtLine(x.line)} ${e.market.label} details`} title={`Over ${fmtLine(x.line)} ${e.market.label}`} className="whitespace-nowrap text-left text-[15px] font-semibold text-strong">o{fmtLine(x.line)}</button>
-              <span className="text-right text-[13px] text-muted" title={x.est ? "The chance the price implies" : "Chance to hit"}>{(x.p * 100).toFixed(0)}%</span>
-              <span className={cx("text-right text-[15px] font-bold", x.est || showFair ? "text-strong" : "text-pos")}>{x.est ? hitLabel(recentHit(x.e, x.line, "over")) : showFair ? formatOdds(probToAmerican(x.p), fmt) : formatPct(x.edge, 1)}</span>
+              <button aria-label={`Over ${fmtLine(x.line)} ${e.market.label} details`} title={`Over ${fmtLine(x.line)} ${e.market.label}`} className="whitespace-nowrap text-left text-[15px] font-semibold text-strong @[800px]:text-center">o{fmtLine(x.line)}</button>
+              <span className="text-center text-[13px] text-muted" title={x.est ? "The chance the price implies" : "Chance to hit"}>{(x.p * 100).toFixed(0)}%</span>
+              <span className={cx("text-center text-[15px] font-bold", x.est || showFair ? "text-strong" : "text-pos")}>{x.est ? hitLabel(recentHit(x.e, x.line, "over")) : showFair ? formatOdds(probToAmerican(x.p), fmt) : formatPct(x.edge, 1)}</span>
               <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
-                <b className="min-w-[46px] text-[15px] font-bold leading-tight text-strong">{formatOdds(x.odds, fmt)}</b>
+                <b className="min-w-[46px] text-right text-[15px] font-bold leading-tight text-strong">{formatOdds(x.odds, fmt)}</b>
                 <BookBadge book={x.book} size="sm" className="text-[12.5px]! text-fg [&>span:last-child]:hidden @[480px]:[&>span:last-child]:inline" />
                 {!allUnverified && <Unverified e={x.e} line={x.line} className="text-[11px] leading-none @[480px]:ml-1 @[480px]:text-[11.5px]" />}
               </span>
