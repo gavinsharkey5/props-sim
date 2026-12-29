@@ -161,6 +161,12 @@ export function fmtDay(iso: string) {
   if (d.toDateString() === tmr.toDateString()) return "Tomorrow";
   return d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
 }
+/** "Tonight · Mon, Dec 28 · 10:40 PM". Today before 5 PM, Tonight from 5 PM on, just the date on other days. */
+export function fmtGameTime(iso: string, now = new Date()) {
+  const d = new Date(iso);
+  const word = d.toDateString() !== now.toDateString() ? "" : d.getHours() >= 17 ? "Tonight · " : "Today · ";
+  return `${word}${d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })} · ${fmtTime(iso)}`;
+}
 export function fmtLine(n: number) {
   return Number.isInteger(n) ? n.toFixed(0) : n.toFixed(1);
 }
