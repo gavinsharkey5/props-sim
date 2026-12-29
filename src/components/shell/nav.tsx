@@ -91,7 +91,7 @@ export function SportSwitch() {
           key={s}
           onClick={() => pick(s)}
           aria-checked={sport === s} role="radio" aria-label={s} title={s}
-          className={cx("flex h-8 w-11 items-center justify-center rounded-md text-xs font-bold transition-colors", sport === s ? "bg-panel text-strong ring-1 ring-line-2" : "text-muted hover:bg-panel hover:text-fg")}
+          className={cx("flex h-8 w-9 items-center max-[389px]:w-8 sm:w-11 justify-center rounded-md text-xs font-bold transition-colors", sport === s ? "bg-panel text-strong ring-1 ring-line-2" : "text-muted hover:bg-panel hover:text-fg")}
         >
           <SportLogo sport={s} />
         </button>
@@ -150,7 +150,7 @@ export function SignOutButton({ small }: { small?: boolean }) {
   );
 }
 
-function SignedIn() {
+export function SignedIn() {
   const [email, setEmail] = useState<string | null>(null);
   useEffect(() => { fetch("/api/auth/me").then((r) => r.json()).then((d: { email: string | null }) => setEmail(d.email)).catch(() => {}); }, []);
   if (!email) return null;

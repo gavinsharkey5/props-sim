@@ -5,6 +5,7 @@ import { useApp } from "@/store/app";
 import type { EvalProp } from "@/lib/evaluate";
 import { BOOK_BY_KEY, type Team } from "@/lib/types";
 import { BookBadge, EdgeHandle, Headshot, TeamLogo, cx } from "../ui";
+import FitRow from "../FitRow";
 import { IChevronDown, IFilter, IInfo, IStar, IX } from "../icons";
 
 /** Headshot ringed in the team color, with the team logo at the bottom right (or left, in the Slip). */
@@ -209,13 +210,15 @@ export function ToggleButton({ icon, label, title, on, compact, onChange }: { ic
 }
 
 /** Phones: Sort, Market and Books share one row under the search. Wider screens ignore it, so the toolbar stays on one line. */
-export const PickRow = ({ children }: { children: React.ReactNode }) => <div className="flex w-full items-center gap-1.5 sm:contents">{children}</div>;
+export const PickRow = ({ children }: { children: React.ReactNode }) => <FitRow className="w-full items-center gap-1.5 sm:contents">{children}</FitRow>;
+/** Phones: Edge, Filters, the checkboxes and the live badge share the row under that. */
+export const FilterRow = ({ children }: { children: React.ReactNode }) => <FitRow className="w-full items-center gap-1.5 sm:contents">{children}</FitRow>;
 
 const PICK = "flex h-9 items-center gap-1.5 rounded-lg bg-panel px-2.5 text-[13px] text-muted sm:px-3";
 /** Sort dropdown on the toolbar. */
 export function SortPick<K extends string>({ value, options, title, className, onChange }: { value: K; options: readonly (readonly [K, string])[]; title?: string; className?: string; onChange: (k: K) => void }) {
   return (
-    <label title={title} className={cx(PICK, "min-w-0 flex-1 sm:flex-none", className)}>
+    <label title={title} className={cx(PICK, "min-w-32 flex-1 sm:min-w-0 sm:flex-none", className)}>
       <span className="bar-x1">Sort</span>
       <select aria-label="Sort" value={value} onChange={(ev) => onChange(ev.target.value as K)} className="min-w-0 bg-transparent font-semibold text-fg outline-none max-sm:w-full">
         {options.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
@@ -228,7 +231,7 @@ export function SortPick<K extends string>({ value, options, title, className, o
 export function PhoneMarket({ value, options, list, onChange }: { value: string; options: React.ReactNode; list: React.ReactNode; onChange: (v: string) => void }) {
   const { open, setOpen, ref } = usePopup();
   return (
-    <div ref={ref} className="min-w-0 flex-1 sm:hidden">
+    <div ref={ref} className="min-w-32 flex-1 sm:hidden">
       <label className={PICK}>
         <select aria-label="Market" value={value} onChange={(ev) => (ev.target.value === "several" ? setOpen(true) : onChange(ev.target.value))} className="w-full min-w-0 truncate bg-transparent font-semibold text-fg outline-none">
           {options}
@@ -328,17 +331,27 @@ export function MinEdgeBox({ value, info, step = 0.5, onChange }: { value: numbe
   );
 }
 
-/** Units to bet on each parlay, on the phone toolbar. A blank box changes nothing while typing, same as Min Edge. */
-export function StakeBox({ value, each, info, onChange }: { value: number; each: string; info: string; onChange: (v: number) => void }) {
+/** A number typed into a roomy phone box. A blank box changes nothing while typing, and leaving it blank puts the old number back. 16px text, so iPhones don't zoom in on it. */
+export function PhoneNumber({ label, value, min, step, onChange, className, style }: { label: string; value: number; min: number; step: number; onChange: (v: number) => void; className?: string; style?: (text: string) => React.CSSProperties }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
-    <label className="flex h-9 shrink-0 cursor-text items-center gap-1 whitespace-nowrap rounded-lg bg-panel px-2 text-[13px] text-muted focus-within:bg-panel-2 sm:hidden">
-      Stake <InfoTip label="Stake" text={info} />
-      <input type="number" inputMode="decimal" min={0} step={0.25} aria-label="Stake each, units" value={draft ?? value} style={{ width: `${Math.max(2, (draft ?? String(value)).length)}ch`, boxSizing: "content-box" }}
-        onChange={(ev) => { setDraft(ev.target.value); if (ev.target.value !== "") onChange(Math.max(0, +ev.target.value)); }} onBlur={() => setDraft(null)}
-        className="h-6 rounded-md bg-line px-0.5 text-center font-semibold tabular-nums text-fg outline-none ring-inset ring-line-2 focus:ring-2" />
-      <span className="font-semibold text-fg">u</span> <span className="tabular-nums">{each}</span>
-    </label>
+    <input type="number" inputMode="decimal" min={min} step={step} aria-label={label} value={draft ?? value} style={style?.(draft ?? String(value))} onFocus={(ev) => ev.target.select()}
+      onChange={(ev) => { setDraft(ev.target.value); if (ev.target.value !== "" && +ev.target.value >= min) onChange(+ev.target.value); }} onBlur={() => setDraft(null)}
+      className={cx("bg-transparent text-[16px] font-semibold tabular-nums text-fg outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none", className)} />
+  );
+}
+
+/** Units to bet on each parlay: its own row on the phone toolbar. */
+export function StakeBox({ value, each, info, onChange }: { value: number; each: string; info: string; onChange: (v: number) => void }) {
+  return (
+    <div className="order-1 w-full rounded-xl bg-panel px-3 sm:hidden"><FitRow className="h-14 items-center gap-3 text-[14px] text-muted">
+      <span className="flex items-center gap-1.5 whitespace-nowrap font-semibold text-fg">Stake Each <InfoTip label="Stake" text={info} /></span>
+      <label className="ml-auto flex h-10 w-28 shrink-0 cursor-text items-center gap-2 rounded-lg border border-line-2 bg-bg px-3 focus-within:border-muted">
+        <PhoneNumber label="Stake each, units" value={value} min={0} step={0.25} onChange={onChange} className="w-full min-w-0 text-center" />
+        <span className="font-semibold">u</span>
+      </label>
+      <span className="min-w-12 text-right text-[16px] font-bold tabular-nums text-strong">{each}</span>
+    </FitRow></div>
   );
 }
 
