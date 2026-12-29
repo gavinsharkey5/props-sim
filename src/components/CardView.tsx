@@ -9,11 +9,12 @@ import DataStatus from "./DataStatus";
 import FiltersPanel from "./FiltersPanel";
 import GameStrip from "./GameStrip";
 import ProjectionPicker from "./ProjectionPicker";
-import PropTable from "./PropTable";
-import { FiltersButton } from "./plays/common";
+import PropTable, { SORTS, sortFor } from "./PropTable";
+import { FiltersButton, PickRow, SortPick } from "./plays/common";
 import { SportTitleLogo } from "./shell/nav";
 import { UploadHint } from "./LoadProjections";
 import { ISearch } from "./icons";
+import { cx } from "./ui";
 import { isTrend, withoutEdgeFilters } from "@/lib/recent";
 
 /** Props: every main line with its recent games, matchup and edge. `trends`: the Plays page without projections, only lines that have been hitting. */
@@ -21,6 +22,7 @@ export default function CardView({ slate, evals: all, trends }: { slate: SlateBa
   const { sport, filters: saved, market, selectedGames, settings, set, resetFilters } = useApp();
   const hasSets = useApp((s) => s.projectionSets.some((x) => x.sport === s.sport && !x.sample)); // a file to switch to; if not, the bar above has Upload
   const [q, setQ] = useState("");
+  const [sort, setSort] = useState(sortFor("l10")); // Plays without projections: Sort sits beside Market on phones, with Filters under them
   const priced = useMemo(() => all.some((e) => e.fair), [all]);
   const evals = useMemo(() => (trends ? all.filter(isTrend) : all), [all, trends]);
   const filters = useMemo(() => (priced ? saved : withoutEdgeFilters(saved)), [priced, saved]);
@@ -38,6 +40,16 @@ export default function CardView({ slate, evals: all, trends }: { slate: SlateBa
   }, [evals, sport]);
   const listed = market === "all" || groups.some((g) => g.keys.includes(market));
   const source = settings.fairSource === "sharp" ? "Fair odds from sharp books" : settings.fairSource === "blend" ? `Fair odds ${Math.round(settings.projWeight * 100)}% from your projections` : "";
+  const marketPick = (
+    <label className={cx("flex h-9 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:shrink-0", trends ? "min-w-0 max-sm:flex-1" : "shrink-0")}>
+      Market
+      <select value={market} onChange={(ev) => set({ market: ev.target.value })} className="min-w-0 max-w-[11rem] truncate bg-transparent font-semibold text-fg outline-none">
+        <option value="all">All Markets</option>
+        {!listed && <option value={market}>{MARKET_BY_KEY[market]?.label ?? market}</option>}
+        {groups.map((g) => <optgroup key={g.label} label={g.label}>{g.keys.map((k) => <option key={k} value={k}>{MARKET_BY_KEY[k].label}</option>)}</optgroup>)}
+      </select>
+    </label>
+  );
   return (
     <div className="mx-auto max-w-[1400px] pb-6 pt-2">
       {trends ? <h1 className="sr-only">{sport} Plays</h1> : (
@@ -61,23 +73,16 @@ export default function CardView({ slate, evals: all, trends }: { slate: SlateBa
             <input value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="Search players, teams…" aria-label="Search players, teams" className="h-9 w-full rounded-lg border border-line bg-panel pl-8 pr-3 text-[13px] text-fg outline-none placeholder:text-dim focus:border-pos/60" />
           </div>
         )}
-        <label className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted">
-          Market
-          <select value={market} onChange={(ev) => set({ market: ev.target.value })} className="max-w-[11rem] truncate bg-transparent font-semibold text-fg outline-none">
-            <option value="all">All Markets</option>
-            {!listed && <option value={market}>{MARKET_BY_KEY[market]?.label ?? market}</option>}
-            {groups.map((g) => <optgroup key={g.label} label={g.label}>{g.keys.map((k) => <option key={k} value={k}>{MARKET_BY_KEY[k].label}</option>)}</optgroup>)}
-          </select>
-        </label>
+        {trends ? <PickRow>{marketPick}<SortPick className="sm:hidden" value={sort.key} options={SORTS.filter(([k]) => k !== "edge")} onChange={(k) => setSort(sortFor(k))} /></PickRow> : marketPick}
         <FiltersButton count={n}><FiltersPanel slate={slate} priced={priced} /></FiltersButton>
         <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-2">
-          {trends && <div className="hidden @[980px]:block"><DataStatus sport={sport} /></div>}
+          {trends && <div className="hidden max-sm:block @[980px]:block"><DataStatus sport={sport} /></div>}
           {(!trends || hasSets) && <ProjectionPicker toolbar />}
         </div>
       </div></div>
 
       <div className="mt-4">
-        {rows.length ? <PropTable rows={rows} dvpTeams={slate.dvpTeams} status={trends && <DataStatus sport={sport} />} /> : (
+        {rows.length ? <PropTable rows={rows} dvpTeams={slate.dvpTeams} {...(trends && { sort, onSort: setSort, status: <DataStatus sport={sport} /> })} /> : (
           <div className="rounded-xl bg-panel p-10 text-center text-[14px] text-muted">
             No {trends ? "trends" : "props"} match. {n > 0 && <button onClick={resetFilters} className="font-semibold text-fg underline underline-offset-2">Reset Filters</button>}
           </div>

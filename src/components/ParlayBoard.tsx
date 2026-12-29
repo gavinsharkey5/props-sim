@@ -14,7 +14,7 @@ import { UploadHint } from "./LoadProjections";
 import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
 import ParlayBuilder from "./ParlayBuilder";
 import type { CardsChrome } from "./PlayerCards";
-import { BooksButton, CheckRow, FiltersButton, NumberRow, OptRow, PlayerPhoto, PosMatchup, ROW, SortRow, StarsCheck, ToolbarTop, money, TAB_BAR, tabCls } from "./plays/common";
+import { BooksButton, CheckRow, FiltersButton, NumberRow, OptRow, PlayerPhoto, PosMatchup, ROW, PickRow, SortPick, StakeBox, StarsCheck, ToolbarTop, money, TAB_BAR, tabCls } from "./plays/common";
 import { SportTitleLogo } from "./shell/nav";
 
 /** Exchanges don't take parlays. */
@@ -290,39 +290,34 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
     !free && pr.minLegHit !== defaults.minLegHit, minOdds != null || maxOdds != null,
     ...(build ? [] : [pr.minHit !== HIT_FLOOR[kind][pr.legs], pr.minEv !== defaults.minEv, pr.maxPerPlayer !== defaults.maxPerPlayer, pr.sameGame, playsOnly]),
   ].filter(Boolean).length;
-  const stakeEach = Math.round(unit * stakeU * 100) / 100;
+  const stakeEach = Math.round(unit * stakeU * 100) / 100, stakeHelp = `Units to bet on each parlay. 1 unit is ${money(unit)}.`;
   const pct = (x: number) => (x * 100).toFixed(x < 0.1 ? 1 : 0);
 
   return (
     <div className="@container mx-auto max-w-[1400px] pb-6 pt-2">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
-          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> {build ? "Build a Parlay" : `${allowed.length.toLocaleString("en-US")} ${allowed.length === 1 ? "Parlay" : "Parlays"}`}</h1>
+          <h1 className={cx("text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]", !build && "max-sm:sr-only")}><SportTitleLogo sport={sport} /> {build ? "Build a Parlay" : `${allowed.length.toLocaleString("en-US")} ${allowed.length === 1 ? "Parlay" : "Parlays"}`}</h1>
         </div>
-        <DataStatus sport={sport} />
+        <div className={build ? undefined : "max-sm:hidden"}><DataStatus sport={sport} /></div>
       </div>
 
-      <div className="mt-5"><GameStrip slate={chrome.slate} bare /></div>
+      <div className={build ? "mt-5" : "mt-3 sm:mt-5"}><GameStrip slate={chrome.slate} bare /></div>
       {chrome.notice && <div className="mt-4">{chrome.notice}</div>}
       <UploadHint />
       <LowMinutesLine slate={chrome.slate} listed={build ? buildPool.map((l) => l.e) : list.flatMap((x) => x.legs.map((l) => l.e))} />
 
       <div className="bar-parlays mt-5 flex flex-wrap items-center gap-x-1.5 gap-y-2 sm:gap-x-2">
-        <ToolbarTop tools={chrome.tools}>
-          {!build && chrome.search}
-          {!build && (
-            <label className="hidden h-9 shrink-0 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted sm:flex" title="Balanced ranks by EV × chance to hit">
-              <span className="bar-x1">Sort</span>
-              <select value={pr.sort} onChange={(ev) => set({ sort: ev.target.value as ParlaySort })} className="bg-transparent font-semibold text-fg outline-none">
-                {SORTS.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
-              </select>
-            </label>
-          )}
+        {!build && <ToolbarTop tools={chrome.tools}>{chrome.search}</ToolbarTop>}
+        <PickRow>
+          {build && <ToolbarTop tools={chrome.tools} />}
+          {!build && <SortPick title="Balanced ranks by EV × chance to hit" value={pr.sort} options={SORTS} onChange={(k) => set({ sort: k })} />}
+          {chrome.phoneMarket}
           {chrome.market}
-        </ToolbarTop>
-        <BooksButton />
+          <BooksButton />
+        </PickRow>
+        {!atdUi && <StakeBox value={stakeU} each={money(stakeEach)} info={stakeHelp} onChange={(v) => set({ stakeU: v })} />}
         <FiltersButton label={<><span className="bar-x2">More </span>Filters</>} count={nFilters}>
-          {!build && <SortRow value={pr.sort} options={SORTS} onChange={(k) => set({ sort: k })} />}
           {chrome.filters}
           {!free && <NumberRow label={atdUi ? "Minimum Chance to Score" : "Minimum Leg Hit Chance"} info={atdUi ? "Hides players less likely to score than this." : "Hides legs less likely to hit than this."} unit="%" step={5} value={pr.minLegHit} onChange={(v) => set({ minLegHit: Math.max(0, v) })} />}
           {lowHit > 0 && <button onClick={() => set({ minLegHit: 0 })} title={`Their chance to hit is under your ${pr.minLegHit}% minimum. Click to remove that minimum.`} className={MORE}>Show {lowHit.toLocaleString("en-US")} Long Shots</button>}
@@ -335,7 +330,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
           {playsPool && !build && <CheckRow label="Only legs on your Plays list" on={playsOnly} info={playsHelp} onChange={(v) => set({ playsOnly: v })} />}
           {!build && !oneGame && <CheckRow label="Allow same-game legs" on={pr.sameGame} info="Allows two legs from one game. The payout may be lower." onChange={(v) => set({ sameGame: v })} />}
           {atdUi ? <div className={ROW}>Stake <span className="text-fg">From your ATD table</span></div>
-            : <NumberRow label={`Stake each (${money(stakeEach)})`} unit="u" step={0.25} value={stakeU} info={`Units to bet on each parlay. 1 unit is ${money(unit)}.`} onChange={(v) => set({ stakeU: Math.max(0, v) })} />}
+            : <div className="max-sm:hidden"><NumberRow label={`Stake each (${money(stakeEach)})`} unit="u" step={0.25} value={stakeU} info={stakeHelp} onChange={(v) => set({ stakeU: Math.max(0, v) })} /></div>}
           <button onClick={reset} className="h-9 w-full rounded-lg border border-line text-[13px] font-semibold text-muted hover:text-fg">Reset Parlay Filters</button>
         </FiltersButton>
         {!free && <label title={build ? "List every player with a line, not just your stars or lines with an edge" : "The parlay still has to clear your hit chance and EV minimums"} className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-0.5 text-[13px] font-semibold text-muted hover:text-fg sm:gap-2 sm:px-2.5">
@@ -358,6 +353,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
             {counts.map((n) => <button key={n} role="radio" aria-checked={pr.legs === n} onClick={() => set({ legs: n, minHit: HIT_FLOOR[kind][n] })} className={cx("h-8 w-9 rounded-lg text-[14px] font-semibold", pr.legs === n ? "bg-line-2 text-strong" : "text-muted hover:bg-panel-2 hover:text-fg")}>{n}</button>)}
           </div>
         )}
+        {!build && <div className="ml-auto sm:hidden"><DataStatus sport={sport} /></div>}
       </div>}
 
       <div className="mt-4">

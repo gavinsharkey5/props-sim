@@ -104,10 +104,10 @@ function usePopup() {
 
 /** Everything that rarely changes, behind one button. */
 /** `phoneCount`: the count on phones, when some filters sit outside the panel on wider screens. */
-export function FiltersButton({ count, phoneCount = count, label = "Filters", children }: { label?: React.ReactNode; count: number; phoneCount?: number; children: React.ReactNode }) {
+export function FiltersButton({ count, phoneCount = count, label = "Filters", className, children }: { label?: React.ReactNode; count: number; phoneCount?: number; className?: string; children: React.ReactNode }) {
   const { open, setOpen, ref } = usePopup();
   return (
-    <div ref={ref} className="shrink-0 sm:relative">
+    <div ref={ref} className={cx("shrink-0 sm:relative", className)}>
       <button onClick={() => setOpen(!open)} aria-expanded={open} className={cx("flex h-9 items-center gap-2 rounded-lg px-2.5 text-[13px] font-semibold text-fg sm:px-3", open ? "bg-panel-2" : "bg-panel hover:bg-panel-2")}>
         <IFilter className="bar-x1 h-3.5 w-3.5 text-muted" /> <span className="whitespace-nowrap">{label}</span>{count > 0 && <span className="hidden rounded-full bg-strong px-1.5 text-[11px] text-bg sm:inline">{count}</span>}{phoneCount > 0 && <span className="rounded-full bg-strong px-1.5 text-[11px] text-bg sm:hidden">{phoneCount}</span>}
       </button>
@@ -208,16 +208,47 @@ export function ToggleButton({ icon, label, title, on, compact, onChange }: { ic
   );
 }
 
-/** Sort order inside the Filters panel, for phones, where the toolbar has no room for it. */
-export function SortRow<K extends string>({ value, options, onChange }: { value: K; options: readonly (readonly [K, string])[]; onChange: (k: K) => void }) {
+/** Phones: Sort, Market and Books share one row under the search. Wider screens ignore it, so the toolbar stays on one line. */
+export const PickRow = ({ children }: { children: React.ReactNode }) => <div className="flex w-full items-center gap-1.5 sm:contents">{children}</div>;
+
+const PICK = "flex h-9 items-center gap-1.5 rounded-lg bg-panel px-2.5 text-[13px] text-muted sm:px-3";
+/** Sort dropdown on the toolbar. */
+export function SortPick<K extends string>({ value, options, title, className, onChange }: { value: K; options: readonly (readonly [K, string])[]; title?: string; className?: string; onChange: (k: K) => void }) {
   return (
-    <label className={cx(ROW, "sm:hidden!")}>
-      Sort
-      <select value={value} onChange={(ev) => onChange(ev.target.value as K)} className="h-8 rounded-lg border border-line bg-bg px-2 font-semibold text-fg outline-none">
-        {options.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+    <label title={title} className={cx(PICK, "min-w-0 flex-1 sm:flex-none", className)}>
+      <span className="bar-x1">Sort</span>
+      <select aria-label="Sort" value={value} onChange={(ev) => onChange(ev.target.value as K)} className="min-w-0 bg-transparent font-semibold text-fg outline-none max-sm:w-full">
+        {options.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
       </select>
     </label>
   );
+}
+
+/** Market dropdown on phone toolbars. "Choose Several" opens the checklist (`list`), which wider screens keep inside Filters. */
+export function PhoneMarket({ value, options, list, onChange }: { value: string; options: React.ReactNode; list: React.ReactNode; onChange: (v: string) => void }) {
+  const { open, setOpen, ref } = usePopup();
+  return (
+    <div ref={ref} className="min-w-0 flex-1 sm:hidden">
+      <label className={PICK}>
+        <select aria-label="Market" value={value} onChange={(ev) => (ev.target.value === "several" ? setOpen(true) : onChange(ev.target.value))} className="w-full min-w-0 truncate bg-transparent font-semibold text-fg outline-none">
+          {options}
+          <option value="several">Choose Several…</option>
+        </select>
+      </label>
+      {open && (
+        <div role="group" aria-label="Markets shown" className="absolute inset-x-3 z-30 mt-2 rounded-xl border border-line-2 bg-panel p-3 shadow-2xl">
+          <div className="max-h-[55vh] overflow-y-auto [&_label]:min-h-9 [&_label]:text-[13px]">{list}</div>
+          <button onClick={() => setOpen(false)} className="mt-2 h-9 w-full rounded-lg border border-line text-[13px] font-semibold text-fg">Done</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Phones, on pages without a Filters button: turns off filters set on a computer or another page, so none is stuck on out of sight. */
+export function ClearFilters({ count, onClear }: { count: number; onClear: () => void }) {
+  if (!count) return null;
+  return <button onClick={onClear} className="h-9 shrink-0 whitespace-nowrap rounded-lg bg-panel px-2.5 text-[13px] font-semibold text-warn sm:hidden">Clear {count} {count === 1 ? "Filter" : "Filters"}</button>;
 }
 
 /** A number that can be left blank for "no limit". */
@@ -297,12 +328,26 @@ export function MinEdgeBox({ value, info, step = 0.5, onChange }: { value: numbe
   );
 }
 
-/** The toolbar's first row on phones: search and the page menu. Books, Filters and the checkboxes wrap to the second row. Wider screens ignore it, so the toolbar stays on one line. */
-export function ToolbarTop({ tools, children }: { tools: React.ReactNode; children: React.ReactNode }) {
+/** Units to bet on each parlay, on the phone toolbar. A blank box changes nothing while typing, same as Min Edge. */
+export function StakeBox({ value, each, info, onChange }: { value: number; each: string; info: string; onChange: (v: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
   return (
-    <div className="flex w-full items-center gap-2 sm:contents">
+    <label className="flex h-9 shrink-0 cursor-text items-center gap-1 whitespace-nowrap rounded-lg bg-panel px-2 text-[13px] text-muted focus-within:bg-panel-2 sm:hidden">
+      Stake <InfoTip label="Stake" text={info} />
+      <input type="number" inputMode="decimal" min={0} step={0.25} aria-label="Stake each, units" value={draft ?? value} style={{ width: `${Math.max(2, (draft ?? String(value)).length)}ch`, boxSizing: "content-box" }}
+        onChange={(ev) => { setDraft(ev.target.value); if (ev.target.value !== "") onChange(Math.max(0, +ev.target.value)); }} onBlur={() => setDraft(null)}
+        className="h-6 rounded-md bg-line px-0.5 text-center font-semibold tabular-nums text-fg outline-none ring-inset ring-line-2 focus:ring-2" />
+      <span className="font-semibold text-fg">u</span> <span className="tabular-nums">{each}</span>
+    </label>
+  );
+}
+
+/** The toolbar's first row on phones: search and the page menu. The dropdowns, Filters and the checkboxes wrap to the rows under it. Wider screens ignore it, so the toolbar stays on one line. */
+export function ToolbarTop({ tools, children }: { tools: React.ReactNode; children?: React.ReactNode /* the search; without one, put this inside PickRow, and phones show the page menu at the end of that row */ }) {
+  return (
+    <div className={children ? "flex w-full items-center gap-2 sm:contents" : "contents"}>
       {children}
-      <div className="ml-auto flex items-center gap-2 sm:order-1">{tools}</div>
+      <div className={cx("ml-auto flex items-center gap-2 sm:order-1", !children && "order-1")}>{tools}</div>
     </div>
   );
 }

@@ -11,15 +11,22 @@ import Unverified from "./Unverified";
 import { BookBadge, CHIP, Odds, cx, favorTint, fmtLine, gradeTint } from "./ui";
 import { IArrowDown, IArrowUp, IStar } from "./icons";
 
-type SortKey = "player" | "odds" | "season" | "h2h" | "l10" | "dvp" | "grade" | "proj" | "fair" | "edge";
+export type SortKey = "player" | "odds" | "season" | "h2h" | "l10" | "dvp" | "grade" | "proj" | "fair" | "edge";
 
 const PAGE = 60;
-const SORTS: [SortKey, string][] = [["edge", "Best Edge"], ["l10", "Last 10"], ["season", "Season"], ["h2h", "Vs Opponent"], ["dvp", "Defense"], ["grade", "Matchup"], ["odds", "Longest Odds"], ["player", "Player"]];
+export const SORTS: [SortKey, string][] = [["edge", "Best Edge"], ["l10", "Last 10"], ["season", "Season"], ["h2h", "Vs Opponent"], ["dvp", "Defense"], ["grade", "Matchup"], ["odds", "Longest Odds"], ["player", "Player"]];
 
-/** `status` sits beside the sort menu in the narrow layout; at 980px and up the page shows it in its own toolbar. */
-export default function PropTable({ rows, dvpTeams, status }: { rows: EvalProp[]; dvpTeams: number; status?: React.ReactNode }) {
+export interface PropSort { key: SortKey; dir: 1 | -1 }
+export const sortFor = (key: SortKey): PropSort => ({ key, dir: key === "player" ? 1 : -1 });
+
+/**
+ * `sort` and `onSort`: the page holds the sort and shows its own menu on phones.
+ * `status` sits beside the sort menu on tablets; on phones, and at 980px and up, the page shows it in its own toolbar.
+ */
+export default function PropTable({ rows, dvpTeams, sort: outer, onSort, status }: { rows: EvalProp[]; dvpTeams: number; sort?: PropSort; onSort?: (s: PropSort) => void; status?: React.ReactNode }) {
   const { watchlist, toggleWatch, settings } = useApp();
-  const [picked, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "edge", dir: -1 });
+  const [own, setOwn] = useState<PropSort>(sortFor("edge"));
+  const picked = outer ?? own, setSort = onSort ?? setOwn;
   // no projections: no Proj, Fair or Edge columns, and the list starts with the lines that hit most often lately
   const priced = useMemo(() => rows.some((e) => e.fair || e.projection != null), [rows]);
   const sort = useMemo(() => (!priced && ["edge", "proj", "fair"].includes(picked.key) ? { key: "l10" as SortKey, dir: -1 as const } : picked), [priced, picked]);
@@ -144,10 +151,10 @@ export default function PropTable({ rows, dvpTeams, status }: { rows: EvalProp[]
 
       {/* narrow: stacked, with a sort menu in place of the headings */}
       <div className="@[980px]:hidden">
-        <div className="mb-3 flex items-center justify-between gap-3">
+        <div className={cx("mb-3 flex items-center justify-between gap-3", outer && "max-sm:hidden")}>
         <label className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted">
           Sort
-          <select value={sort.key} onChange={(ev) => { const key = ev.target.value as SortKey; setSort({ key, dir: key === "player" ? 1 : -1 }); }} className="bg-transparent font-semibold text-fg outline-none">
+          <select value={sort.key} onChange={(ev) => setSort(sortFor(ev.target.value as SortKey))} className="bg-transparent font-semibold text-fg outline-none">
             {sorts.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </label>
