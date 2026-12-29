@@ -3,7 +3,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useApp } from "@/store/app";
 import type { EvalProp } from "@/lib/evaluate";
-import { BOOK_BY_KEY, type Team } from "@/lib/types";
+import { positionsFor, positionsOn, type BetFilters } from "@/lib/betFilters";
+import { BOOK_BY_KEY, type Sport, type Team } from "@/lib/types";
 import { BookBadge, EdgeHandle, Headshot, TeamLogo, cx } from "../ui";
 import FitRow from "../FitRow";
 import { IChevronDown, IFilter, IInfo, IStar, IX } from "../icons";
@@ -212,7 +213,7 @@ export function ToggleButton({ icon, label, title, on, compact, onChange }: { ic
 /** Phones: Sort, Market and Books share one row under the search. Wider screens ignore it, so the toolbar stays on one line. */
 export const PickRow = ({ children }: { children: React.ReactNode }) => <FitRow className="w-full items-center gap-1.5 sm:contents">{children}</FitRow>;
 /** Phones: Edge, Filters, the checkboxes and the live badge share the row under that. */
-export const FilterRow = ({ children }: { children: React.ReactNode }) => <FitRow className="w-full items-center gap-1.5 sm:contents">{children}</FitRow>;
+export const FilterRow = ({ children, empty }: { children: React.ReactNode; empty?: boolean /* nothing in it on phones */ }) => <FitRow className={cx("w-full items-center gap-1.5 sm:contents", empty && "max-sm:hidden")}>{children}</FitRow>;
 
 const PICK = "flex h-9 items-center gap-1.5 rounded-lg bg-panel px-2.5 text-[13px] text-muted sm:px-3";
 /** Sort dropdown on the toolbar. */
@@ -224,6 +225,56 @@ export function SortPick<K extends string>({ value, options, title, className, o
         {options.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
       </select>
     </label>
+  );
+}
+
+/** Sort as a row in the Filters menu, for toolbars where the market menu has its place. */
+export function SortRow<K extends string>({ value, options, onChange }: { value: K; options: readonly (readonly [K, string])[]; onChange: (k: K) => void }) {
+  return (
+    <label className={ROW}>
+      <RowLabel label="Sort By" />
+      <select aria-label="Sort By" value={value} onChange={(ev) => onChange(ev.target.value as K)} className="h-8 rounded-lg border border-line bg-bg px-2 font-semibold text-fg outline-none">
+        {options.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
+      </select>
+    </label>
+  );
+}
+
+/**
+ * Markets on the toolbar, one or several at once (Player Cards, Ladders). `picked` is empty when every market shows.
+ * From there the first tick narrows to that market, more ticks add to it, and clearing the last one goes back to all.
+ */
+export function MarketMenu({ groups, picked, onChange }: { groups: { label: string; markets: { key: string; label: string }[] }[]; picked: string[]; onChange: (keys: string[]) => void }) {
+  const { open, setOpen, ref } = usePopup();
+  const has = new Set(picked);
+  const group = groups.find((g) => g.markets.length === picked.length && g.markets.every((m) => has.has(m.key)));
+  const label = !picked.length ? "All Markets" : picked.length === 1 ? groups.flatMap((g) => g.markets).find((m) => m.key === picked[0])?.label ?? "1 Market" : group ? group.label : `${picked.length} Markets`;
+  const box = "h-4 w-4 shrink-0 accent-[var(--color-fg)]";
+  const row = "flex min-h-9 cursor-pointer items-center gap-2.5 rounded-lg px-2 text-[13px] text-fg hover:bg-panel-2 sm:min-h-8";
+  return (
+    <div ref={ref} className="bar-market min-w-28 flex-1 sm:relative sm:min-w-[7.5rem] sm:flex-none">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} title="Choose which markets to show" className={cx("flex h-9 w-full items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold sm:max-w-44 sm:px-3", open ? "bg-panel-2" : "bg-panel hover:bg-panel-2", picked.length ? "text-warn" : "text-fg")}>
+        <span className="min-w-0 truncate">{label}</span><IChevronDown className="bar-chevron ml-auto h-3 w-3 shrink-0 text-dim" />
+      </button>
+      {open && (
+        <div role="group" aria-label="Markets shown" className="absolute inset-x-3 z-30 mt-2 max-h-[60vh] overflow-y-auto rounded-xl border border-line-2 bg-panel p-2 shadow-2xl sm:inset-x-auto sm:left-0 sm:w-60">
+          <label className={cx(row, "font-semibold")}><input type="checkbox" className={box} checked={!picked.length} onChange={() => onChange([])} />All Markets</label>
+          {groups.map((g) => {
+            const keys = g.markets.map((m) => m.key), on = keys.filter((k) => has.has(k)).length;
+            return (
+              <div key={g.label} className="mt-1 border-t border-line pt-1">
+                {keys.length > 1 && <label className={cx(row, "font-semibold text-muted")}>
+                  <input type="checkbox" className={box} checked={on === keys.length} ref={(el) => { if (el) el.indeterminate = on > 0 && on < keys.length; }} onChange={() => onChange(on === keys.length ? picked.filter((k) => !keys.includes(k)) : [...new Set([...picked, ...keys])])} />{g.label}
+                </label>}
+                {g.markets.map((m) => (
+                  <label key={m.key} className={cx(row, keys.length > 1 && "pl-6")}><input type="checkbox" className={box} checked={has.has(m.key)} onChange={() => onChange(has.has(m.key) ? picked.filter((k) => k !== m.key) : [...picked, m.key])} />{m.label}</label>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -252,6 +303,64 @@ export function PhoneMarket({ value, options, list, onChange }: { value: string;
 export function ClearFilters({ count, onClear }: { count: number; onClear: () => void }) {
   if (!count) return null;
   return <button onClick={onClear} className="h-9 shrink-0 whitespace-nowrap rounded-lg bg-panel px-2.5 text-[13px] font-semibold text-warn sm:hidden">Clear {count} {count === 1 ? "Filter" : "Filters"}</button>;
+}
+
+/** One choice out of a few, as a row of buttons in the Filters menu. */
+export function ChoiceRow<K extends string | number>({ label, info, value, options, onChange }: { label: string; info?: string; value: K; options: readonly (readonly [K, string])[]; onChange: (k: K) => void }) {
+  return (
+    <div className={ROW}>
+      <RowLabel label={label} info={info} />
+      <div role="group" aria-label={label} className={SEG}>
+        {options.map(([k, l]) => <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)} className={segCls(value === k)}>{l}</button>)}
+      </div>
+    </div>
+  );
+}
+const SEG = "flex h-8 shrink-0 items-center rounded-lg border border-line bg-bg p-0.5 text-[13px]";
+const segCls = (on: boolean) => cx("flex h-full items-center whitespace-nowrap rounded-md px-2.5", on ? "bg-line-2 font-semibold text-strong" : "text-muted hover:text-fg");
+
+/** Lowest and highest odds on one line. Blank = no limit. */
+export function OddsRangeRow({ min, max, onChange }: { min: number | null; max: number | null; onChange: (min: number | null, max: number | null) => void }) {
+  const box = "h-8 w-[4.5rem] rounded-lg border border-line bg-bg px-2 text-center font-semibold text-fg outline-none placeholder:text-dim";
+  const read = (v: string) => (v === "" ? null : +v);
+  return (
+    <div className={ROW}>
+      <RowLabel label="Odds Range" info="Only shows prices between these two. -200 to +300 hides big favorites and long shots." />
+      <span className="flex items-center gap-2">
+        <input aria-label="Lowest Odds" type="number" step={25} placeholder="Any" value={min ?? ""} onChange={(ev) => onChange(read(ev.target.value), max)} className={box} />
+        to
+        <input aria-label="Highest Odds" type="number" step={25} placeholder="Any" value={max ?? ""} onChange={(ev) => onChange(min, read(ev.target.value))} className={box} />
+      </span>
+    </div>
+  );
+}
+
+/** Top of the Filters menu: its name, and Reset while something is on. */
+export function FiltersHead({ count, onReset }: { count: number; onReset: () => void }) {
+  return (
+    <div className="flex h-8 items-center justify-between text-[14px]">
+      <b className="font-semibold text-strong">Filters</b>
+      {count > 0 && <button type="button" onClick={onReset} className="-mr-2 h-8 rounded-lg px-2 text-[13px] font-semibold text-warn hover:bg-panel-2">Reset {count}</button>}
+    </div>
+  );
+}
+
+/** Hit rate, side, matchup and position, for the Filters menu on Player Cards and Ladders. */
+export function BetFilterRows({ sport, value: f, ladders, onChange }: { sport: Sport; value: BetFilters; ladders?: boolean; onChange: (f: BetFilters) => void }) {
+  const on = positionsOn(f, sport);
+  return (
+    <>
+      <ChoiceRow label="L10 Hit Rate" info={`Only ${ladders ? "rungs" : "bets"} that hit this often in the player's last 10 games.`} value={f.hit ?? 0} options={[[0, "Any"], [60, "60%+"], [70, "70%+"], [80, "80%+"]]} onChange={(hit) => onChange({ ...f, hit: hit || undefined })} />
+      {!ladders && <ChoiceRow label="Bet Side" info="Overs, unders or both. Yes bets count as overs." value={f.side ?? "both"} options={[["both", "Both"], ["over", "Over"], ["under", "Under"]]} onChange={(s) => onChange({ ...f, side: s === "both" ? undefined : s })} />}
+      <ChoiceRow label="Matchup" info="Good Only keeps bets where the opponent's defense helps: the ones with a green Defense rank." value={f.goodMatchup ? "good" : "any"} options={[["any", "Any"], ["good", "Good Only"]]} onChange={(m) => onChange({ ...f, goodMatchup: m === "good" || undefined })} />
+      <div className={ROW}>
+        <RowLabel label="Position" info="Pick one or more. None picked shows everyone." />
+        <div role="group" aria-label="Position" className={SEG}>
+          {positionsFor(sport).map(([k, l]) => <button key={k} type="button" aria-pressed={on.includes(k)} onClick={() => onChange({ ...f, pos: on.includes(k) ? on.filter((p) => p !== k) : [...on, k] })} className={segCls(on.includes(k))}>{l}</button>)}
+        </div>
+      </div>
+    </>
+  );
 }
 
 /** A number that can be left blank for "no limit". */

@@ -133,8 +133,8 @@ export function UploadInline({ bare, tail, className }: { bare?: boolean; tail?:
   );
 }
 
-/** Player Cards and Ladders: one button at the end of the filters row, with its help on the "i". Hovering says what it is for. `short`: classes that drop "Projections" where the row is tight. */
-export function UploadBarButton({ short }: { short: string }) {
+/** Player Cards and Ladders: one button at the end of the filters row (on phones, beside Books), with its help on the "i". Hovering says what it is for. `short`: classes that drop "Projections" where the row is tight. */
+export function UploadBarButton({ short, className }: { short: string; className?: string }) {
   const sport = useApp((s) => s.sport);
   const { isDefault, hideEdges } = useProjections(sport);
   const up = useQuickUpload();
@@ -142,18 +142,18 @@ export function UploadBarButton({ short }: { short: string }) {
   const id = useId();
   if (!isDefault) return null;
   return (
-    <div ref={ref} className="group/up relative shrink-0 max-sm:hidden">
+    <div ref={ref} className={cx("group/up shrink-0 sm:relative", className)}>
       <div className="flex h-9 items-center overflow-hidden rounded-lg bg-pos text-on-accent">
-        <button type="button" onClick={up.open} aria-label="Upload Projections" aria-describedby={`${id}-tip`} className="flex h-full items-center gap-1.5 whitespace-nowrap pl-3.5 pr-2.5 text-[13px] font-semibold hover:brightness-110">
+        <button type="button" onClick={up.open} aria-label="Upload Projections" aria-describedby={`${id}-tip`} className="flex h-full items-center gap-1.5 whitespace-nowrap pl-3 pr-2 text-[13px] sm:pl-3.5 sm:pr-2.5 font-semibold hover:brightness-110">
           <IUpload className="h-3.5 w-3.5 shrink-0" /><span>Upload<span className={short}> Projections</span></span>
         </button>
         <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={open ? id : undefined} aria-label="How projections work" className="grid h-full w-8 place-items-center border-l border-black/20 hover:brightness-110"><IInfo className="h-4 w-4" /></button>
       </div>
       {up.input}
-      <div id={`${id}-tip`} role="tooltip" className={cx("pointer-events-none absolute right-0 top-full z-30 mt-2 hidden w-max rounded-lg border border-line-2 bg-panel px-3 py-2 text-[13px] leading-snug text-muted shadow-2xl", !open && "group-hover/up:block group-focus-within/up:block")}>
+      <div id={`${id}-tip`} role="tooltip" className={cx("pointer-events-none absolute right-0 top-full z-30 mt-2 hidden w-max rounded-lg border border-line-2 bg-panel px-3 py-2 text-[13px] leading-snug text-muted shadow-2xl", !open && "sm:group-hover/up:block sm:group-focus-within/up:block")}>
         <b className="block font-semibold text-fg">Showing L10</b>{hideEdges ? "Upload to see Fair Odds and Edge %." : "Upload to use Your Own Projections."}
       </div>
-      {open && <div id={id} className="absolute right-0 z-30 mt-2 max-h-[70vh] w-[320px] overflow-y-auto rounded-xl border border-line-2 bg-panel p-4 shadow-2xl"><HowItWorks /></div>}
+      {open && <div id={id} className="absolute inset-x-3 z-30 mt-2 max-h-[70vh] overflow-y-auto sm:inset-x-auto sm:right-0 sm:w-[320px] rounded-xl border border-line-2 bg-panel p-4 shadow-2xl"><HowItWorks /></div>}
     </div>
   );
 }

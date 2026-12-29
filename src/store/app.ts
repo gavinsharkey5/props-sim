@@ -122,6 +122,7 @@ export interface AltPrefs {
 export interface GridPrefs {
   pvMinOdds?: number | null; // Player view odds range (null = no limit)
   pvMaxOdds?: number | null;
+  pvBet?: import("@/lib/betFilters").BetFilters; // Player Cards and Ladders: hit rate, side, matchup, position
   pvLadderMin?: number; // Ladders to Target: rung edge floor, %
   pvStarMin?: number; // Star Plays: lowest main-line edge shown, %
   pvStars?: string[]; // players you've starred as stars
