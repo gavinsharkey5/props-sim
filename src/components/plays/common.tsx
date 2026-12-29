@@ -344,9 +344,9 @@ export function PhoneNumber({ label, value, min, step, onChange, className, styl
 /** Units to bet on each parlay: its own row on the phone toolbar. */
 export function StakeBox({ value, each, info, onChange }: { value: number; each: string; info: string; onChange: (v: number) => void }) {
   return (
-    <div className="order-1 w-full rounded-xl bg-panel px-3 sm:hidden"><FitRow className="h-14 items-center gap-3 text-[14px] text-muted">
+    <div className="order-1 w-full rounded-xl bg-panel px-3 sm:hidden"><FitRow className="h-12 items-center gap-3 text-[14px] text-muted">
       <span className="flex items-center gap-1.5 whitespace-nowrap font-semibold text-fg">Stake Each <InfoTip label="Stake" text={info} /></span>
-      <label className="ml-auto flex h-10 w-28 shrink-0 cursor-text items-center gap-2 rounded-lg border border-line-2 bg-bg px-3 focus-within:border-muted">
+      <label className="ml-auto flex h-9 w-28 shrink-0 cursor-text items-center gap-2 rounded-lg border border-line-2 bg-bg px-3 focus-within:border-muted">
         <PhoneNumber label="Stake each, units" value={value} min={0} step={0.25} onChange={onChange} className="w-full min-w-0 text-center" />
         <span className="font-semibold">u</span>
       </label>
