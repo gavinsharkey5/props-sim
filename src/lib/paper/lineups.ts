@@ -47,3 +47,18 @@ export async function fetchLineups(etDate: string): Promise<Lineups> {
 }
 
 export const sameName = (a: string, b: string) => normName(a) === normName(b);
+
+/** One line of a projection file. */
+export interface FileRow { playerId: string | null; name: string; team: string; pos?: string; values: Record<string, number> }
+
+/**
+ * NBA starters the file has at bench numbers, so the whole team's minutes are off: Joel Embiid, 12/27, missing from the file;
+ * DeAndre Jordan, 12/28, starting with 6.4 pts+reb+ast (10 minutes) until after tip. The files have no minutes column.
+ */
+const STARTER_PRA = 8;
+export function surpriseStarters(rows: FileRow[], team: string, starters: string[]): string[] {
+  return starters.filter((name) => {
+    const r = rows.find((x) => fixAbbr("NBA", x.team) === team && sameName(x.name, name));
+    return (r?.values.pts ?? 0) + (r?.values.reb ?? 0) + (r?.values.ast ?? 0) < STARTER_PRA;
+  });
+}

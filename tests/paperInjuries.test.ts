@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import type { EspnInjury } from "@/lib/data/news";
-import { injuriesFinal, isKeyPlayer, missingAhead, ruledOut, surpriseStarters, undecidedByTeam, type FileRow } from "@/lib/paper/injuries";
+import { injuriesFinal, isKeyPlayer, missingAhead, ruledOut, undecidedByTeam } from "@/lib/paper/injuries";
 import { noteUndecided, ruledInSince, usual } from "@/lib/paper/freshness";
 import type { GameLog } from "@/lib/types";
-import { fetchLineups, parseNba, parseRotowire } from "@/lib/paper/lineups";
+import { fetchLineups, parseNba, parseRotowire, surpriseStarters, type FileRow } from "@/lib/paper/lineups";
 
 const inj = (id: string, team: string, status: string, date = "2026-12-27T12:00Z"): EspnInjury =>
   ({ id: `${id}-${date}`, status, date, athlete: { id, displayName: `P${id}`, team: { abbreviation: team } } });

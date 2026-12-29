@@ -6,6 +6,7 @@ import { marketValue } from "@/lib/markets";
 import { formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { useData } from "@/store/data";
 import InjuryTag from "../InjuryTag";
+import { lowStarterText, type LowStarters } from "@/lib/lowStarters";
 import Unverified from "../Unverified";
 import { PlayerPhoto, PosMatchup } from "./common";
 import { BookBadge, TeamMark, cx, fmtDay, fmtLine, fmtTime } from "../ui";
@@ -45,7 +46,7 @@ function Last10({ pl }: { pl: Play }) {
 const PRICES = 5;
 
 /** One play up close: recent games, our numbers, and every book's price at this line. */
-export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "bet", short }: { pl: Play; fmt: OddsFormat; action: React.ReactNode; lines?: React.ReactNode /* adds an "All lines" tab */; link?: React.ReactNode; firstTab?: "bet" | "lines"; short?: boolean /* "o31.5" title */ }) {
+export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "bet", short, low }: { pl: Play; fmt: OddsFormat; action: React.ReactNode; lines?: React.ReactNode /* adds an "All lines" tab */; link?: React.ReactNode; firstTab?: "bet" | "lines"; short?: boolean /* "o31.5" title */; low?: LowStarters }) {
   const [tab, setTab] = useState<"bet" | "lines">(firstTab);
   const [all, setAll] = useState(false);
   const { e, side, line } = pl;
@@ -74,6 +75,7 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
           <InjuryTag player={e.player} full className="mt-1 block whitespace-normal!" />
         </div>
       </div>
+      {low && <p className="mt-3 rounded-lg bg-warn/15 px-3 py-2 text-[13px] text-warn">{lowStarterText(low)} This edge may be wrong.</p>}
       <div className="mt-4 flex items-center justify-between gap-3">
         <div className="text-[16px] font-semibold text-strong"><span title={short ? betText(pl) : undefined}>{betText(pl, short)}</span><Unverified e={e} line={line} className="block text-[12px]" /></div>
         {action}

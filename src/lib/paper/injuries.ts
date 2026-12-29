@@ -1,7 +1,7 @@
 import { fixAbbr } from "../data/espn";
 import { athleteId, type EspnInjury } from "../data/news";
 import type { Sport } from "../types";
-import { sameName, type Lineups } from "./lineups";
+import { sameName, type FileRow, type Lineups } from "./lineups";
 
 /** Statuses that settle whether a player plays. Anything else (Questionable, Doubtful, Day-To-Day, or one we don't know) is undecided. */
 export const SETTLED = new Set(["Active", "Out", "Injured Reserve", "Suspension"]);
@@ -29,9 +29,6 @@ export function newestEntries(list: EspnInjury[]): EspnInjury[] {
   return [...newest.values()];
 }
 
-/** One line of a projection file. */
-export interface FileRow { playerId: string | null; name: string; team: string; pos?: string; values: Record<string, number> }
-
 const posOf = (r: FileRow) => (r.pos ?? "").toUpperCase().split(/[^A-Z]/)[0];
 const workload = (r: FileRow) => (posOf(r) === "QB" ? r.values.pass_yds ?? 0 : (r.values.rush_yds ?? 0) + (r.values.rec_yds ?? 0));
 const STARTERS: Record<string, number> = { QB: 1, RB: 1, TE: 1, WR: 3 };
@@ -51,18 +48,6 @@ export function missingAhead(sport: Sport, rows: FileRow[], playerId: string, te
   if (!me || !STARTERS[posOf(me)]) return [];
   return mates.filter((r) => posOf(r) === posOf(me)).sort((a, b) => workload(b) - workload(a))
     .slice(0, STARTERS[posOf(me)]).filter((r) => out(r) && workload(r) > workload(me));
-}
-
-/**
- * NBA starters the file has at bench numbers, so the whole team's minutes are off: Joel Embiid, 12/27, missing from the file;
- * DeAndre Jordan, 12/28, starting with 6.4 pts+reb+ast (10 minutes) until after tip. The files have no minutes column.
- */
-const STARTER_PRA = 8;
-export function surpriseStarters(rows: FileRow[], team: string, starters: string[]): string[] {
-  return starters.filter((name) => {
-    const r = rows.find((x) => fixAbbr("NBA", x.team) === team && sameName(x.name, name));
-    return (r?.values.pts ?? 0) + (r?.values.reb ?? 0) + (r?.values.ast ?? 0) < STARTER_PRA;
-  });
 }
 
 /** Player ids (NBA-123) whose newest status rules them out. */
