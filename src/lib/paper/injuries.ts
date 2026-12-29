@@ -4,7 +4,7 @@ import type { Sport } from "../types";
 import { sameName, type Lineups } from "./lineups";
 
 /** Statuses that settle whether a player plays. Anything else (Questionable, Doubtful, Day-To-Day, or one we don't know) is undecided. */
-const SETTLED = new Set(["Active", "Out", "Injured Reserve", "Suspension"]);
+export const SETTLED = new Set(["Active", "Out", "Injured Reserve", "Suspension"]);
 
 /**
  * How close to the start a clean injury list can be trusted. Earlier, nobody listed can just mean the report isn't out yet;
@@ -19,7 +19,7 @@ export function isKeyPlayer(sport: Sport, v: Record<string, number>): boolean {
 }
 
 /** Each player's most recent entry. */
-function newestEntries(list: EspnInjury[]): EspnInjury[] {
+export function newestEntries(list: EspnInjury[]): EspnInjury[] {
   const newest = new Map<string, EspnInjury>();
   for (const i of list) {
     const k = athleteId(i.athlete ?? {}) ?? i.athlete?.displayName ?? i.id;

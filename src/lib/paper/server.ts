@@ -1,6 +1,6 @@
 import { getProvider } from "../data/provider";
 import { fixAbbr } from "../data/espn";
-import { fetchInjuries } from "../data/news";
+import { fetchInjuries, type EspnInjury } from "../data/news";
 import { listArchive, getArchived, readJson, writeJson } from "../archive/server";
 import { evaluateAll, type EvalProp } from "../evaluate";
 import { MARKET_BY_KEY, marketStats } from "../markets";
@@ -9,6 +9,7 @@ import { DEFAULT_SIM_SETTINGS } from "../sim";
 import type { ResolvedProj } from "../projections";
 import type { Sport } from "../types";
 import { FINAL_WINDOW_MS, injuriesFinal, missingAhead, ruledOut, surpriseStarters, undecidedByTeam, type FileRow } from "./injuries";
+import { noteUndecided, ruledInSince, usual, type Seen } from "./freshness";
 import { fetchLineups, type Lineups } from "./lineups";
 import { shouldReadOdds } from "./schedule";
 import { ALT_MAX_ODDS, PAPER_FLOOR, STAKE, gradeAlt, gradeBet, kindOf, type PaperBet } from "./types";
@@ -31,7 +32,7 @@ const etDay = (d: Date | string) => new Date(d).toLocaleDateString("en-CA", { ti
 export const loadBets = async () => (await readJson<PaperBet[]>(FILE)) ?? [];
 
 /** NBA: today's upload. NFL: the latest upload from the last 6 days (projections come out early in the week). */
-async function projections(sport: Sport, now: Date): Promise<{ proj: Record<string, ResolvedProj>; file: string; rows: FileRow[] } | null> {
+async function projections(sport: Sport, now: Date): Promise<{ proj: Record<string, ResolvedProj>; file: string; rows: FileRow[]; uploadedAt: string } | null> {
   const today = etDay(now);
   const weekAgo = etDay(new Date(now.getTime() - 6 * 86400e3));
   const entry = (await listArchive()).find((e) => e.sport === sport && (sport === "NBA" ? etDay(e.uploadedAt) === today : etDay(e.uploadedAt) >= weekAgo));
@@ -45,7 +46,7 @@ async function projections(sport: Sport, now: Date): Promise<{ proj: Record<stri
     delete values.dd; delete values.td; // test the simulation, not the file's numbers
     proj[r.playerId] = { values, sds: r.sds ?? {}, minutes: r.minutes, pos: r.pos };
   }
-  return { proj, file: entry.fileName ?? entry.name, rows: set.rows };
+  return { proj, file: entry.fileName ?? entry.name, rows: set.rows, uploadedAt: entry.uploadedAt };
 }
 
 /** Not started yet, and on the slate the projections are for: NBA today (ET); NFL within the next 6 days. */
@@ -126,9 +127,21 @@ function logAlts(sport: Sport, bets: PaperBet[], byId: Map<string, PaperBet>, ev
   return { added, updated };
 }
 
+const SEEN_FILE = "paper/nba-questionable.json";
+interface NbaNow { list: EspnInjury[]; lineups: Lineups; seen: Seen }
+
+/** NBA injuries and lineups right now, remembering who is questionable. Runs with or without projections, so nobody is missed. */
+async function nbaNow(now: Date): Promise<NbaNow> {
+  const [list, lineups, had] = await Promise.all([fetchInjuries("NBA").catch(() => []), fetchLineups(etDay(now)), readJson<Seen>(SEEN_FILE)]);
+  const seen = noteUndecided(had ?? {}, list, lineups, now);
+  if (JSON.stringify(seen) !== JSON.stringify(had ?? {})) await writeJson(SEEN_FILE, seen);
+  return { list, lineups, seen };
+}
+
 export async function logBets(bets: PaperBet[], now = new Date()) {
   const byId = new Map(bets.map((b) => [b.id, b]));
-  const out: Record<string, { added: number; updated: number; note?: string }> = {};
+  const out: Record<string, { added: number; updated: number; note?: string; lineups?: string; outdated?: Record<string, string[]> }> = {};
+  const nba = await nbaNow(now).catch((e): NbaNow => { console.warn("NBA status", e); return { list: [], lineups: new Map(), seen: {} }; });
   for (const sport of SPORTS) {
     try {
       const p = await projections(sport, now);
@@ -139,24 +152,27 @@ export async function logBets(bets: PaperBet[], now = new Date()) {
       if (!slate.games.some((g) => new Date(g.start) > now)) { out[sport] = { added: 0, updated: 0, note: "no upcoming games" }; continue; }
       const evals = evaluateAll(slate, odds.props, { projections: p.proj, overrides: {}, sim: DEFAULT_SIM_SETTINGS, fairSource: "proj", projWeight: 1, sharpBooks: [], kellyFraction: 0.25 });
       // no injury list = nothing is known to be final, so log nothing new (closing prices still update)
-      const list = await fetchInjuries(sport).catch(() => []);
+      const list = sport === "NBA" ? nba.list : await fetchInjuries(sport).catch(() => []);
       const soon = slate.games.some((g) => { const t = Date.parse(g.start) - now.getTime(); return t > 0 && t <= FINAL_WINDOW_MS; });
-      const lineups: Lineups = sport === "NBA" && soon ? await fetchLineups(etDay(now)) : new Map();
+      const lineups: Lineups = sport === "NBA" ? nba.lineups : new Map();
+      const upcoming = new Set(slate.games.filter((g) => new Date(g.start) > now && etDay(g.start) === etDay(now)).flatMap((g) => [g.homeId, g.awayId]).map((id) => slate.teams[id]?.abbr));
+      const outdated = sport === "NBA" ? ruledInSince(nba.seen, list, lineups, p.rows, p.uploadedAt, (id) => usual(slate.logs[id])) : new Map<string, string[]>();
       const undecided = undecidedByTeam(sport, list, lineups);
       const gone = ruledOut(sport, list);
       const final = (e: EvalProp) => {
         const team = e.team.abbr, teams = [team, e.opp.abbr];
         if (!injuriesFinal(undecided, teams, e.game.start, now)) return false;
-        if (sport === "NBA" && (!teams.every((t) => lineups.get(t)?.confirmed) || surpriseStarters(p.rows, team, lineups.get(team)!.starters).length)) return false;
+        if (sport === "NBA" && (!teams.every((t) => lineups.get(t)?.confirmed) || surpriseStarters(p.rows, team, lineups.get(team)!.starters).length || outdated.has(team))) return false;
         return !missingAhead(sport, p.rows, e.player.id, team, (id) => gone.has(id)).length;
       };
       const d = sport === "NBA" ? logDoubles(bets, byId, evals, p, now, final) : { added: 0, updated: 0 };
       const a = logAlts(sport, bets, byId, evals, p.file, now, final);
-      out[sport] = { added: d.added + a.added, updated: d.updated + a.updated, ...(!undecided ? { note: "injury list unavailable, no new bets" } : sport === "NBA" && soon && !lineups.size ? { note: "lineups unavailable, no new bets" } : {}) };
+      out[sport] = { added: d.added + a.added, updated: d.updated + a.updated, ...(!undecided ? { note: "injury list unavailable, no new bets" } : sport === "NBA" && soon && !lineups.size ? { note: "lineups unavailable, no new bets" } : {}), outdated: Object.fromEntries([...outdated].filter(([t]) => upcoming.has(t))) };
     } catch (e) {
       out[sport] = { added: 0, updated: 0, note: `log failed: ${String(e)}` };
     }
   }
+  if (out.NBA) out.NBA.lineups = `${nba.lineups.size} teams, ${[...nba.lineups.values()].filter((l) => l.confirmed).length} confirmed`;
   return out;
 }
 
