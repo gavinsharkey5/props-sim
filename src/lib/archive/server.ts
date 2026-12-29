@@ -18,14 +18,23 @@ export async function readJson<T>(p: string): Promise<T | null> {
   if (!r || r.statusCode !== 200) return null;
   return (await new Response(r.stream).json()) as T;
 }
-export async function writeJson(p: string, data: unknown) {
+/** Resolves to the file's new version (see versionOf). */
+export async function writeJson(p: string, data: unknown): Promise<string | null> {
   if (LOCAL) {
     const fs = await import("node:fs/promises");
     await fs.mkdir(LOCAL, { recursive: true });
     await fs.writeFile(`${LOCAL}/${p.replace(/\//g, "__")}`, JSON.stringify(data));
-    return;
+    return versionOf(p);
   }
-  await put(p, JSON.stringify(data), { access: "private", contentType: "application/json", addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 60 });
+  return (await put(p, JSON.stringify(data), { access: "private", contentType: "application/json", addRandomSuffix: false, allowOverwrite: true, cacheControlMaxAge: 60 })).etag;
+}
+/** Changes whenever the file does, so a big file is only downloaded again when it's new. Null: no file. */
+export async function versionOf(p: string): Promise<string | null> {
+  if (LOCAL) {
+    const fs = await import("node:fs/promises");
+    return fs.stat(`${LOCAL}/${p.replace(/\//g, "__")}`).then((s) => String(s.mtimeMs), () => null);
+  }
+  return head(p).then((h) => h.etag, (e) => { if (e instanceof BlobNotFoundError) return null; throw e; });
 }
 
 /**

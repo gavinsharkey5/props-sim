@@ -21,7 +21,7 @@ export default function DataStatus({ sport, stacked }: { sport: Sport; stacked?:
 
   return (
     <div className={cx("flex text-[11px]", stacked ? "flex-col items-center gap-0.5" : "flex-wrap items-center gap-2")}>
-      {live ? <InfoTip label="Live Odds" className="rounded-md!" icon={pill} text={<><b className="font-semibold text-pos">Live</b><span className="mt-0.5 block">Real prices from the sportsbooks. They update about every hour, and more often close to game time.</span></>} /> : pill}
+      {live ? <InfoTip label="Live Odds" className="rounded-md!" icon={pill} text={<><b className="font-semibold text-pos">Live</b><span className="mt-0.5 block">Real prices from the sportsbooks. They update about every hour, every 5 minutes in the last 4 hours before a game, and every 2 minutes in the last hour.</span></>} /> : pill}
       {live && (
         <>
           <span className={cx("whitespace-nowrap text-muted max-sm:hidden", stacked && "leading-3.5")}>Prices as of {when}</span>
