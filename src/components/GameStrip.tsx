@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useAccess } from "@/store/access";
 import { useApp } from "@/store/app";
 import { refreshGame, useData } from "@/store/data";
 import type { SlateBase } from "@/lib/data/provider";
@@ -10,6 +11,7 @@ export default function GameStrip({ slate, bare, toRail }: { slate: SlateBase; b
   const { selectedGames, toggleGame, set } = useApp();
   const gameAt = useData((s) => s.odds[slate.sport]?.gameAt);
   const live = useData((s) => s.odds[slate.sport]?.meta?.provider === "oddsapi");
+  const canRefresh = useAccess((s) => s.canRefresh); // others see how old the odds are, without the button
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<Record<string, string>>({});
   const [, tick] = useState(0);
@@ -42,7 +44,7 @@ export default function GameStrip({ slate, bare, toRail }: { slate: SlateBase; b
     grp.games.push(g);
   }
   if (!slate.games.length)
-    return <div className={cx("flex items-center text-[13px] text-muted", !bare && "px-1")}>No games found for this slate. Press Refresh to pull again.</div>;
+    return <div className={cx("flex items-center text-[13px] text-muted", !bare && "px-1")}>No games found for this slate.{canRefresh && " Press Refresh at the top to pull again."}</div>;
   return (
     <div className={cx("no-scrollbar flex items-stretch gap-4 overflow-x-auto", !bare && "-mx-3 px-3 sm:-mx-5 sm:px-5", toRail && "-mr-5 pr-5")}>
       {byDay.map((grp, gi) => (
@@ -71,7 +73,8 @@ export default function GameStrip({ slate, bare, toRail }: { slate: SlateBase; b
                 <span className="self-center"><GameMark away={a} home={h} size={22} roomy /></span>
                 <span className="flex items-center justify-between gap-2 text-[10px] text-muted">
                   <span>{fmtTime(g.start)}</span>
-                  {live && (
+                  {live && !canRefresh && <span className="tabular-nums" title="When this game's odds were pulled">{age(g.id) ?? ""}</span>}
+                  {live && canRefresh && (
                     <span
                       role="button"
                       tabIndex={0}

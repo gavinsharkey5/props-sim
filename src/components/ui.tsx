@@ -208,10 +208,10 @@ export const gradeTint = (g: string) => TINTS["ABCDF".indexOf(g[0])] ?? "text-mu
 export const favorTint = (favor: number | null) => (favor == null ? "text-muted" : TINTS[favor >= 0.8 ? 0 : favor >= 0.6 ? 1 : favor >= 0.4 ? 2 : favor >= 0.2 ? 3 : 4]);
 
 /** Round arrow on the edge of a side panel that collapses or reopens it. `points`: the way the arrow faces. */
-export function EdgeHandle({ label, expanded, points, className, onClick }: { label: string; expanded: boolean; points: "left" | "right"; className?: string; onClick: () => void }) {
+export function EdgeHandle({ label, expanded, points, tab, className, onClick }: { label: string; expanded: boolean; points: "left" | "right"; /** a tab attached to the right edge of the screen, instead of a circle on a panel's edge */ tab?: boolean; className?: string; onClick: () => void }) {
   return (
     <button onClick={onClick} aria-expanded={expanded} aria-label={label} title={label}
-      className={cx("absolute z-10 flex h-7 w-7 items-center justify-center rounded-full border border-line-2 bg-panel text-muted shadow hover:bg-panel-2 hover:text-strong", className)}>
+      className={cx("absolute z-10 flex items-center justify-center border border-line-2 bg-panel text-muted shadow hover:bg-panel-2 hover:text-strong", tab ? "h-11 w-[18px] rounded-l-lg border-r-0" : "h-7 w-7 rounded-full", className)}>
       <IChevron className={cx("h-3.5 w-3.5", points === "left" && "rotate-180")} />
     </button>
   );

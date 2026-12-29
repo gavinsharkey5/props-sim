@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { SESSION_COOKIE, canRefresh, readSession } from "@/lib/auth";
 import { getProvider } from "@/lib/data/provider";
 import { parseSport } from "@/lib/data/route-util";
 
@@ -10,9 +12,22 @@ let last: Record<string, number> = {};
 const lastGame: Record<string, number> = {};
 const GAME_GAP_MS = 2 * 60000;
 
+const allowed = async () => canRefresh(await readSession((await cookies()).get(SESSION_COOKIE)?.value));
+const denied = () => NextResponse.json({ ok: false, error: "Your account can't refresh odds" }, { status: 403 });
+
+/** Odds API credits left, for the people who can spend them. */
+export async function GET(_req: Request, { params }: { params: Promise<{ sport: string }> }) {
+  if (!(await allowed())) return denied();
+  const sport = parseSport((await params).sport);
+  if (!sport) return NextResponse.json({ error: "unknown sport" }, { status: 404 });
+  const { meta } = await getProvider().getOdds(sport);
+  return NextResponse.json({ credits: meta?.creditsRemaining ?? null }, { headers: { "Cache-Control": "private, no-store" } });
+}
+
 /** Re-pull odds for a sport now (spends credits). Throttled to once per 5 minutes per sport per instance.
  *  With ?game=<id>, re-pulls just that game (one event call), throttled to once per 2 minutes per game. */
 export async function POST(req: Request, { params }: { params: Promise<{ sport: string }> }) {
+  if (!(await allowed())) return denied();
   const sport = parseSport((await params).sport);
   if (!sport) return NextResponse.json({ error: "unknown sport" }, { status: 404 });
   const p = getProvider();
