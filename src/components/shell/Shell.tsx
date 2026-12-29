@@ -169,11 +169,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             {/* computers: this and the buttons on the right take equal room, so the search sits in the middle */}
             <div className={cx("flex shrink-0", !ownSearch && "lg:flex-1 lg:basis-0")}><SportSwitch /></div>
             {cur && cur.tabs.length > 0 && (
-              <nav ref={tabsRef} className="no-scrollbar order-3 -mx-1 flex w-full gap-1 overflow-x-auto px-1 lg:hidden" aria-label={`${cur.label} pages`}>
+              <nav ref={tabsRef} className="no-scrollbar order-3 -mx-1 flex w-full gap-1.5 overflow-x-auto px-1 lg:hidden" aria-label={`${cur.label} pages`}>
                 {cur.tabs.map((t) => (
                   <Link key={t.key} href={t.href} aria-current={t.active ? "page" : undefined}
-                    className={cx("flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold transition-colors",
-                      t.active ? "bg-panel-2 text-strong" : "text-muted hover:bg-panel-2 hover:text-fg")}>
+                    className={cx("sunset-tab flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg border px-3 text-[13px] font-semibold transition-colors",
+                      t.active ? "text-strong" : "text-muted hover:text-fg")}>
                     {t.label}
                   </Link>
                 ))}
