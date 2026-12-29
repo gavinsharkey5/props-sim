@@ -25,7 +25,7 @@ describe("Plays warning for starters at bench minutes", () => {
   });
   it("is NBA only", () => expect(lowStarters(slate("NFL"), proj(6.4), lineup(), NOW)).toEqual({}));
   it("says whether the lineup is confirmed", () => {
-    expect(lowStarterText({ confirmed: true, names: ["DeAndre Jordan"] })).toBe("DeAndre Jordan is starting but projected like a bench player.");
-    expect(lowStarterText({ confirmed: false, names: ["A", "B"] })).toBe("A and B are expected to start but projected like bench players.");
+    expect(lowStarterText({ confirmed: true, names: ["DeAndre Jordan"] })).toBe("DeAndre Jordan starting, low projection");
+    expect(lowStarterText({ confirmed: false, names: ["A", "B"] })).toBe("A, B expected to start, low projection");
   });
 });

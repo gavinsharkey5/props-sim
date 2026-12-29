@@ -170,8 +170,8 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
         {notice && <div className="mt-4">{notice}</div>}
         {priced && <UploadHint />}
         {priced && lowTeams.length > 0 && (
-          <div role="status" className="mt-4 space-y-1 rounded-xl bg-warn/15 px-4 py-3 text-[13.5px] text-warn">
-            {lowTeams.map(([k, l]) => <p key={k}>{lowStarterText(l)} Edges on {l.team} players may be wrong until you upload newer projections.</p>)}
+          <div role="status" className="mt-3 text-[13px] text-muted">
+            {lowTeams.map(([k, l]) => <p key={k}><b className="font-semibold text-warn">{l.team}</b> {lowStarterText(l)}</p>)}
           </div>
         )}
 
@@ -319,7 +319,7 @@ function PlayRow({ pl, low, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, sel
           <Unverified e={e} line={pl.line} className="text-[12px]" />
         </div>
         <div className="text-[13px] leading-snug text-muted">
-          <span className="text-fg">{e.player.name}</span> <InjuryTag player={e.player} /> <PosMatchup e={e} />{warn && <span className="ml-1.5 whitespace-nowrap font-medium text-warn" title={lowStarterText(warn)}>Check Minutes</span>}
+          <span className="text-fg">{e.player.name}</span> <InjuryTag player={e.player} /> <PosMatchup e={e} />{warn && <span className="ml-1.5 whitespace-nowrap text-[12px] font-medium text-warn" title={`${lowStarterText(warn)}. This edge may be off.`}>Minutes?</span>}
           <span className="hidden text-dim @[520px]:inline"> <span className="whitespace-nowrap">· {when(e.game.start)}</span></span>
           {e.projection != null && !e.market.binary && <span className="hidden text-dim @[900px]:inline"> · Proj {e.projection.toFixed(1)}</span>}
         </div>

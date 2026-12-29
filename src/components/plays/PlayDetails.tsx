@@ -75,7 +75,7 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
           <InjuryTag player={e.player} full className="mt-1 block whitespace-normal!" />
         </div>
       </div>
-      {low && <p className="mt-3 rounded-lg bg-warn/15 px-3 py-2 text-[13px] text-warn">{lowStarterText(low)} This edge may be wrong.</p>}
+      {low && <p className="mt-3 text-[12.5px] text-warn">{lowStarterText(low)}</p>}
       <div className="mt-4 flex items-center justify-between gap-3">
         <div className="text-[16px] font-semibold text-strong"><span title={short ? betText(pl) : undefined}>{betText(pl, short)}</span><Unverified e={e} line={line} className="block text-[12px]" /></div>
         {action}

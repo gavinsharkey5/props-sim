@@ -34,7 +34,5 @@ export function lowStarters(slate: SlateBase, projections: Record<string, Resolv
   return out;
 }
 
-const list = (n: string[]) => (n.length < 2 ? n.join("") : `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}`);
-/** "DeAndre Jordan is starting but projected like a bench player." */
-export const lowStarterText = (l: Pick<LowStarters, "confirmed" | "names">) =>
-  `${list(l.names)} ${l.names.length > 1 ? "are" : "is"} ${l.confirmed ? "starting" : "expected to start"} but projected like ${l.names.length > 1 ? "bench players" : "a bench player"}.`;
+/** "DeAndre Jordan starting, low projection" */
+export const lowStarterText = (l: Pick<LowStarters, "confirmed" | "names">) => `${l.names.join(", ")} ${l.confirmed ? "starting" : "expected to start"}, low projection`;
