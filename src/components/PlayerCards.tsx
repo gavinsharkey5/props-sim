@@ -126,11 +126,9 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
 
   return (
     <div className="flex items-start gap-5">
-      <div className={cx("@container mx-auto min-w-0 flex-1 pt-2", !rail && "max-w-[1180px]")}>
+      <div className={cx("@container mx-auto -mt-1 min-w-0 flex-1", !rail && "max-w-[1180px]")}>
         <h1 className="sr-only">Player Cards</h1>
-        <div className="hidden justify-end sm:flex"><DataStatus sport={sport} /></div>
-
-        <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare toRail={rail} /></div>
+        <GameStrip slate={slate} bare toRail={rail} />
         {notice && <div className="mt-4">{notice}</div>}
         <UploadHint />
         <LowMinutesLine slate={slate} listed={list.map((rows) => rows[0].e)} />
@@ -160,7 +158,7 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
           </FilterRow>
         </div>
 
-        <FitRow className="mt-4 items-center justify-between gap-3">
+        <FitRow className="mt-4 flex-wrap items-center justify-between gap-3">
           <div role="tablist" aria-label="Players shown" className={cx("no-scrollbar flex sm:min-w-0 sm:overflow-x-auto", TAB_BAR)}>
             {TABS.map(([k, l, n, t]) => (
               <button key={k} role="tab" aria-selected={tab === k} title={t} onClick={() => { clearSearch(); setGrid({ pvCardTab: k }); }}
@@ -170,7 +168,7 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
             ))}
           </div>
           <div className="flex shrink-0 items-center gap-1">
-          {!priced && <div className="shrink-0 sm:hidden"><DataStatus sport={sport} /></div>}
+          <div className={cx("shrink-0", priced && "max-sm:hidden")}><DataStatus sport={sport} /></div>
           {sport === "NFL" && (
             <label title={priced ? UNVERIFIED_HELP : undefined} className="hidden h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-semibold text-muted hover:text-fg sm:flex">
               <input type="checkbox" checked={unverified} onChange={(ev) => setGrid({ pvUnverified: ev.target.checked })} className="h-4 w-4 accent-[var(--color-fg)]" />
