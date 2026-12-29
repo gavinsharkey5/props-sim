@@ -18,7 +18,7 @@ describe("ladders to Paper Trades", () => {
   it("makes one bet per picked rung, with the game taken from the slate", () => {
     const bets = ladderBets(input(), slate, now) as PaperBet[];
     expect(bets.map((b) => [b.line, b.odds])).toEqual([[19.5, 250], [24.5, 500]]);
-    expect(bets[0]).toMatchObject({ id: ladderId(start, "p", "pts", 19.5), kind: "ladder", date: "2026-12-28", player: "Saddiq Bey", team: "NOP", opp: "TOR", side: "over", main: 14.5, stake: 20, status: "open" });
+    expect(bets[0]).toMatchObject({ id: ladderId(start, "p", "pts", 19.5), kind: "ladder", date: "2026-12-28", player: "Saddiq Bey", team: "NOP", opp: "TOR", side: "over", main: 14.5, stake: 25, status: "open" });
   });
   it("refuses started games, wrong players, bad rungs and bets no box score can grade", () => {
     expect(ladderBets(input(), slate, new Date("2026-12-29T01:30:00Z"))).toMatch(/started/);
