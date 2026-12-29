@@ -39,6 +39,8 @@ export interface EvalProp {
   sideEdge?: { book: string; edge: number; odds: number }; // best edge on displayed side
   hit: Record<HitWindow, Hit>;
   last10: { v: number; hit: boolean }[];
+  last20: number[];
+  vsOpp: number[]; // loaded games against today's opponent: this season and last
   avgL10: number | null;
   dvpRank: number | null;
   dvpFavor: number | null; // 0..1, side-adjusted (1 = best matchup)
@@ -230,7 +232,7 @@ export function evaluateProp(slate: SlateBase, prop: Prop, opts: EvalOptions): E
 
   return {
     prop, player, team, opp, game, market, side, line: prop.line, projection, projMinutes: pr?.minutes, model, books, best, fair, bestEdge, sideEdge,
-    hit, last10, avgL10, dvpRank, dvpFavor, grade: gradeFor(gradeScore), gradeScore, watchKey,
+    hit, last10, last20: series.slice(-20), vsOpp: h2hVals, avgL10, dvpRank, dvpFavor, grade: gradeFor(gradeScore), gradeScore, watchKey,
   };
 }
 

@@ -6,10 +6,12 @@ import { isCardMarket } from "./markets";
 const MIN_GAMES = 5;
 
 /** How often a line has hit in the last 10 games. n is 0 for markets with no game history (First TD). */
-export function recentHit(e: Pick<EvalProp, "last10" | "market">, line: number, side: Side): { hits: number; n: number; rate: number | null } {
-  if (e.market.model.type === "none") return { hits: 0, n: 0, rate: null };
-  const at = e.market.binary ? 0.5 : line;
-  const n = e.last10.length, hits = e.last10.filter(({ v }) => (side === "over" ? v > at : v < at)).length;
+export const recentHit = (e: Pick<EvalProp, "last10" | "market">, line: number, side: Side) => hitIn(e.last10.map(({ v }) => v), e.market, line, side);
+/** The same count over any set of games, such as the last 20 or the ones against today's opponent. */
+export function hitIn(values: number[], market: EvalProp["market"], line: number, side: Side): { hits: number; n: number; rate: number | null } {
+  if (market.model.type === "none") return { hits: 0, n: 0, rate: null };
+  const at = market.binary ? 0.5 : line;
+  const n = values.length, hits = values.filter((v) => (side === "over" ? v > at : v < at)).length;
   return { hits, n, rate: n ? hits / n : null };
 }
 export const hitLabel = (h: { hits: number; n: number }) => (h.n ? `${h.hits}/${h.n}` : "—");
