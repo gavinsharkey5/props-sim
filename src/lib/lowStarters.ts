@@ -1,6 +1,6 @@
 import type { SlateBase } from "./data/provider";
 import type { ResolvedProj } from "./projections";
-import { surpriseStarters, type Lineup } from "./paper/lineups";
+import { sameName, surpriseStarters, type Lineup } from "./paper/lineups";
 
 /** A team whose projections don't know its starting five yet: `names` start (or are expected to) but are projected like bench players. */
 export interface LowStarters { confirmed: boolean; names: string[]; team: string }
@@ -36,3 +36,11 @@ export function lowStarters(slate: SlateBase, projections: Record<string, Resolv
 
 /** "DeAndre Jordan starting, low projection" */
 export const lowStarterText = (l: Pick<LowStarters, "confirmed" | "names">) => `${l.names.join(", ")} ${l.confirmed ? "starting" : "expected to start"}, low projection`;
+
+/** What to watch out for on one player's bets: a starter's own numbers are too low, his teammates' too high. */
+export function lowStarterTip(l: Pick<LowStarters, "confirmed" | "names">, player: string): string {
+  const low = l.names.some((n) => sameName(n, player));
+  return low
+    ? `${player} is ${l.confirmed ? "starting" : "expected to start"}, but his projection is low. Watch out for his unders.`
+    : `${lowStarterText(l)}. ${player} may be projected too high. Watch out for his overs.`;
+}

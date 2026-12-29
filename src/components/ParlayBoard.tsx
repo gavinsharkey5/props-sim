@@ -11,6 +11,7 @@ import { PlacedToggle } from "./edges/common";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
 import { UploadHint } from "./LoadProjections";
+import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
 import ParlayBuilder from "./ParlayBuilder";
 import type { CardsChrome } from "./PlayerCards";
 import { BooksButton, CheckRow, FiltersButton, NumberRow, OptRow, PlayerPhoto, PosMatchup, ROW, SortRow, StarsCheck, ToolbarTop, money } from "./plays/common";
@@ -305,6 +306,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
       <div className="mt-5"><GameStrip slate={chrome.slate} bare /></div>
       {chrome.notice && <div className="mt-4">{chrome.notice}</div>}
       <UploadHint />
+      <LowMinutesLine slate={chrome.slate} listed={build ? buildPool.map((l) => l.e) : list.flatMap((x) => x.legs.map((l) => l.e))} />
 
       <div className="bar-parlays mt-5 flex flex-wrap items-center gap-x-1.5 gap-y-2 sm:gap-x-2">
         <ToolbarTop tools={chrome.tools}>
@@ -411,8 +413,9 @@ function ParlayRow({ x, fmt, stake, stars, warn, pct }: { x: Parlay; fmt: OddsFo
               <div className="flex min-w-0 items-baseline gap-2">
                 <span className="max-w-full shrink-0 truncate text-[15px] font-semibold text-strong">{l.e.player.name}{stars?.has(l.e.player.id) && <span className="text-warn" title="On your star list"> ★</span>}</span>
                 <span className="min-w-0 truncate text-[12.5px] text-dim @[1040px]:hidden @[1160px]:inline"><PosMatchup e={l.e} size={16} /></span>
+                <LowMinutesTag e={l.e} className="self-center @max-[1040px]:hidden" />
               </div>
-              <div className="text-[14px] font-medium leading-snug text-fg @[1040px]:truncate">{legText(l)}</div>
+              <div className="text-[14px] font-medium leading-snug text-fg @[1040px]:truncate">{legText(l)}<LowMinutesTag e={l.e} className="ml-2 @[1040px]:hidden" /></div>
             </div>
             <span className="w-12 shrink-0 text-right text-[14px] font-semibold text-fg">{formatOdds(l.odds, fmt)}</span>
             <span className="w-9 shrink-0 text-right text-[13px] text-muted" title="This leg's chance to hit">{(l.p * 100).toFixed(0)}%</span>

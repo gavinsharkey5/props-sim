@@ -58,3 +58,11 @@ export const IArchive = (p: P) => base(<><rect x="3" y="4" width="18" height="5"
 export const IUser = (p: P) => base(<><circle cx="12" cy="8" r="4" /><path d="M5 20a7 7 0 0 1 14 0" /></>, p);
 export const IExpandAll = (p: P) => base(<path d="m8 8 4-4 4 4M12 4v16M8 16l4 4 4-4" />, p);
 export const ICollapseAll = (p: P) => base(<path d="m8 5 4 4 4-4M12 2v7M12 22v-7M8 19l4-4 4 4M4 12h16" />, p);
+
+/** Yellow warning triangle: be careful with this one. */
+export const IWarn = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" className={className} aria-hidden>
+    <path d="M3.6 20h16.8L12 4.4z" fill="currentColor" stroke="currentColor" strokeWidth="3.6" strokeLinejoin="round" />
+    <path d="M12 9.4v5" stroke="var(--color-bg)" strokeWidth="2.4" strokeLinecap="round" /><circle cx="12" cy="18.2" r="1.4" fill="var(--color-bg)" />
+  </svg>
+);
