@@ -241,7 +241,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
               )}
             </>
           )}
-          <p className="mt-8 text-[12px] text-dim">One play per bet: overlapping markets show only the best edge.{football ? `${sport === "NFL" ? " QB rushing yards are left out: Unabated has no fair price to check them against." : ""} Anytime TD uses its own minimum edge.` : " Double and triple-doubles are left out."}</p>
+          <p className="mt-8 text-[12px] text-dim">One play per bet: overlapping markets show only the best edge.{football ? `${sport === "NFL" ? " QB rushing yards are left out: Unabated has no fair price to check them against." : ""} Anytime TD uses its own minimum edge.` : " Double-Doubles and Triple-Doubles are left out."}</p>
         </div>
       </div>
 
