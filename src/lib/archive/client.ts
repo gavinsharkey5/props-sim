@@ -36,12 +36,15 @@ export async function postArchive(a: { id: string; sport: Sport; name: string; s
   }
 }
 
+/** Sent on window when the paper-trading run started by an upload here has finished. */
+export const PAPER_RAN = "paper-ran";
+
 /** Archive right after upload and mark the set as saved. */
 export function archiveNow(s: ProjectionSet) {
   void archiveSet(s).then((ok) => {
     if (!ok) return;
     // check paper trades against the new file now, not at the next 15-minute run: tip can be minutes away
-    void fetch("/api/paper/run", { cache: "no-store" }).catch(() => null);
+    void fetch("/api/paper/run", { cache: "no-store" }).then((r) => { if (r.ok) window.dispatchEvent(new Event(PAPER_RAN)); }).catch(() => null);
     const cur = useApp.getState().projectionSets.find((x) => x.id === s.id);
     if (cur) useApp.getState().upsertSet({ ...cur, archived: true });
   });
