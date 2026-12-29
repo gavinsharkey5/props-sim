@@ -22,6 +22,7 @@ import AllLines from "./plays/AllLines";
 import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, SortRow, ToolbarTop, OptRow, PlayerPhoto, PosMatchup, SideRail, money, useRail, when } from "./plays/common";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
+import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
 import Unverified from "./Unverified";
 import { IChevronDown } from "./icons";
 import { BookBadge, cx, TINTS } from "./ui";
@@ -131,6 +132,7 @@ export default function PlayerCards({ players: ranked, fmt, inEdge, floorOf, sta
         <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare toRail={rail} /></div>
         {notice && <div className="mt-4">{notice}</div>}
         <UploadHint />
+        <LowMinutesLine slate={slate} listed={list.map((rows) => rows[0].e)} />
 
         <div className="mt-3 bar-cards flex flex-wrap items-center gap-2 sm:mt-5">
           <ToolbarTop tools={tools}>{search}</ToolbarTop>
@@ -223,7 +225,7 @@ function Card({ rows, shown, closedCount, open, onToggle, star, pinned, onStar, 
         <PlayerPhoto e={e} />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[17px] font-bold leading-snug tracking-[-0.015em] text-strong"><Link href={`/player/${e.player.id}`} className="hover:underline">{e.player.name}</Link> <InjuryTag player={e.player} className="ml-1 align-middle" /></h2>
-          <div className="text-[13px] leading-snug text-muted"><PosMatchup e={e} /> · <span className="whitespace-nowrap text-dim">{when(e.game.start)}</span></div>
+          <div className="text-[13px] leading-snug text-muted"><PosMatchup e={e} /><LowMinutesTag e={e} className="ml-1.5" /> <span className="whitespace-nowrap text-dim">· {when(e.game.start)}</span></div>
           {e.game.sport === "NFL" && <ModelChips name={e.player.name} team={e.team.abbr} pos={e.player.pos} opp={e.opp.abbr} className="mt-0.5" />}
         </div>
         {placed && <span className="shrink-0 text-[12px] font-semibold text-up">✓ Bet placed</span>}

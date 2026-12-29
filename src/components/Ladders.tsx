@@ -15,6 +15,7 @@ import { BooksButton, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, SortRow,
 import type { CardsChrome } from "./PlayerCards";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
+import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
 import Unverified from "./Unverified";
 import { unverified } from "@/lib/verified";
 import { BookBadge, cx, fmtLine } from "./ui";
@@ -102,6 +103,7 @@ export default function Ladders({ ladders, fmt, altOpp, ladderFor, starIds, simu
         <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare toRail={rail} /></div>
         {notice && <div className="mt-4">{notice}</div>}
         <UploadHint />
+        <LowMinutesLine slate={slate} listed={list.map((l) => l.r.e)} />
 
         <div className="mt-3 bar-cards flex flex-wrap items-center gap-2 sm:mt-5">
           <ToolbarTop tools={tools}>{search}</ToolbarTop>
@@ -186,7 +188,7 @@ function PlayerLadders({ group, star, fmt, showFair, altOpp, paper, picking, onP
         <PlayerPhoto e={e} size={44} />
         <div className="min-w-0 flex-1">
           <h2 className="flex items-center gap-1.5 text-[16px] font-semibold leading-snug tracking-[-0.01em] text-strong"><Link href={`/player/${e.player.id}?market=${e.market.key}&line=${e.line}`} className="truncate hover:underline">{e.player.name}</Link><InjuryTag player={e.player} />{star && <span className="text-[14px] text-warn" title="On your star list">★</span>}</h2>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12.5px] text-dim"><PosMatchup e={e} size={16} /><span className="whitespace-nowrap">{when(e.game.start)}</span></div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12.5px] text-dim"><PosMatchup e={e} size={16} /><LowMinutesTag e={e} /><span className="whitespace-nowrap">{when(e.game.start)}</span></div>
         </div>
       </header>
       <div className="mt-3 min-w-0 space-y-4 @[700px]:mt-0">

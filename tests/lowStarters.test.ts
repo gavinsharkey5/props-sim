@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lowStarters, lowStarterText } from "@/lib/lowStarters";
+import { lowStarters, lowStarterText, lowStarterTip } from "@/lib/lowStarters";
 import type { SlateBase } from "@/lib/data/provider";
 import type { ResolvedProj } from "@/lib/projections";
 
@@ -24,6 +24,11 @@ describe("Plays warning for starters at bench minutes", () => {
     const p = proj(10.8); expect(Object.keys(lowStarters(slate(), p, lineup(), NOW))).toEqual([]);
   });
   it("is NBA only", () => expect(lowStarters(slate("NFL"), proj(6.4), lineup(), NOW)).toEqual({}));
+  it("warns about the starter's unders and his teammates' overs", () => {
+    const l = { confirmed: true, names: ["DeAndre Jordan"] };
+    expect(lowStarterTip(l, "DeAndre Jordan")).toBe("DeAndre Jordan is starting, but his projection is low. Watch out for his unders.");
+    expect(lowStarterTip(l, "Yves Missi")).toBe("DeAndre Jordan starting, low projection. Yves Missi may be projected too high. Watch out for his overs.");
+  });
   it("says whether the lineup is confirmed", () => {
     expect(lowStarterText({ confirmed: true, names: ["DeAndre Jordan"] })).toBe("DeAndre Jordan starting, low projection");
     expect(lowStarterText({ confirmed: false, names: ["A", "B"] })).toBe("A, B expected to start, low projection");

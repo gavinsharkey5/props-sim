@@ -114,7 +114,7 @@ export function FiltersButton({ count, phoneCount = count, label = "Filters", ch
 }
 
 /** A small "i" that explains a filter on hover, focus or tap. Drawn on the page body so the scrolling Filters panel can't cut it off. */
-export function InfoTip({ label, text, className }: { label: string; text: string; className?: string }) {
+export function InfoTip({ label, text, className, icon }: { label: string; text: string; className?: string; icon?: React.ReactNode /* instead of the "i" */ }) {
   const id = useId();
   const [at, setAt] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
   const show = (el: HTMLElement) => {
@@ -137,7 +137,7 @@ export function InfoTip({ label, text, className }: { label: string; text: strin
       onPointerEnter={(ev) => { if (ev.pointerType === "mouse") show(ev.currentTarget); }} onPointerLeave={(ev) => { if (ev.pointerType === "mouse") setAt(null); }}
       onFocus={(ev) => show(ev.currentTarget)} onBlur={() => setAt(null)}
       className={cx("relative inline-flex shrink-0 cursor-help rounded-full text-dim after:absolute after:-inset-2 hover:text-fg", className)}>
-      <IInfo className="h-3.5 w-3.5" />
+      {icon ?? <IInfo className="h-3.5 w-3.5" />}
       {at && createPortal(<span role="tooltip" id={id} style={at} className="pointer-events-none fixed z-[60] w-[220px] whitespace-normal rounded-lg border border-line-2 bg-panel px-3 py-2 text-left text-[12.5px] font-normal leading-snug text-fg shadow-2xl">{text}</span>, document.body)}
     </button>
   );

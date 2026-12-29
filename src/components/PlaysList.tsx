@@ -19,8 +19,7 @@ import type { SlateBase } from "@/lib/data/provider";
 import LoadProjections, { UploadHint } from "./LoadProjections";
 import ModelChips from "./model/ModelChips";
 import InjuryTag from "./InjuryTag";
-import { useLowStarters } from "@/store/lineups";
-import { lowKey, lowStarterText, type LowStarters } from "@/lib/lowStarters";
+import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
 import { SportTitleLogo } from "./shell/nav";
 import Unverified from "./Unverified";
 import { hasStarList, isStar } from "@/lib/stars";
@@ -145,10 +144,8 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   /** What a row's arrow opens: each book's main line, or every rung for an alt line. */
   const booksOf = (pl: Play) => bookLines(pl.e, pl.side, { myBooks, minLiquidity });
   const rungsOf = (pl: Play) => ladderRungs(byMarket.get(`${pl.e.player.id}|${pl.e.market.key}`) ?? [], pl.side, pl.line, { myBooks, minLiquidity });
-  const low = useLowStarters(slate);
-  const lowTeams = Object.entries(low).filter(([k]) => every.some((pl) => lowKey(pl.e.game.id, pl.e.team.abbr) === k));
-  const row = { low, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected: sel ? playKey(sel) : null, onSelect: (pl: Play) => setSelKey(playKey(pl)) };
-  const details = sel && <PlayDetails key={playKey(sel)} short pl={sel} low={low[lowKey(sel.e.game.id, sel.e.team.abbr)]} fmt={fmt} action={<PickButton o={toOpp(sel)} />} />;
+  const row = { fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected: sel ? playKey(sel) : null, onSelect: (pl: Play) => setSelKey(playKey(pl)) };
+  const details = sel && <PlayDetails key={playKey(sel)} short pl={sel} fmt={fmt} action={<PickButton o={toOpp(sel)} />} />;
 
   const nFilters = filterCount + (minOdds != null || maxOdds != null ? 1 : 0);
   const box = "rounded-xl bg-panel px-6 py-10 text-center text-sm text-muted";
@@ -169,11 +166,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
         <div className="mt-3 sm:mt-5"><GameStrip slate={slate} bare toRail={rail} /></div>
         {notice && <div className="mt-4">{notice}</div>}
         {priced && <UploadHint />}
-        {priced && lowTeams.length > 0 && (
-          <div role="status" className="mt-3 text-[13px] text-muted">
-            {lowTeams.map(([k, l]) => <p key={k}><b className="font-semibold text-warn">{l.team}</b> {lowStarterText(l)}</p>)}
-          </div>
-        )}
+        {priced && <LowMinutesLine slate={slate} listed={every.map((pl) => pl.e)} />}
 
         <div className="bar-cards mt-3 flex flex-wrap items-center gap-2 sm:mt-5">
           <ToolbarTop tools={tools}>{search}</ToolbarTop>
@@ -267,7 +260,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
 }
 
 interface Section { key: string; label: string | null; plays: Play[] }
-interface RowProps { low: Record<string, LowStarters>; fmt: OddsFormat; showFair: boolean; booksOf: (pl: Play) => BookLine[]; rungsOf: (pl: Play) => Rung[]; stakeOf: (pl: Play) => { amt: number; atd: boolean }; toOpp: (pl: Play) => EdgeOpp; selected: string | null; onSelect: (pl: Play) => void }
+interface RowProps { fmt: OddsFormat; showFair: boolean; booksOf: (pl: Play) => BookLine[]; rungsOf: (pl: Play) => Rung[]; stakeOf: (pl: Play) => { amt: number; atd: boolean }; toOpp: (pl: Play) => EdgeOpp; selected: string | null; onSelect: (pl: Play) => void }
 
 /** Photo, bet, edge, best price, stake, buttons. Phones stack these on two lines instead. The edge has extra room on its right, same as Player Cards. */
 const COLS = "@[640px]:grid-cols-[56px_minmax(0,1fr)_84px_176px_44px_96px] @[760px]:grid-cols-[56px_minmax(0,1fr)_116px_176px_44px_96px] @[900px]:grid-cols-[56px_minmax(0,1fr)_148px_192px_52px_98px]";
@@ -297,10 +290,9 @@ function PlaySection({ s, open, onToggle, ...row }: { s: Section; open: boolean;
 }
 
 /** One play: photo, bet, edge, best price, stake, Pick. Clicking the row shows the player's details. */
-function PlayRow({ pl, low, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected, onSelect }: { pl: Play } & RowProps) {
+function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected, onSelect }: { pl: Play } & RowProps) {
   const { e } = pl;
   const [top, next] = pl.books;
-  const warn = low[lowKey(e.game.id, e.team.abbr)];
   const [open, setOpen] = useState(false);
   const id = useId();
   const st = stakeOf(pl);
@@ -319,7 +311,7 @@ function PlayRow({ pl, low, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, sel
           <Unverified e={e} line={pl.line} className="text-[12px]" />
         </div>
         <div className="text-[13px] leading-snug text-muted">
-          <span className="text-fg">{e.player.name}</span> <InjuryTag player={e.player} /> <PosMatchup e={e} />{warn && <span className="ml-1.5 whitespace-nowrap text-[12px] font-medium text-warn" title={`${lowStarterText(warn)}. This edge may be off.`}>Minutes?</span>}
+          <span className="text-fg">{e.player.name}</span> <InjuryTag player={e.player} /> <PosMatchup e={e} /><LowMinutesTag e={e} className="ml-1.5" />
           <span className="hidden text-dim @[520px]:inline"> <span className="whitespace-nowrap">· {when(e.game.start)}</span></span>
           {e.projection != null && !e.market.binary && <span className="hidden text-dim @[900px]:inline"> · Proj {e.projection.toFixed(1)}</span>}
         </div>
