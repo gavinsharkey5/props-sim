@@ -388,7 +388,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: allPool, book
 }
 
 /** Column widths shared by the headings and the rows on wide screens. Everything after the player is centered, and the widths leave about the same space between columns. */
-const COLS = "@[1040px]:grid @[1040px]:grid-cols-[minmax(0,1fr)_72px_164px_80px_72px_32px] @[1040px]:gap-x-5 @[1160px]:grid-cols-[minmax(0,1fr)_84px_178px_96px_88px_36px] @[1300px]:grid-cols-[minmax(0,1fr)_96px_190px_110px_100px_40px]";
+const COLS = "@[1040px]:grid @[1040px]:grid-cols-[minmax(0,1fr)_72px_164px_80px_72px_42px] @[1040px]:gap-x-5 @[1160px]:grid-cols-[minmax(0,1fr)_84px_178px_96px_88px_42px] @[1300px]:grid-cols-[minmax(0,1fr)_96px_190px_110px_100px_44px]";
 const LEG = "@[1040px]:grid @[1040px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] @[1040px]:gap-x-3 @[1160px]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]";
 const LEG_PRICE = "w-12 shrink-0 @[1040px]:text-center @[1160px]:w-16 @[1300px]:w-20";
 const LEG_HIT = "w-9 shrink-0 @[1040px]:text-center @[1160px]:w-14 @[1300px]:w-[72px]";
@@ -397,7 +397,7 @@ function ParlayHead() {
   return (
     <div className={cx("hidden pb-2 text-[12.5px] text-dim", COLS)}>
       <div className="flex gap-3.5"><span className="w-[34px] shrink-0" /><div className={cx("min-w-0 flex-1", LEG)}><span>Player</span><span className="text-center">Bet</span></div><span className={LEG_PRICE}>Price</span><span className={LEG_HIT}>Hit</span></div>
-      <span className="text-center">EV</span><span className="text-center">Parlay</span><span className="text-center">Chance</span><span className="text-center">Stake</span><span />
+      <span className="text-center">EV</span><span className="text-center">Parlay</span><span className="text-center">Chance</span><span className="text-center">Stake</span><span className="text-center" title="Mark the parlays you have bet">Placed</span>
     </div>
   );
 }
@@ -429,7 +429,7 @@ function ParlayRow({ x, fmt, stake, stars, warn, pct }: { x: Parlay; fmt: OddsFo
         <span className="flex items-center gap-1.5 text-[16px] font-bold text-strong @[1040px]:mx-auto @[1040px]:w-[160px]"><span className="@[1040px]:w-[50px] @[1040px]:text-right">{formatOdds(Math.round(x.odds), fmt)}</span><BookBadge book={x.book} size="sm" className="text-[12.5px]! text-fg [&>span:last-child]:hidden @[1040px]:[&>span:last-child]:inline" /></span>
         <span className="text-[13.5px] text-fg @[1040px]:text-center" title={Math.abs(x.p - x.pInd) >= 0.005 ? `${(x.pInd * 100).toFixed(1)}% if the legs were independent` : "Chance every leg hits"}>{pct(x.p)}% to hit<span className="block text-[12px] text-dim">fair {formatOdds(Math.round(probToAmerican(x.p)), fmt)}</span></span>
         <span className="text-right text-[14px] font-semibold text-fg @[1040px]:text-center">{money(stake)}<span className="block text-[12px] font-normal text-dim">wins {money(Math.round(stake * (x.dec - 1)))}</span></span>
-        <PlacedToggle k={`parlay|${x.key}`} />
+        <span className="flex justify-center"><PlacedToggle k={`parlay|${x.key}`} /></span>
       </div>
     </li>
   );
