@@ -8,6 +8,7 @@ import { BookBadge, cx } from "./ui";
 import { ISearch, IX } from "./icons";
 import PhoneSearch from "./PhoneSearch";
 import { PlayerPhoto, money } from "./plays/common";
+import { LowMinutesTag } from "./LowMinutes";
 import { MissingBooks } from "./ParlaySlipCard";
 import { BetLink, PlacedToggle, usePlaced } from "./edges/common";
 import { parlayLink } from "@/lib/parlayLink";
@@ -255,6 +256,7 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
                       <span className="ml-0.5 min-w-0 @[640px]:ml-1.5">
                         <span className="text-[13px] font-medium text-fg @[640px]:text-[14px] @[640px]:font-semibold @[640px]:text-strong">{l.e.player.name}</span>
                         {stars?.has(l.e.player.id) && <span className="ml-1.5 text-[12px] text-warn" title="On your star list">★</span>}
+                        <LowMinutesTag e={l.e} className="ml-1.5" />
                         <span className="block whitespace-nowrap text-[16px] font-bold leading-snug tracking-[-0.02em] text-strong @[640px]:hidden">{phoneText(show.first)}</span>
                         <span className="block text-[12px] text-muted @[640px]:hidden">{free ? `${chance(show)} implied` : `${chance(show)} to hit`}</span>
                       </span>
@@ -391,7 +393,7 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
             {chosen.map((g) => (
               <div key={g.id} className="flex items-center gap-3.5 py-1 text-[13px]">
                 {photo(g.first)}
-                <span className="min-w-0 flex-1 truncate"><span className="font-semibold text-fg">{g.first.e.player.name}</span> <span className="block truncate text-[12px] text-muted">{legText(g.first)}</span></span>
+                <span className="min-w-0 flex-1 truncate"><span className="font-semibold text-fg">{g.first.e.player.name}</span> <LowMinutesTag e={g.first.e} /> <span className="block truncate text-[12px] text-muted">{legText(g.first)}</span></span>
                 <span title={hitHelp} className="tabular-nums text-muted">{chance(g)}</span>
                 <button onClick={() => toggle(g.id)} className="px-1 text-dim hover:text-neg" title="Remove">×</button>
               </div>
