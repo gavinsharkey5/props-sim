@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { betterQuote, isOldPrice, moneyOn, priceAge, tooThin } from "@/lib/bookPrice";
+import { betterQuote, feeNote, isOldPrice, moneyOn, priceAge, tooThin } from "@/lib/bookPrice";
 import { bookLines, ladderRungs, mainPrices } from "@/lib/plays";
 import { evaluateProp, type EvalOptions, type EvalProp } from "@/lib/evaluate";
 import { DEFAULT_SIM_SETTINGS } from "@/lib/sim";
@@ -54,5 +54,13 @@ describe("price age", () => {
   it("is old sooner near the game", () => {
     expect([14, 16].map((m) => isOldPrice(ago(m), ago(-120), now))).toEqual([false, true]);
     expect([60, 76].map((m) => isOldPrice(ago(m), ago(-600), now))).toEqual([false, true]);
+  });
+});
+
+describe("after fees label", () => {
+  it("names only the books that add a fee", () => {
+    expect(feeNote(["fanduel", "polymarket", "kalshi"])).toBe("Kalshi and Polymarket prices are after fees");
+    expect(feeNote(["polymarket", "polymarket"])).toBe("Polymarket prices are after fees");
+    expect(feeNote(["fanduel", "novig", "prophetx"])).toBe("");
   });
 });

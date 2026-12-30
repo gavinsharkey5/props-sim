@@ -12,7 +12,7 @@ import { archiveEnabled, readJson, versionOf, writeJson } from "../archive/serve
 import { createOddsCache, fullEvery, type Built } from "./oddsCache";
 import { normName, matchPlayer } from "../projections";
 import { MARKET_BY_KEY, belowMinLine } from "../markets";
-import { betterQuote } from "../bookPrice";
+import { EXCHANGE_FEE, betterQuote } from "../bookPrice";
 import { americanToProb } from "../odds";
 import type { BookPrice, Game, GameLog, Player, Prop, Sport, Team } from "../types";
 import type { DataProvider, OddsMeta, SlateBase } from "./provider";
@@ -55,11 +55,7 @@ const FB_MARKETS: Record<string, [string, boolean]> = {
 };
 const MARKETS: Record<Sport, Record<string, [string, boolean]>> = { NBA: NBA_MARKETS, NFL: FB_MARKETS, CFB: FB_MARKETS };
 
-/**
- * Prediction-market taker fees, added to the quoted price so it reflects what you actually pay
- * (matches Unabated). Kalshi publishes fee = 0.07 x P x (1-P) per contract; Polymarket US fitted at 0.06.
- */
-const EXCHANGE_FEE: Record<string, number> = { kalshi: 0.07, polymarket: 0.06 };
+/** The quoted price with the prediction market fee added (see EXCHANGE_FEE). */
 function withFee(book: string, american: number): number {
   const rate = EXCHANGE_FEE[book];
   if (!rate) return american;

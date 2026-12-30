@@ -9,6 +9,7 @@ import InjuryTag from "../InjuryTag";
 import { LowMinutesNote } from "../LowMinutes";
 import Unverified from "../Unverified";
 import { PlayerPhoto, PosMatchup } from "./common";
+import FeeNote from "../FeeNote";
 import { BookBadge, TeamMark, cx, fmtLine } from "../ui";
 import { IUser } from "../icons";
 
@@ -106,6 +107,7 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
           </li>
         ))}
       </ul>
+      <FeeNote books={(all ? prices : prices.slice(0, PRICES)).map((b) => b.book)} className="mt-2" />
       </>)}
       <div className="mt-3 flex justify-between gap-3 text-[13px] font-medium text-muted">
         <Link href={href} className="flex items-center gap-1.5 hover:text-fg hover:underline"><IUser className="h-3.5 w-3.5" />Full Player Page</Link>
