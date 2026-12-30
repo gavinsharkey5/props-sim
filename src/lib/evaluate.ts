@@ -39,6 +39,7 @@ export interface EvalProp {
   bestEdge?: { book: string; side: Side; edge: number; odds: number; kelly: number };
   sideEdge?: { book: string; edge: number; odds: number }; // best edge on displayed side
   hit: Record<HitWindow, Hit>;
+  overHit: Record<"l10" | "season" | "h2h", Hit>; // the same games counted for the over, whichever side is suggested
   last10: { v: number; hit: boolean }[];
   last20: number[];
   vsOpp: number[]; // loaded games against today's opponent: this season and last
@@ -213,6 +214,7 @@ export function evaluateProp(slate: SlateBase, prop: Prop, opts: EvalOptions): E
     season: hitRate(seasonVals, prop.line, side),
     h2h: hitRate(h2hVals, prop.line, side),
   };
+  const overHit = side === "over" ? hit : { l10: hitRate(series.slice(-10), prop.line, "over"), season: hitRate(seasonVals, prop.line, "over"), h2h: hitRate(h2hVals, prop.line, "over") };
   const last10 = series.slice(-10).map((v) => ({ v, hit: side === "over" ? v > prop.line : v < prop.line }));
   const avgL10 = last10.length ? last10.reduce((a, b) => a + b.v, 0) / last10.length : null;
 
@@ -233,7 +235,7 @@ export function evaluateProp(slate: SlateBase, prop: Prop, opts: EvalOptions): E
 
   return {
     prop, player, team, opp, game, market, side, line: prop.line, projection, projMinutes: pr?.minutes, model, books, best, fair, bestEdge, sideEdge,
-    hit, last10, last20: series.slice(-20), vsOpp: h2hVals, avgL10, dvpRank, dvpFavor, grade: gradeFor(gradeScore), gradeScore, watchKey,
+    hit, overHit, last10, last20: series.slice(-20), vsOpp: h2hVals, avgL10, dvpRank, dvpFavor, grade: gradeFor(gradeScore), gradeScore, watchKey,
   };
 }
 

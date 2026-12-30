@@ -77,6 +77,11 @@ export function canRefresh(email: string | null): boolean {
   return onList(process.env.REFRESH_USERS, email);
 }
 
+/** Who sees the owner's own extras, such as "Hide o/u": the emails in OWNER_USERS. Not set: nobody. No login (local): shown. */
+export function isOwner(email: string | null): boolean {
+  return onList(process.env.OWNER_USERS, email);
+}
+
 /** Is this email in a comma-separated list? Always yes when the site has no login. */
 function onList(list: string | undefined, email: string | null): boolean {
   if (!authRequired()) return true;
