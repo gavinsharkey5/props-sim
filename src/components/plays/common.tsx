@@ -201,7 +201,7 @@ export function FairOddsCheck({ on, onChange }: { on: boolean; onChange: (v: boo
   return (
     <label title="Show fair odds instead of edge" className="flex h-9 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-1.5 text-[13px] font-semibold text-muted hover:text-fg sm:px-2.5">
       <input type="checkbox" aria-label="Show fair odds instead of edge" checked={on} onChange={(ev) => onChange(ev.target.checked)} className="h-4 w-4 accent-[var(--color-fg)]" />
-      <span>Fair<span className="hidden sm:inline"> Odds</span></span>
+      <span>Fair<span className="bar-odds hidden sm:inline"> Odds</span></span>
     </label>
   );
 }
@@ -409,19 +409,38 @@ export function BooksButton() {
   );
 }
 
-/** Minimum edge on the toolbar. While it is being typed a blank box changes nothing, so clearing it doesn't list every bet; leaving it blank puts the old number back. */
-export function MinEdgeBox({ value, info, step = 0.5, onChange }: { value: number; info: string; step?: number; onChange: (v: number) => void }) {
+/** Added to the Min Edge tip where defense has its own box. */
+export const DEFENSE_TIP = " Defense is a separate minimum for markets like steals and blocks.";
+
+/** A percent typed on the toolbar. While it is being typed a blank box changes nothing, so clearing it doesn't list every bet; leaving it blank puts the old number back. */
+function EdgeInput({ label, value, step, onChange }: { label: string; value: number; step: number; onChange: (v: number) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
-    <label className="flex h-9 shrink-0 cursor-text items-center gap-1 sm:gap-1.5 whitespace-nowrap rounded-lg bg-panel px-2 text-[13px] text-muted focus-within:bg-panel-2 hover:bg-panel-2 sm:px-3">
-      <span><span className="bar-min hidden sm:inline">Min </span>Edge</span>
-      <InfoTip label="Min Edge" text={info} />
-      <span className="flex items-center gap-1 font-semibold text-fg sm:gap-1.5">
-        <input type="number" inputMode="decimal" min={0} step={step} aria-label="Minimum edge, percent" value={draft ?? value} style={{ width: `${Math.max(2, (draft ?? String(value)).length)}ch`, boxSizing: "content-box" }}
-          onChange={(ev) => { setDraft(ev.target.value); if (ev.target.value !== "") onChange(Math.max(0, +ev.target.value)); }} onBlur={() => setDraft(null)}
-          className="h-6 rounded-md bg-line px-0.5 text-center tabular-nums outline-none ring-inset ring-line-2 focus:ring-2 sm:px-1.5" />%
-      </span>
-    </label>
+    <span className="flex items-center gap-1 font-semibold text-fg sm:gap-1.5">
+      <input type="number" inputMode="decimal" min={0} step={step} aria-label={label} value={draft ?? value} style={{ width: `${Math.max(2, (draft ?? String(value)).length)}ch`, boxSizing: "content-box" }}
+        onChange={(ev) => { setDraft(ev.target.value); if (ev.target.value !== "") onChange(Math.max(0, +ev.target.value)); }} onBlur={() => setDraft(null)}
+        className="h-6 rounded-md bg-line px-0.5 text-center tabular-nums outline-none ring-inset ring-line-2 focus:ring-2 sm:px-1.5" />%
+    </span>
+  );
+}
+
+/** Minimum edge on the toolbar. `defense` adds a second number in the same box, for defense markets only. */
+export function MinEdgeBox({ value, info, step = 0.5, defense, onChange }: { value: number; info: string; step?: number; defense?: { value: number; onChange: (v: number) => void }; onChange: (v: number) => void }) {
+  const part = "flex h-full cursor-text items-center gap-1 sm:gap-1.5";
+  return (
+    <div className="flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg bg-panel px-2 text-[13px] text-muted focus-within:bg-panel-2 hover:bg-panel-2 sm:px-3">
+      <label className={part}>
+        <span><span className="bar-min hidden sm:inline">Min </span>Edge</span>
+        <InfoTip label="Min Edge" text={info} />
+        <EdgeInput label="Minimum edge, percent" value={value} step={step} onChange={onChange} />
+      </label>
+      {defense && (
+        <label className={cx(part, "bar-def ml-2 border-l border-line-2 pl-2 sm:ml-2.5 sm:pl-2.5")}>
+          Defense
+          <EdgeInput label="Minimum edge for defense markets, percent" value={defense.value} step={step} onChange={defense.onChange} />
+        </label>
+      )}
+    </div>
   );
 }
 

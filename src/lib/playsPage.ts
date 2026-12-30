@@ -9,7 +9,7 @@ import { hasStarList, isStar } from "./stars";
 import type { Prop, Sport } from "./types";
 
 export interface PlaysPrefs {
-  sport: Sport; myBooks: string[]; floorPct: number; atdPct: number; minLiquidity: number; minOdds: number | null; maxOdds: number | null;
+  sport: Sport; myBooks: string[]; floorPct: number; atdPct: number; defPct: number; minLiquidity: number; minOdds: number | null; maxOdds: number | null;
   agree: boolean; bet: BetFilters; alts: boolean; altMax: number; altStars: boolean; myStars: string[];
 }
 
@@ -18,7 +18,7 @@ export function playsPrefs(s: Pick<AppState, "grid" | "edgePrefs" | "settings">,
   const { grid: g, edgePrefs: e } = s;
   const hidden = g.pvHiddenBooksBy?.[sport] ?? g.pvHiddenBooks ?? [];
   return {
-    sport, myBooks: s.settings.myBooks.filter((b) => !hidden.includes(b)), floorPct: e.threshold, atdPct: e.atdThreshold ?? 0.5, minLiquidity: e.minLiquidity ?? 10,
+    sport, myBooks: s.settings.myBooks.filter((b) => !hidden.includes(b)), floorPct: e.threshold, atdPct: e.atdThreshold ?? 0.5, defPct: e.defThreshold ?? 20, minLiquidity: e.minLiquidity ?? 10,
     minOdds: g.pvMinOdds ?? null, maxOdds: g.pvMaxOdds ?? null, agree: g.playsAgree ?? false, bet: g.pvBet ?? NO_BET,
     alts: g.playsAlts ?? true, altMax: g.playsAltMax ?? 400, altStars: !!g.playsAltStars && hasStarList(sport), myStars: g.pvStars ?? [],
   };
@@ -28,7 +28,7 @@ type Options = Parameters<typeof collectPlays>[1];
 /** What the Plays page lists: its main lines, and its alt lines (null when they're switched off). */
 export function playsOptions(p: PlaysPrefs): { main: Options; alt: Options | null } {
   const base = {
-    myBooks: p.myBooks, floor: p.floorPct / 100, alts: false, minOdds: p.minOdds, maxOdds: p.maxOdds, minLiquidity: p.minLiquidity, requireAgree: p.agree,
+    myBooks: p.myBooks, floor: p.floorPct / 100, defFloor: p.defPct / 100, alts: false, minOdds: p.minOdds, maxOdds: p.maxOdds, minLiquidity: p.minLiquidity, requireAgree: p.agree,
     keep: countBetFilters(p.bet, p.sport) ? ((e, side, line) => passesBet(e, side, line, p.bet)) as Options["keep"] : undefined,
   };
   return {

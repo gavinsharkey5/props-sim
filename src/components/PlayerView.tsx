@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useApp } from "@/store/app";
 import { americanToProb, formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
+import { groupOf } from "@/lib/markets";
 import { BetLink, PickButton, PlacedToggle, placedKey, toPick, usePlaced } from "./edges/common";
 import ParlayBoard, { atdLegs, mainLegs, parlayKind, unpricedLegs, type Leg, type ParlayKind } from "./ParlayBoard";
 import { NO_BET, passesBet } from "@/lib/betFilters";
@@ -111,9 +112,10 @@ function boardLegs(evals: EvalProp[], ladderMap: Map<string, LadderRow[]>, mainL
 const NO_EVALS: EvalProp[] = [];
 
 export default function PlayerView({ evals, fmt, mode = "player", chrome, boardEvals = evals, searchEvals = NO_EVALS }: { evals: EvalProp[]; boardEvals?: EvalProp[] /* every game and market, whatever the filters: keeps your picked legs priced */; searchEvals?: EvalProp[] /* every game, in the markets shown: who a name search in the parlay builder can find */; fmt: OddsFormat; mode?: "player" | "ladders" | "td" | "parlays"; chrome: CardsChrome }) {
-  const floor = useApp((st) => st.edgePrefs.threshold) / 100; // edge floor, e.g. 22.5%
+  const floor = useApp((st) => st.edgePrefs.threshold) / 100; // edge floor, e.g. 25%
   const atdFloor = useApp((st) => st.edgePrefs.atdThreshold ?? 0.5) / 100; // Anytime TD "Yes" has its own floor
-  const floorOf = (r: { e: EvalProp; over: boolean }) => (isAtdYes(r.e.market.key, r.over ? "over" : "under") ? atdFloor : floor);
+  const defFloor = useApp((st) => st.edgePrefs.defThreshold ?? 20) / 100; // and so do NBA defense markets
+  const floorOf = (r: { e: EvalProp; over: boolean }) => (isAtdYes(r.e.market.key, r.over ? "over" : "under") ? atdFloor : groupOf(r.e.market.key) === "defense" ? defFloor : floor);
   const sport = useApp((st) => st.sport);
   const { projections, rankBy } = useProjections(sport);
   const minLiquidity = useApp((st) => st.edgePrefs.minLiquidity ?? 10);
@@ -408,11 +410,11 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
   const parlaySrc = useApp((st) => st.grid.parlaySource);
   const src = parlayKind(parlaySrc, sport);
   const bet = useApp((st) => st.grid.pvBet) ?? NO_BET;
-  const playsPool = useMemo(() => collectPlays(evals, { myBooks, floor, alts: false, minOdds, maxOdds, atdFloor: sport === "NBA" ? null : atdFloor, keep: (e, side, line) => passesBet(e, side, line, bet) })
+  const playsPool = useMemo(() => collectPlays(evals, { myBooks, floor, defFloor, alts: false, minOdds, maxOdds, atdFloor: sport === "NBA" ? null : atdFloor, keep: (e, side, line) => passesBet(e, side, line, bet) })
     .flatMap((pl): Leg[] => pl.books.map((b) => ({
       e: pl.e, book: b.book, odds: b.odds, p: pl.p, edge: b.edge,
       label: pl.e.market.binary ? `${pl.e.market.label} ${pl.side === "over" ? "Yes" : "No"}` : `${pl.side === "over" ? "o" : "u"}${fmtLine(pl.line)} ${pl.e.market.short}`,
-    }))), [evals, myBooks, floor, minOdds, maxOdds, sport, atdFloor, bet]);
+    }))), [evals, myBooks, floor, defFloor, minOdds, maxOdds, sport, atdFloor, bet]);
   const SOURCES: [ParlayKind, string, string][] = [
     ["main", "Main Lines", "Every main line with a positive edge, either side, at each book's own line."],
     ["ladder", "Alt Lines", "Overs above the main line from the Ladders list."],
