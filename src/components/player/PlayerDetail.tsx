@@ -1,5 +1,5 @@
 "use client";
-import { isOldPrice, moneyOn, priceAge, tooThin } from "@/lib/bookPrice";
+import { EXCHANGE_FEE, isOldPrice, moneyOn, priceAge, tooThin } from "@/lib/bookPrice";
 import { useNow } from "@/lib/useNow";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -180,10 +180,10 @@ export default function PlayerDetail() {
     );
     return (
       <tr key={b.book + b.line} className={cx("h-11 border-t border-line/70", isOldPrice(b.updated, e.game.start, now) && "opacity-50")}>
-        <td className="py-1 pl-5 pr-2">
+        <td className="py-1 pl-5 pr-2 max-sm:pr-0">
           <div className="flex items-center gap-x-2 max-sm:flex-col max-sm:items-start">
             <BookBadge book={b.book} size="md" className="text-[14px]!" />
-            {(age || money != null) && <span className="whitespace-nowrap text-[11.5px] tabular-nums text-dim" title="How long ago this price was checked, and the money available at it">{[age, money != null && `$${Math.floor(money).toLocaleString()}`].filter(Boolean).join(" · ")}</span>}
+            {(age || money != null || EXCHANGE_FEE[b.book]) && <span className="whitespace-nowrap text-[11.5px] tabular-nums text-dim max-sm:text-[10.5px]" title={`How long ago this price was checked, and the money available at it${EXCHANGE_FEE[b.book] ? ". The site adds the fee, so it looks a little worse than in the app" : ""}`}>{[age, money != null && `$${Math.floor(money).toLocaleString()}`, EXCHANGE_FEE[b.book] && "after fees"].filter(Boolean).join(" · ")}</span>}
           </div>
         </td>
         {!e.market.binary && <td className={cx("px-2 text-center tabular-nums", offLine ? "font-semibold text-warn" : "text-muted")} title={offLine ? "This book has a different line" : undefined}>{fmtLine(b.line)}</td>}

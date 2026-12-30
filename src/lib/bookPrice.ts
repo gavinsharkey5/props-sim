@@ -2,6 +2,18 @@ import type { BookPrice } from "./types";
 
 type Side = "over" | "under";
 
+/**
+ * Prediction-market taker fees, added to the quoted price so it reflects what you actually pay
+ * (matches Unabated). Kalshi publishes fee = 0.07 x P x (1-P) per contract; Polymarket US fitted at 0.06.
+ */
+export const EXCHANGE_FEE: Record<string, number> = { kalshi: 0.07, polymarket: 0.06 };
+
+/** Why some prices differ a little from the book's own app. Empty when none of these books adds a fee. */
+export function feeNote(books: string[]): string {
+  const names = [["kalshi", "Kalshi"], ["polymarket", "Polymarket"]].filter(([k]) => books.includes(k)).map(([, n]) => n);
+  return names.length ? `${names.join(" and ")} prices are after fees` : "";
+}
+
 /** Exchange prices with less than this behind them can't really be bet, so they never count as a best price. */
 export const MIN_MONEY = 10;
 

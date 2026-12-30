@@ -7,6 +7,7 @@ import type { Play, Rung } from "@/lib/plays";
 import { isOldPrice, priceAge } from "@/lib/bookPrice";
 import { useNow } from "@/lib/useNow";
 import { PickButton } from "../edges/common";
+import FeeNote from "../FeeNote";
 import { IChevronDown } from "../icons";
 import Unverified from "../Unverified";
 import { BookBadge, cx, fmtLine } from "../ui";
@@ -68,6 +69,7 @@ export default function AltLadder({ id, rungs, side, line, main, fmt, showFair, 
         })}
       </ul>
       {rungs.length > n && <button onClick={() => setAll(!all)} aria-expanded={all} className="w-full border-t border-line pb-0.5 pt-2 text-left font-medium text-muted hover:text-fg">{all ? "Show Fewer" : `${rungs.length - n} More ${rungs.length - n === 1 ? "Line" : "Lines"}`}</button>}
+      <FeeNote books={rungs.flatMap((r) => r.prices.map((x) => x.book))} className="border-t border-line pt-1.5" />
     </div>
   );
 }

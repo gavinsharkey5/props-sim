@@ -9,6 +9,7 @@ import { useNow } from "@/lib/useNow";
 import type { AltStep, LadderRow } from "../PlayerView";
 import { PickButton } from "../edges/common";
 import { hitLabel, recentHit } from "@/lib/recent";
+import FeeNote from "../FeeNote";
 import Unverified from "../Unverified";
 import { BookBadge, cx, fmtLine } from "../ui";
 import { IArrowDown, IArrowUp } from "../icons";
@@ -55,6 +56,7 @@ export default function AllLines({ rows, main, side0, fmt, showFair, altOpp }: {
         })}
         {!list.length && <li className="py-3 text-muted">No {side} prices at your books.</li>}
       </ul>
+      <FeeNote books={list.flatMap((l) => l.all.filter((b) => b[side]).map((b) => b.book))} className="border-t border-line pt-1.5" />
     </div>
   );
 }

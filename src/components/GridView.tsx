@@ -1,5 +1,5 @@
 "use client";
-import { isOldPrice, moneyOn, priceAge } from "@/lib/bookPrice";
+import { EXCHANGE_FEE, isOldPrice, moneyOn, priceAge } from "@/lib/bookPrice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -397,6 +397,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
               {layout !== "best" && bookCols.map((k) => (
                 <th key={k} className={cx(th, "text-center", layout === "compact" ? "min-w-[92px]" : "min-w-[196px] px-3")}>
                   <button onClick={() => toggleSort(k)} className="inline-flex items-center gap-1"><BookBadge book={k} size="sm" className="font-semibold text-fg" /> <SortIcon col={k} /></button>
+                  {EXCHANGE_FEE[k] && <span className="block text-[10.5px] font-normal normal-case leading-tight text-dim">After fees</span>}
                 </th>
               ))}
             </tr>

@@ -4,6 +4,7 @@ import { formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/od
 import type { BookLine } from "@/lib/plays";
 import { isOldPrice, priceAge } from "@/lib/bookPrice";
 import { useNow } from "@/lib/useNow";
+import FeeNote from "../FeeNote";
 import { IChevronDown } from "../icons";
 import { BookBadge, cx, fmtLine } from "../ui";
 
@@ -51,6 +52,7 @@ export default function BookLines({ id, e, side, lines, fmt, showFair }: { id: s
           ))}
         </tbody>
       </table>
+      <FeeNote books={lines.map((b) => b.book)} className="border-t border-line pt-1.5" />
     </div>
   );
 }
