@@ -34,7 +34,6 @@ export default function UploadProgress() {
   if (!s) return null;
 
   const state = s.error ? "error" : !done ? "busy" : s.unsaved ? "warn" : "done";
-  const off = (s.players ?? 0) - (s.matched ?? 0);
   const time = s.loadedAt && new Date(s.loadedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const pct = done ? 100 : Math.round(((s.step + 0.5) / total) * 100);
   return (
@@ -43,14 +42,17 @@ export default function UploadProgress() {
         <div className="flex items-start gap-3 p-4">
           <Mark state={state} />
           <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-semibold leading-6 text-strong">
-              {s.error ? `${s.sport} Projections Not Loaded` : done ? `New ${s.sport} Projections Loaded` : `Loading ${s.sport} Projections`}
-            </p>
+            <div className="flex items-baseline justify-between gap-3 leading-6">
+              <p className="text-[15px] font-semibold text-strong">
+                {s.error ? `${s.sport} Projections Not Loaded` : done ? `${s.sport} Projections Loaded` : `Loading ${s.sport} Projections`}
+              </p>
+              {done && time && <span className="shrink-0 whitespace-nowrap text-[13px] text-dim">{time}</span>}
+            </div>
             <p className="mt-0.5 text-[13.5px] text-muted">
-              {s.error ?? (done ? <>{s.players} players, {s.matched} with props today{off > 0 && ` (${off} not on today's board)`}</> : `Step ${s.step + 1} of ${total}: ${UPLOAD_STEPS[s.step]}`)}
+              {s.error ?? (done ? <><b className="font-semibold text-fg">{s.matched}</b> of {s.players} players have props today</> : `Step ${s.step + 1} of ${total}: ${UPLOAD_STEPS[s.step]}`)}
             </p>
             {s.unsaved && <p className="mt-1 text-[13.5px] text-warn">The board is updated, but the file didn&apos;t save, so Paper Trades won&apos;t use it. Upload it again to retry.</p>}
-            <p className="mt-1 truncate text-[13px] text-dim">{done && time ? `${time} · ` : ""}{s.file}</p>
+            {s.error && <p className="mt-1 truncate text-[13px] text-dim">{s.file}</p>}
             {s.error && <Link href="/projections" onClick={close} className="mt-1 inline-block text-[13.5px] font-semibold text-fg underline underline-offset-2">Open Projections</Link>}
           </div>
           {(done || s.error) && <button onClick={close} aria-label="Close" className="relative -mr-1 grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted after:absolute after:-inset-1.5 hover:bg-panel-2 hover:text-fg"><IX className="h-4 w-4" /></button>}
