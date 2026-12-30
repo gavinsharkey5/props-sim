@@ -170,7 +170,7 @@ export interface GridPrefs {
   pvBetTypes?: string[]; // Player / Ladders tabs: markets shown (empty = all)
 }
 
-interface AppState {
+export interface AppState {
   sport: Sport;
   market: string; // "all" or market key
   selectedGames: string[];

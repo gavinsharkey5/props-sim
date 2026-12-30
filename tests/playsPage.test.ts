@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { mockProvider } from "@/lib/data/mock";
+import { evaluateAll } from "@/lib/evaluate";
+import { markPlays, playsOptions, playsPrefs } from "@/lib/playsPage";
+import { collectPlays } from "@/lib/plays";
+import { projectionChanges } from "@/lib/projectionChanges";
+import { autoMap, buildRows, parseCsvText } from "@/lib/projections";
+import { useApp } from "@/store/app";
+
+describe("marks changed players who are on the Plays page", () => {
+  it.each(["NBA", "NFL"] as const)("%s: matches the list the page shows, before and after", async (sport) => {
+    const slate = await mockProvider.getSlate(sport), { props } = await mockProvider.getOdds(sport), app = useApp.getState();
+    const f = parseCsvText(await mockProvider.sampleProjectionsCsv!(sport));
+    const before = buildRows(f, autoMap(f.columns, sport), sport, Object.values(slate.players), slate.teams, {});
+    // every third player moves a lot, up or down
+    const after = before.map((r, i) => (i % 3 ? r : { ...r, values: Object.fromEntries(Object.entries(r.values).map(([k, v]) => [k, v * (i % 2 ? 1.5 : 0.6)])) }));
+    const c = markPlays(projectionChanges(sport, { rows: before, createdAt: "x" }, after, slate, 0), before, after, slate, props, app);
+    // the whole board, as the page works it out
+    const page = (rows: typeof before) => {
+      const s = app.settings, projections = Object.fromEntries(rows.filter((r) => r.playerId).map((r) => [r.playerId!, r]));
+      const evals = evaluateAll(slate, props, { projections, overrides: {}, sim: s.sim, fairSource: s.fairSource, projWeight: s.projWeight, sharpBooks: s.sharpBooks, forcedSide: "auto", kellyFraction: s.kellyFraction }).filter((e) => e.game.status === "pregame");
+      const o = playsOptions(playsPrefs(app, sport));
+      return new Set([...collectPlays(evals, o.main), ...collectPlays(evals, o.alt!)].map((p) => p.e.player.id));
+    };
+    const was = page(before), is = page(after), players = c.games.flatMap((g) => g.players);
+    expect(players.length).toBeGreaterThan(5);
+    for (const p of players) expect([p.name, p.plays]).toEqual([p.name, was.has(p.playerId!) ? (is.has(p.playerId!) ? "on" : "off") : is.has(p.playerId!) ? "new" : undefined]);
+    expect(players.some((p) => p.plays)).toBe(true);
+    for (const g of c.games) expect(g.players.map((p) => !!p.plays)).toEqual(g.players.map((p) => !!p.plays).sort((x, y) => Number(y) - Number(x))); // listed first
+    // the Min Edge box decides: nobody clears a floor this high (Anytime TD has its own)
+    const high = markPlays(c, before, after, slate, props, { ...app, edgePrefs: { ...app.edgePrefs, threshold: 100000, atdThreshold: 100000 } });
+    expect(high.games.flatMap((g) => g.players).some((p) => p.plays)).toBe(false);
+  });
+});

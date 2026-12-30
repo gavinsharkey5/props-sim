@@ -30,11 +30,13 @@ export function pullEvery(sport: Sport, ms: number, credits?: number): number {
 const etDay = (t: number) => new Date(t).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 
 /**
- * How long a full pull lasts. NFL is hourly only on days with a game (Eastern time). On other days it's 12 hours, which still
+ * How long a full pull lasts. NFL is hourly only on days with a game (Eastern time), and off on Tuesdays. On other days it's 12 hours, which still
  * finds the next games: a pull sees 36 hours ahead, so one from noon or later covers all of the next day.
  */
 export function fullEvery(b: Built, now: number, hourly: number): number {
   if (b.slate.sport !== "NFL" || b.slate.games.some((g) => etDay(Date.parse(g.start)) === etDay(now))) return hourly;
+  if (!b.builtAt) return hourly; // nothing loaded yet
+  if (new Date(now).toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short" }) === "Tue") return Infinity;
   return Math.max(hourly, 12 * 60 * MIN);
 }
 

@@ -4,6 +4,8 @@ import type { EdgeOpp } from "@/lib/edges";
 import type { Side } from "@/lib/evaluate";
 import { formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
 import type { Play, Rung } from "@/lib/plays";
+import { isOldPrice, priceAge } from "@/lib/bookPrice";
+import { useNow } from "@/lib/useNow";
 import { PickButton } from "../edges/common";
 import { IChevronDown } from "../icons";
 import Unverified from "../Unverified";
@@ -16,16 +18,18 @@ const GRID = "grid grid-cols-[40px_minmax(0,1fr)_52px_30px_62px] items-center ga
 export default function AltLadder({ id, rungs, side, line, main, fmt, showFair, toOpp }: { id: string; rungs: Rung[]; side: Side; line: number /* the row's own line */; main?: number; fmt: OddsFormat; showFair: boolean; toOpp: (pl: Play) => EdgeOpp }) {
   const [open, setOpen] = useState<number | null>(null);
   const [all, setAll] = useState(false);
+  const now = useNow();
   const n = Math.max(FIRST, rungs.findIndex((r) => r.line === line) + 1); // the row's own line always shows
   const price = (r: Rung, i: number) => {
     const x = r.prices[i];
     return {
       // phones have no room for a name beside a rung's best price: logo only there, full names in the opened list
       odds: (
-        <span className={cx("flex min-w-0 items-center gap-1.5 @[640px]:gap-2", i > 0 && "col-span-2 @[640px]:col-span-1")}>
+        <span title={priceAge(x.updated, now) && `Checked ${priceAge(x.updated, now)} ago`.replace("now ago", "just now")} className={cx("flex min-w-0 items-center gap-1.5 @[640px]:gap-2", i > 0 && "col-span-2 @[640px]:col-span-1", isOldPrice(x.updated, x.e.game.start, now) && "opacity-50")}>
           <b className="text-strong @[640px]:w-[46px] @[640px]:text-right">{formatOdds(x.odds, fmt)}</b>
           {i === 0 && <BookBadge book={x.book} size="md" iconOnly className="shrink-0 @[640px]:hidden!" />}
           <BookBadge book={x.book} size="sm" className={cx("text-[12px]! text-fg @[640px]:text-[13px]!", i === 0 && "hidden! @[640px]:inline-flex!")} />
+          {i > 0 && <span className="shrink-0 text-[12px] text-dim">{priceAge(x.updated, now)}</span>}
         </span>
       ),
       edge: <span className={cx("text-right font-semibold @[640px]:text-center", showFair ? "text-strong" : x.edge > 0 ? "text-pos" : "text-muted")}>{showFair ? formatOdds(probToAmerican(r.p), fmt) : formatPct(x.edge, 1)}</span>,

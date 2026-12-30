@@ -1,3 +1,4 @@
+import { tooThin } from "../bookPrice";
 import { getProvider } from "../data/provider";
 import { fixAbbr } from "../data/espn";
 import { fetchInjuries, type EspnInjury } from "../data/news";
@@ -69,7 +70,7 @@ function bestPrice(e: EvalProp, side: "over" | "under", line?: number, maxOdds =
     if (line != null && b.line !== line) continue;
     const o = side === "over" ? b.over : b.under;
     const edge = side === "over" ? b.edgeOver : b.edgeUnder;
-    if (o == null || edge == null || o > maxOdds || !BOOK_SET.has(b.book) || (b.liquidity != null && b.liquidity < 10)) continue;
+    if (o == null || edge == null || o > maxOdds || !BOOK_SET.has(b.book) || tooThin(b, side)) continue;
     if (!best || o > best.odds) best = { book: b.book, odds: o, edge };
   }
   return best;
@@ -417,7 +418,7 @@ async function closeLadders(sport: Sport, bets: PaperBet[], now: Date) {
     for (const p of props) {
       if (p.playerId !== b.playerId || p.market !== b.market) continue;
       for (const x of p.books) {
-        if (x.line !== b.line || x.over == null || !BOOK_SET.has(x.book) || (x.liquidity != null && x.liquidity < 10)) continue;
+        if (x.line !== b.line || x.over == null || !BOOK_SET.has(x.book) || tooThin(x, "over")) continue;
         if (!best || x.over > best.odds) best = { book: x.book, odds: x.over };
       }
     }

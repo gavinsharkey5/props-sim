@@ -12,6 +12,7 @@ import { archiveEnabled, readJson, versionOf, writeJson } from "../archive/serve
 import { createOddsCache, fullEvery, type Built } from "./oddsCache";
 import { normName, matchPlayer } from "../projections";
 import { MARKET_BY_KEY, belowMinLine } from "../markets";
+import { betterQuote } from "../bookPrice";
 import { americanToProb } from "../odds";
 import type { BookPrice, Game, GameLog, Player, Prop, Sport, Team } from "../types";
 import type { DataProvider, OddsMeta, SlateBase } from "./provider";
@@ -225,10 +226,10 @@ async function build(sport: Sport, only?: Set<string>): Promise<Built> {
           const bp = slot.get(book) ?? { book, line, over: null, under: null, updated: m.last_update ?? bm.last_update };
           const isOver = o.name === "Over" || o.name === "Yes";
           const price = withFee(book, o.price);
-          // exchanges (ProphetX) list several price levels per side: keep the best
-          const better = (cur: number | null) => cur == null || price > cur;
-          if (isOver) { if (better(bp.over)) { bp.over = price; bp.overLink = o.link ?? undefined; } } else if (better(bp.under)) { bp.under = price; bp.underLink = o.link ?? undefined; }
-          if (o.bet_limit != null) bp.liquidity = Math.max(bp.liquidity ?? 0, o.bet_limit);
+          // exchanges (ProphetX) list several price levels per side: keep the best one that can really be bet
+          const money = o.bet_limit ?? undefined, next = { price, money };
+          if (isOver) { if (betterQuote(bp.over == null ? null : { price: bp.over, money: bp.overMoney }, next)) { bp.over = price; bp.overMoney = money; bp.overLink = o.link ?? undefined; } }
+          else if (betterQuote(bp.under == null ? null : { price: bp.under, money: bp.underMoney }, next)) { bp.under = price; bp.underMoney = money; bp.underLink = o.link ?? undefined; }
           slot.set(book, bp);
         }
       }

@@ -49,10 +49,12 @@ export interface BookPrice {
   line: number;
   over: number | null;
   under: number | null;
-  liquidity?: number; // prediction markets/exchanges, USD
+  overMoney?: number; // prediction markets/exchanges: USD available at the over price
+  underMoney?: number;
+  liquidity?: number; // one amount for both sides (sample data, and odds saved before 2026-12-30); read these with moneyOn
   overLink?: string; // deep link that adds the bet to the book's slip
   underLink?: string;
-  updated?: string; // ISO time the book last changed this market
+  updated?: string; // ISO time the odds feed last confirmed this market
   altFill?: boolean; // an alt-ladder price at the main line, from a book whose own main line is missing or at another number
 }
 
