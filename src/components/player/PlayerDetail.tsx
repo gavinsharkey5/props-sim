@@ -17,6 +17,8 @@ import { mergeCareer, useCareer } from "@/lib/career";
 import SimHistogram from "./SimHistogram";
 import LineHistory from "./LineHistory";
 import PlayerLog from "./PlayerLog";
+import MinutesCard from "./MinutesCard";
+import { MINUTES } from "@/lib/minutes";
 import TeammateFilter, { type Mates } from "./TeammateFilter";
 import { together, useMateGames } from "@/lib/teammates";
 import DefensePanel from "./DefensePanel";
@@ -63,6 +65,7 @@ export default function PlayerDetail() {
   const markets = useMemo(() => Array.from(new Map(mine.filter((e) => !e.prop.alt).map((e) => [e.market.key, e.market])).values())
     .sort((a, b) => marketOrder(a.key, mine[0].player.pos) - marketOrder(b.key, mine[0].player.pos)), [mine]);
   const marketKey = search.get("market") && markets.some((m) => m.key === search.get("market")) ? search.get("market")! : markets[0]?.key;
+  const onMinutes = sport === "NBA" && search.get("market") === MINUTES; // a tab with no bet: his minutes this season
   const lines = mine.filter((e) => e.market.key === marketKey).sort((a, b) => a.line - b.line);
   const main = lines.find((e) => !e.prop.alt) ?? lines[0];
   const lineParam = search.get("line");
@@ -84,7 +87,7 @@ export default function PlayerDetail() {
   useEffect(() => {
     const box = tabs.current, on = box?.querySelector<HTMLElement>('[aria-selected="true"]');
     if (box && on) box.scrollLeft += on.getBoundingClientRect().left - box.getBoundingClientRect().left - 40;
-  }, [marketKey, ready]);
+  }, [marketKey, onMinutes, ready]);
 
   useEffect(() => { setSideOverride(null); setOverrideText(""); setShowOther(false); setPickedBook(null); }, [id, marketKey, e?.line]);
 
@@ -92,7 +95,7 @@ export default function PlayerDetail() {
   const player = slate.players[id];
   const wanted = search.get("market");
   // no props today, or a paper bet's market isn't posted today: his games alone, on the bet that was clicked
-  if (!player || !e || (from === "paper" && wanted && wanted !== marketKey)) return (
+  if (!player || !e || (from === "paper" && wanted && wanted !== marketKey && !onMinutes)) return (
     <PlayerLog key={id} sport={sport} id={id} back={back} market={wanted} line={lineParam} side={sideParam === "under" ? "under" : "over"}
       empty={player ? <>No props posted for {player.name}.</> : <>Player not found on today&apos;s {sport} slate. <Link className="text-pos" href="/props">Back to Props</Link></>} />
   );
@@ -117,7 +120,7 @@ export default function PlayerDetail() {
   }
   const mateNote = Object.entries(mates).flatMap(([mid, m]) => (mateGames[mid] ? [] : [mateGames[mid] === null ? `${m.name}'s games couldn't be loaded, so they aren't filtered.` : `Loading ${m.name}'s games…`])).join(" ");
   const hasMin = logs.some((g) => g.minutes != null); // snaps aren't known for every sport
-  if (minMin && hasMin) base = base.filter((i) => (logs[i].minutes ?? -1) >= minMin);
+  if (minMin && hasMin && !onMinutes) base = base.filter((i) => (logs[i].minutes ?? -1) >= minMin);
   const recent = base.filter((i) => !older.has(logs[i])); // older games are only loaded against this opponent
   const pick = (r: Range) => {
     const cur = recent.filter((i) => logs[i].season === cs);
@@ -159,6 +162,7 @@ export default function PlayerDetail() {
   const step = (by: number) => { const i = (at + by + sidePrices.length) % sidePrices.length; setPickedBook(i ? sidePrices[i].book : null); };
   const fair = e.fair ? (isOver ? e.fair.over : e.fair.under) : null;
   const watchOn = app.watchlist.includes(e.watchKey);
+  const tabKey = onMinutes ? MINUTES : marketKey;
   const setQuery = (m: string, l?: number) => router.replace(`/player/${id}?market=${m}${l != null ? `&line=${l}` : ""}${backTo ? `&from=${from}` : ""}`, { scroll: false });
   const bookSp = sortControl(bookSort, setBookSort, ["book"]);
   const sortedBooks = [...e.books].sort((a, b) => Math.abs(a.line - e.line) - Math.abs(b.line - e.line) || (isOver ? (b.over ?? -9999) - (a.over ?? -9999) : (b.under ?? -9999) - (a.under ?? -9999)));
@@ -294,6 +298,12 @@ export default function PlayerDetail() {
       </div>
     </section>
   );
+  const gameFilters = <>
+    <select aria-label="Home or away" value={venue} onChange={(ev) => setVenue(ev.target.value as typeof venue)} className={FIELD}>
+      <option value="all">Home & Away</option><option value="home">Home</option><option value="away">Away</option>
+    </select>
+    {sport !== "CFB" && <TeammateFilter sport={sport} player={player} today={teammates} value={mates} onChange={setMates} className={FIELD} />}
+  </>;
   const games = (
         <section className="min-w-0 rounded-xl bg-panel">
           <div className="relative flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
@@ -302,10 +312,7 @@ export default function PlayerDetail() {
               <p className="mt-0.5 text-[13px] text-muted">{e.market.binary ? `${side === "over" ? "" : "No "}${e.market.label}` : `${lean(side)} ${fmtLine(e.line)} ${e.market.label}`} · Avg {showNum(chartAvg)}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <select aria-label="Home or away" value={venue} onChange={(ev) => setVenue(ev.target.value as typeof venue)} className={FIELD}>
-                <option value="all">Home & Away</option><option value="home">Home</option><option value="away">Away</option>
-              </select>
-              {sport !== "CFB" && <TeammateFilter sport={sport} player={player} today={teammates} value={mates} onChange={setMates} className={FIELD} />}
+              {gameFilters}
               {hasMin && <label className={cx(FIELD, "flex items-center gap-1.5 text-muted")}>
                 {sport === "NBA" ? "Min" : "Snaps"} ≥
                 <input type="number" value={minMin || ""} placeholder="0" onChange={(ev) => setMinMin(+ev.target.value || 0)} className="w-10 bg-transparent text-fg outline-none placeholder:text-dim" />
@@ -413,13 +420,16 @@ export default function PlayerDetail() {
       </header>
 
       <div ref={tabs} role="tablist" aria-label="Market" className="no-scrollbar flex gap-x-1 overflow-x-auto border-t border-line px-2 sm:flex-wrap">
-        {markets.map((m) => (
-          <button key={m.key} role="tab" aria-selected={m.key === marketKey} onClick={() => setQuery(m.key)}
-            className={cx("h-11 shrink-0 whitespace-nowrap border-b-2 px-3 text-[14px] font-semibold", m.key === marketKey ? "border-strong text-strong" : "border-transparent text-muted hover:text-fg")}>{m.label}</button>
+        {[...markets, ...(sport === "NBA" ? [{ key: MINUTES, label: "Minutes" }] : [])].map((m) => (
+          <button key={m.key} role="tab" aria-selected={m.key === tabKey} onClick={() => setQuery(m.key)}
+            className={cx("h-11 shrink-0 whitespace-nowrap border-b-2 px-3 text-[14px] font-semibold", m.key === tabKey ? "border-strong text-strong" : "border-transparent text-muted hover:text-fg")}>{m.label}</button>
         ))}
       </div>
 
       </div>
+      {onMinutes ? (
+        <div className="mt-4"><MinutesCard key={id} games={recent.map((i) => logs[i])} allGames={slate.logs[id] ?? []} season={cs} teams={slate.teams} opp={e.opp} projected={projections[id]?.minutes} filters={gameFilters} note={mateNote} /></div>
+      ) : <>
       {bet}
 
       {/* laptop: games and odds beside the matchup and simulation. Large monitor: odds get their own column. */}
@@ -428,6 +438,7 @@ export default function PlayerDetail() {
         {books}
         <aside id="matchup" className="min-w-0 scroll-mt-40 grid gap-4 lg:scroll-mt-20 xl:col-start-2 xl:row-span-2 xl:row-start-1 min-[106rem]:col-start-3 min-[106rem]:row-span-1">{mastersheet}{defense}{simulation("min-[106rem]:hidden")}</aside>
       </div>
+      </>}
       {history && <LineHistory sport={sport} propId={e.prop.id} book={history} onClose={() => setHistory(null)} />}
     </div>
   );
