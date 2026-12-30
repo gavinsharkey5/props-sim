@@ -56,7 +56,7 @@ const FB_MARKETS: Record<string, [string, boolean]> = {
 const MARKETS: Record<Sport, Record<string, [string, boolean]>> = { NBA: NBA_MARKETS, NFL: FB_MARKETS, CFB: FB_MARKETS };
 
 /** The quoted price with the prediction market fee added (see EXCHANGE_FEE). */
-function withFee(book: string, american: number): number {
+export function withFee(book: string, american: number): number {
   const rate = EXCHANGE_FEE[book];
   if (!rate) return american;
   const p = american > 0 ? 100 / (american + 100) : -american / (-american + 100);
