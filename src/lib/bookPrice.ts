@@ -1,12 +1,13 @@
+import { TAKER_FEE } from "./predictionFees";
 import type { BookPrice } from "./types";
 
 type Side = "over" | "under";
 
 /**
- * Prediction-market taker fees, added to the quoted price so it reflects what you actually pay
- * (matches Unabated). Kalshi publishes fee = 0.07 x P x (1-P) per contract; Polymarket US fitted at 0.06.
+ * Prediction-market taker fees, added to the quoted price so it reflects what you actually pay: rate x P x (1-P) per contract.
+ * Same rates as the Calculator. Unabated uses 0.06 for Polymarket; accounts under $10,000 of 30-day volume really pay 0.11.
  */
-export const EXCHANGE_FEE: Record<string, number> = { kalshi: 0.07, polymarket: 0.06 };
+export const EXCHANGE_FEE: Record<string, number> = TAKER_FEE;
 
 /** Why some prices differ a little from the book's own app. Empty when none of these books adds a fee. */
 export function feeNote(books: string[]): string {
