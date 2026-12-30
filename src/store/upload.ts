@@ -1,9 +1,11 @@
 "use client";
 import { create } from "zustand";
-import { archiveNow } from "@/lib/archive/client";
+import { archiveNow, localDay } from "@/lib/archive/client";
+import type { ArchiveEntry, ArchivedSet } from "@/lib/archive/types";
+import { previousUpload, projectionChanges, type ProjectionChanges } from "@/lib/projectionChanges";
 import { normName } from "@/lib/projections";
 import type { Sport } from "@/lib/types";
-import { useApp, type ProjectionSet } from "./app";
+import { useApp, type ProjectionRow, type ProjectionSet } from "./app";
 import { useData } from "./data";
 
 export const UPLOAD_STEPS = ["Reading your file", "Matching players", "Updating the board", "Saving"] as const;
@@ -19,6 +21,10 @@ export interface UploadStatus {
   loadedAt?: string;
   /** on the board, but the copy Paper Trades reads didn't save */
   unsaved?: boolean;
+  /** what moved since the day's previous upload; not set for the first one, or if that file can't be read */
+  changes?: ProjectionChanges;
+  /** the two files compared, for marking who is on Plays as Min Edge and the other choices there change */
+  compared?: { before: ProjectionRow[]; after: ProjectionRow[] };
   error?: string;
 }
 
@@ -53,12 +59,27 @@ export async function waitForSlate(sport: Sport, ms = 20000) {
   }
 }
 
+/** The day's previous file for this sport: from this browser, or from the archive when a later one was uploaded elsewhere. */
+async function lastUpload(set: ProjectionSet, own: ProjectionSet[]): Promise<{ rows: ProjectionSet["rows"]; createdAt: string } | null> {
+  const get = <T,>(url: string) => fetch(url, { cache: "no-store", signal: AbortSignal.timeout(15000) }).then((r) => (r.ok ? (r.json() as Promise<T>) : null)).catch(() => null);
+  const pick = <T extends { sport: Sport; at: string }>(l: T[]) => previousUpload(l, set.sport, set.createdAt, localDay);
+  const mine = pick(own.filter((s) => !s.blend && !s.sample).map((s) => ({ sport: s.sport, at: s.createdAt, set: s })));
+  const list = await get<{ entries?: ArchiveEntry[] }>("/api/archive");
+  const stored = pick((list?.entries ?? []).filter((e) => e.id !== set.id).map((e) => ({ sport: e.sport, at: e.uploadedAt, id: e.id })));
+  if (stored && (!mine || stored.at > mine.at)) {
+    const a = await get<ArchivedSet>(`/api/archive/${encodeURIComponent(stored.id)}`);
+    if (a?.rows) return { rows: a.rows, createdAt: a.uploadedAt };
+  }
+  return mine ? mine.set : null;
+}
+
 /** Puts a new file on the board and saves it, moving the card along. Finished means both are done. */
 export async function applyNewSet(set: ProjectionSet, up: ReturnType<typeof trackUpload>) {
   const { sport, id, rows } = set;
   up.update({ players: rows.length, matched: rows.filter((r) => r.playerId).length });
   await up.step(2);
   const app = useApp.getState();
+  const before = lastUpload(set, app.projectionSets); // runs alongside, so it doesn't hold up the board or the save
   app.upsertSet(set);
   // remember loose and manual matches for next time
   const aliases = { ...app.aliases };
@@ -69,4 +90,6 @@ export async function applyNewSet(set: ProjectionSet, up: ReturnType<typeof trac
   await up.step(3);
   const saved = await archiveNow(set);
   up.update({ step: UPLOAD_STEPS.length, unsaved: !saved });
+  const last = await before, slate = useData.getState().slates[sport];
+  if (last && slate) up.update({ changes: projectionChanges(sport, last, rows, slate), compared: { before: last.rows, after: rows } });
 }
