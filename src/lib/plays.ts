@@ -1,9 +1,10 @@
+import { tooThin } from "./bookPrice";
 import { marketStats } from "./markets";
 import type { EvalProp, Side } from "./evaluate";
 import { americanToProb } from "./odds";
 import { isUnchecked } from "./verified";
 
-export interface BookPx { book: string; odds: number; edge: number }
+export interface BookPx { book: string; odds: number; edge: number; updated?: string /* when the price was last checked */ }
 export interface Play { e: EvalProp; side: Side; line: number; edge: number; p: number; books: BookPx[]; main?: number /* the main line, when this is an alt */ }
 
 /**
@@ -37,7 +38,7 @@ export function collectPlays(
         if (!o.myBooks.includes(b.book)) continue;
         const isAlt = b.line !== ml;
         if (o.altsOnly ? !isAlt : !o.alts && b.line !== e.line) continue;
-        if (b.liquidity != null && b.liquidity < (o.minLiquidity ?? 10)) continue;
+        if (tooThin(b, side, o.minLiquidity)) continue;
         // projection on the wrong side of the line (yes/no markets have no line to compare)
         if (o.requireAgree && e.projection != null && !e.market.binary && (side === "over" ? e.projection <= b.line : e.projection >= b.line)) continue;
         const odds = side === "over" ? b.over : b.under, edge = side === "over" ? b.edgeOver : b.edgeUnder;
@@ -93,7 +94,7 @@ export function collectPlays(
 export function mainPrices(e: Pick<EvalProp, "books" | "line">, side: Side, o: { myBooks: string[]; minLiquidity: number }) {
   const all = e.books.flatMap((b) => {
     const odds = side === "over" ? b.over : b.under;
-    if (odds == null || !o.myBooks.includes(b.book) || (b.liquidity != null && b.liquidity < o.minLiquidity)) return [];
+    if (odds == null || !o.myBooks.includes(b.book) || tooThin(b, side, o.minLiquidity)) return [];
     return [{ book: b.book, line: b.line, odds, edge: (side === "over" ? b.edgeOver : b.edgeUnder) ?? null, p: (side === "over" ? b.pOver : b.pUnder) ?? null }];
   });
   const main = all.filter((b) => b.line === e.line);
@@ -130,7 +131,7 @@ function farFill(e: Pick<EvalProp, "books" | "line">, b: EvalProp["books"][numbe
   return !compared;
 }
 
-export interface BookLine { book: string; line: number; over: number | null; under: number | null; edge: number | null; p: number | null }
+export interface BookLine { book: string; line: number; over: number | null; under: number | null; edge: number | null; p: number | null; updated?: string }
 
 /**
  * Each of your books' own main line for a market, for the dropdown on Plays and Player Cards. `e` is the main prop; `edge` and `p` are
@@ -144,10 +145,12 @@ export function bookLines(e: Pick<EvalProp, "books" | "line">, side: Side, o: { 
   const by = new Map<string, BookLine>();
   // real main lines first, so a filled-in alt price never replaces one
   for (const b of [...e.books.filter((x) => !x.altFill), ...e.books.filter((x) => x.altFill)]) {
-    if ((b.altFill && (by.has(b.book) || farFill(e, b))) || (b.over == null && b.under == null) || !o.myBooks.includes(b.book) || (b.liquidity != null && b.liquidity < o.minLiquidity)) continue;
+    // a side without enough money behind it shows no price
+    const over = tooThin(b, "over", o.minLiquidity) ? null : b.over, under = tooThin(b, "under", o.minLiquidity) ? null : b.under;
+    if ((b.altFill && (by.has(b.book) || farFill(e, b))) || (over == null && under == null) || !o.myBooks.includes(b.book)) continue;
     const cur = by.get(b.book);
     if (cur && gap(cur) <= gap(b)) continue;
-    by.set(b.book, { book: b.book, line: b.line, over: b.over, under: b.under, edge: (side === "over" ? b.edgeOver : b.edgeUnder) ?? null, p: (side === "over" ? b.pOver : b.pUnder) ?? null });
+    by.set(b.book, { book: b.book, line: b.line, over, under, updated: b.updated, edge: (side === "over" ? (over != null ? b.edgeOver : null) : under != null ? b.edgeUnder : null) ?? null, p: (side === "over" ? b.pOver : b.pUnder) ?? null });
   }
   return [...by.values()].sort((a, b) => gap(a) - gap(b) || (b.edge ?? -9) - (a.edge ?? -9) || (b[side] ?? -1e9) - (a[side] ?? -1e9));
 }
@@ -165,14 +168,14 @@ export function ladderRungs(evals: EvalProp[], side: Side, line: number, o: { my
   const from = Math.min(main * dir, line * dir);
   const by = new Map<number, Rung>();
   for (const e of evals) for (const b of e.books) {
-    if (b.line * dir < from || !o.myBooks.includes(b.book) || (b.liquidity != null && b.liquidity < o.minLiquidity)) continue;
+    if (b.line * dir < from || !o.myBooks.includes(b.book) || tooThin(b, side, o.minLiquidity)) continue;
     const odds = b[side], edge = side === "over" ? b.edgeOver : b.edgeUnder, p = side === "over" ? b.pOver : b.pUnder;
     if (odds == null || edge == null || p == null) continue;
     const r = by.get(b.line) ?? { line: b.line, p, prices: [] };
     by.set(b.line, r);
     const cur = r.prices.findIndex((x) => x.book === b.book); // a book can post the same line twice (main + alt feed)
-    if (cur < 0) r.prices.push({ book: b.book, odds, edge, e });
-    else if (odds > r.prices[cur].odds) r.prices[cur] = { book: b.book, odds, edge, e };
+    if (cur < 0) r.prices.push({ book: b.book, odds, edge, updated: b.updated, e });
+    else if (odds > r.prices[cur].odds) r.prices[cur] = { book: b.book, odds, edge, updated: b.updated, e };
   }
   const out = [...by.values()].sort((a, b) => (a.line - b.line) * dir);
   for (const r of out) r.prices.sort((a, b) => b.odds - a.odds);

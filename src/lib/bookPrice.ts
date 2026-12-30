@@ -1,0 +1,38 @@
+import type { BookPrice } from "./types";
+
+type Side = "over" | "under";
+
+/** Exchange prices with less than this behind them can't really be bet, so they never count as a best price. */
+export const MIN_MONEY = 10;
+
+/** Dollars available on one side. Null when the book doesn't say (sportsbooks, Polymarket). */
+export const moneyOn = (b: Pick<BookPrice, "liquidity" | "overMoney" | "underMoney">, side: Side): number | null => (side === "over" ? b.overMoney : b.underMoney) ?? b.liquidity ?? null;
+
+/** Is there too little money on this side to bet it? */
+export function tooThin(b: Pick<BookPrice, "liquidity" | "overMoney" | "underMoney">, side: Side, min = MIN_MONEY): boolean {
+  const m = moneyOn(b, side);
+  return m != null && m < min;
+}
+
+/** An exchange lists several prices per side: the best one with real money behind it, or just the best when none has any. */
+export function betterQuote(cur: { price: number; money?: number } | null, next: { price: number; money?: number }): boolean {
+  if (!cur) return true;
+  const thin = (q: { money?: number }) => q.money != null && q.money < MIN_MONEY;
+  return thin(cur) !== thin(next) ? !thin(next) : next.price > cur.price;
+}
+
+const MIN = 60_000;
+
+/** Time since the odds feed last confirmed a price, kept short for phones: "now", "4m", "65m", "2h". Empty when unknown. */
+export function priceAge(updated: string | undefined, now: number): string {
+  const t = updated ? Date.parse(updated) : NaN;
+  if (isNaN(t)) return "";
+  const m = Math.max(0, Math.floor((now - t) / MIN));
+  return m < 1 ? "now" : m < 100 ? `${m}m` : `${Math.floor(m / 60)}h`;
+}
+
+/** Older than it should be: over 15 minutes in the last 4 hours before the game (updates run every 5 or less), over 75 before that (hourly). */
+export function isOldPrice(updated: string | undefined, start: string, now: number): boolean {
+  const t = updated ? Date.parse(updated) : NaN;
+  return !isNaN(t) && now - t > (Date.parse(start) - now <= 240 * MIN ? 15 : 75) * MIN;
+}

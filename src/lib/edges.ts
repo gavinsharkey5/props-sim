@@ -1,3 +1,4 @@
+import { tooThin } from "./bookPrice";
 import { isAtdYes } from "./atd";
 import { marketStats } from "./markets";
 import { kellyFraction } from "./odds";
@@ -53,7 +54,7 @@ export function findEdges(
       let top: EdgeOpp | null = null;
       const usable = e.books.filter((b) => {
         if (!opts.myBooks.includes(b.book)) return false;
-        if (b.liquidity != null && b.liquidity < (opts.minLiquidity ?? 0)) return false;
+        if (tooThin(b, side, opts.minLiquidity ?? 0)) return false;
         return (side === "over" ? b.over : b.under) != null;
       });
       for (const b of usable) {

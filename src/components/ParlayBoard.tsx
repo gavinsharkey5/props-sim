@@ -76,7 +76,7 @@ const NOT_A_PLAYER = /D\/ST$|^no (touchdown|td|scorer)/i;
  * The chance to hit comes from the books: the average with the vig taken out where a book posts both sides, else the average of the
  * one-sided prices (a little high, since the vig is still in them).
  */
-export function unpricedLegs(evals: EvalProp[], usable: (b: EvalProp["books"][number]) => boolean, mainLine: Map<string, number>): Leg[] {
+export function unpricedLegs(evals: EvalProp[], usable: (b: EvalProp["books"][number], side: "over" | "under") => boolean, mainLine: Map<string, number>): Leg[] {
   type Px = { e: EvalProp; b: EvalProp["books"][number] };
   const lines = new Map<string, Px[]>();
   for (const e of evals) {
@@ -97,7 +97,7 @@ export function unpricedLegs(evals: EvalProp[], usable: (b: EvalProp["books"][nu
       if (p == null) continue;
       for (const { e, b } of pxs) {
         const odds = b[side], m = e.market, atd = m.key === "anytime_td";
-        if (odds == null || !usable(b) || (atd && (side === "under" || e.player.sport === "NBA"))) continue;
+        if (odds == null || !usable(b, side) || (atd && (side === "under" || e.player.sport === "NBA"))) continue;
         out.push({
           e, book: b.book, odds, p, edge: 0, est: true, side, line: b.line,
           label: atd ? "Anytime TD" : m.binary ? `${m.label} ${side === "over" ? "Yes" : "No"}` : `${side === "over" ? "o" : "u"}${b.line} ${m.short}`,

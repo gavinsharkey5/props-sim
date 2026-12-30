@@ -1,3 +1,4 @@
+import { tooThin } from "./bookPrice";
 import { posGroup, pricingPos } from "./positions";
 import { MARKET_BY_KEY, defenseStats, marketStats, marketValue, type MarketDef } from "./markets";
 import { buildModel, noPushProbs, type PropModel, type SimSettings } from "./sim";
@@ -167,10 +168,10 @@ export function evaluateProp(slate: SlateBase, prop: Prop, opts: EvalOptions): E
   });
 
   const atLine = books.filter((b) => b.line === prop.line);
-  const best: EvalProp["best"] = {};
+  const best: EvalProp["best"] = {}; // prices without enough money behind them don't count here or in any edge below
   for (const b of atLine) {
-    if (b.over != null && (!best.over || b.over > best.over.odds)) best.over = { book: b.book, odds: b.over };
-    if (b.under != null && (!best.under || b.under > best.under.odds)) best.under = { book: b.book, odds: b.under };
+    if (b.over != null && !tooThin(b, "over") && (!best.over || b.over > best.over.odds)) best.over = { book: b.book, odds: b.over };
+    if (b.under != null && !tooThin(b, "under") && (!best.under || b.under > best.under.odds)) best.under = { book: b.book, odds: b.under };
   }
   let bestEdge: EvalProp["bestEdge"];
   for (const b of books) {
@@ -178,7 +179,7 @@ export function evaluateProp(slate: SlateBase, prop: Prop, opts: EvalOptions): E
       const e = side === "over" ? b.edgeOver : b.edgeUnder;
       const o = side === "over" ? b.over : b.under;
       const p = side === "over" ? b.pOver : b.pUnder;
-      if (e == null || o == null || p == null) continue;
+      if (e == null || o == null || p == null || tooThin(b, side)) continue;
       if (!bestEdge || e > bestEdge.edge) bestEdge = { book: b.book, side, edge: e, odds: o, kelly: kellyFraction(o, p) * opts.kellyFraction };
     }
   }
@@ -193,12 +194,12 @@ export function evaluateProp(slate: SlateBase, prop: Prop, opts: EvalOptions): E
 
   // ---- side ----
   let side: Side;
-  const canUnder = atLine.some((b) => b.under != null);
+  const canUnder = atLine.some((b) => b.under != null && !tooThin(b, "under"));
   if (opts.forcedSide && opts.forcedSide !== "auto") side = opts.forcedSide;
   else if (!canUnder) side = "over";
   else if (bestEdge && fair) {
-    const eo = Math.max(-1, ...books.filter((b) => b.line === prop.line).map((b) => b.edgeOver ?? -1));
-    const eu = Math.max(-1, ...books.filter((b) => b.line === prop.line).map((b) => b.edgeUnder ?? -1));
+    const eo = Math.max(-1, ...books.filter((b) => b.line === prop.line).map((b) => (tooThin(b, "over") ? -1 : b.edgeOver ?? -1)));
+    const eu = Math.max(-1, ...books.filter((b) => b.line === prop.line).map((b) => (tooThin(b, "under") ? -1 : b.edgeUnder ?? -1)));
     side = eu > eo ? "under" : "over";
   } else {
     const l10 = series.slice(-10);
@@ -221,7 +222,7 @@ export function evaluateProp(slate: SlateBase, prop: Prop, opts: EvalOptions): E
   const gradeScore =
     0.45 * (dvpFavor ?? 0.5) + 0.3 * (hit.l10.rate ?? 0.5) + 0.15 * (hit.season.rate ?? hit.l20.rate ?? 0.5) + 0.1 * (hit.h2h.rate ?? 0.5);
 
-  const sideBooks = books.filter((b) => (side === "over" ? b.edgeOver : b.edgeUnder) != null);
+  const sideBooks = books.filter((b) => (side === "over" ? b.edgeOver : b.edgeUnder) != null && !tooThin(b, side));
   let sideEdge: EvalProp["sideEdge"];
   for (const b of sideBooks) {
     const e = (side === "over" ? b.edgeOver : b.edgeUnder)!;
