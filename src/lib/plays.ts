@@ -1,5 +1,5 @@
 import { tooThin } from "./bookPrice";
-import { marketStats } from "./markets";
+import { groupOf, marketStats } from "./markets";
 import type { EvalProp, Side } from "./evaluate";
 import { americanToProb } from "./odds";
 import type { Sport } from "./types";
@@ -27,13 +27,14 @@ export function rungOf(market: string, line: number, main: number): number {
  * Completions) only the highest edge survives; unrelated markets (Points and Steals, Rec Yards and ATD) both stay.
  * Anytime TD "Yes" uses its own floor (`atdFloor`; left out when null). Double/triple-doubles are left out,
  * and so are the other bets never checked against Unabated (see verified.ts) unless `unchecked` is on (Paper Trades keeps logging them).
+ * Defense markets (NBA steals, blocks, steals + blocks, turnovers) use `defFloor` when it's given, else the main floor.
  * `keep` drops bets before the best of each group is picked, so the next one that passes takes its place.
  * `maxOdds` drops every longer price. `lineMax` only decides whether a line is listed: one with any price at or under it stays, and shows its best price even when that is longer.
  * `maxRungs` drops alt lines further than that from the main line (see rungOf), and those with no main line to measure from, before the best line is picked, so a closer one takes its place.
  */
 export function collectPlays(
   evals: EvalProp[],
-  o: { myBooks: string[]; floor: number; alts: boolean; altsOnly?: boolean; minOdds?: number | null; maxOdds?: number | null; lineMax?: number | null; maxRungs?: number; atdFloor?: number | null; minLiquidity?: number; requireAgree?: boolean; unchecked?: boolean; keep?: (e: EvalProp, side: Side, line: number) => boolean; overStars?: (name: string, id: string) => boolean /* only these players, overs only */ },
+  o: { myBooks: string[]; floor: number; alts: boolean; altsOnly?: boolean; minOdds?: number | null; maxOdds?: number | null; lineMax?: number | null; maxRungs?: number; atdFloor?: number | null; defFloor?: number; minLiquidity?: number; requireAgree?: boolean; unchecked?: boolean; keep?: (e: EvalProp, side: Side, line: number) => boolean; overStars?: (name: string, id: string) => boolean /* only these players, overs only */ },
 ): Play[] {
   const byRung = new Map<string, Play>(); // player|market|side|line -> its prices, across every prop carrying that line
   const mainLine = new Map<string, number>(); // player|market -> main line
@@ -46,7 +47,7 @@ export function collectPlays(
     if (!o.alts && !o.altsOnly && e.prop.alt) continue;
     const ml = mainLine.get(`${e.player.id}|${e.market.key}`) ?? (e.prop.alt ? null : e.line);
     for (const side of (atd || o.overStars ? ["over"] : ["over", "under"]) as Side[]) {
-      const floor = atd ? o.atdFloor! : o.floor;
+      const floor = atd ? o.atdFloor! : groupOf(e.market.key) === "defense" ? o.defFloor ?? o.floor : o.floor;
       const byLine = new Map<number, BookPx[]>();
       let p: Record<number, number> = {};
       for (const b of e.books) {

@@ -7,7 +7,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useApp } from "@/store/app";
 import { useEvaluated } from "@/lib/useEvaluated";
 import { dvpRankFor, marketSeries, hitRate, type Side } from "@/lib/evaluate";
-import { marketOrder } from "@/lib/markets";
+import { groupOf, marketOrder } from "@/lib/markets";
 import { SPORTS, type Sport } from "@/lib/types";
 import { ord } from "@/lib/model/lookup";
 import { americanToProb, formatOdds, formatPct } from "@/lib/odds";
@@ -58,13 +58,13 @@ export default function PlayerDetail() {
   const [history, setHistory] = useState<string | null>(null);
   const [overrideText, setOverrideText] = useState("");
   const fmt = app.settings.oddsFormat;
-  const floor = app.edgePrefs.threshold;
 
   // First TD is left out: it has no projection and no game history to show
   const mine = useMemo(() => evals.filter((e) => e.player.id === id && e.market.key !== "first_td"), [evals, id]);
   const markets = useMemo(() => Array.from(new Map(mine.filter((e) => !e.prop.alt).map((e) => [e.market.key, e.market])).values())
     .sort((a, b) => marketOrder(a.key, mine[0].player.pos) - marketOrder(b.key, mine[0].player.pos)), [mine]);
   const marketKey = search.get("market") && markets.some((m) => m.key === search.get("market")) ? search.get("market")! : markets[0]?.key;
+  const floor = marketKey && groupOf(marketKey) === "defense" ? app.edgePrefs.defThreshold ?? 20 : app.edgePrefs.threshold;
   const onMinutes = sport === "NBA" && search.get("market") === MINUTES; // a tab with no bet: his minutes this season
   const lines = mine.filter((e) => e.market.key === marketKey).sort((a, b) => a.line - b.line);
   const main = lines.find((e) => !e.prop.alt) ?? lines[0];

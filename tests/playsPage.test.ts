@@ -27,8 +27,8 @@ describe("marks changed players who are on the Plays page", () => {
     for (const p of players) expect([p.name, p.plays]).toEqual([p.name, was.has(p.playerId!) ? (is.has(p.playerId!) ? "on" : "off") : is.has(p.playerId!) ? "new" : undefined]);
     expect(players.some((p) => p.plays)).toBe(true);
     for (const g of c.games) expect(g.players.map((p) => !!p.plays)).toEqual(g.players.map((p) => !!p.plays).sort((x, y) => Number(y) - Number(x))); // listed first
-    // the Min Edge box decides: nobody clears a floor this high (Anytime TD has its own)
-    const high = markPlays(c, before, after, slate, props, { ...app, edgePrefs: { ...app.edgePrefs, threshold: 100000, atdThreshold: 100000 } });
+    // the Min Edge box decides: nobody clears a floor this high (Anytime TD and defense have their own)
+    const high = markPlays(c, before, after, slate, props, { ...app, edgePrefs: { ...app.edgePrefs, threshold: 100000, atdThreshold: 100000, defThreshold: 100000 } });
     expect(high.games.flatMap((g) => g.players).some((p) => p.plays)).toBe(false);
   });
 });

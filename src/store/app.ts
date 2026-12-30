@@ -111,7 +111,8 @@ export interface SlipPick {
 export interface EdgePrefs {
   threshold: number; // percent
   minLiquidity: number; // $ — prediction markets / exchanges below this are ignored (Plays)
-  atdThreshold: number; // percent: edge floor for Anytime TD "Yes" (the one exception to the main floor)
+  atdThreshold: number; // percent: edge floor for Anytime TD "Yes"
+  defThreshold: number; // percent: edge floor for NBA defense markets (steals, blocks, steals + blocks, turnovers)
 }
 
 export interface AltPrefs {
@@ -246,7 +247,7 @@ export const useApp = create<AppState>()(
       grid: { betTypes: [], phase: "pregame", showEdge: false, hiddenBooks: [], bookOrder: [], collapsed: [] },
       slip: {},
       altPrefs: { threshold: 25, minOdds: -400, maxOdds: 600, minProb: 20, requireAgree: false },
-      edgePrefs: { threshold: 22.5, minLiquidity: 10, atdThreshold: 0.5 },
+      edgePrefs: { threshold: 25, minLiquidity: 10, atdThreshold: 0.5, defThreshold: 20 },
 
       set: (p) => set(p),
       setSport: (sport) => set({ sport, market: "all", selectedGames: [], grid: { ...get().grid, betTypes: [] }, filters: { ...get().filters, team: "", position: "" } }),
@@ -298,7 +299,7 @@ export const useApp = create<AppState>()(
     }),
     {
       name: "propsim-v1",
-      version: 14,
+      version: 15,
       migrate: (persisted, version) => {
         const p = (persisted ?? {}) as Partial<AppState>;
         if (version < 2 && p.settings) {
@@ -327,6 +328,7 @@ export const useApp = create<AppState>()(
           if (p.grid) p.grid = { ...p.grid, betTypes: (p.grid.betTypes ?? []).filter(shown), pvBetTypes: (p.grid.pvBetTypes ?? []).filter(shown) };
         }
         if (version < 14 && p.edgePrefs?.atdThreshold === 1) p.edgePrefs = { ...p.edgePrefs, atdThreshold: 0.5 }; // new Anytime TD floor, unless it was changed
+        if (version < 15 && p.edgePrefs?.threshold === 22.5) p.edgePrefs = { ...p.edgePrefs, threshold: 25 }; // new edge floor, unless it was changed; defense markets start at 20
         return p as AppState;
       },
       merge: (persisted, current) => {

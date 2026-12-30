@@ -97,6 +97,10 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 @container (min-width: 804px) { .bar-grow .bar-search { flex-grow: 1; } } /* search fills the row, so the bar ends flush with the list below */
 @container (min-width: 804px) { .bar-cards .bar-search { flex-shrink: 1000; } .bar-cards .bar-sort { flex-shrink: 1; min-width: 5.5rem; } .bar-cards .bar-market { flex-shrink: 1; min-width: 7.5rem; } } /* search gives up its room first, then Sort or Markets, so the bar never runs under the right panel */
 @container (min-width: 804px) and (max-width: 969px) { .bar-cards { column-gap: 0.375rem; } .bar-cards :is(.bar-chevron, .bar-min) { display: none; } .bar-cards .bar-market { min-width: 6.5rem; } .bar-grow .bar-search { min-width: 5rem; } } /* keeps 1440px laptops on one line */
+/* NBA's second number, Defense, needs about 110px more, so the bar tightens sooner and further */
+@container (min-width: 804px) and (max-width: 1019px) { .bar-cards:has(.bar-def) .bar-odds { display: none; } }
+@container (min-width: 804px) and (max-width: 1119px) { .bar-cards:has(.bar-def) { column-gap: 0.375rem; } .bar-cards:has(.bar-def) :is(.bar-chevron, .bar-min) { display: none; } .bar-cards:has(.bar-def) .bar-market { min-width: 6.5rem; } .bar-grow:has(.bar-def) .bar-search { min-width: 5rem; } }
+@container (min-width: 804px) and (max-width: 924px) { .bar-cards:has(.bar-def) { column-gap: 0.25rem; } .bar-cards:has(.bar-def) :is(button, label, div):is(.bg-panel, .bg-panel-2, .sm\:px-2\.5) { padding-inline: 0.4rem; } .bar-cards .bar-def { margin-left: 0.4rem; padding-left: 0.4rem; } .bar-cards:has(.bar-def) .bar-market { min-width: 5.6rem; } }
 @container (max-width: 379px) { .bar-cards { column-gap: 0.375rem; } .bar-cards .bar-chevron { display: none; } } /* phones: Books, Edge, Filters and Fair share one row */
 @container (max-width: 1129px) { .bar-cards .bar-x1 { display: none; } .bar-cards .bar-shrink { width: 7rem; } }
 @container (max-width: 924px) { .bar-cards .bar-x2 { display: none; } .bar-cards .bar-only2 { display: revert; } }

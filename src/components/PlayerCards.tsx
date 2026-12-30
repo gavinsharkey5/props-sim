@@ -21,7 +21,7 @@ import AltLadder from "./plays/AltLadder";
 import BookLines, { BookLinesToggle } from "./plays/BookLines";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import AllLines from "./plays/AllLines";
-import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ClearFilters, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, money, useRail, PRICE, TAB_BAR, tabCls } from "./plays/common";
+import { BooksButton, CheckRow, DEFENSE_TIP, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ClearFilters, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, money, useRail, PRICE, TAB_BAR, tabCls } from "./plays/common";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
 import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
@@ -60,8 +60,8 @@ export default function PlayerCards({ players: given, fmt, inEdge, floorOf, stak
   const sport = useApp((s) => s.sport);
   const football = sport !== "NBA";
   const setGrid = useApp((s) => s.setGrid);
-  const { threshold: floorPct, atdThreshold } = useApp((s) => s.edgePrefs);
-  const atdPct = atdThreshold ?? 0.5;
+  const { threshold: floorPct, atdThreshold, defThreshold } = useApp((s) => s.edgePrefs);
+  const atdPct = atdThreshold ?? 0.5, defPct = defThreshold ?? 20;
   const setEdgePrefs = useApp((s) => s.setEdgePrefs);
   const ap = useApp((s) => s.altPrefs);
   const setAltPrefs = useApp((s) => s.setAltPrefs);
@@ -125,7 +125,7 @@ export default function PlayerCards({ players: given, fmt, inEdge, floorOf, stak
   const nFilters = filterCount + countBetFilters(bet, sport) + (minOdds != null || maxOdds != null ? 1 : 0) + (priced && ap.requireAgree ? 1 : 0) + (sport === "NFL" && unverified ? 1 : 0);
   const allOpen = list.length > 0 && list.every((rows) => open.has(rows[0].e.player.id));
   const TABS = ([
-    ["plays", "With Plays", withPlays.length, `Players with a main line at ${floorPct}%+ edge${football ? `, or Anytime TD at ${atdPct}%+` : ""}`],
+    ["plays", "With Plays", withPlays.length, `Players with a main line at ${floorPct}%+ edge${football ? `, or Anytime TD at ${atdPct}%+` : `, or a defense market at ${defPct}%+`}`],
     ["stars", "Stars", stars.length, `${hasStarList(sport) ? `Your ${sport} star list, plus players you star` : "Top 20% at each position by projection, plus players you star"}.${priced ? ` Also lists edges from ${starMin}%.` : ""}`],
     ["all", "All Players", players.length, "Everyone with a posted line"],
   ] as [Tab, string, number, string][]).filter(([k]) => priced || k !== "plays");
@@ -161,7 +161,7 @@ export default function PlayerCards({ players: given, fmt, inEdge, floorOf, stak
             <UploadBarButton className="sm:hidden" short="hidden" />
           </PickRow>
           <FilterRow empty={!priced && !nFilters}>
-          {priced && <MinEdgeBox value={floorPct} info="Edge is how much a price beats the fair odds. Higher shows stronger bets." onChange={(v) => setEdgePrefs({ threshold: v })} />}
+          {priced && <MinEdgeBox value={floorPct} info={`Edge is how much a price beats the fair odds. Higher shows stronger bets.${football ? "" : DEFENSE_TIP}`} defense={football ? undefined : { value: defPct, onChange: (v) => setEdgePrefs({ defThreshold: v }) }} onChange={(v) => setEdgePrefs({ threshold: v })} />}
           <FiltersButton className="max-sm:hidden" wide count={nFilters}>
             <FiltersHead count={nFilters} onReset={resetFilters} />
             <SortRow value={sortBy} options={sorts} onChange={setSortBy} />

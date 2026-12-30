@@ -9,7 +9,7 @@ import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/co
 import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { BookBadge, cx } from "./ui";
-import { BooksButton, CheckRow, Drawer, FairOddsCheck, FiltersButton, InfoTip, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail, PRICE, TAB_BAR, tabCls } from "./plays/common";
+import { BooksButton, CheckRow, DEFENSE_TIP, Drawer, FairOddsCheck, FiltersButton, InfoTip, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail, PRICE, TAB_BAR, tabCls } from "./plays/common";
 import { IAltLadder, IChevronDown, ICollapseAll, IExpandAll, IFootball, IGoal, IHand, ILadder, IMainHouse, IRun, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
 import FitRow from "./FitRow";
@@ -66,6 +66,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   const kellyMult = useApp((s) => s.settings.kellyFraction);
   const sport = useApp((s) => s.sport);
   const atdPct = useApp((s) => s.edgePrefs.atdThreshold ?? 0.5);
+  const defPct = useApp((s) => s.edgePrefs.defThreshold ?? 20);
   const showFair = useApp((s) => !!s.grid.playsFair);
   const football = sport !== "NBA";
   const flatStakes = useApp((s) => s.settings.flatStakes);
@@ -83,8 +84,8 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   const altStars = useApp((s) => !!s.grid.playsAltStars) && hasStarList(sport);
   const bet = useApp((s) => s.grid.pvBet) ?? NO_BET; // shared with Player Cards, Ladders and Parlays
   const opts = useMemo(
-    () => playsOptions({ sport, myBooks, floorPct, atdPct, minLiquidity, minOdds, maxOdds, agree, bet, alts, altMax, altStars, myStars }),
-    [sport, myBooks, floorPct, atdPct, minLiquidity, minOdds, maxOdds, agree, bet, alts, altMax, altStars, myStars],
+    () => playsOptions({ sport, myBooks, floorPct, atdPct, defPct, minLiquidity, minOdds, maxOdds, agree, bet, alts, altMax, altStars, myStars }),
+    [sport, myBooks, floorPct, atdPct, defPct, minLiquidity, minOdds, maxOdds, agree, bet, alts, altMax, altStars, myStars],
   );
   const plays = useMemo(() => collectPlays(evals, opts.main), [evals, opts]);
   const altPlays = useMemo(() => (opts.alt ? collectPlays(evals, opts.alt) : []), [evals, opts]);
@@ -195,7 +196,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
             {priced && <UploadBarButton className="sm:hidden" short="hidden" />}
           </PickRow>
           <FilterRow>
-          <MinEdgeBox value={floorPct} info="Edge is how much a price beats the fair odds. Higher shows stronger bets." onChange={(v) => setEdgePrefs({ threshold: v })} />
+          <MinEdgeBox value={floorPct} info={`Edge is how much a price beats the fair odds. Higher shows stronger bets.${football ? "" : DEFENSE_TIP}`} defense={football ? undefined : { value: defPct, onChange: (v) => setEdgePrefs({ defThreshold: v }) }} onChange={(v) => setEdgePrefs({ threshold: v })} />
           <FiltersButton wide count={nFilters} phoneCount={nFilters + (agree ? 1 : 0) + (alts ? 0 : 1)}>
             <FiltersHead count={nFilters} onReset={resetFilters} />
             <SortRow value={sortBy} options={SORTS} onChange={setSortBy} />
@@ -223,14 +224,14 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
           <>
             <section aria-label="Plays" className={CARD}>
               <FitRow className={HEAD}>
-                <h2 className="whitespace-nowrap text-[17px] font-bold tracking-[-0.015em] text-strong" title={`Plays at ${floorPct}%+ edge${football ? `, ${atdPct}%+ on Anytime TD` : ""}. Change it with Min Edge.`}>{mainPlays.length} {mainPlays.length === 1 ? "Play" : "Plays"}</h2>
+                <h2 className="whitespace-nowrap text-[17px] font-bold tracking-[-0.015em] text-strong" title={`Plays at ${floorPct}%+ edge${football ? `, ${atdPct}%+ on Anytime TD` : `, ${defPct}%+ on defense`}. Change it with Min Edge.`}>{mainPlays.length} {mainPlays.length === 1 ? "Play" : "Plays"}</h2>
                 <DataStatus sport={sport} />
                 {mainPlays.length > 0 && <span className="ml-auto flex items-baseline gap-2 whitespace-nowrap pr-7 text-[13px] text-muted"><span><span className="max-sm:hidden">Total </span>Stake</span><b className="text-[15px] font-bold tabular-nums text-strong">{money(total)}</b></span>}
               </FitRow>
               {mainSections.map((x) => <PlaySection key={x.key} s={x} {...fold("main", x)} {...row} />)}
               {mainSections.length === 0 && (
                 <p className="border-t border-line px-3 py-8 text-center text-sm text-muted">
-                  No {group !== "all" ? `${groupLabel} ` : ""}plays at {floorPct}%+ edge{football ? ` (${atdPct}%+ on Anytime TD)` : ""} right now. Try a lower Min Edge{agree ? ", or turn off Projection agrees" : ""}.{nFilters > 0 && <> <button onClick={resetFilters} className="font-semibold text-fg underline">Reset Filters</button></>}
+                  No {group !== "all" ? `${groupLabel} ` : ""}plays at {group === "defense" ? defPct : floorPct}%+ edge{football ? ` (${atdPct}%+ on Anytime TD)` : group === "all" ? ` (${defPct}%+ on defense)` : ""} right now. Try a lower Min Edge{agree ? ", or turn off Projection agrees" : ""}.{nFilters > 0 && <> <button onClick={resetFilters} className="font-semibold text-fg underline">Reset Filters</button></>}
                 </p>
               )}
             </section>
