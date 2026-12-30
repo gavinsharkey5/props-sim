@@ -1,12 +1,11 @@
 "use client";
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { paperNews, seenNow, type PaperNews, type PaperSeen } from "@/lib/paper/news";
 import type { PaperBet } from "@/lib/paper/types";
 import { PAPER_RAN } from "@/lib/archive/client";
 import { teamByAbbr } from "@/lib/teams";
 import { TeamMark, cx } from "./ui";
-import { IX } from "./icons";
+import PopupCard from "./PopupCard";
 
 const KEY = "propsim-paper-seen";
 const EVERY = 2 * 60 * 1000;
@@ -56,11 +55,7 @@ export default function PaperPopup() {
   if (!news && !none) return null;
   const close = () => { if (now) write(now); setNews(null); setNone(false); };
   return (
-    <div role="status" className="fixed inset-x-3 bottom-3 z-40 rounded-xl border border-line-2 bg-panel p-4 shadow-2xl sm:left-auto sm:right-5 sm:bottom-5 sm:w-[340px]">
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="text-[14px] font-semibold text-strong">Paper Trades Run Complete</h2>
-        <button onClick={close} aria-label="Close" className="-mr-1.5 -mt-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-panel-2 hover:text-fg"><IX className="h-4 w-4" /></button>
-      </div>
+    <PopupCard title="Paper Trades Run Complete" onClose={close} link={news ? { href: "/paper", label: "View Bets" } : undefined}>
       {news?.added.map((a) => (
         <p key={a.sport} className="mt-1 flex items-start gap-1.5 text-[13.5px] text-fg">
           <b className="shrink-0 text-strong">{plural(a.count, `new ${a.sport} bet`)}</b><span>·</span>
@@ -74,7 +69,6 @@ export default function PaperPopup() {
         <p className="mt-1 text-[13.5px] text-fg"><b className="text-strong">{plural(news.settled, "bet")} settled</b> · {news.won}–{news.lost} · <span className={cx("font-semibold", news.profit > 0 ? "text-pos" : news.profit < 0 ? "text-neg" : "")}>{money(news.profit)}</span></p>
       )}
       {!news && <p className="mt-1 text-[13.5px] text-muted">Checked your new projections. No new bets.</p>}
-      {news && <Link href="/paper" onClick={close} className="mt-3 flex h-9 items-center justify-center rounded-lg bg-panel-2 text-[13px] font-semibold text-strong hover:bg-line">View Bets</Link>}
-    </div>
+    </PopupCard>
   );
 }

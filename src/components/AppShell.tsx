@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useApp } from "@/store/app";
 import Shell from "./shell/Shell";
 import PaperPopup from "./PaperPopup";
+import UpdatePopup from "./UpdatePopup";
 import UploadProgress from "./UploadProgress";
 import { useLoadAccess } from "@/store/access";
 import { useDailyRollover, usePaperPing } from "@/lib/archive/client";
@@ -47,5 +48,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (onLogin) return <>{children}</>;
   // saved settings live in the browser, so the menus wait for the first client render
   if (!ready) return <div className="p-8 text-muted">Loading…</div>;
-  return <><Shell>{children}</Shell><PaperPopup /><UploadProgress /></>;
+  return (
+    <>
+      <Shell>{children}</Shell>
+      <div className="pointer-events-none fixed inset-x-3 bottom-3 z-40 flex flex-col gap-3 sm:left-auto sm:right-5 sm:bottom-5 sm:w-[340px]"><UpdatePopup /><PaperPopup /></div>
+      <UploadProgress />
+    </>
+  );
 }
