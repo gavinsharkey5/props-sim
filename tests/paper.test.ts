@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clv, gameLogHref, gradeAlt, gradeBet, ladderStakes, stakeFor, summarizePaper, type PaperBet } from "@/lib/paper/types";
+import { clv, gameLogHref, gameOf, gradeAlt, gradeBet, ladderStakes, stakeFor, summarizePaper, type PaperBet } from "@/lib/paper/types";
 
 const bet = (o: Partial<PaperBet>): PaperBet => ({
   id: "x", date: "2026-12-17", loggedAt: "", market: "dd", side: "over", playerId: "NBA-1", player: "A", team: "IND", opp: "POR",
@@ -31,6 +31,13 @@ describe("paper trading", () => {
     expect(clv(bet({ odds: 200, close: { book: "fanduel", odds: 150, at: "" } }))).toBeCloseTo(0.2, 6);
     const s = summarizePaper([bet({ status: "won", profit: 40 }), bet({ status: "lost", profit: -20 }), bet({ status: "void", profit: 0 }), bet({})]);
     expect(s).toMatchObject({ bets: 4, won: 1, lost: 1, voided: 1, open: 1, staked: 40, profit: 20, roi: 0.5 });
+  });
+});
+
+describe("game name", () => {
+  it("is the same for bets on either team", () => {
+    expect(gameOf({ team: "LAL", opp: "HOU" })).toBe("HOU vs LAL");
+    expect(gameOf({ team: "HOU", opp: "LAL" })).toBe("HOU vs LAL");
   });
 });
 
