@@ -26,7 +26,9 @@ function Mark({ state }: { state: "busy" | "done" | "warn" | "error" }) {
 }
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-const num = (key: string, x: number) => x.toFixed(key.endsWith("_td") ? 2 : 1);
+const num = (key: string, x: number) => x.toFixed(key.endsWith("_td") ? 2 : key.endsWith("_yds") ? 0 : 1);
+/** "Rush Yds" then "Att": the second stat drops the word it shares with the first, so the name has room. */
+const label = (stats: PlayerChange["stats"], i: number) => { const l = stats[i].label, word = l.split(" ")[0] + " "; return i && stats[0].label.startsWith(word) ? l.slice(word.length) : l; };
 
 const PLAYS = {
   on: ["On Plays", "bg-pos-soft text-pos", "Has a bet on the Plays page"],
@@ -39,14 +41,14 @@ function PlayerRow({ sport, p }: { sport: Sport; p: PlayerChange }) {
   const team = Object.values(useData((s) => s.slates[sport])?.teams ?? {}).find((t) => t.abbr === p.team);
   return (
     <li>
-      <FitRow className="items-center gap-2 whitespace-nowrap text-[13px] leading-6">
+      <FitRow className="min-h-[25px] items-center gap-1.5 whitespace-nowrap text-[13px] sm:gap-2">
         <TeamMark team={team} size={16} />
-        <span className="shrink-0 font-medium text-fg sm:min-w-0 sm:shrink sm:truncate">{p.name}</span>
-        {p.plays && <span title={PLAYS[p.plays][2]} className={cx("shrink-0 rounded px-1.5 text-[11px] font-semibold leading-[18px]", PLAYS[p.plays][1])}>{PLAYS[p.plays][0]}</span>}
-        <span className="ml-auto flex shrink-0 items-center gap-3 pl-1 tabular-nums">
-          {p.stats.map((m) => (
-            <span key={m.key} className="text-dim">
-              {p.kind === "moved" ? <>{m.label} {num(m.key, m.from!)} → <b className={cx("font-semibold", m.to! > m.from! ? "text-pos" : "text-neg")}>{num(m.key, m.to!)}</b></>
+        <span className="shrink-0 font-medium text-fg sm:min-w-0 sm:shrink sm:truncate" title={p.name}>{p.name}</span>
+        {p.plays && <span title={PLAYS[p.plays][2]} className={cx("shrink-0 rounded-[3px] px-1 text-[9.5px] font-semibold leading-[14px]", PLAYS[p.plays][1])}>{PLAYS[p.plays][0]}</span>}
+        <span className="ml-auto flex shrink-0 items-center gap-2.5 pl-1 tabular-nums sm:gap-3">
+          {p.stats.map((m, i) => (
+            <span key={m.key} className={cx("text-right text-dim", sport === "NBA" ? "sm:min-w-[108px]" : i > 0 && "sm:min-w-[104px]")}>
+              {p.kind === "moved" ? <>{label(p.stats, i)} {num(m.key, m.from!)} → <b className={cx("font-semibold", m.to! > m.from! ? "text-pos" : "text-neg")}>{num(m.key, m.to!)}</b></>
                 : p.kind === "in" ? <><b className="font-semibold text-pos">Added</b> · {m.label} {num(m.key, m.to!)}</>
                 : <><b className="font-semibold text-neg">Removed</b> · was {m.label} {num(m.key, m.from!)}</>}
             </span>
@@ -63,12 +65,12 @@ function Game({ sport, g }: { sport: Sport; g: GameChange }) {
   const [all, setAll] = useState(false);
   const extra = g.players.length - PER_GAME;
   return (
-    <section className="border-t border-line px-4 py-2.5">
-      <h3 className="mb-1 flex items-center justify-between text-[13px] text-dim"><GameMark away={teams?.[g.awayId]} home={teams?.[g.homeId]} size={20} /><span>{clock(g.start)}</span></h3>
-      {g.teamsOut.map((t) => <p key={t} className="text-[13px] leading-6 text-warn">{t} is not in this file</p>)}
-      {g.teamsIn.map((t) => <p key={t} className="text-[13px] leading-6 text-pos">{t} added</p>)}
-      <ul>{(all ? g.players : g.players.slice(0, PER_GAME)).map((p) => <PlayerRow key={`${p.team}|${p.name}`} sport={sport} p={p} />)}</ul>
-      {extra > 0 && <button onClick={() => setAll(!all)} aria-expanded={all} className="mt-0.5 text-[13px] font-semibold text-muted hover:text-fg">{all ? "Show Less" : `Show ${extra} More`}</button>}
+    <section className="border-t border-line pb-1.5">
+      <h3 className="mb-1 flex h-8 items-center justify-between bg-panel-2/60 px-4 text-[12.5px] text-muted"><GameMark away={teams?.[g.awayId]} home={teams?.[g.homeId]} size={20} /><span>{clock(g.start)}</span></h3>
+      {g.teamsOut.map((t) => <p key={t} className="px-4 text-[13px] leading-[25px] text-warn">{t} is not in this file</p>)}
+      {g.teamsIn.map((t) => <p key={t} className="px-4 text-[13px] leading-[25px] text-pos">{t} added</p>)}
+      <ul className="px-4">{(all ? g.players : g.players.slice(0, PER_GAME)).map((p) => <PlayerRow key={`${p.team}|${p.name}`} sport={sport} p={p} />)}</ul>
+      {extra > 0 && <button onClick={() => setAll(!all)} aria-expanded={all} className="mx-4 h-7 text-[12.5px] font-semibold text-muted hover:text-fg">{all ? "Show Less" : `Show ${extra} More`}</button>}
     </section>
   );
 }
@@ -82,7 +84,7 @@ function Changes({ sport, found, compared }: { sport: Sport; found: ProjectionCh
   if (!c.games.length) return <p className="border-t border-line px-4 py-2.5 text-[13.5px] text-muted">No big changes since {clock(c.since)}</p>;
   return (
     <div className="max-h-[55vh] overflow-y-auto overscroll-contain">
-      <h2 className="border-t border-line px-4 py-2.5 text-[13.5px] font-semibold text-strong">Changes Since {clock(c.since)}</h2>
+      <h2 className="border-t border-line px-4 py-2 text-[13.5px] font-semibold text-strong">Changes Since {clock(c.since)}</h2>
       {c.games.map((g) => <Game key={g.gameId} sport={sport} g={g} />)}
     </div>
   );
@@ -108,7 +110,7 @@ export default function UploadProgress() {
   const pct = done ? 100 : Math.round(((s.step + 0.5) / total) * 100);
   return (
     <div className="pointer-events-none fixed inset-x-3 top-[calc(var(--view-y,0px)+64px)] z-50 flex justify-center">
-      <div role={s.error ? "alert" : "status"} className={cx("pointer-events-auto w-full overflow-hidden rounded-xl border bg-panel shadow-2xl", changed ? "max-w-[520px]" : "max-w-[420px]", state === "done" ? "border-pos" : state === "warn" ? "border-warn" : state === "error" ? "border-neg" : "border-line-2")}>
+      <div role={s.error ? "alert" : "status"} className={cx("pointer-events-auto w-full overflow-hidden rounded-xl border bg-panel shadow-2xl", changed ? (s.sport === "NBA" ? "max-w-[480px]" : "max-w-[510px]") : "max-w-[420px]", state === "done" ? "border-pos" : state === "warn" ? "border-warn" : state === "error" ? "border-neg" : "border-line-2")}>
         <div className="flex items-start gap-3 p-4">
           <Mark state={state} />
           <div className="min-w-0 flex-1">
