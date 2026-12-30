@@ -3,8 +3,8 @@ import { useId, useMemo, useState } from "react";
 import { useApp } from "@/store/app";
 import { formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
-import type { EvalProp, Side } from "@/lib/evaluate";
-import { countBetFilters, NO_BET, passesBet } from "@/lib/betFilters";
+import type { EvalProp } from "@/lib/evaluate";
+import { countBetFilters, NO_BET } from "@/lib/betFilters";
 import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/common";
 import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
@@ -23,7 +23,8 @@ import ModelChips from "./model/ModelChips";
 import InjuryTag from "./InjuryTag";
 import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
 import Unverified from "./Unverified";
-import { hasStarList, isStar } from "@/lib/stars";
+import { hasStarList } from "@/lib/stars";
+import { playsOptions } from "@/lib/playsPage";
 
 const NONE: string[] = [];
 
@@ -81,15 +82,12 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   /** ★ beside Alt Lines: your star list plus players you starred, overs only. Only for sports with a star list. */
   const altStars = useApp((s) => !!s.grid.playsAltStars) && hasStarList(sport);
   const bet = useApp((s) => s.grid.pvBet) ?? NO_BET; // shared with Player Cards, Ladders and Parlays
-  const keep = useMemo(() => (countBetFilters(bet, sport) ? (e: EvalProp, side: Side, line: number) => passesBet(e, side, line, bet) : undefined), [bet, sport]);
-  const plays = useMemo(
-    () => collectPlays(evals, { myBooks, floor: floorPct / 100, alts: false, minOdds, maxOdds, minLiquidity, requireAgree: agree, keep, atdFloor: football ? atdPct / 100 : null }),
-    [evals, myBooks, floorPct, minOdds, maxOdds, football, atdPct, minLiquidity, agree, keep],
+  const opts = useMemo(
+    () => playsOptions({ sport, myBooks, floorPct, atdPct, minLiquidity, minOdds, maxOdds, agree, bet, alts, altMax, altStars, myStars }),
+    [sport, myBooks, floorPct, atdPct, minLiquidity, minOdds, maxOdds, agree, bet, alts, altMax, altStars, myStars],
   );
-  const altPlays = useMemo(
-    () => (alts ? collectPlays(evals, { myBooks, floor: floorPct / 100, alts: false, altsOnly: true, minOdds, maxOdds, lineMax: altMax, minLiquidity, requireAgree: agree, keep, overStars: altStars ? (name, id) => isStar(sport, name) || myStars.includes(id) : undefined }) : []),
-    [evals, sport, altStars, myStars, myBooks, floorPct, alts, minOdds, maxOdds, altMax, minLiquidity, agree, keep],
-  );
+  const plays = useMemo(() => collectPlays(evals, opts.main), [evals, opts]);
+  const altPlays = useMemo(() => (opts.alt ? collectPlays(evals, opts.alt) : []), [evals, opts]);
   const groupPref = useApp((s) => (s.grid.playsGroup ?? "all") as PlayGroup);
   const counts = useMemo(() => {
     const c: Partial<Record<PlayGroup, number>> = {};

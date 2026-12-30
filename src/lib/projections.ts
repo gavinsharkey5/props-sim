@@ -171,7 +171,7 @@ function jaroWinkler(a: string, b: string): number {
 }
 
 const TEAM_ALIASES: Record<string, string> = { CLV: "CLE", BLT: "BAL", HST: "HOU", ARZ: "ARI", JAC: "JAX", WSH: "WAS", LA: "LAR", GS: "GSW", NO: "NO", NY: "NYK", SA: "SAS", PHO: "PHX", BRK: "BKN", CHO: "CHA", NOR: "NOP", UTAH: "UTA" };
-function teamAlias(t: string) {
+export function teamAlias(t: string) {
   return TEAM_ALIASES[t] ?? t;
 }
 

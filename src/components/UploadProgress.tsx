@@ -1,9 +1,15 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { UPLOAD_STEPS, useUpload } from "@/store/upload";
+import { UPLOAD_STEPS, useUpload, type UploadStatus } from "@/store/upload";
+import { useApp } from "@/store/app";
+import { markPlays } from "@/lib/playsPage";
 import { IX } from "./icons";
-import { cx } from "./ui";
+import { useData } from "@/store/data";
+import type { GameChange, PlayerChange, ProjectionChanges } from "@/lib/projectionChanges";
+import type { Sport } from "@/lib/types";
+import FitRow from "./FitRow";
+import { GameMark, TeamMark, cx } from "./ui";
 
 /** How long the finished card stays, counted only while the tab is in view. */
 const STAY = 15;
@@ -19,12 +25,76 @@ function Mark({ state }: { state: "busy" | "done" | "warn" | "error" }) {
   );
 }
 
+const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const num = (key: string, x: number) => x.toFixed(key.endsWith("_td") ? 2 : 1);
+
+const PLAYS = {
+  on: ["On Plays", "bg-pos-soft text-pos", "Has a bet on the Plays page"],
+  new: ["New Play", "bg-pos text-on-accent", "Has a bet on the Plays page now, but not with the last file"],
+  off: ["Off Plays", "bg-warn/15 text-warn", "Had a bet on the Plays page with the last file, but not now"],
+} as const;
+
+/** One line: logo, name, then each number before and after. */
+function PlayerRow({ sport, p }: { sport: Sport; p: PlayerChange }) {
+  const team = Object.values(useData((s) => s.slates[sport])?.teams ?? {}).find((t) => t.abbr === p.team);
+  return (
+    <li>
+      <FitRow className="items-center gap-2 whitespace-nowrap text-[13px] leading-6">
+        <TeamMark team={team} size={16} />
+        <span className="shrink-0 font-medium text-fg sm:min-w-0 sm:shrink sm:truncate">{p.name}</span>
+        {p.plays && <span title={PLAYS[p.plays][2]} className={cx("shrink-0 rounded px-1.5 text-[11px] font-semibold leading-[18px]", PLAYS[p.plays][1])}>{PLAYS[p.plays][0]}</span>}
+        <span className="ml-auto flex shrink-0 items-center gap-3 pl-1 tabular-nums">
+          {p.stats.map((m) => (
+            <span key={m.key} className="text-dim">
+              {p.kind === "moved" ? <>{m.label} {num(m.key, m.from!)} → <b className={cx("font-semibold", m.to! > m.from! ? "text-pos" : "text-neg")}>{num(m.key, m.to!)}</b></>
+                : p.kind === "in" ? <><b className="font-semibold text-pos">Added</b> · {m.label} {num(m.key, m.to!)}</>
+                : <><b className="font-semibold text-neg">Removed</b> · was {m.label} {num(m.key, m.from!)}</>}
+            </span>
+          ))}
+        </span>
+      </FitRow>
+    </li>
+  );
+}
+
+const PER_GAME = 5;
+function Game({ sport, g }: { sport: Sport; g: GameChange }) {
+  const teams = useData((s) => s.slates[sport])?.teams;
+  const [all, setAll] = useState(false);
+  const extra = g.players.length - PER_GAME;
+  return (
+    <section className="border-t border-line px-4 py-2.5">
+      <h3 className="mb-1 flex items-center justify-between text-[13px] text-dim"><GameMark away={teams?.[g.awayId]} home={teams?.[g.homeId]} size={20} /><span>{clock(g.start)}</span></h3>
+      {g.teamsOut.map((t) => <p key={t} className="text-[13px] leading-6 text-warn">{t} is not in this file</p>)}
+      {g.teamsIn.map((t) => <p key={t} className="text-[13px] leading-6 text-pos">{t} added</p>)}
+      <ul>{(all ? g.players : g.players.slice(0, PER_GAME)).map((p) => <PlayerRow key={`${p.team}|${p.name}`} sport={sport} p={p} />)}</ul>
+      {extra > 0 && <button onClick={() => setAll(!all)} aria-expanded={all} className="mt-0.5 text-[13px] font-semibold text-muted hover:text-fg">{all ? "Show Less" : `Show ${extra} More`}</button>}
+    </section>
+  );
+}
+
+/** What this file changed from the day's previous one, by game. */
+function Changes({ sport, found, compared }: { sport: Sport; found: ProjectionChanges; compared: UploadStatus["compared"] }) {
+  const slate = useData((s) => s.slates[sport]), props = useData((s) => s.odds[sport])?.props;
+  const grid = useApp((s) => s.grid), edgePrefs = useApp((s) => s.edgePrefs), settings = useApp((s) => s.settings), overrides = useApp((s) => s.overrides), filters = useApp((s) => s.filters);
+  // worked out here, so the marks follow the Min Edge box and the odds while the card is open
+  const c = useMemo(() => (slate && props && compared ? markPlays(found, compared.before, compared.after, slate, props, { grid, edgePrefs, settings, overrides, filters }) : found), [found, compared, slate, props, grid, edgePrefs, settings, overrides, filters]);
+  if (!c.games.length) return <p className="border-t border-line px-4 py-2.5 text-[13.5px] text-muted">No big changes since {clock(c.since)}</p>;
+  return (
+    <div className="max-h-[55vh] overflow-y-auto overscroll-contain">
+      <h2 className="border-t border-line px-4 py-2.5 text-[13.5px] font-semibold text-strong">Changes Since {clock(c.since)}</h2>
+      {c.games.map((g) => <Game key={g.gameId} sport={sport} g={g} />)}
+    </div>
+  );
+}
+
 /** Progress of a projections upload, on every page: a bar that follows the real steps, then a clear finish. */
 export default function UploadProgress() {
   const { status: s, close } = useUpload();
   const total = UPLOAD_STEPS.length;
   const done = !!s && !s.error && s.step >= total;
-  const fades = done && !s.unsaved;
+  const changed = !!s?.changes?.games.length;
+  const fades = done && !s.unsaved && !changed; // a list of changes stays until it's closed
   useEffect(() => {
     if (!fades) return;
     let seen = 0;
@@ -34,11 +104,11 @@ export default function UploadProgress() {
   if (!s) return null;
 
   const state = s.error ? "error" : !done ? "busy" : s.unsaved ? "warn" : "done";
-  const time = s.loadedAt && new Date(s.loadedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const time = s.loadedAt && clock(s.loadedAt);
   const pct = done ? 100 : Math.round(((s.step + 0.5) / total) * 100);
   return (
     <div className="pointer-events-none fixed inset-x-3 top-[calc(var(--view-y,0px)+64px)] z-50 flex justify-center">
-      <div role={s.error ? "alert" : "status"} className={cx("pointer-events-auto w-full max-w-[420px] overflow-hidden rounded-xl border bg-panel shadow-2xl", state === "done" ? "border-pos" : state === "warn" ? "border-warn" : state === "error" ? "border-neg" : "border-line-2")}>
+      <div role={s.error ? "alert" : "status"} className={cx("pointer-events-auto w-full overflow-hidden rounded-xl border bg-panel shadow-2xl", changed ? "max-w-[520px]" : "max-w-[420px]", state === "done" ? "border-pos" : state === "warn" ? "border-warn" : state === "error" ? "border-neg" : "border-line-2")}>
         <div className="flex items-start gap-3 p-4">
           <Mark state={state} />
           <div className="min-w-0 flex-1">
@@ -62,6 +132,7 @@ export default function UploadProgress() {
             <div className={cx("h-full transition-[width] duration-300 motion-reduce:transition-none", state === "warn" ? "bg-warn" : "bg-pos")} style={{ width: `${pct}%` }} />
           </div>
         )}
+        {done && s.changes && <Changes key={s.loadedAt} sport={s.sport} found={s.changes} compared={s.compared} />}
       </div>
     </div>
   );
