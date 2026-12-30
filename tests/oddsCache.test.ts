@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createOddsCache, dueGames, fullEvery, newest, pullEvery, type Built, type OddsStore } from "@/lib/data/oddsCache";
+import { createOddsCache, dueGames, farHeld, fullEvery, horizon, newest, pullEvery, type Built, type OddsStore } from "@/lib/data/oddsCache";
 
 const MIN = 60_000, T0 = Date.parse("2026-12-29T22:00:00Z");
 const world = { price: 100, pulls: [] as (string[] | "all")[], fail: new Set<string>(), starts: {} as Record<string, number>, slow: null as null | Promise<void> };
@@ -150,4 +150,71 @@ it("reads copies saved before this change", () => {
   world.starts = { far: T0 };
   const old = built(["far"], 1, T0 - 5 * MIN); delete old.triedAt;
   expect(price(newest(old, built(["far"], 2)), "far")).toBe(2);
+});
+
+describe("NFL a week ahead", () => {
+  const H = 60 * MIN, thu = Date.parse("2027-01-01T01:15:00Z"), sun = Date.parse("2027-01-03T18:00:00Z"); // Thu 8:15 PM and Sun 1 PM Eastern
+  const pulls: string[][] = [];
+  const nflServer = (store: OddsStore | null) => createOddsCache({
+    store, ttl: () => H,
+    build: async (only, skip) => {
+      const ids = only ? [...only] : Object.keys(world.starts), ask = ids.filter((id) => !skip?.has(id));
+      pulls.push(ask);
+      const b = built(ids, world.price);
+      const mine = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([id]) => ask.includes(id)));
+      const who = Object.fromEntries(ask.map((id) => [`p-${id}`, { id: `p-${id}`, name: `${world.price}` }])) as unknown as Built["slate"]["players"];
+      return { ...b, props: b.props.filter((p) => ask.includes(p.gameId)).map((p) => ({ ...p, playerId: `p-${p.gameId}` })), gameAt: mine(b.gameAt!), triedAt: mine(b.triedAt!), slate: { ...b.slate, sport: "NFL", players: who } };
+    },
+  });
+  beforeEach(() => { pulls.length = 0; world.starts = { thu, sun }; });
+
+  it("looks 7 days ahead for NFL and 36 hours for the rest", () => {
+    expect([horizon("NFL"), horizon("NBA"), horizon("CFB")].map((h) => h / H)).toEqual([168, 36, 36]);
+  });
+  it("keeps the whole slate when Wednesday's pull comes before Thursday is within 36 hours", async () => {
+    vi.setSystemTime(Date.parse("2026-12-30T00:48:00Z")); // Tue 7:48 PM
+    const s = nflServer(shared()); await s.get();
+    vi.setSystemTime(Date.parse("2026-12-30T12:49:00Z")); world.price = 200; // Wed 7:49 AM
+    const b = await s.get();
+    expect(pulls).toEqual([["thu", "sun"], ["thu", "sun"]]);
+    expect([price(b, "thu"), price(b, "sun")]).toEqual([200, 200]);
+  });
+  it("on a game day pulls near games hourly and far ones every 12 hours, and shows their real age", async () => {
+    vi.setSystemTime(Date.parse("2026-12-31T13:00:00Z")); // Thu 8 AM
+    const s = nflServer(shared()), t0 = Date.now(); await s.get();
+    world.price = 200; later(60);
+    let b = await s.get();
+    expect(pulls[1]).toEqual(["thu"]);
+    expect([price(b, "thu"), price(b, "sun")]).toEqual([200, 100]);
+    expect(b.gameAt!.sun).toBe(t0);
+    later(60 * 11); b = await s.get();
+    expect(pulls.at(-1)).toContain("sun");
+    expect(price(b, "sun")).toBe(200);
+  });
+  it("Refresh pulls every game", async () => {
+    vi.setSystemTime(Date.parse("2026-12-31T13:00:00Z"));
+    const s = nflServer(shared()); await s.get(); later(6); await s.refresh();
+    expect(pulls[1]).toEqual(["thu", "sun"]);
+  });
+  it("leaves far games alone on a Tuesday with a game", async () => {
+    vi.setSystemTime(Date.parse("2026-12-29T14:00:00Z"));
+    const b = await nflServer(null).get();
+    expect([...farHeld(b, Date.now() + 14 * H)]).toEqual(["thu", "sun"]);
+    expect([...farHeld({ ...b, slate: { ...b.slate, sport: "NBA" } }, Date.now())]).toEqual([]);
+  });
+  it("counts a pull as done when every game was left alone", async () => {
+    vi.setSystemTime(Date.parse("2026-12-30T15:00:00Z"));
+    world.starts = { sun }; const store = shared(), s = nflServer(store); await s.get();
+    const saved = (await store.read())!; await store.write({ ...saved, builtAt: saved.builtAt - 13 * H }); // full pull is due, its games are not
+    const b = await nflServer(store).get();
+    expect([pulls.at(-1), price(b, "sun"), b.builtAt]).toEqual([[], 100, Date.now()]);
+  });
+  it("drops finished games and their players, and takes a moved start time", async () => {
+    vi.setSystemTime(Date.parse("2026-12-31T13:00:00Z"));
+    const s = nflServer(shared()); await s.get();
+    world.starts = { sun: sun + 3 * H }; later(60);
+    const b = await s.get();
+    expect(b.slate.games.map((g) => [g.id, Date.parse(g.start)])).toEqual([["sun", sun + 3 * H]]);
+    expect(Object.keys(b.slate.players)).toEqual(["p-sun"]);
+  });
 });
