@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createOddsCache, dueGames, newest, pullEvery, type Built, type OddsStore } from "@/lib/data/oddsCache";
+import { createOddsCache, dueGames, fullEvery, newest, pullEvery, type Built, type OddsStore } from "@/lib/data/oddsCache";
 
 const MIN = 60_000, T0 = Date.parse("2026-12-29T22:00:00Z");
 const world = { price: 100, pulls: [] as (string[] | "all")[], fail: new Set<string>(), starts: {} as Record<string, number>, slow: null as null | Promise<void> };
@@ -44,6 +44,23 @@ describe("how often a game is pulled", () => {
     expect(world.pulls).toEqual(["all", ["soon"], ["near", "soon"]]);
   });
   it("pulls everything hourly", async () => { const s = server(shared()); await s.get(); later(60); await s.get(); expect(world.pulls).toEqual(["all", "all"]); });
+});
+
+describe("NFL full pulls", () => {
+  const nfl = (start: string): Built => { world.starts = { g: Date.parse(start) }; const b = built(["g"], 1); return { ...b, slate: { ...b.slate, sport: "NFL" } }; };
+  const hours = (b: Built, now: string) => fullEvery(b, Date.parse(now), 60 * MIN) / (60 * MIN);
+  const thursday = "2027-01-01T01:15:00Z"; // Dec 31, 8:15 PM Eastern
+  it("are hourly only on a game day, Eastern time", () => {
+    expect(hours(nfl(thursday), "2026-12-31T04:59:00Z")).toBe(12); // Wed 11:59 PM
+    expect(hours(nfl(thursday), "2026-12-31T05:01:00Z")).toBe(1); // Thu 12:01 AM
+    expect(hours(nfl(thursday), "2027-01-01T01:00:00Z")).toBe(1);
+  });
+  it("wait 12 hours with no games, and NBA stays hourly", () => {
+    const b = nfl(thursday); b.slate.games = [];
+    expect(hours(b, "2026-12-29T23:00:00Z")).toBe(12);
+    b.slate.sport = "NBA";
+    expect(hours(b, "2026-12-29T23:00:00Z")).toBe(1);
+  });
 });
 
 describe("two servers", () => {

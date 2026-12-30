@@ -27,6 +27,17 @@ export function pullEvery(sport: Sport, ms: number, credits?: number): number {
   return ms <= 60 * MIN ? 2 * MIN : ms <= 240 * MIN ? 5 * MIN : Infinity;
 }
 
+const etDay = (t: number) => new Date(t).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+
+/**
+ * How long a full pull lasts. NFL is hourly only on days with a game (Eastern time). On other days it's 12 hours, which still
+ * finds the next games: a pull sees 36 hours ahead, so one from noon or later covers all of the next day.
+ */
+export function fullEvery(b: Built, now: number, hourly: number): number {
+  if (b.slate.sport !== "NFL" || b.slate.games.some((g) => etDay(Date.parse(g.start)) === etDay(now))) return hourly;
+  return Math.max(hourly, 12 * 60 * MIN);
+}
+
 /** Games whose prices are older than their pace allows. */
 export function dueGames(b: Built, now: number): string[] {
   return b.slate.games
@@ -78,6 +89,7 @@ export function createOddsCache(o: {
   store: OddsStore | null;
   /** All games, or only these. Games that came back without prices have no `gameAt`. */
   build: (only?: Set<string>) => Promise<Built>;
+  /** Usual time between full pulls (see fullEvery). */
   ttl: () => number;
 }) {
   let cur: Built | null = null;
@@ -127,7 +139,7 @@ export function createOddsCache(o: {
   function get(): Promise<Built> {
     return busy ?? run(async () => {
       const b = await peek(), now = Date.now();
-      if (!b || (now - b.builtAt >= o.ttl() && now >= retryAt)) return full();
+      if (!b || (now - b.builtAt >= fullEvery(b, now, o.ttl()) && now >= retryAt)) return full();
       const due = dueGames(b, now);
       if (!due.length) return b;
       return pull(b, due).catch((e) => {

@@ -3,13 +3,13 @@
  *
  * Credits: an event-odds call costs (unique markets returned) x (regions). We request 12 books with the
  * `bookmakers` parameter, which counts as TWO regions (every 10 books = 1 region; the user chose to add Novig and ProphetX), and cache responses: every game
- * hourly (ODDS_TTL_MIN), then every 5 minutes from 4 hours out and every 2 in the last hour (oddsCache.ts).
+ * hourly (ODDS_TTL_MIN; NFL only on game days), then every 5 minutes from 4 hours out and every 2 in the last hour (oddsCache.ts).
  * The /events list and /sports calls are free.
  */
 import { last10Csv } from "./last10";
 import { revalidateTag } from "next/cache";
 import { archiveEnabled, readJson, versionOf, writeJson } from "../archive/server";
-import { createOddsCache, type Built } from "./oddsCache";
+import { createOddsCache, fullEvery, type Built } from "./oddsCache";
 import { normName, matchPlayer } from "../projections";
 import { MARKET_BY_KEY, belowMinLine } from "../markets";
 import { americanToProb } from "../odds";
@@ -408,7 +408,7 @@ export const oddsApiProvider: DataProvider = {
   builtAt: async (sport) => (await oddsCache(sport).peek())?.builtAt ?? null,
   async held(sport) {
     const c = await oddsCache(sport).peek();
-    return c && { builtAt: c.builtAt, fresh: Date.now() - c.builtAt < TTL() * 1000, starts: c.slate.games.map((g) => g.start) };
+    return c && { builtAt: c.builtAt, fresh: Date.now() - c.builtAt < fullEvery(c, Date.now(), TTL() * 1000), starts: c.slate.games.map((g) => g.start) };
   },
   /** Re-pull one game's props now and splice them into the shared build. */
   async refreshGame(sport, gameId) {
