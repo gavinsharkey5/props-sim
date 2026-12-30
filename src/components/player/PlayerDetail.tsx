@@ -1,4 +1,6 @@
 "use client";
+import { isOldPrice, moneyOn, priceAge, tooThin } from "@/lib/bookPrice";
+import { useNow } from "@/lib/useNow";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -35,6 +37,8 @@ export default function PlayerDetail() {
   const search = useSearchParams();
   const router = useRouter();
   const app = useApp();
+  const minLiquidity = app.edgePrefs.minLiquidity ?? 10;
+  const now = useNow();
   const idSport = id.split("-")[0] as Sport;
   const sport: Sport = SPORTS.includes(idSport) ? idSport : app.sport;
   useEffect(() => { if (sport !== app.sport) app.setSport(sport); }, [sport]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -146,6 +150,7 @@ export default function PlayerDetail() {
   // price/edge on the chosen side at this line
   const atLine = e.books.filter((b) => b.line === e.line);
   const sidePrices = atLine
+    .filter((b) => !tooThin(b, side, minLiquidity))
     .map((b) => ({ book: b.book, odds: isOver ? b.over : b.under, edge: isOver ? b.edgeOver : b.edgeUnder }))
     .filter((b): b is { book: string; odds: number; edge: number | undefined } => b.odds != null)
     .sort((a, b) => b.odds - a.odds);
@@ -166,23 +171,24 @@ export default function PlayerDetail() {
   const hasHistory = !!odds?.meta?.lineHistory;
   const bookRow = (b: (typeof sortedBooks)[number]) => {
     const offLine = b.line !== e.line;
-    const cell = (odds: number | null | undefined, edge: number | null | undefined, isBest: boolean, active: boolean) => (
+    const money = moneyOn(b, side), age = priceAge(b.updated, now);
+    const cell = (s: Side, odds: number | null | undefined, edge: number | null | undefined, isBest: boolean, active: boolean) => (
       <td className={cx("px-2 text-center tabular-nums", !active && "opacity-55")}>
         <span className={cx("text-[14.5px]", isBest ? "font-bold text-strong" : "font-medium text-fg")}>{formatOdds(odds, fmt)}</span>
-        <span className={cx("block text-[12.5px] ", (edge ?? 0) > 0 ? "font-semibold text-pos" : "text-dim")}>{edge != null && odds != null ? formatPct(edge) : ""}</span>
+        <span className={cx("block text-[12.5px] ", (edge ?? 0) > 0 && !tooThin(b, s, minLiquidity) ? "font-semibold text-pos" : "text-dim")}>{odds == null ? "" : tooThin(b, s, minLiquidity) ? `$${Math.floor(moneyOn(b, s) ?? 0)} left` : edge != null ? formatPct(edge) : ""}</span>
       </td>
     );
     return (
-      <tr key={b.book + b.line} className="h-11 border-t border-line/70">
+      <tr key={b.book + b.line} className={cx("h-11 border-t border-line/70", isOldPrice(b.updated, e.game.start, now) && "opacity-50")}>
         <td className="py-1 pl-5 pr-2">
-          <div className="flex flex-wrap items-center gap-x-2">
+          <div className="flex items-center gap-x-2 max-sm:flex-col max-sm:items-start">
             <BookBadge book={b.book} size="md" className="text-[14px]!" />
-            {b.liquidity != null && <span className="text-[11.5px] tabular-nums text-dim" title="Money available at this price">${b.liquidity.toLocaleString()}</span>}
+            {(age || money != null) && <span className="whitespace-nowrap text-[11.5px] tabular-nums text-dim" title="How long ago this price was checked, and the money available at it">{[age, money != null && `$${Math.floor(money).toLocaleString()}`].filter(Boolean).join(" · ")}</span>}
           </div>
         </td>
         {!e.market.binary && <td className={cx("px-2 text-center tabular-nums", offLine ? "font-semibold text-warn" : "text-muted")} title={offLine ? "This book has a different line" : undefined}>{fmtLine(b.line)}</td>}
-        {cell(b.over, b.edgeOver, !offLine && e.best.over?.odds === b.over, isOver)}
-        {cell(b.under, b.edgeUnder, !offLine && e.best.under?.odds === b.under, !isOver)}
+        {cell("over", b.over, b.edgeOver, !offLine && e.best.over?.odds === b.over, isOver)}
+        {cell("under", b.under, b.edgeUnder, !offLine && e.best.under?.odds === b.under, !isOver)}
         {hasHistory && <td className="w-10 pr-3 text-right">
           <button onClick={() => setHistory(b.book)} className="rounded-md p-1.5 text-dim hover:bg-panel-2 hover:text-fg" title="Line history" aria-label="Line history"><IChart /></button>
         </td>}

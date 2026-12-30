@@ -4,6 +4,8 @@ import { useApp } from "@/store/app";
 import { formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
 import type { EdgeOpp } from "@/lib/edges";
 import type { Side } from "@/lib/evaluate";
+import { isOldPrice, priceAge } from "@/lib/bookPrice";
+import { useNow } from "@/lib/useNow";
 import type { AltStep, LadderRow } from "../PlayerView";
 import { PickButton } from "../edges/common";
 import { hitLabel, recentHit } from "@/lib/recent";
@@ -18,6 +20,7 @@ export default function AllLines({ rows, main, side0, fmt, showFair, altOpp }: {
   const [side, setSide] = useState<Side>(side0);
   const [openLine, setOpenLine] = useState<number | null>(null);
   const ap = useApp((s) => s.altPrefs);
+  const now = useNow();
   const list = rows.filter((l) => l[side]);
   const free = rows.some((l) => l[side]?.est); // no fair odds: how often each line has hit instead
   const value = (s: AltStep) => (s.est ? hitLabel(recentHit(s.e, s.line, side)) : showFair ? formatOdds(probToAmerican(s.p), fmt) : formatPct(s.edge, 1));
@@ -44,7 +47,7 @@ export default function AllLines({ rows, main, side0, fmt, showFair, altOpp }: {
               </div>
               {on && (
                 <ul className="mb-2 space-y-1 rounded-lg bg-panel-2 px-3 py-2 text-[13px]">
-                  {books.map((b) => { const x = b[side]!; return <li key={b.book} className="flex items-center gap-3"><BookBadge book={b.book} size="sm" className="flex-1 text-muted" /><b className="text-strong">{formatOdds(x.odds, fmt)}</b><span className={cx("w-[72px] text-right", cls(x))}>{value(x)}</span></li>; })}
+                  {books.map((b) => { const x = b[side]!; return <li key={b.book} className={cx("flex items-center gap-3", isOldPrice(x.updated, x.e.game.start, now) && "opacity-50")}><BookBadge book={b.book} size="sm" className="flex-1 text-muted" /><span className="whitespace-nowrap text-[12px] text-dim">{priceAge(x.updated, now)}</span><b className="text-strong">{formatOdds(x.odds, fmt)}</b><span className={cx("w-[72px] text-right", cls(x))}>{value(x)}</span></li>; })}
                 </ul>
               )}
             </li>

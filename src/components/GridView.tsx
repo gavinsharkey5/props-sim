@@ -1,4 +1,5 @@
 "use client";
+import { isOldPrice, moneyOn, priceAge } from "@/lib/bookPrice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -501,11 +502,13 @@ function BookCell({ b, e, fmt, showEdge }: { b: EvalBook; e: EvalProp; fmt: Odds
       </div>
     );
   };
+  const money = (["over", "under"] as const).map((s) => { const m = b[s] != null ? moneyOn(b, s) : null; return m == null ? "" : `${e.market.binary ? (s === "over" ? "Y" : "N") : s === "over" ? "o" : "u"} $${m >= 1000 ? (m / 1000).toFixed(1) + "k" : Math.floor(m)}`; });
+  const now = Date.now(), age = priceAge(b.updated, now);
   return (
-    <div className="leading-tight">
+    <div className={cx("leading-tight", isOldPrice(b.updated, e.game.start, now) && "opacity-50")} title={age ? `Price from ${age === "now" ? "just now" : `${age} ago`}` : undefined}>
       {half("over")}
       <div className="border-t border-line/40">{half("under")}</div>
-      {b.liquidity != null && <div className="px-3 pb-1 text-right text-[10px] text-dim">${b.liquidity >= 1000 ? (b.liquidity / 1000).toFixed(1) + "k" : b.liquidity}</div>}
+      {money.some(Boolean) && <div className="px-3 pb-1 text-right text-[10px] text-dim" title="Money available on each side">{money.filter(Boolean).join(" · ")}</div>}
     </div>
   );
 }

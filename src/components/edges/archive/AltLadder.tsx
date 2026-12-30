@@ -1,4 +1,5 @@
 "use client";
+import { tooThin } from "@/lib/bookPrice";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useApp } from "@/store/app";
@@ -34,7 +35,7 @@ export default function AltLadder({ evals }: { evals: EvalProp[] }) {
       for (const side of ["over", "under"] as Side[]) {
         for (const b of e.books) {
           if (!settings.myBooks.includes(b.book)) continue;
-          if (b.liquidity != null && b.liquidity < 10) continue;
+          if (tooThin(b, side)) continue;
           const odds = side === "over" ? b.over : b.under;
           const edge = side === "over" ? b.edgeOver : b.edgeUnder;
           const p = side === "over" ? b.pOver : b.pUnder;

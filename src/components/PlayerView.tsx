@@ -1,4 +1,5 @@
 "use client";
+import { tooThin } from "@/lib/bookPrice";
 import { useCallback, useMemo, useState } from "react";
 import { useApp } from "@/store/app";
 import { americanToProb, formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
@@ -38,7 +39,7 @@ export interface MarketRow {
   alts: AltStep[]; // alt lines (both sides) clearing the alt floor
 }
 
-export interface AltStep { est?: boolean /* no fair odds: p is what the price implies, and there is no edge */; e: EvalProp; side: Side; line: number; book: string; odds: number; edge: number; p: number; books: number }
+export interface AltStep { est?: boolean /* no fair odds: p is what the price implies, and there is no edge */; e: EvalProp; side: Side; line: number; book: string; odds: number; edge: number; p: number; books: number; updated?: string /* when the price was last checked */ }
 const NO_STARS: string[] = [];
 /** "[logo] vs [logo]" */
 function Matchup({ e, size = 14 }: { e: EvalProp; size?: number }) {
@@ -63,15 +64,15 @@ function ladderRows(evals: EvalProp[], myBooks: string[], est = false /* keep pr
     const by = all.get(pm) ?? new Map<number, LadderRow>();
     all.set(pm, by);
     for (const b of e.books) {
-      if (!myBooks.includes(b.book) || (b.liquidity != null && b.liquidity < 10)) continue;
+      if (!myBooks.includes(b.book)) continue;
       const row = by.get(b.line) ?? { line: b.line, all: [] };
       let br = row.all.find((x) => x.book === b.book); // a book can post the same line twice (main + alt feed)
       if (!br) { br = { book: b.book }; row.all.push(br); }
       for (const side of ["over", "under"] as Side[]) {
         const odds = side === "over" ? b.over : b.under;
         const edge = (side === "over" ? b.edgeOver : b.edgeUnder) ?? (est ? 0 : undefined), p = (side === "over" ? b.pOver : b.pUnder) ?? (est && odds != null ? americanToProb(odds) : undefined);
-        if (odds == null || edge == null || p == null) continue;
-        if (!br[side] || odds > br[side]!.odds) br[side] = { e, side, line: b.line, book: b.book, odds, edge, p, books: 1, est };
+        if (odds == null || edge == null || p == null || tooThin(b, side)) continue;
+        if (!br[side] || odds > br[side]!.odds) br[side] = { e, side, line: b.line, book: b.book, odds, edge, p, books: 1, est, updated: b.updated };
         const cur = row[side];
         if (!cur) row[side] = { e, side, line: b.line, book: b.book, odds, edge, p, books: 1, est };
         else if (odds > cur.odds) Object.assign(cur, { e, book: b.book, odds, edge, p });
@@ -103,7 +104,7 @@ function boardLegs(evals: EvalProp[], ladderMap: Map<string, LadderRow[]>, mainL
       out.push({ e: x.e, label, book: br.book, odds: x.odds, p: x.p, edge: x.edge, type, side, line: row.line, isMain: row.line === (mainLine.get(pm) ?? (x.e.prop.alt ? null : x.e.line)) });
     }
   }
-  for (const l of unpricedLegs(evals, (b) => myBooks.includes(b.book) && !(b.liquidity != null && b.liquidity < 10), mainLine)) out.push(l); // players without a projection
+  for (const l of unpricedLegs(evals, (b, side) => myBooks.includes(b.book) && !tooThin(b, side), mainLine)) out.push(l); // players without a projection
   return out;
 }
 
@@ -138,7 +139,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
         for (const b of e.books) {
           const ml = mainLine.get(pm);
           if (b.line === ml || (ml != null && b.line < ml && e.prop.alt) || !myBooks.includes(b.book)) continue; // rungs above the main line, plus any book whose own main line is lower
-          if (b.liquidity != null && b.liquidity < minLiquidity) continue;
+          if (tooThin(b, side, minLiquidity)) continue;
           const odds = side === "over" ? b.over : b.under, edge = side === "over" ? b.edgeOver : b.edgeUnder, p = side === "over" ? b.pOver : b.pUnder;
           if (odds == null || edge == null || p == null) continue;
           if (edge * 100 < ap.threshold || p * 100 < ap.minProb || odds < altMin || odds > altMax) continue;

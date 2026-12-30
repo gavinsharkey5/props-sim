@@ -55,9 +55,18 @@ describe("NFL full pulls", () => {
     expect(hours(nfl(thursday), "2026-12-31T05:01:00Z")).toBe(1); // Thu 12:01 AM
     expect(hours(nfl(thursday), "2027-01-01T01:00:00Z")).toBe(1);
   });
+  it("are off on Tuesdays, unless there's a game or nothing is loaded", () => {
+    const b = nfl(thursday);
+    expect(hours(b, "2026-12-29T05:01:00Z")).toBe(Infinity); // Tue 12:01 AM
+    expect(hours(b, "2026-12-30T04:59:00Z")).toBe(Infinity); // Tue 11:59 PM
+    expect(hours(b, "2026-12-30T05:01:00Z")).toBe(12); // Wed
+    expect(hours(b, "2027-01-01T18:00:00Z")).toBe(12); // Fri
+    expect(hours({ ...b, builtAt: 0 }, "2026-12-29T18:00:00Z")).toBe(1);
+    expect(hours(nfl("2026-12-30T01:15:00Z"), "2026-12-29T18:00:00Z")).toBe(1);
+  });
   it("wait 12 hours with no games, and NBA stays hourly", () => {
     const b = nfl(thursday); b.slate.games = [];
-    expect(hours(b, "2026-12-29T23:00:00Z")).toBe(12);
+    expect(hours(b, "2026-12-30T23:00:00Z")).toBe(12);
     b.slate.sport = "NBA";
     expect(hours(b, "2026-12-29T23:00:00Z")).toBe(1);
   });
