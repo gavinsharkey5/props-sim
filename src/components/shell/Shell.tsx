@@ -209,8 +209,8 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 ))}
               </nav>
             )}
-            {!ownSearch && <SearchBox className={cx("order-2 w-full max-w-none flex-none sm:order-1 sm:mx-auto sm:w-auto sm:max-w-md sm:flex-1 lg:mx-0 lg:max-w-none lg:flex-initial",
-              canRefresh ? "lg:w-[min(680px,calc(100%-450px))] xl:w-[min(680px,calc(100%-590px))]" : "lg:w-[min(680px,calc(100%-380px))]")} />}
+            {!ownSearch && <SearchBox className={cx("order-2 w-full max-w-none flex-none sm:order-1 sm:mx-auto sm:w-auto sm:max-w-[360px] sm:flex-1 lg:mx-0 lg:max-w-none lg:flex-initial",
+              canRefresh ? "lg:w-[min(360px,calc(100%-450px))] xl:w-[min(360px,calc(100%-590px))]" : "lg:w-[min(360px,calc(100%-380px))]")} />}
           </div>
         </header>
         <main className="min-w-0 flex-1 px-3 pb-6 pt-4 sm:px-5"><NewsTicker />{children}</main>
