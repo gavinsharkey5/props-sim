@@ -5,6 +5,8 @@ import { MARKET_BY_KEY, marketOrder, marketsFor } from "@/lib/markets";
 import type { PlayerLog as EspnLog } from "@/lib/data/espn";
 import type { Sport } from "@/lib/types";
 import GameChart from "./GameChart";
+import MinutesCard from "./MinutesCard";
+import { MINUTES, minutesGames } from "@/lib/minutes";
 import { Headshot, TeamLogo, cx, fmtLine } from "../ui";
 
 type Log = EspnLog & { season: number };
@@ -45,6 +47,8 @@ export default function PlayerLog({ sport, id, back, market, line: lineParam, si
   if (asked && asked.model.type !== "none" && !markets.includes(asked)) markets.push(asked);
   markets.sort((a, b) => marketOrder(a.key, player.pos) - marketOrder(b.key, player.pos));
   const m = markets.find((x) => x.key === picked) ?? markets[0];
+  const hasMinutes = sport === "NBA" && minutesGames(logs, cur).length > 0;
+  const onMinutes = hasMinutes && picked === MINUTES;
   const header = (
     <header className="flex items-center gap-5 px-5 py-4">
       <div className="relative shrink-0 rounded-full p-0.5" style={{ boxShadow: `0 0 0 2px ${team?.color ?? "var(--color-line)"}` }}>
@@ -75,11 +79,12 @@ export default function PlayerLog({ sport, id, back, market, line: lineParam, si
       <div className="overflow-hidden rounded-xl bg-panel">
         {header}
         <div ref={tabs} role="tablist" aria-label="Market" className="no-scrollbar flex gap-x-1 overflow-x-auto border-y border-line px-2 sm:flex-wrap">
-          {markets.map((x) => (
-            <button key={x.key} role="tab" aria-selected={x.key === m.key} onClick={() => { setPicked(x.key); setLineText(x.key === market ? lineParam ?? "" : ""); }}
-              className={cx("h-11 shrink-0 whitespace-nowrap border-b-2 px-3 text-[14px] font-semibold", x.key === m.key ? "border-strong text-strong" : "border-transparent text-muted hover:text-fg")}>{x.label}</button>
+          {[...markets, ...(hasMinutes ? [{ key: MINUTES, label: "Minutes" }] : [])].map((x) => (
+            <button key={x.key} role="tab" aria-selected={x.key === (onMinutes ? MINUTES : m.key)} onClick={() => { setPicked(x.key); setLineText(x.key === market ? lineParam ?? "" : ""); }}
+              className={cx("h-11 shrink-0 whitespace-nowrap border-b-2 px-3 text-[14px] font-semibold", x.key === (onMinutes ? MINUTES : m.key) ? "border-strong text-strong" : "border-transparent text-muted hover:text-fg")}>{x.label}</button>
           ))}
         </div>
+        {onMinutes ? <MinutesCard games={logs} allGames={logs} season={cur} teams={teams} note={log.missing ? "One season couldn't be loaded. Reload to try again." : undefined} /> : <>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 pt-4">
           <div role="radiogroup" aria-label="Side" className="flex rounded-lg bg-bg p-1">
             {(["over", "under"] as Side[]).map((s) => (
@@ -112,6 +117,7 @@ export default function PlayerLog({ sport, id, back, market, line: lineParam, si
             );
           })}
         </div>
+        </>}
       </div>
     </div>
   );
