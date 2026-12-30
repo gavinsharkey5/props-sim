@@ -83,6 +83,7 @@ export interface Settings {
   flatStakes: Record<Sport, number>;
   /** site look: midnight (default), slate (trader screen), daylight (light) */
   theme?: Theme;
+  hidePicks?: boolean; // owner only: the props table shows lines without the suggested side
   hideNews?: boolean; // hide the injury news ticker
 }
 
