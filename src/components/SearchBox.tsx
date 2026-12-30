@@ -28,17 +28,17 @@ export default function SearchBox({ className }: { className?: string }) {
 
   return (
       <div className={cx("relative max-w-xl flex-1", className)}>
-        <ISearch className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-dim" />
+        <ISearch className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-dim sm:left-3 sm:h-4 sm:w-4" />
         <input
           value={q}
           onChange={(e) => { setQ(e.target.value); setOpen(true); }}
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
           placeholder="Search players, teams, props…"
-          className="h-10 w-full rounded-lg border border-line bg-panel pl-10 pr-3 text-[15px] outline-none placeholder:text-dim focus:border-line-2"
+          className="h-10 w-full rounded-lg border border-line bg-panel pl-10 pr-3 text-[15px] outline-none sm:h-8 sm:pl-9 sm:text-[13px] placeholder:text-dim focus:border-line-2"
         />
         {open && results && (
-          <div className="absolute left-0 right-0 top-11 z-50 max-h-96 overflow-y-auto rounded-xl border border-line bg-panel p-1 shadow-2xl">
+          <div className="absolute left-0 right-0 top-11 z-50 max-h-96 sm:top-9 overflow-y-auto rounded-xl border border-line bg-panel p-1 shadow-2xl">
             {results.players.map((p) => (
               <button key={p.id} onMouseDown={() => go(`/player/${p.id}`)} className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-panel-2">
                 <Headshot name={p.name} color={slate!.teams[p.teamId].color} size={28} />
