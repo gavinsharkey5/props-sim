@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { collectPlays, groupOf } from "@/components/PlaysList";
 import { MARKET_BY_KEY } from "@/lib/markets";
-import { bookLines, ladderRungs } from "@/lib/plays";
+import { ALT_RUNGS, bookLines, ladderRungs, rungOf } from "@/lib/plays";
 import type { EvalBook, EvalProp } from "@/lib/evaluate";
 
 const ev = (player: string, market: string, line: number, books: [string, number, number][], alt = false) =>
@@ -60,6 +60,22 @@ describe("plays list", () => {
     expect(collectPlays([main, ev("q", "reb", 7.5, [["dk", 900, 0.8]], true)], alt)).toHaveLength(0);
     // Longest Odds stays a hard limit
     expect(collectPlays([main, ev("q", "reb", 5.5, [["dk", 400, 0.289], ["fd", 450, 0.417]], true)], { ...alt, maxOdds: 400 })[0].books.map((b) => b.odds)).toEqual([400]);
+  });
+  it("lists NBA alts up to 2 rungs from the main line, using a closer one when the best edge is further (Siakam 9.5, main 5.5)", () => {
+    const main = ev("s", "reb", 5.5, [["fd", -110, 0]]), far = ev("s", "reb", 9.5, [["dk", 1000, 5.3]], true);
+    const alt = { ...opts, altsOnly: true, maxRungs: ALT_RUNGS.NBA };
+    expect(collectPlays([main, far], alt)).toHaveLength(0);
+    expect(collectPlays([main, far, ev("s", "reb", 8.5, [["dk", 630, 0.42]], true), ev("s", "reb", 7.5, [["dk", 360, 0.27]], true)], alt).map((p) => p.line)).toEqual([7.5]);
+    expect(collectPlays([ev("s", "reb", 7.5, [["dk", 360, 0.27]], true)], alt)).toHaveLength(0); // no main line to measure from
+    expect(collectPlays([main, far], { ...alt, maxRungs: undefined })).toHaveLength(1);
+  });
+  it("keeps the 3rd rung for football", () => {
+    const list = [ev("w", "rec_yds", 45.5, [["dk", -110, 0]]), ev("w", "rec_yds", 74.5, [["dk", 400, 0.4]], true), ev("w", "rec_yds", 84.5, [["dk", 700, 0.9]], true)];
+    expect(collectPlays(list, { ...opts, altsOnly: true, maxRungs: ALT_RUNGS.NFL }).map((p) => p.line)).toEqual([74.5]);
+  });
+  it("counts rungs by stat, both ways from the main line", () => {
+    expect([rungOf("reb", 6.5, 5.5), rungOf("reb", 2.5, 5.5), rungOf("pts", 24.5, 18.5)]).toEqual([1, 3, 6]);
+    expect([rungOf("rec_yds", 49.5, 45.5), rungOf("rush_yds", 74.5, 45.5), rungOf("rush_yds", 79.5, 45.5), rungOf("pass_yds", 299.5, 230.5)]).toEqual([1, 3, 4, 3]);
   });
   it("can require the projection on the bet's side, and a liquidity minimum", () => {
     const over = { ...ev("p", "pts", 20.5, [["dk", 120, 0.3]]), projection: 18 } as EvalProp;

@@ -2,10 +2,24 @@ import { tooThin } from "./bookPrice";
 import { marketStats } from "./markets";
 import type { EvalProp, Side } from "./evaluate";
 import { americanToProb } from "./odds";
+import type { Sport } from "./types";
 import { isUnchecked } from "./verified";
 
 export interface BookPx { book: string; odds: number; edge: number; updated?: string /* when the price was last checked */ }
 export interface Play { e: EvalProp; side: Side; line: number; edge: number; p: number; books: BookPx[]; main?: number /* the main line, when this is an alt */ }
+
+/** How many rungs from the main line an alt line can sit and still be listed on Plays. NBA stops at 2: on past paper bets its 3rd rung lost 28%. */
+export const ALT_RUNGS: Record<Sport, number> = { NBA: 2, NFL: 3, CFB: 3 };
+
+/**
+ * Which rung an alt line is, counted from the main line in either direction: 1 is the closest. A rung is one stat (main 5.5 rebounds: 6.5, then 7.5),
+ * 10 yards for yardage and longest plays, and 25 for passing yards. Fixed steps, not posted lines, because books' own NFL main lines
+ * are often a yard or two apart, and a player with few posted lines would jump far from the main line in two or three.
+ */
+export function rungOf(market: string, line: number, main: number): number {
+  const step = market === "pass_yds" || market === "pass_rush_yds" ? 25 : /_(yds|long)$/.test(market) ? 10 : 1;
+  return Math.ceil(Math.abs(line - main) / step);
+}
 
 /**
  * Every play at or above the edge floor, one per bet a player can make: when a player's markets share a stat
@@ -15,10 +29,11 @@ export interface Play { e: EvalProp; side: Side; line: number; edge: number; p: 
  * and so are the other bets never checked against Unabated (see verified.ts) unless `unchecked` is on (Paper Trades keeps logging them).
  * `keep` drops bets before the best of each group is picked, so the next one that passes takes its place.
  * `maxOdds` drops every longer price. `lineMax` only decides whether a line is listed: one with any price at or under it stays, and shows its best price even when that is longer.
+ * `maxRungs` drops alt lines further than that from the main line (see rungOf), and those with no main line to measure from, before the best line is picked, so a closer one takes its place.
  */
 export function collectPlays(
   evals: EvalProp[],
-  o: { myBooks: string[]; floor: number; alts: boolean; altsOnly?: boolean; minOdds?: number | null; maxOdds?: number | null; lineMax?: number | null; atdFloor?: number | null; minLiquidity?: number; requireAgree?: boolean; unchecked?: boolean; keep?: (e: EvalProp, side: Side, line: number) => boolean; overStars?: (name: string, id: string) => boolean /* only these players, overs only */ },
+  o: { myBooks: string[]; floor: number; alts: boolean; altsOnly?: boolean; minOdds?: number | null; maxOdds?: number | null; lineMax?: number | null; maxRungs?: number; atdFloor?: number | null; minLiquidity?: number; requireAgree?: boolean; unchecked?: boolean; keep?: (e: EvalProp, side: Side, line: number) => boolean; overStars?: (name: string, id: string) => boolean /* only these players, overs only */ },
 ): Play[] {
   const byRung = new Map<string, Play>(); // player|market|side|line -> its prices, across every prop carrying that line
   const mainLine = new Map<string, number>(); // player|market -> main line
@@ -38,6 +53,7 @@ export function collectPlays(
         if (!o.myBooks.includes(b.book)) continue;
         const isAlt = b.line !== ml;
         if (o.altsOnly ? !isAlt : !o.alts && b.line !== e.line) continue;
+        if (o.maxRungs != null && isAlt && (ml == null || rungOf(e.market.key, b.line, ml) > o.maxRungs)) continue;
         if (tooThin(b, side, o.minLiquidity)) continue;
         // projection on the wrong side of the line (yes/no markets have no line to compare)
         if (o.requireAgree && e.projection != null && !e.market.binary && (side === "over" ? e.projection <= b.line : e.projection >= b.line)) continue;
