@@ -2,12 +2,14 @@
  * Live data: player props from The Odds API (sportsbooks + Kalshi/Polymarket US), teams/rosters/game logs from ESPN.
  *
  * Credits: an event-odds call costs (unique markets returned) x (regions). We request 12 books with the
- * `bookmakers` parameter, which counts as TWO regions (every 10 books = 1 region; the user chose to add Novig and ProphetX), and cache responses (ODDS_TTL_MIN, default 60 min).
+ * `bookmakers` parameter, which counts as TWO regions (every 10 books = 1 region; the user chose to add Novig and ProphetX), and cache responses: every game
+ * hourly (ODDS_TTL_MIN; NFL only on game days), then every 5 minutes from 4 hours out and every 2 in the last hour (oddsCache.ts).
  * The /events list and /sports calls are free.
  */
 import { last10Csv } from "./last10";
 import { revalidateTag } from "next/cache";
-import { archiveEnabled, readJson, writeJson } from "../archive/server";
+import { archiveEnabled, readJson, versionOf, writeJson } from "../archive/server";
+import { createOddsCache, fullEvery, type Built } from "./oddsCache";
 import { normName, matchPlayer } from "../projections";
 import { MARKET_BY_KEY, belowMinLine } from "../markets";
 import { americanToProb } from "../odds";
@@ -110,23 +112,7 @@ export function lastSeasonEspn(sport: Sport, now = new Date()) {
   return (m >= 3 ? y : y - 1) - 1;
 }
 
-// ---------- core build (cached per process for a short time on top of the fetch cache) ----------
-interface Built {
-  slate: SlateBase; props: Prop[];
-  builtAt: number; // last full-slate pull (drives the hourly schedule)
-  lastPull?: number; // last pull of any kind, incl. pre-tip game refreshes (shown as "Prices as of")
-  gameAt?: Record<string, number>; // per game: when its props were last pulled
-  meta?: OddsMeta;
-  /** true only when the build really found an empty slate (no events in the window), not a failed lookup */
-  trulyEmpty?: boolean;
-}
-/** Games starting within this window get their props re-pulled every PRE_TIP_MIN minutes.
- *  NFL opens 3 hours out: late markets (inactives, new rush/rec props) post in that stretch. */
-const PRE_TIP_WINDOW_MIN: Record<Sport, number> = { NBA: 60, CFB: 60, NFL: Math.max(60, Number(process.env.ODDS_PRE_TIP_WINDOW_NFL ?? 180)) };
-const PRE_TIP_SPORTS: Sport[] = ["NBA", "CFB", "NFL"];
-const PRE_TIP_MIN = () => Math.max(5, Number(process.env.ODDS_PRE_TIP_MIN ?? 15));
-const memo = new Map<Sport, Promise<Built>>();
-
+// ---------- core build ----------
 async function build(sport: Sport, only?: Set<string>): Promise<Built> {
   const tag = `odds-${sport}`;
   const espn = await espnTeams(sport);
@@ -343,114 +329,30 @@ async function build(sport: Sport, only?: Set<string>): Promise<Built> {
   const at = Date.now();
   // an empty slate is real only if the events call worked, ESPN teams loaded, and no event fell in the window
   const trulyEmpty = eventsRaw != null && espn.length > 0 && upcoming.length === 0;
-  return { slate, props: [...byId.values()], builtAt: at, lastPull: at, gameAt: Object.fromEntries(games.map((g) => [g.id, at])), meta: { ...lastMeta }, trulyEmpty };
-}
-
-/** Games tipping off within the pre-tip window whose props are older than the pre-tip interval. */
-function preTipDue(b: Built, now = Date.now()): string[] {
-  if (!PRE_TIP_SPORTS.includes(b.slate.sport)) return [];
-  const win = PRE_TIP_WINDOW_MIN[b.slate.sport];
-  return b.slate.games
-    .filter((g) => {
-      const t = new Date(g.start).getTime();
-      if (t <= now || t > now + win * 60000) return false;
-      return now - (b.gameAt?.[g.id] ?? b.builtAt) >= PRE_TIP_MIN() * 60000;
-    })
-    .map((g) => g.id);
-}
-
-/** Re-pull only the given games and splice them into the existing build. */
-async function refreshGames(sport: Sport, old: Built, gameIds: string[]): Promise<Built> {
-  const ids = new Set(gameIds);
-  const part = await build(sport, new Set(gameIds.map((g) => g.slice(sport.length + 1))));
-  if (!part.props.length) return { ...old, gameAt: { ...old.gameAt, ...Object.fromEntries(gameIds.map((g) => [g, Date.now()])) } }; // failed: try again next interval
-  const at = Date.now();
+  // only games that came back with prices count as pulled; the rest keep the lines (and the age) they had
+  const priced = new Set([...byId.values()].map((p) => p.gameId));
   return {
-    ...old,
-    props: [...old.props.filter((p) => !ids.has(p.gameId)), ...part.props],
-    slate: {
-      ...old.slate,
-      games: old.slate.games.map((g) => part.slate.games.find((x) => x.id === g.id) ?? g),
-      players: { ...old.slate.players, ...part.slate.players },
-      logs: { ...old.slate.logs, ...part.slate.logs },
-      teams: { ...part.slate.teams, ...old.slate.teams },
-    },
-    lastPull: at,
-    gameAt: { ...old.gameAt, ...Object.fromEntries(gameIds.map((g) => [g, at])) },
-    meta: part.meta ?? old.meta,
+    slate, props: [...byId.values()], builtAt: at, lastPull: at, meta: { ...lastMeta }, trulyEmpty,
+    gameAt: Object.fromEntries(games.filter((g) => priced.has(g.id)).map((g) => [g.id, at])), triedAt: Object.fromEntries(games.map((g) => [g.id, at])),
   };
 }
 
-// ---------- shared cache: one build per TTL for every server instance (Vercel Blob) ----------
-const cachePath = (sport: Sport) => `odds-cache/${sport}.json`;
-async function loadCached(sport: Sport): Promise<Built | null> {
-  if (!archiveEnabled()) return null;
-  return readJson<Built>(cachePath(sport)).catch(() => null);
-}
-const memoBuilt = new Map<Sport, number>(); // builtAt of the resolved memo (absent while in flight)
-const fresh = (b: { builtAt: number }) => Date.now() - b.builtAt < TTL() * 1000;
-
-async function loadOrBuild(sport: Sport, force: boolean): Promise<Built> {
-  if (!force) {
-    const c = await loadCached(sport);
-    if (c && fresh(c)) return c;
+// ---------- shared cache: one copy for every server (Vercel Blob), see oddsCache.ts ----------
+const caches = new Map<Sport, ReturnType<typeof createOddsCache>>();
+function oddsCache(sport: Sport) {
+  let c = caches.get(sport);
+  if (!c) {
+    const path = `odds-cache/${sport}.json`;
+    c = createOddsCache({
+      store: archiveEnabled() ? { version: () => versionOf(path), read: () => readJson<Built>(path), write: (b) => writeJson(path, b) } : null,
+      build: (only) => build(sport, only && new Set([...only].map((id) => id.slice(sport.length + 1)))), // our game id is `${sport}-${event id}`
+      ttl: () => TTL() * 1000,
+    });
+    caches.set(sport, c);
   }
-  const b = await build(sport);
-  // a build with no props is only kept when the slate really is empty (no games in the window);
-  // otherwise an Odds API / ESPN hiccup would replace a good slate with an empty one for an hour
-  const good = b.props.length > 0 || (b.slate.games.length === 0 && !!b.trulyEmpty);
-  if (good) {
-    if (archiveEnabled()) await writeJson(cachePath(sport), b).catch((e) => console.warn("odds cache write failed", e));
-    return b;
-  }
-  const c = await loadCached(sport);
-  if (c) return { ...c, builtAt: Math.max(c.builtAt, Date.now() - TTL() * 1000 + 5 * 60000) }; // retry in ~5 min
-  return b;
+  return c;
 }
-
-const memoPull = new Map<Sport, Built>(); // the resolved build, to check for pre-tip refreshes
-
-function getBuilt(sport: Sport, force = false): Promise<Built> {
-  if (!force && memo.has(sport)) {
-    const at = memoBuilt.get(sport);
-    if (at == null) return memo.get(sport)!; // in flight
-    if (Date.now() - at < TTL() * 1000) {
-      const cur = memoPull.get(sport);
-      const due = cur ? preTipDue(cur) : [];
-      if (!due.length) return memo.get(sport)!; // still fresh
-      // a game tips off soon: re-pull just those games
-      memoBuilt.delete(sport);
-      // another server may already have refreshed these games: reuse its copy before spending credits
-      const p = loadCached(sport).then((c) => {
-        const base = c && c.builtAt >= cur!.builtAt ? c : cur!;
-        const still = preTipDue(base);
-        return still.length ? refreshGames(sport, base, still) : base;
-      }).then(
-        async (b) => {
-          if (archiveEnabled()) await writeJson(cachePath(sport), b).catch((e) => console.warn("odds cache write failed", e));
-          memoBuilt.set(sport, b.builtAt); memoPull.set(sport, b); return b;
-        },
-        (e) => { console.warn("pre-tip refresh failed", e); memoBuilt.set(sport, cur!.builtAt); return cur!; },
-      );
-      memo.set(sport, p);
-      return p;
-    }
-  }
-  memoBuilt.delete(sport);
-  const p = loadOrBuild(sport, force).then(
-    (b) => { memoBuilt.set(sport, b.builtAt); memoPull.set(sport, b); return b; },
-    (e) => { memo.delete(sport); throw e; },
-  );
-  memo.set(sport, p);
-  return p;
-}
-
-/** When the shared odds for a sport were last pulled (for the Refresh throttle across instances). */
-export async function oddsBuiltAt(sport: Sport): Promise<number | null> {
-  const at = memoBuilt.get(sport);
-  if (at != null) return at;
-  return (await loadCached(sport))?.builtAt ?? null;
-}
+const getBuilt = (sport: Sport) => oddsCache(sport).get();
 
 const DEFENSE_WAIT_MS = 20000;
 
@@ -500,24 +402,18 @@ export const oddsApiProvider: DataProvider = {
   },
   async refresh(sport) {
     revalidateTag(`odds-${sport}`);
-    memo.delete(sport);
-    await getBuilt(sport, true);
+    await oddsCache(sport).refresh();
     return { ...lastMeta, provider: "oddsapi" };
   },
-  builtAt: oddsBuiltAt,
+  builtAt: async (sport) => (await oddsCache(sport).peek())?.builtAt ?? null,
   async held(sport) {
-    const c = await loadCached(sport);
-    return c && { builtAt: c.builtAt, fresh: fresh(c), starts: c.slate.games.map((g) => g.start) };
+    const c = await oddsCache(sport).peek();
+    return c && { builtAt: c.builtAt, fresh: Date.now() - c.builtAt < fullEvery(c, Date.now(), TTL() * 1000), starts: c.slate.games.map((g) => g.start) };
   },
   /** Re-pull one game's props now and splice them into the shared build. */
   async refreshGame(sport, gameId) {
-    const cur = await getBuilt(sport);
-    if (!cur.slate.games.some((g) => g.id === gameId)) throw new Error("game not on the slate");
-    const b = await refreshGames(sport, cur, [gameId]);
-    if (b.props === cur.props) throw new Error("No odds came back for this game. Try again in a minute.");
-    if (archiveEnabled()) await writeJson(cachePath(sport), b).catch((e) => console.warn("odds cache write failed", e));
-    memo.set(sport, Promise.resolve(b)); memoBuilt.set(sport, b.builtAt); memoPull.set(sport, b);
+    const b = await oddsCache(sport).refreshGame(gameId);
     return { at: b.gameAt?.[gameId] ?? Date.now(), meta: { ...(b.meta ?? lastMeta), provider: "oddsapi" } };
   },
-  gameAt: async (sport, gameId) => (await getBuilt(sport)).gameAt?.[gameId] ?? null,
+  gameAt: async (sport, gameId) => (await oddsCache(sport).peek())?.gameAt?.[gameId] ?? null,
 };
