@@ -1,14 +1,15 @@
 "use client";
 import { SortTh, oddsKey, useSort, type SortVal } from "@/components/sortable";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { clv, gameLogHref, kindOf, scratchHit, summarizePaper, ALT_MAX_ODDS, ATD_FLOOR, PAPER_FLOOR, STAKE, STAR_MAX_ODDS, stakeFor, type PaperBet, type PaperSummary } from "@/lib/paper/types";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { clv, gameLogHref, gameOf, kindOf, scratchHit, summarizePaper, ALT_MAX_ODDS, ATD_FLOOR, PAPER_FLOOR, STAKE, STAR_MAX_ODDS, stakeFor, type PaperBet, type PaperSummary } from "@/lib/paper/types";
 import { REPLAY_MAX_EDGE, isPast, restake, unpackReplay, winRates } from "@/lib/paper/replay";
 import { BookBadge, CHIP, TINTS, TeamMark, cx } from "@/components/ui";
 import FitRow from "@/components/FitRow";
 import { PlayerPic } from "@/components/plays/common";
 import { MARKET_BY_KEY } from "@/lib/markets";
-import { nflTeam } from "@/components/model/common";
+import { IChevronDown } from "@/components/icons";
+import { teamByAbbr } from "@/lib/teams";
 import { useSportData } from "@/store/data";
 import { useApp } from "@/store/app";
 import type { Team } from "@/lib/types";
@@ -91,6 +92,39 @@ function Pick<K extends string>({ label, value, items, on, title, onPick }: { la
         {items.map(([k, l, n]) => <option key={k} value={k}>{l}{n != null && ` (${n})`}</option>)}
       </select>
     </label>
+  );
+}
+
+/** Like Pick, for games: a browser menu can't show logos, so this one draws its own list. */
+function GamePick({ value, items, total, mark, onPick }: { value: string | null; items: [string, number][]; total: number; mark: (game: string, size: number) => ReactNode; onPick: (g: string | null) => void }) {
+  const [open, setOpen] = useState<"left" | "right" | null>(null); // the side it lines up with, so it stays on the screen
+  const box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(null); button.current?.focus(); } };
+    document.addEventListener("pointerdown", away); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const toggle = () => setOpen(open ? null : (box.current?.getBoundingClientRect().left ?? 0) + 200 > window.innerWidth ? "right" : "left");
+  const n = items.find(([g]) => g === value)?.[1] ?? total;
+  return (
+    <div ref={box} className="relative">
+      <button ref={button} type="button" aria-haspopup="true" aria-expanded={!!open} onClick={toggle} title="Games on the day you picked" className={cx("inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] text-muted", value ? "bg-accent/15" : "bg-panel")}>
+        Game
+        <span className={cx("inline-flex items-center gap-1.5 font-semibold", value ? "text-accent" : "text-fg")}>{value ? mark(value, 20) : "All"} ({n})</span>
+        <IChevronDown className={cx("size-3.5 shrink-0", value && "text-accent")} />
+      </button>
+      {open && (
+        <div role="group" aria-label="Games" className={cx("absolute top-full z-30 mt-1.5 max-h-80 w-[184px] overflow-y-auto rounded-xl border border-line-2 bg-panel p-1 shadow-xl", open === "right" ? "right-0" : "left-0")}>
+          {([[null, total], ...items] as [string | null, number][]).map(([g, x]) => (
+            <button key={g ?? ""} type="button" aria-pressed={value === g} onClick={() => { onPick(g); setOpen(null); button.current?.focus(); }} className={cx("flex h-10 w-full items-center justify-between rounded-lg px-3 text-[13px] font-semibold", value === g ? "bg-panel-2 text-accent" : "text-fg hover:bg-panel-2")}>
+              {g ? mark(g, 24) : "All games"}<span className="font-medium tabular-nums text-muted">{x}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -212,19 +246,22 @@ export default function PaperPage() {
     return [...DOUBLE_NAMES.filter((l) => has.has(l)), ...Array.from(has).filter((l) => !DOUBLE_NAMES.includes(l)).sort()];
   }, [all]);
   const buckets = kind === "all" || kind === "ladder" || (kind === "main" && sport === "NFL") ? [LOW, ...BUCKETS] : BUCKETS; // your own rungs and Anytime TDs can be under the floor
-  // Market, Edge and Day narrow everything on the page; Status only the bets list
+  // Market, Edge, Day and Game narrow everything on the page; Status only the bets list
   const [view, setView] = useState<"bets" | "type" | "edge" | "day">("bets");
   const shownView = view === "type" && kind !== "all" ? "bets" : view; // By Type is only on All
   const [marketPick, setMarket] = useState<string | null>(null);
   const [edge, setEdge] = useState<string | null>(null);
   const [dayPick, setDay] = useState<string | null>(null); // YYYY-MM-DD
-  const clear = () => { setMarket(null); setEdge(null); setDay(null); };
+  const [gamePick, setGame] = useState<string | null>(null); // "HOU vs LAL", within the picked day
+  const pickDay = (d: string | null) => { setDay(d); setGame(null); };
+  const clear = () => { setMarket(null); setEdge(null); pickDay(null); };
   useEffect(clear, [sport, kind]);
   const market = marketPick && markets.includes(marketPick) ? marketPick : null; // its bets can drop out with the Late Scratches menu
   const inBucket = (b: PaperBet, [, lo, hi]: [string, number, number]) => b.edge >= lo && b.edge < hi;
   const bucket = buckets.find(([l]) => l === edge);
   const onDate = dayPick && all.some((b) => b.date === dayPick) ? dayPick : null; // its bets can drop out with the Show menu
-  const okMarket = (b: PaperBet) => !market || marketOf(b) === market, okEdge = (b: PaperBet) => !bucket || inBucket(b, bucket), okDay = (b: PaperBet) => !onDate || b.date === onDate;
+  const game = onDate && gamePick && all.some((b) => b.date === onDate && gameOf(b) === gamePick) ? gamePick : null;
+  const okMarket = (b: PaperBet) => !market || marketOf(b) === market, okEdge = (b: PaperBet) => !bucket || inBucket(b, bucket), okDay = (b: PaperBet) => !onDate || (b.date === onDate && (!game || gameOf(b) === game));
   const inEdge = all.filter((b) => okEdge(b) && okDay(b));
   const inMarket = all.filter((b) => okMarket(b) && okDay(b));
   const anyDay = all.filter((b) => okMarket(b) && okEdge(b));
@@ -237,6 +274,9 @@ export default function PaperPage() {
   const dates = new Map<string, PaperBet[]>(onDate ? [[onDate, []]] : []); // the picked date stays listed even at 0 bets
   for (const b of anyDay) { const d = dates.get(b.date); if (d) d.push(b); else dates.set(b.date, [b]); }
   const byDay = [...dates].sort(([a], [b]) => b.localeCompare(a)).map(([d, x]) => [d, summarizePaper(x)] as [string, PaperSummary]); // newest first
+  const games = new Map<string, number>(game ? [[game, 0]] : []); // that day's games; the picked one stays listed even at 0 bets
+  for (const b of anyDay) if (b.date === onDate) games.set(gameOf(b), (games.get(gameOf(b)) ?? 0) + 1);
+  const byGame = [...games].sort(([a], [b]) => a.localeCompare(b));
   const wins = winRates(picked);
   const openCount = picked.filter((b) => b.status === "open").length;
   const filtered = picked.filter((b) => filter === "all" || (filter === "open" ? b.status === "open" : b.status !== "open"));
@@ -247,14 +287,15 @@ export default function PaperPage() {
   }, ["player", "book"]);
   const shown = betSort.sorted;
   const [limit, setLimit] = useState(PAGE);
-  useEffect(() => setLimit(PAGE), [sport, kind, filter, scratch, market, edge, onDate, from]);
+  useEffect(() => setLimit(PAGE), [sport, kind, filter, scratch, market, edge, onDate, game, from]);
 
   // photos and team colors for players in the current slate; anyone else shows initials
   const { slate } = useSportData(sport);
   const teams = useMemo(() => new Map(Object.values(slate?.teams ?? {}).map((t) => [t.abbr, t])), [slate]);
-  const teamFor = (abbr: string): Team | undefined => teams.get(abbr) ?? (sport === "NFL" ? nflTeam(abbr) : undefined);
+  const teamFor = (abbr: string): Team | undefined => { const t = teams.get(abbr); return t?.logo ? t : teamByAbbr(sport, abbr) ?? t; };
   const teamOf = (b: PaperBet) => teamFor(b.team);
   const versus = (b: PaperBet) => <>vs {teamFor(b.opp) ? <TeamMark team={teamFor(b.opp)} size={16} /> : b.opp}</>;
+  const gameMark = (g: string, size: number) => { const [a, b] = g.split(" vs ").map((t) => (teamFor(t) ? <TeamMark key={t} team={teamFor(t)} size={size} /> : t)); return <span className="inline-flex items-center gap-1.5 whitespace-nowrap">{a}<span className="font-normal text-dim">vs</span>{b}</span>; };
   const photo = (b: PaperBet, size: number) => <PlayerPic name={b.player} team={teamOf(b)} src={slate?.players[b.playerId]?.headshot} size={size} />;
   const nameLink = (b: PaperBet) => <Link href={gameLogHref(b)} title={`${b.player} game log`} className="hover:underline">{b.player}</Link>;
   const main = (b: PaperBet) => b.main != null && <span className="text-dim"> · main line {b.main}</span>;
@@ -291,7 +332,7 @@ export default function PaperPage() {
           <div className="rounded-xl bg-panel px-5 py-4">
             {(market || edge || onDate) && (
               <div className="mb-3 flex items-center gap-3 text-[14px]">
-                <span className="font-semibold text-accent">{[market, edge && `${edge} Edge`, onDate && dateText(onDate)].filter(Boolean).join(" · ")}</span>
+                <span className="inline-flex flex-wrap items-center gap-x-1.5 font-semibold text-accent">{[market, edge && `${edge} Edge`, onDate && dateText(onDate)].filter(Boolean).join(" · ")}{game && <> · {gameMark(game, 20)}</>}</span>
                 <button type="button" onClick={clear} className="text-[13px] font-semibold text-muted hover:text-fg">Clear</button>
               </div>
             )}
@@ -316,14 +357,15 @@ export default function PaperPage() {
                 {kind !== "ladder" && <Pick label="Show" value={from} on={from !== "both"} onPick={setFrom} items={[["both", "Live + Past"], ["live", "Live Only", source.live.filter((b) => kind === "all" || tabOf(b) === kind).length], ["past", "Past Only", source.old.filter((b) => kind === "all" || tabOf(b) === kind).length]]} title="Live bets were logged before each game. Past bets were worked out afterward, from saved odds and the projections made before each game." />}
                 {markets.length > 1 && <Pick label="Market" value={market ?? ""} on={!!market} onPick={(k) => setMarket(k || null)} items={[["", "All", inEdge.length], ...markets.map((l) => [l, l, inEdge.filter((b) => marketOf(b) === l).length] as const)]} />}
                 {every.length > 0 && <Pick label="Edge" value={edge ?? ""} on={!!edge} onPick={(k) => setEdge(k || null)} items={[["", "All", inMarket.length], ...byEdge.map(([l, x]) => [l, l, x.bets] as const)]} />}
-                {every.length > 0 && <Pick label="Day" value={onDate ?? ""} on={!!onDate} onPick={(k) => setDay(k || null)} items={[["", "All", anyDay.length], ...byDay.map(([d, x]) => [d, dateText(d), x.bets] as const)]} title="The day the game was played, Eastern time" />}
+                {every.length > 0 && <Pick label="Day" value={onDate ?? ""} on={!!onDate} onPick={(k) => pickDay(k || null)} items={[["", "All", anyDay.length], ...byDay.map(([d, x]) => [d, dateText(d), x.bets] as const)]} title="The day the game was played, Eastern time" />}
+                {onDate && <GamePick value={game} items={byGame} total={byGame.reduce((n, [, x]) => n + x, 0)} mark={gameMark} onPick={setGame} />}
                 {shownView === "bets" && every.length > 0 && <Pick label="Status" value={filter} on={filter !== "all"} onPick={setFilter} items={[["all", "All", picked.length], ["open", "Open", openCount], ["settled", "Settled", picked.length - openCount]]} />}
                 {hit > 0 && <Pick label="Late Scratches" value={scratch} on={scratch !== "all"} onPick={setScratch} items={[["all", "Include"], ["hide", "Leave Out"], ["only", "Only These", hit]]} title="Bets priced for the wrong lineup. NFL: a starter ahead of him at his position was out. NBA: a teammate was out, or started unexpectedly. This changes every number on this page; nothing is deleted." />}
               </div>
             )}
             {shownView === "type" && all.length > 0 ? <SplitTable first="Type" rows={byType} picked={null} onPick={(l) => { pickKind(TABS.find(([, x]) => x === l)![0]); setView("bets"); }} />
             : shownView === "edge" && all.length > 0 ? <SplitTable first="Edge" rows={byEdge} picked={edge} onPick={(k) => { setEdge(k); setView("bets"); }} />
-            : shownView === "day" && all.length > 0 ? <SplitTable first="Day" rows={byDay} text={dateText} picked={onDate} onPick={(k) => { setDay(k); setView("bets"); }} />
+            : shownView === "day" && all.length > 0 ? <SplitTable first="Day" rows={byDay} text={dateText} picked={onDate} onPick={(k) => { pickDay(k); setView("bets"); }} />
             : shown.length === 0 ? (
               <div className="mt-2.5 rounded-xl bg-panel px-6 py-10 text-center text-[14px] text-muted">
                 {every.length ? (market || edge || onDate || scratch !== "all" ? "No bets match these filters." : `No ${filter} bets right now.`) : kind === "ladder" ? <>No ladders added yet. Open <Link href="/ladders" className="font-semibold text-fg underline">Ladders</Link>, press Paper Trade on one, and pick your rungs.</> : <>No bets logged yet. They appear once projections are uploaded and {kind === "all" ? "a bet" : kind === "main" ? "a main line" : kind === "star" ? "two or more rungs on a star player's ladder" : sport === "NBA" ? "a Double-Double, Triple-Double or alt line" : "an alt line"} {kind === "star" ? "reach" : "reaches"} {FLOOR}% edge, in the last hour before a game and only after every injury in it is final.</>}

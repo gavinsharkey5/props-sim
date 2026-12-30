@@ -48,6 +48,9 @@ export interface PaperBet {
 export const gameLogHref = (b: Pick<PaperBet, "playerId" | "market" | "line" | "side">) =>
   `/player/${b.playerId}?market=${b.market}${b.line != null ? `&line=${b.line}` : ""}&side=${b.side}&from=paper`;
 
+/** Both teams in one name, the same from either side: "HOU vs LAL". Bets don't say who was home. */
+export const gameOf = (b: Pick<PaperBet, "team" | "opp">) => [b.team, b.opp].sort().join(" vs ");
+
 export const kindOf = (b: PaperBet) => b.kind ?? "doubles";
 export const PAPER_FLOOR = 0.25;
 export const ATD_FLOOR = 0.001; // Anytime TD "Yes"
