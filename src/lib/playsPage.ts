@@ -2,7 +2,7 @@ import type { AppState, ProjectionRow } from "@/store/app";
 import type { SlateBase } from "./data/provider";
 import { countBetFilters, NO_BET, passesBet, type BetFilters } from "./betFilters";
 import { evaluateAll } from "./evaluate";
-import { collectPlays } from "./plays";
+import { ALT_RUNGS, collectPlays } from "./plays";
 import type { PlayerChange, ProjectionChanges } from "./projectionChanges";
 import type { ResolvedProj } from "./projections";
 import { hasStarList, isStar } from "./stars";
@@ -33,7 +33,7 @@ export function playsOptions(p: PlaysPrefs): { main: Options; alt: Options | nul
   };
   return {
     main: { ...base, atdFloor: p.sport !== "NBA" ? p.atdPct / 100 : null },
-    alt: p.alts ? { ...base, altsOnly: true, lineMax: p.altMax, overStars: p.altStars ? (name, id) => isStar(p.sport, name) || p.myStars.includes(id) : undefined } : null,
+    alt: p.alts ? { ...base, altsOnly: true, lineMax: p.altMax, maxRungs: ALT_RUNGS[p.sport], overStars: p.altStars ? (name, id) => isStar(p.sport, name) || p.myStars.includes(id) : undefined } : null,
   };
 }
 

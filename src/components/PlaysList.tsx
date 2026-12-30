@@ -28,7 +28,7 @@ import { playsOptions } from "@/lib/playsPage";
 
 const NONE: string[] = [];
 
-import { bookLines, collectPlays, ladderRungs, type BookLine, type Play, type Rung } from "@/lib/plays";
+import { ALT_RUNGS, bookLines, collectPlays, ladderRungs, type BookLine, type Play, type Rung } from "@/lib/plays";
 export { collectPlays, type Play } from "@/lib/plays";
 
 const edgeCls = (x: number) => (x >= 0.5 ? "text-up" : "text-pos");
@@ -237,7 +237,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
             {alts && (altSections.length > 0 || altStars) && (
               <section aria-label="Alt lines" className={CARD}>
                 <FitRow className={HEAD}>
-                  <h2 className="flex items-center gap-1 whitespace-nowrap text-[17px] font-bold tracking-[-0.015em] text-strong">{nAlts} Alt {nAlts === 1 ? "Line" : "Lines"} <InfoTip label="Alt lines" text={`Bets at +${altMax} or shorter, each at its best price. One per player and bet.`} /></h2>
+                  <h2 className="flex items-center gap-1 whitespace-nowrap text-[17px] font-bold tracking-[-0.015em] text-strong">{nAlts} Alt {nAlts === 1 ? "Line" : "Lines"} <InfoTip label="Alt lines" text={`Up to ${ALT_RUNGS[sport]} rungs from the main line: ${football ? "10 yards each (25 for passing), or 1 catch" : "main 5.5 goes up to 7.5"}. +${altMax} or shorter, each at its best price. One per player and bet.`} /></h2>
                   {hasStarList(sport) && <StarsCheck on={altStars} onChange={(v) => setGrid({ playsAltStars: v })} />}
                 </FitRow>
                 {altSections.map((x) => <PlaySection key={x.key} s={x} {...fold("alt", x)} {...row} />)}
