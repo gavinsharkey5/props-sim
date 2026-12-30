@@ -7,6 +7,7 @@ import PaperPopup from "./PaperPopup";
 import UpdatePopup from "./UpdatePopup";
 import UploadProgress from "./UploadProgress";
 import { useLoadAccess } from "@/store/access";
+import { useAccountSets } from "@/lib/account/client";
 import { useDailyRollover, usePaperPing } from "@/lib/archive/client";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -44,6 +45,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, [ready, onLogin]);
   useLoadAccess(ready && !onLogin);
   useDailyRollover(ready && !onLogin);
+  useAccountSets(ready && !onLogin);
   usePaperPing(ready && !onLogin);
   if (onLogin) return <>{children}</>;
   // saved settings live in the browser, so the menus wait for the first client render

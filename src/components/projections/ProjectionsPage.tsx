@@ -11,6 +11,7 @@ import { IArchive, ITrash, IUpload } from "../icons";
 import { MARKET_BY_KEY } from "@/lib/markets";
 import Link from "next/link";
 import { applyNewSet, trackUpload } from "@/store/upload";
+import { chooseSet, pushSet, removeSet } from "@/lib/account/client";
 import { SportTitleLogo } from "@/components/shell/nav";
 
 type Step = "idle" | "map" | "review";
@@ -200,7 +201,7 @@ export default function ProjectionsPage() {
 
       <section className="mt-8">
         <h2 className={H2}>Your {sport} Files</h2>
-        {!sets.length ? <p className="mt-2 text-[14px] text-muted">None yet. Files you upload show up here.</p> : (
+        {!sets.length ? <p className="mt-2 text-[14px] text-muted">None yet. Files you upload show up here, on every device you sign in on.</p> : (
           <ul className="mt-3 border-b border-line">
             {sets.map((s) => {
               const on = activeSet[sport] === s.id;
@@ -208,7 +209,7 @@ export default function ProjectionsPage() {
                 <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line py-3">
                   <span className="min-w-0 flex-1 basis-60">
                     <span className="flex">
-                      <input aria-label="File name" title="Click to rename" defaultValue={s.name} onBlur={(e) => app.upsertSet({ ...s, name: e.target.value || s.name })} className="-ml-1.5 min-w-0 max-w-md flex-1 truncate rounded-md bg-transparent px-1.5 py-0.5 text-[15px] font-semibold text-strong outline-none hover:bg-panel focus:bg-panel" />
+                      <input aria-label="File name" title="Click to rename" defaultValue={s.name} onBlur={(e) => { const name = e.target.value || s.name; if (name === s.name) return; app.upsertSet({ ...s, name }); void pushSet(s.id); }} className="-ml-1.5 min-w-0 max-w-md flex-1 truncate rounded-md bg-transparent px-1.5 py-0.5 text-[15px] font-semibold text-strong outline-none hover:bg-panel focus:bg-panel" />
                     </span>
                     <span className="mt-0.5 block text-[12.5px] text-muted">
                       {s.blend ? `Blend of ${s.blend.map((b) => `${sets.find((x) => x.id === b.setId)?.name ?? "a deleted file"} ${Math.round(b.weight * 100)}%`).join(" + ")}` : `${s.rows.filter((r) => r.playerId).length} of ${s.rows.length} players matched`} · Added {added(s.createdAt)}
@@ -216,8 +217,8 @@ export default function ProjectionsPage() {
                   </span>
                   <span className="flex items-center gap-1">
                     {on && <span className="mr-3 flex items-center gap-1.5 text-[13px] font-semibold text-strong"><span className="h-2 w-2 rounded-full bg-pos" />In Use</span>}
-                    <button onClick={() => app.set({ activeSet: { ...activeSet, [sport]: on ? null : s.id } })} className={QUIET}>{on ? "Stop Using" : "Use"}</button>
-                    <button onClick={() => { if (confirm(`Delete "${s.name}"?`)) app.deleteSet(s.id); }} className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] text-muted hover:text-neg"><ITrash className="h-3.5 w-3.5" />Delete</button>
+                    <button onClick={() => chooseSet(sport, on ? null : s.id)} className={QUIET}>{on ? "Stop Using" : "Use"}</button>
+                    <button onClick={() => { if (confirm(`Delete "${s.name}"?`)) removeSet(s.id); }} className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] text-muted hover:text-neg"><ITrash className="h-3.5 w-3.5" />Delete</button>
                   </span>
                 </li>
               );
@@ -273,6 +274,7 @@ function BlendBuilder({ sets, sport }: { sets: ProjectionSet[]; sport: Sport }) 
             const id = `blend-${Date.now().toString(36)}`;
             app.upsertSet({ id, name: name || "Blend", sport, createdAt: new Date().toISOString(), rows: [], blend: sets.map((s) => ({ setId: s.id, weight: weight(s.id) / total })).filter((b) => b.weight > 0) });
             app.set({ activeSet: { ...app.activeSet, [sport]: id } });
+            void pushSet(id);
           }}
           className={cx(PRIMARY, "disabled:opacity-50")}
         >

@@ -1,5 +1,6 @@
 "use client";
 import { create } from "zustand";
+import { pushSet } from "@/lib/account/client";
 import { archiveNow, localDay } from "@/lib/archive/client";
 import type { ArchiveEntry, ArchivedSet } from "@/lib/archive/types";
 import { previousUpload, projectionChanges, type ProjectionChanges } from "@/lib/projectionChanges";
@@ -89,6 +90,7 @@ export async function applyNewSet(set: ProjectionSet, up: ReturnType<typeof trac
   up.update({ loadedAt: new Date().toISOString() });
   await up.step(3);
   const saved = await archiveNow(set);
+  await pushSet(id); // if this fails, the next check sends it again
   up.update({ step: UPLOAD_STEPS.length, unsaved: !saved });
   const last = await before, slate = useData.getState().slates[sport];
   if (last && slate) up.update({ changes: projectionChanges(sport, last, rows, slate), compared: { before: last.rows, after: rows } });

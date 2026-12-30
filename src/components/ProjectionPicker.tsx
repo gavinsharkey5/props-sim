@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { useApp } from "@/store/app";
 import { applyNewSet, trackUpload, waitForSlate } from "@/store/upload";
 import { autoMap, buildRows, parseFile } from "@/lib/projections";
+import { chooseSet } from "@/lib/account/client";
 import { isOwnSet } from "@/lib/defaults";
 import { cx } from "./ui";
 import { IUpload } from "./icons";
@@ -38,7 +39,7 @@ export function useQuickUpload() {
 }
 
 export default function ProjectionPicker({ compact, toolbar, prominent, bar, fileOnly, noPhoneUpload }: { noPhoneUpload?: boolean /* in the page menu: phones get the file list only */; fileOnly?: boolean /* just the file menu, where another Upload button is in view */; compact?: boolean; toolbar?: boolean; prominent?: boolean /* glows until projections are uploaded, and on phones only until then */; bar?: boolean /* on a one-line toolbar: shrinks with it (see .bar-x1 in globals.css) */ }) {
-  const { sport, projectionSets, activeSet, set } = useApp();
+  const { sport, projectionSets, activeSet } = useApp();
   const up = useQuickUpload();
   const sets = projectionSets.filter((s) => s.sport === sport && !s.sample);
   const active = sets.some((s) => s.id === activeSet[sport]) ? activeSet[sport]! : "";
@@ -48,7 +49,7 @@ export default function ProjectionPicker({ compact, toolbar, prominent, bar, fil
     return (
       <span className={cx("relative inline-flex items-center gap-2", prominent && !glow && "max-sm:hidden")}>
         {sets.length > 0 && (
-          <select value={active} onChange={(e) => set({ activeSet: { ...activeSet, [sport]: e.target.value || null } })} title="Projection file in use"
+          <select value={active} onChange={(e) => chooseSet(sport, e.target.value || null)} title="Projection file in use"
             className={cx(bar && "bar-shrink bar-x2", glow && "max-sm:hidden", "h-9 w-36 shrink-0 truncate rounded-lg border border-line bg-panel px-2 text-[13px] text-fg outline-none hover:border-muted/50")}>
             <option value="">Last 10 Avg</option>
             {[...sets].reverse().map((s) => <option key={s.id} value={s.id}>{s.name}{s.blend ? " (blend)" : ""}</option>)}
@@ -66,7 +67,7 @@ export default function ProjectionPicker({ compact, toolbar, prominent, bar, fil
       {sets.length > 0 && (
         <label className={cx("inline-flex h-9 items-center gap-2 rounded-lg border border-line bg-panel px-2 text-xs", compact && "h-8")}>
           <span className="text-muted">Projections</span>
-          <select value={active} onChange={(e) => set({ activeSet: { ...activeSet, [sport]: e.target.value || null } })} className="max-w-48 bg-transparent font-medium outline-none">
+          <select value={active} onChange={(e) => chooseSet(sport, e.target.value || null)} className="max-w-48 bg-transparent font-medium outline-none">
             <option value="">Last 10 Avg</option>
             {[...sets].reverse().map((s) => <option key={s.id} value={s.id}>{s.name}{s.blend ? " (blend)" : ""}</option>)}
           </select>

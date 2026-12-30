@@ -32,6 +32,8 @@ export interface ProjectionSet {
   sample?: boolean;
   /** saved to the site's projection archive */
   archived?: boolean;
+  /** saved to the account, so it shows on every device (see lib/account) */
+  synced?: boolean;
   /** if set, this is a blend of other sets */
   blend?: { setId: string; weight: number }[];
 }
@@ -179,6 +181,8 @@ export interface AppState {
   filters: Filters;
   projectionSets: ProjectionSet[];
   activeSet: Partial<Record<Sport, string | null>>;
+  activeAt?: Partial<Record<Sport, string>>; // the account's newest choice of file applied here (see lib/account)
+  syncedAs?: string; // the account these files follow (a code, not the email)
   overrides: Record<string, number>; // `${playerId}:${market}` -> mean
   templates: MappingTemplate[];
   aliases: Record<string, string>; // normalized "name|team" -> playerId (manual fixes)

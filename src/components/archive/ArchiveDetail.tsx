@@ -1,4 +1,5 @@
 "use client";
+import { pushSet } from "@/lib/account/client";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -74,6 +75,7 @@ export default function ArchiveDetail({ id }: { id: string }) {
     const nid = `set-${Date.now().toString(36)}`;
     app.upsertSet({ id: nid, sport: set.sport, name: `${set.name} (reloaded)`, fileName: set.fileName, createdAt: new Date().toISOString(), rows: set.rows, archived: true });
     app.set({ activeSet: { ...app.activeSet, [set.sport]: nid }, sport: set.sport });
+    void pushSet(nid);
     router.push("/");
   };
   const remove = async () => {
