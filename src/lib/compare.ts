@@ -1,5 +1,6 @@
 import { MARKET_BY_KEY, type MarketDef } from "./markets";
-import { americanToProb } from "./odds";
+import { makeDist } from "./dist";
+import { americanToProb, noVig } from "./odds";
 import { posGroup } from "./positions";
 import { BOOKS, type BookPrice, type Player, type Prop, type Team } from "./types";
 
@@ -35,7 +36,7 @@ export function searchPlayers(players: Player[], teams: Record<string, Team>, te
 const FIRST = ["fanduel", "draftkings", "betmgm", "caesars"];
 const BOOK_ORDER = [...FIRST, ...BOOKS.map((b) => b.key).filter((k) => !FIRST.includes(k))];
 
-export interface Quote { line: number; over: number | null }
+export interface Quote { line: number; over: number | null; under?: number }
 export type Higher = "a" | "b" | null;
 export interface CompareRow { book: string; a: Quote | null; b: Quote | null; higher: Higher }
 export interface CompareMarket { market: MarketDef; a: Quote | null; b: Quote | null; higher: Higher; books: CompareRow[] }
@@ -68,11 +69,11 @@ export function isFarOff(b: BookPrice, books: BookPrice[]): boolean {
 function quotesByBook(prop: Prop | undefined): Map<string, Quote> {
   const out = new Map<string, Quote>();
   if (!prop) return out;
-  const gap = (q: Quote) => Math.abs(q.line - prop.line);
+  const gap = (q: { line: number }) => Math.abs(q.line - prop.line);
   for (const b of prop.books) {
     if (b.over == null || isFarOff(b, prop.books)) continue;
     const cur = out.get(b.book);
-    if (!cur || gap(b) < gap(cur)) out.set(b.book, { line: b.line, over: b.over });
+    if (!cur || gap(b) < gap(cur)) out.set(b.book, { line: b.line, over: b.over, under: b.under ?? undefined });
   }
   return out;
 }
@@ -85,7 +86,11 @@ export function mainProps(props: Prop[]): Map<string, Prop> {
 }
 
 export function comparePlayers(main: Map<string, Prop>, type: CompareType, aId: string | undefined, bId: string | undefined): CompareMarket[] {
-  return COMPARE_MARKETS[type].map((key) => {
+  return compareMarkets(main, COMPARE_MARKETS[type], aId, bId);
+}
+
+function compareMarkets(main: Map<string, Prop>, keys: string[], aId: string | undefined, bId: string | undefined): CompareMarket[] {
+  return keys.map((key) => {
     const pa = main.get(`${aId}:${key}`), pb = main.get(`${bId}:${key}`);
     const qa = quotesByBook(pa), qb = quotesByBook(pb);
     const atMain = (p: Prop | undefined, q: Map<string, Quote>, book: string) => !!p && q.get(book)?.line === p.line;
@@ -94,7 +99,7 @@ export function comparePlayers(main: Map<string, Prop>, type: CompareType, aId: 
     const headline = (p: Prop | undefined, q: Map<string, Quote>): Quote | null => {
       if (!p) return null;
       const book = shared ?? BOOK_ORDER.find((k) => atMain(p, q, k));
-      return { line: p.line, over: book ? q.get(book)!.over : null };
+      return book ? q.get(book)! : { line: p.line, over: null };
     };
     const a = headline(pa, qa), b = headline(pb, qb);
     const books = BOOK_ORDER.filter((k) => qa.has(k) || qb.has(k)).map((book) => {
@@ -122,4 +127,91 @@ export function comparablePlayers(players: Record<string, Player>, main: Map<str
   return Object.values(players)
     .filter((p) => { const t = compareType(p); return !!t && COMPARE_MARKETS[t].some((k) => main.has(`${p.id}:${k}`)); })
     .sort((x, y) => yards(y) - yards(x) || x.name.localeCompare(y.name));
+}
+
+// ---------- Fantasy mode: full PPR points from the books' lines ----------
+
+/** Who can be compared on fantasy points: QBs with QBs, and any RB, WR or TE with any other. */
+export type FantasyType = "QB" | "FLEX";
+export const FANTASY_TYPE_LABEL: Record<FantasyType, string> = { QB: "QBs", FLEX: "RBs, WRs and TEs" };
+
+export function fantasyType(p: Player | undefined): FantasyType | null {
+  const t = compareType(p);
+  return t && (t === "QB" ? "QB" : "FLEX");
+}
+
+/** Full PPR points for one of each stat. */
+export const PPR: Record<string, number> = { pass_yds: 0.04, pass_td: 4, pass_int: -2, rush_yds: 0.1, rec: 1, rec_yds: 0.1, anytime_td: 6 };
+const FANTASY_MARKETS: Record<FantasyType, string[]> = {
+  QB: ["pass_yds", "pass_td", "pass_int", "rush_yds", "anytime_td"],
+  FLEX: ["rush_yds", "rec", "rec_yds", "anytime_td"],
+};
+/** Without one of these a total is missing too much to compare. Any other missing line counts as 0. */
+const FANTASY_NEEDS: Record<CompareType, string[]> = {
+  QB: ["pass_yds", "pass_td"],
+  RB: ["rush_yds", "anytime_td"],
+  REC: ["rec", "rec_yds", "anytime_td"],
+};
+/** Counts, where the line alone is too coarse (nearly every QB is 1.5 TDs, and a catch is a full point), so the price sets the average. */
+const FROM_PRICE = new Set(["rec", "pass_td", "pass_int", "anytime_td"]);
+
+/** The average whose chance of going over the line matches the price, with the book's cut removed when it posts both sides. */
+function averageFromPrice(q: Quote): number {
+  const p = q.under == null ? americanToProb(q.over!) : noVig(q.over!, q.under)[0];
+  let lo = 0, hi = 25;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    const { cdf } = makeDist("poisson", mid);
+    const over = 1 - cdf(q.line), under = cdf(Math.ceil(q.line) - 1); // landing on a whole-number line refunds the bet
+    if (over / (over + under) < p) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/** Fantasy points a market is worth: the line itself for yards; for catches, touchdowns and interceptions, the average the price points to. */
+export function fantasyPoints(market: string, q: Quote | null): number | null {
+  if (!q) return null;
+  if (!FROM_PRICE.has(market)) return q.line * PPR[market];
+  if (q.over != null) return averageFromPrice(q) * PPR[market];
+  return market === "anytime_td" ? null : q.line * PPR[market]; // a yes/no market says nothing without a price
+}
+
+export interface FantasyTotal { points: number; missing: string[] } // missing: labels of lines the total can't do without
+export interface FantasyMarket extends CompareMarket { points: { a: number | null; b: number | null } }
+export interface FantasyCompare { a: FantasyTotal | null; b: FantasyTotal | null; higher: Higher; rows: FantasyMarket[] }
+
+export function compareFantasy(main: Map<string, Prop>, a: Player | undefined, b: Player | undefined): FantasyCompare {
+  const type = fantasyType(a ?? b);
+  if (!type) return { a: null, b: null, higher: null, rows: [] };
+  const rows = compareMarkets(main, FANTASY_MARKETS[type], a?.id, b?.id)
+    .map((r): FantasyMarket => {
+      const points = { a: fantasyPoints(r.market.key, r.a), b: fantasyPoints(r.market.key, r.b) };
+      return { ...r, points, higher: morePoints(points.a, points.b), books: PPR[r.market.key] < 0 ? r.books.map((x) => ({ ...x, higher: flip(x.higher) })) : r.books };
+    })
+    .filter((r) => r.a || r.b)
+    // interceptions only take points away, so a QB without that line would look better for it
+    .filter((r) => r.market.key !== "pass_int" || ((!a || r.a) && (!b || r.b)));
+  const total = (p: Player | undefined, side: "a" | "b"): FantasyTotal | null => p ? {
+    points: rows.reduce((n, r) => n + (r.points[side] ?? 0), 0),
+    missing: FANTASY_NEEDS[compareType(p)!].filter((k) => rows.find((r) => r.market.key === k)?.points[side] == null).map((k) => MARKET_BY_KEY[k].label),
+  } : null;
+  const ta = total(a, "a"), tb = total(b, "b");
+  const fair = ta && tb && !ta.missing.length && !tb.missing.length;
+  return { a: ta, b: tb, higher: fair ? morePoints(ta.points, tb.points) : null, rows };
+}
+
+/** Compared as shown, to one decimal, so equal numbers never have a winner. */
+function morePoints(a: number | null, b: number | null): Higher {
+  if (a == null || b == null) return null;
+  const gap = Number(a.toFixed(1)) - Number(b.toFixed(1));
+  return gap > 0 ? "a" : gap < 0 ? "b" : null;
+}
+
+const flip = (h: Higher): Higher => (h === "a" ? "b" : h === "b" ? "a" : null);
+
+/** The same players, most fantasy points first. Anyone missing a line the total needs goes last. */
+export function byFantasyPoints(players: Player[], main: Map<string, Prop>): Player[] {
+  const totals = new Map(players.map((p) => [p.id, compareFantasy(main, p, undefined).a!]));
+  const short = (p: Player) => (totals.get(p.id)!.missing.length ? 1 : 0);
+  return [...players].sort((x, y) => short(x) - short(y) || totals.get(y.id)!.points - totals.get(x.id)!.points);
 }

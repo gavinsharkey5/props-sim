@@ -3,14 +3,16 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { COMPARE_TYPE_LABEL, bestOver, comparablePlayers, comparePlayers, compareType, mainProps, type CompareMarket, type Quote } from "@/lib/compare";
+import { COMPARE_TYPE_LABEL, FANTASY_TYPE_LABEL, bestOver, byFantasyPoints, comparablePlayers, compareFantasy, comparePlayers, compareType, fantasyType, mainProps, type CompareMarket, type FantasyTotal, type Quote } from "@/lib/compare";
 import { formatOdds, type OddsFormat } from "@/lib/odds";
 import type { Game, Player, Team } from "@/lib/types";
 import { useApp } from "@/store/app";
 import { useSportData } from "@/store/data";
 import DataStatus from "../DataStatus";
+import FitRow from "../FitRow";
 import { BookBadge, Headshot, TeamLogo, TeamMark, cx, fmtLine } from "../ui";
 import { IChevronDown, ISearch } from "../icons";
+import { TAB_BAR, tabCls } from "../plays/common";
 import PlayerPicker, { PhonePlayerPicker } from "./PlayerPicker";
 import { SportTitleLogo } from "@/components/shell/nav";
 
@@ -29,6 +31,7 @@ function Compare() {
   const { slate, odds } = useSportData("NFL");
   const fmt = useApp((s) => s.settings.oddsFormat);
   const closed = useApp((s) => s.grid.compareClosed) ?? NONE; // by market, so both cards open and close together
+  const fantasy = useApp((s) => s.grid.compareFantasy) ?? false;
   const setGrid = useApp((s) => s.setGrid);
   const toggle = (key: string) => setGrid({ compareClosed: closed.includes(key) ? closed.filter((k) => k !== key) : [...closed, key] });
   const router = useRouter();
@@ -41,14 +44,20 @@ function Compare() {
   const change = (side: Side) => (window.matchMedia("(max-width: 639px)").matches ? openPhone(side) : setEditing(side));
 
   const main = useMemo(() => mainProps([...(odds?.props ?? []), ...(odds?.hiddenProps ?? [])]), [odds]);
-  const pool = useMemo(() => (slate ? comparablePlayers(slate.players, main) : []), [slate, main]);
+  const pool = useMemo(() => {
+    const all = slate ? comparablePlayers(slate.players, main) : [];
+    return fantasy ? byFantasyPoints(all, main) : all;
+  }, [slate, main, fantasy]);
+  const typeOf = fantasy ? fantasyType : compareType;
 
   const a = pool.find((p) => p.id === params.get("a"));
   const second = pool.find((p) => p.id === params.get("b"));
-  const b = second && second.id !== a?.id && (!a || compareType(a) === compareType(second)) ? second : undefined;
+  const b = second && second.id !== a?.id && (!a || typeOf(a) === typeOf(second)) ? second : undefined;
   const picked = { a, b };
   const type = compareType(a ?? b);
-  const rows = useMemo(() => (type ? comparePlayers(main, type, a?.id, b?.id) : []), [main, type, a?.id, b?.id]);
+  const ppr = useMemo(() => (fantasy ? compareFantasy(main, a, b) : null), [fantasy, main, a, b]);
+  const lines = useMemo(() => (type && !fantasy ? comparePlayers(main, type, a?.id, b?.id) : []), [fantasy, main, type, a?.id, b?.id]);
+  const rows: (CompareMarket & { points?: { a: number | null; b: number | null } })[] = ppr?.rows ?? lines;
 
   const pick = (side: Side, id: string) => {
     const keep = picked[other(side)];
@@ -63,10 +72,11 @@ function Compare() {
 
   /** Who can go on this side: not the other player, and only the same type. */
   const choicesFor = (side: Side) => {
-    const them = picked[other(side)], theirType = compareType(them);
+    const them = picked[other(side)], theirType = typeOf(them);
+    const labels: Record<string, string> = fantasy ? FANTASY_TYPE_LABEL : COMPARE_TYPE_LABEL;
     return {
-      choices: pool.filter((p) => p.id !== them?.id && (!theirType || compareType(p) === theirType)),
-      label: theirType ? `Search ${COMPARE_TYPE_LABEL[theirType]}` : "Search players",
+      choices: pool.filter((p) => p.id !== them?.id && (!theirType || typeOf(p) === theirType)),
+      label: theirType ? `Search ${labels[theirType]}` : "Search players",
     };
   };
 
@@ -85,6 +95,7 @@ function Compare() {
                 <div className="hidden w-full sm:block"><PlayerPicker key={`${side}-${label}`} label={label} players={choices} teams={slate.teams} autoFocus={editing === side} onPick={(id) => pick(side, id)} onCancel={me ? () => setEditing(null) : undefined} /></div>
               </>}
         </div>
+        {me && ppr?.[side] && <FantasyHead total={ppr[side]} up={ppr.higher === side} down={ppr.higher === other(side)} />}
         {me && rows.map((r) => <MarketBlock key={r.market.key} r={r} side={side} fmt={fmt} open={!closed.includes(r.market.key)} onToggle={() => toggle(r.market.key)} />)}
       </section>
     );
@@ -95,16 +106,23 @@ function Compare() {
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
           <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport="NFL" /> Compare</h1>
-          <p className="mt-1 text-[14px] text-muted">Two players&apos; lines, side by side</p>
+          <p className="mt-1 text-[14px] text-muted">{fantasy ? "Full PPR points from the books' lines" : "Two players' lines, side by side"}</p>
         </div>
         <DataStatus sport="NFL" />
       </div>
       {!pool.length
         ? <div className="mt-5 rounded-xl bg-panel p-10 text-center text-muted">No NFL player lines are posted right now.</div>
         : <>
-            <div className="mt-5 grid grid-cols-2 items-start gap-2 sm:gap-4">{card("a")}{card("b")}</div>
+            <div role="radiogroup" aria-label="Compare by" className={cx("mt-4 inline-flex", TAB_BAR)}>
+              {([[false, "Lines"], [true, "Fantasy"]] as const).map(([on, label]) => (
+                <button key={label} type="button" role="radio" aria-checked={fantasy === on} onClick={() => { setEditing(null); setGrid({ compareFantasy: on }); }} className={tabCls(fantasy === on)}>{label}</button>
+              ))}
+            </div>
+            <div className="mt-3 grid grid-cols-2 items-start gap-2 sm:gap-4">{card("a")}{card("b")}</div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-[12px] text-dim">
-              <p>The higher line wins; on the same line, the over price decides. Top number: the line most books have, with its over price (FanDuel first, and the same book for both players when possible). Below: each book&apos;s line and over price. Collapsed: the best over price at that line.</p>
+              {fantasy
+                ? <p>Full PPR: 1 per catch, 0.1 per rushing or receiving yard, 6 per rushing or receiving TD. QBs: 0.04 per passing yard, 4 per passing TD, -2 per interception. Yards use the line. Catches, TDs and interceptions use the average the price points to, so 4.5 catches at -130 is worth more than 4.5 at +110. A stat with no line counts as 0.</p>
+                : <p>The higher line wins; on the same line, the over price decides. Top number: the line most books have, with its over price (FanDuel first, and the same book for both players when possible). Below: each book&apos;s line and over price. Collapsed: the best over price at that line.</p>}
               {(a || b) && <button onClick={clear} className="font-semibold text-muted hover:text-fg hover:underline">Clear Both</button>}
             </div>
           </>}
@@ -133,9 +151,28 @@ function PlayerHead({ p, team, teams, game, onChange }: { p: Player; team: Team;
   );
 }
 
+/** Fantasy mode: the player's total. With a needed line missing it is marked partial, and nobody wins. */
+function FantasyHead({ total, up, down }: { total: FantasyTotal; up: boolean; down: boolean }) {
+  const partial = total.missing.length > 0;
+  return (
+    <div className="border-t border-line px-3 py-3 sm:px-5">
+      <div className="flex h-5 items-center justify-between gap-2">
+        <h2 className="truncate text-[13px] font-medium text-muted">Fantasy Points</h2>
+        {up && <span className="shrink-0 rounded-full bg-strong px-2 text-[11px] font-bold leading-[18px] text-bg" title="Higher"><span aria-hidden className="sm:hidden">▲</span><span className="sr-only sm:not-sr-only">Higher</span></span>}
+      </div>
+      <div className={cx("flex h-12 items-baseline gap-2 tabular-nums", down || partial ? "text-muted" : "text-strong")}>
+        <span className="text-[34px] font-bold tracking-[-0.02em] sm:text-[40px]">{total.points.toFixed(1)}</span>
+        {partial && <span className="text-[13px] font-semibold">Partial</span>}
+      </div>
+      <p className="h-5 truncate text-[12px] text-dim" title={partial ? `No line: ${total.missing.join(", ")}` : undefined}>{partial ? `No line: ${total.missing.join(", ")}` : "Full PPR"}</p>
+    </div>
+  );
+}
+
 /** One market in one card. Heights are fixed and both cards list the same books, so rows line up across the two. */
-function MarketBlock({ r, side, fmt, open, onToggle }: { r: CompareMarket; side: Side; fmt: OddsFormat; open: boolean; onToggle: () => void }) {
+function MarketBlock({ r, side, fmt, open, onToggle }: { r: CompareMarket & { points?: { a: number | null; b: number | null } }; side: Side; fmt: OddsFormat; open: boolean; onToggle: () => void }) {
   const best = open ? null : bestOver(r, side);
+  const pts = r.points?.[side], word = r.points ? "Better" : "Higher";
   const q = r[side], up = r.higher === side, down = r.higher === other(side), yesNo = !!r.market.binary;
   return (
     <div className="border-t border-line px-3 py-3 sm:px-5">
@@ -145,13 +182,14 @@ function MarketBlock({ r, side, fmt, open, onToggle }: { r: CompareMarket; side:
             <span className="truncate">{r.market.label}</span><IChevronDown className={cx("h-3.5 w-3.5 shrink-0 transition-transform", !open && "-rotate-90")} />
           </button>
         </h2>
-        {up && <span className="shrink-0 rounded-full bg-strong px-2 text-[11px] font-bold leading-[18px] text-bg" title="Higher"><span aria-hidden className="sm:hidden">▲</span><span className="sr-only sm:not-sr-only">Higher</span></span>}
+        {up && <span className="shrink-0 rounded-full bg-strong px-2 text-[11px] font-bold leading-[18px] text-bg" title={word}><span aria-hidden className="sm:hidden">▲</span><span className="sr-only sm:not-sr-only">{word}</span></span>}
       </div>
-      <div className={cx("flex h-10 items-baseline gap-2 tabular-nums", q ? (down ? "text-muted" : "text-strong") : "text-dim")}>
+      <div className={cx("h-10 tabular-nums", q ? (down ? "text-muted" : "text-strong") : "text-dim")}><FitRow className="items-baseline gap-2">
         {q
           ? <><span className="text-[26px] font-bold tracking-[-0.02em] sm:text-[30px]">{yesNo ? formatOdds(q.over, fmt) : fmtLine(q.line)}</span>{!yesNo && <span className="text-[14px] font-semibold sm:text-[15px]">{formatOdds(q.over, fmt)}</span>}</>
           : <span className="text-[14px]">No line</span>}
-      </div>
+        {pts != null && <span className="ml-auto shrink-0 text-[14px] font-semibold sm:text-[15px]">{pts.toFixed(1)}<span className="font-medium text-muted"> pts</span></span>}
+      </FitRow></div>
       {!open && (
         <div className="mt-1 flex h-7 items-center justify-between gap-2 text-[13px] text-muted">
           {best

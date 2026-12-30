@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestOver, comparablePlayers, comparePlayers, compareType, higher, mainProps, searchPlayers } from "@/lib/compare";
+import { bestOver, byFantasyPoints, comparablePlayers, compareFantasy, comparePlayers, compareType, fantasyPoints, fantasyType, higher, mainProps, searchPlayers } from "@/lib/compare";
 import type { Player, Prop, Team } from "@/lib/types";
 
 const pl = (id: string, pos: string): Player => ({ id, sport: "NFL", name: id, teamId: "t", pos });
@@ -72,5 +72,50 @@ describe("compare", () => {
     const players = Object.fromEntries([pl("lo", "WR"), pl("hi", "TE"), pl("none", "WR"), pl("k", "K")].map((p) => [p.id, p]));
     const main = mainProps([prop("lo", "rec_yds", 40.5, []), prop("hi", "rec_yds", 70.5, []), prop("k", "kick_pts", 7.5, [])]);
     expect(comparablePlayers(players, main).map((p) => p.id)).toEqual(["hi", "lo"]);
+  });
+});
+
+describe("compare: fantasy mode", () => {
+  const two = (playerId: string, market: string, line: number, over: number, under: number | null): Prop =>
+    ({ id: `${playerId}:${market}`, playerId, gameId: "g", market, line, alt: false, books: [{ book: "fanduel", line, over, under }] });
+  const rb = [two("rb", "rush_yds", 70.5, -110, -110), two("rb", "rec", 2.5, -110, -110), two("rb", "rec_yds", 15.5, -110, -110), two("rb", "anytime_td", 0.5, 100, null)];
+  const wr = [two("wr", "rec", 6.5, -110, -110), two("wr", "rec_yds", 80.5, -110, -110), two("wr", "anytime_td", 0.5, 100, null)];
+
+  it("keeps QBs to QBs and puts RB, WR and TE together", () => {
+    expect(["QB", "RB", "FB", "WR", "TE", "K", "LB"].map((p) => fantasyType(pl("x", p)))).toEqual(["QB", "FLEX", "FLEX", "FLEX", "FLEX", null, null]);
+  });
+  it("scores full PPR across positions", () => {
+    const f = compareFantasy(mainProps([...rb, ...wr]), pl("rb", "RB"), pl("wr", "WR"));
+    const td = 6 * Math.LN2; // a 50% chance to score is 0.69 TDs on average
+    expect(f.a!.points).toBeCloseTo(7.05 + 2.674 + 1.55 + td, 2);
+    expect(f.b!.points).toBeCloseTo(6.67 + 8.05 + td, 2);
+    expect([f.higher, f.a!.missing, f.b!.missing]).toEqual(["b", [], []]);
+    expect(f.rows[0].points.b).toBeNull(); // no rushing line for the receiver
+  });
+  it("reads passing TDs from the price, without the book's cut", () => {
+    expect(fantasyPoints("pass_td", { line: 1.5, over: -110, under: -110 })! / 4).toBeCloseTo(1.678, 2);
+    expect(fantasyPoints("pass_td", { line: 1.5, over: -200, under: 160 })!).toBeGreaterThan(fantasyPoints("pass_td", { line: 1.5, over: 130, under: -160 })!);
+  });
+  it("values catches by price, and refunds a whole-number line", () => {
+    const rec = (line: number, over: number, under: number) => fantasyPoints("rec", { line, over, under })!;
+    expect(rec(4.5, -130, 100)).toBeGreaterThan(rec(4.5, 110, -140));
+    expect(rec(4, -110, -110)).toBeGreaterThan(rec(3.5, -110, -110));
+    expect(rec(4, -110, -110)).toBeLessThan(rec(4.5, -110, -110));
+  });
+  it("calls no winner when a needed line is missing", () => {
+    const f = compareFantasy(mainProps([...rb, ...wr.slice(1)]), pl("rb", "RB"), pl("wr", "WR"));
+    expect([f.higher, f.b!.missing]).toEqual([null, ["Recs"]]);
+  });
+  it("counts interceptions only when both QBs have the line, and fewer is better", () => {
+    const qb = (id: string) => [two(id, "pass_yds", 250.5, -110, -110), two(id, "pass_td", 1.5, -110, -110)];
+    const ints = [two("x", "pass_int", 0.5, 120, -150), two("y", "pass_int", 0.5, -150, 120)];
+    const keys = (props: Prop[]) => compareFantasy(mainProps(props), pl("x", "QB"), pl("y", "QB"));
+    expect(keys([...qb("x"), ...qb("y"), ints[0]]).rows.map((r) => r.market.key)).toEqual(["pass_yds", "pass_td"]);
+    const f = keys([...qb("x"), ...qb("y"), ...ints]);
+    expect([f.higher, f.rows[2].higher, f.rows[2].books[0].higher]).toEqual(["a", "a", "a"]);
+  });
+  it("lists the most points first, partial totals last", () => {
+    const main = mainProps([...rb, ...wr, two("part", "rec_yds", 200.5, -110, -110)]);
+    expect(byFantasyPoints([pl("part", "WR"), pl("rb", "RB"), pl("wr", "WR")], main).map((p) => p.id)).toEqual(["wr", "rb", "part"]);
   });
 });
