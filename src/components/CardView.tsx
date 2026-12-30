@@ -81,7 +81,7 @@ export default function CardView({ slate, evals: all, trends }: { slate: SlateBa
     </FiltersButton>
   ) : <FiltersButton count={n}><FiltersPanel slate={slate} priced={priced} /></FiltersButton>;
   return (
-    <div className="mx-auto max-w-[1400px] pb-6 pt-2">
+    <div className="pb-6 pt-2">
       {trends ? <h1 className="sr-only">{sport} Plays</h1> : (
         <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div>
