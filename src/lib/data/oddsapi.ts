@@ -9,7 +9,7 @@
 import { last10Csv } from "./last10";
 import { revalidateTag } from "next/cache";
 import { archiveEnabled, readJson, versionOf, writeJson } from "../archive/server";
-import { createOddsCache, fullEvery, type Built } from "./oddsCache";
+import { createOddsCache, fullEvery, horizon, type Built } from "./oddsCache";
 import { normName, matchPlayer } from "../projections";
 import { MARKET_BY_KEY, belowMinLine } from "../markets";
 import { EXCHANGE_FEE, betterQuote } from "../bookPrice";
@@ -65,7 +65,6 @@ export function withFee(book: string, american: number): number {
 }
 
 const TTL = () => Math.max(5, Number(process.env.ODDS_TTL_MIN ?? 60)) * 60;
-const HORIZON_H = 36; // only games starting within this many hours
 
 interface OaOutcome { name: string; description?: string; price: number; point?: number; link?: string | null; bet_limit?: number | null }
 interface OaEvent { id: string; commence_time: string; home_team: string; away_team: string }
@@ -110,7 +109,7 @@ export function lastSeasonEspn(sport: Sport, now = new Date()) {
 }
 
 // ---------- core build ----------
-async function build(sport: Sport, only?: Set<string>): Promise<Built> {
+async function build(sport: Sport, only?: Set<string>, skip?: Set<string>): Promise<Built> {
   const tag = `odds-${sport}`;
   const espn = await espnTeams(sport);
   const eventsRaw = await oa<OaEvent[]>(`/v4/sports/${SPORT_KEY[sport]}/events`, TTL(), tag);
@@ -118,7 +117,7 @@ async function build(sport: Sport, only?: Set<string>): Promise<Built> {
   const now = Date.now();
   const upcoming = events.filter((e) => {
     const t = new Date(e.commence_time).getTime();
-    return t > now - 10 * 60000 && t < now + HORIZON_H * 3600000 && (!only || only.has(e.id));
+    return t > now - 10 * 60000 && t < now + horizon(sport) && (!only || only.has(e.id));
   });
 
   // spreads/totals for the slate (cheap: 2 markets x 1 book group per call)
@@ -157,7 +156,8 @@ async function build(sport: Sport, only?: Set<string>): Promise<Built> {
   const mk = MARKETS[sport];
   const marketParam = Object.keys(mk).join(",");
   const bookParam = Object.keys(BOOKS).join(",");
-  const odds = await pool(upcoming.filter((e) => evTeams.has(e.id)), 4, (e) =>
+  const pulled = upcoming.filter((e) => evTeams.has(e.id) && !skip?.has(e.id));
+  const odds = await pool(pulled, 4, (e) =>
     oa<OaEventOdds>(`/v4/sports/${SPORT_KEY[sport]}/events/${e.id}/odds?bookmakers=${bookParam}&markets=${marketParam}&oddsFormat=american&includeLinks=true&includeBetLimits=true`, 0, tag),
   );
 
@@ -176,7 +176,7 @@ async function build(sport: Sport, only?: Set<string>): Promise<Built> {
 
   odds.forEach((ev, i) => {
     if (!ev) return;
-    const e = upcoming.filter((x) => evTeams.has(x.id))[i];
+    const e = pulled[i];
     const { home, away } = evTeams.get(e.id)!;
     const gameId = `${sport}-${e.id}`;
     const gameTeams = new Set([ourTeamId(sport, home), ourTeamId(sport, away)]);
@@ -330,7 +330,7 @@ async function build(sport: Sport, only?: Set<string>): Promise<Built> {
   const priced = new Set([...byId.values()].map((p) => p.gameId));
   return {
     slate, props: [...byId.values()], builtAt: at, lastPull: at, meta: { ...lastMeta }, trulyEmpty,
-    gameAt: Object.fromEntries(games.filter((g) => priced.has(g.id)).map((g) => [g.id, at])), triedAt: Object.fromEntries(games.map((g) => [g.id, at])),
+    gameAt: Object.fromEntries(games.filter((g) => priced.has(g.id)).map((g) => [g.id, at])), triedAt: Object.fromEntries(pulled.map((e) => [`${sport}-${e.id}`, at])),
   };
 }
 
@@ -340,9 +340,10 @@ function oddsCache(sport: Sport) {
   let c = caches.get(sport);
   if (!c) {
     const path = `odds-cache/${sport}.json`;
+    const eventIds = (ids: Set<string>) => new Set([...ids].map((id) => id.slice(sport.length + 1))); // our game id is `${sport}-${event id}`
     c = createOddsCache({
       store: archiveEnabled() ? { version: () => versionOf(path), read: () => readJson<Built>(path), write: (b) => writeJson(path, b) } : null,
-      build: (only) => build(sport, only && new Set([...only].map((id) => id.slice(sport.length + 1)))), // our game id is `${sport}-${event id}`
+      build: (only, skip) => build(sport, only && eventIds(only), skip && eventIds(skip)),
       ttl: () => TTL() * 1000,
     });
     caches.set(sport, c);

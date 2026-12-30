@@ -29,15 +29,27 @@ export function pullEvery(sport: Sport, ms: number, credits?: number): number {
 
 const etDay = (t: number) => new Date(t).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 
-/**
- * How long a full pull lasts. NFL is hourly only on days with a game (Eastern time), and off on Tuesdays. On other days it's 12 hours, which still
- * finds the next games: a pull sees 36 hours ahead, so one from noon or later covers all of the next day.
- */
+const isTuesday = (t: number) => new Date(t).toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short" }) === "Tue";
+const HOUR = 60 * MIN, SLOW = 12 * HOUR;
+
+/** How far ahead a full pull looks: a week for NFL, so the whole slate stays up, and 36 hours for the rest. */
+export const horizon = (sport: Sport): number => (sport === "NFL" ? 7 * 24 : 36) * HOUR;
+
+/** NFL games more than 36 hours away that a scheduled full pull leaves alone: their lines last 12 hours, and all of Tuesday. */
+export function farHeld(b: Built, now: number): Set<string> {
+  if (b.slate.sport !== "NFL") return new Set();
+  return new Set(b.slate.games.filter((g) => {
+    const at = b.gameAt?.[g.id];
+    return at && Date.parse(g.start) - now > 36 * HOUR && (isTuesday(now) || now - at < SLOW);
+  }).map((g) => g.id));
+}
+
+/** How long a full pull lasts. NFL is hourly only on days with a game (Eastern time), off on other Tuesdays, and 12 hours on the rest. */
 export function fullEvery(b: Built, now: number, hourly: number): number {
   if (b.slate.sport !== "NFL" || b.slate.games.some((g) => etDay(Date.parse(g.start)) === etDay(now))) return hourly;
   if (!b.builtAt) return hourly; // nothing loaded yet
-  if (new Date(now).toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short" }) === "Tue") return Infinity;
-  return Math.max(hourly, 12 * 60 * MIN);
+  if (isTuesday(now)) return Infinity;
+  return Math.max(hourly, SLOW);
 }
 
 /** Games whose prices are older than their pace allows. */
@@ -54,14 +66,20 @@ function splice(base: Built, from: Built, ids: Set<string>): Built {
   const at = (b: Built) => b.lastPull ?? b.builtAt;
   const meta = (at(from) > at(base) ? from.meta : base.meta) ?? base.meta ?? from.meta; // credits left: the later pull knows best
   if (!ids.size) return { ...base, triedAt, meta };
+  // only these games' players come along, and the later pull's details win: older lines can be carried onto a newer slate
+  const later = at(from) > at(base), who = new Set(from.props.filter((p) => ids.has(p.gameId)).map((p) => p.playerId));
+  const join = <T,>(b: Record<string, T>, f: Record<string, T>) => {
+    const some = Object.fromEntries(Object.entries(f).filter(([id]) => who.has(id)));
+    return later ? { ...b, ...some } : { ...some, ...b };
+  };
   return {
     ...base,
     props: [...base.props.filter((p) => !ids.has(p.gameId)), ...from.props.filter((p) => ids.has(p.gameId))],
     slate: {
       ...base.slate,
-      games: base.slate.games.map((g) => (ids.has(g.id) && from.slate.games.find((x) => x.id === g.id)) || g),
-      players: { ...base.slate.players, ...from.slate.players },
-      logs: { ...base.slate.logs, ...from.slate.logs },
+      games: base.slate.games.map((g) => (later && ids.has(g.id) && from.slate.games.find((x) => x.id === g.id)) || g),
+      players: join(base.slate.players, from.slate.players),
+      logs: join(base.slate.logs, from.slate.logs),
       teams: { ...from.slate.teams, ...base.slate.teams },
     },
     lastPull: Math.max(at(base), at(from)),
@@ -89,8 +107,8 @@ const RETRY = 5 * MIN; // after a full pull that failed
 
 export function createOddsCache(o: {
   store: OddsStore | null;
-  /** All games, or only these. Games that came back without prices have no `gameAt`. */
-  build: (only?: Set<string>) => Promise<Built>;
+  /** All games, or only these. Games in `skip` are listed without being pulled. Games that came back without prices have no `gameAt`. */
+  build: (only?: Set<string>, skip?: Set<string>) => Promise<Built>;
   /** Usual time between full pulls (see fullEvery). */
   ttl: () => number;
 }) {
@@ -118,11 +136,13 @@ export function createOddsCache(o: {
     return next;
   }
 
-  async function full(): Promise<Built> {
-    const b = await o.build();
+  /** Games in `skip` keep the lines they have: save() carries them over. */
+  async function full(skip = new Set<string>()): Promise<Built> {
+    const b = await o.build(undefined, skip);
+    const allSkipped = b.slate.games.length > 0 && b.slate.games.every((g) => skip.has(g.id));
     // a build with no props is only kept when the slate really is empty (no games in the window);
     // otherwise an Odds API / ESPN hiccup would replace a good slate with an empty one for an hour
-    if (b.props.length || (!b.slate.games.length && b.trulyEmpty)) { retryAt = 0; return save(b); }
+    if (b.props.length || allSkipped || (!b.slate.games.length && b.trulyEmpty)) { retryAt = 0; return save(b); }
     retryAt = Date.now() + RETRY;
     return (cur ??= { ...b, builtAt: 0 });
   }
@@ -141,7 +161,7 @@ export function createOddsCache(o: {
   function get(): Promise<Built> {
     return busy ?? run(async () => {
       const b = await peek(), now = Date.now();
-      if (!b || (now - b.builtAt >= fullEvery(b, now, o.ttl()) && now >= retryAt)) return full();
+      if (!b || (now - b.builtAt >= fullEvery(b, now, o.ttl()) && now >= retryAt)) return full(b ? farHeld(b, now) : undefined);
       const due = dueGames(b, now);
       if (!due.length) return b;
       return pull(b, due).catch((e) => {
@@ -155,7 +175,7 @@ export function createOddsCache(o: {
     get, peek,
     async refresh(): Promise<Built> {
       await busy?.catch(() => {});
-      return run(full);
+      return run(() => full());
     },
     /** Pull one game now. Throws when no prices came back. */
     async refreshGame(id: string): Promise<Built> {
