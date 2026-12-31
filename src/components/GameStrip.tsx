@@ -19,6 +19,9 @@ function Side({ team, spread }: { team?: Team; spread?: string }) {
   );
 }
 
+/** A soft glow in each team's color, away on the left. */
+const glow = (away?: Team, home?: Team) => [away, home].map((t, i) => `radial-gradient(circle at ${i * 100}% 20%, color-mix(in srgb, ${t?.color ?? "transparent"} 40%, transparent), transparent 55%)`).join(", ");
+
 /** `phoneStatus`: on phones, when the odds were pulled goes in the first day's box, in place of the live badge.
  * `toRail`: run past the page column to the side panel's edge, so games slide under it. Needs a gap-5 before the panel. */
 export default function GameStrip({ slate, bare, toRail, phoneStatus }: { slate: SlateBase; bare?: boolean; phoneStatus?: boolean; toRail?: boolean }) {
@@ -91,7 +94,8 @@ export default function GameStrip({ slate, bare, toRail, phoneStatus }: { slate:
               <button
                 key={g.id}
                 onClick={() => toggleGame(g.id)}
-                className={cx("flex shrink-0 flex-col gap-1 rounded-xl border px-3 py-2 text-left text-xs transition", on ? "border-fg bg-panel-2" : "border-line bg-panel hover:border-line-2")}
+                style={{ backgroundImage: glow(a, h) }}
+                className={cx("flex shrink-0 flex-col gap-1 rounded-xl border px-3 py-2 text-left text-xs transition", on ? "border-fg bg-panel-2 ring-1 ring-inset ring-fg" : "border-line bg-panel hover:border-line-2")}
               >
                 <span className="flex min-w-[124px] items-center justify-between self-stretch px-1 pb-3">
                   <Side team={a} spread={fav?.side === "away" ? fav.text : undefined} />
