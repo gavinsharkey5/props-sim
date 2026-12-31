@@ -313,15 +313,16 @@ export default function PaperPage() {
 
   return (
     <div className="@container mx-auto max-w-[1400px] space-y-6 pb-6 pt-2">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0 max-sm:w-full">
+      {/* the tabs share a row with the title only: the description changes length with each tab, so beside it they would move */}
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> Paper Trades</h1>
-          <div className="mt-1 text-[14px] text-muted" title={kind === "ladder" ? "Practice bets you added from the Ladders page. Only you see these. Nothing is ever placed." : "Practice bets the site logs by itself in the last hour before a game, once every injury in it is final. Nothing is ever placed."}><FitRow><span className={kind === "main" && sport === "NBA" ? "max-sm:whitespace-nowrap" : undefined}>
+          <FitRow className="max-sm:w-full"><Tabs tight label="Bet Type" value={kind} items={TABS.map(([k, l]) => [k, l, bets && pastBets ? count(k) : undefined] as const)} onPick={pickKind} /></FitRow>
+        </div>
+        <div className="mt-1 text-[14px] text-muted" title={kind === "ladder" ? "Practice bets you added from the Ladders page. Only you see these. Nothing is ever placed." : "Practice bets the site logs by itself in the last hour before a game, once every injury in it is final. Nothing is ever placed."}><FitRow><span className={kind === "main" && sport === "NBA" ? "max-sm:whitespace-nowrap" : undefined}>
             {kind === "all" ? "Every practice bet: main lines, alternates and ladders" : kind === "ladder" ? "Practice rungs you added from Ladders" : kind === "star" ? `Practice star player ladders up to +${STAR_MAX_ODDS} at ${FLOOR}%+ edge${defNote}` : kind === "main" ? `Practice main lines at ${FLOOR}%+ edge${defNote}${sport === "NFL" ? `, Anytime TDs at ${ATD_FLOOR * 100}%+` : ""}` : <>Practice {sport === "NBA" && "Double-Doubles, Triple-Doubles and "}alt lines up to +{ALT_MAX_ODDS} at {FLOOR}%+ edge{defNote}</>} {kind !== "all" && <>· ${dollars(stakeFor(kind, sport))} {kind === "star" ? "a ladder" : kind === "ladder" ? "a rung" : "each"}</>}{kind === "main" && sport === "NFL" && ", TDs by your TD Allocation table"}
             {appSport === "CFB" && " · No CFB paper trades, showing NBA"}
           </span></FitRow></div>
-        </div>
-        <FitRow className="max-sm:w-full"><Tabs tight label="Bet Type" value={kind} items={TABS.map(([k, l]) => [k, l, bets && pastBets ? count(k) : undefined] as const)} onPick={pickKind} /></FitRow>
       </div>
       {!enabled && <div className="rounded-xl bg-neg/12 px-4 py-3 text-[14px] text-neg">Storage isn&apos;t configured, so nothing can be logged.</div>}
       {sport === "NBA" && Object.keys(outdated).length > 0 && (
