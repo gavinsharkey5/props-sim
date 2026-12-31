@@ -8,8 +8,9 @@ import { countBetFilters, NO_BET } from "@/lib/betFilters";
 import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/common";
 import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
+import { capStake } from "@/lib/betLimits";
 import { BookBadge, Liquidity, cx } from "./ui";
-import { BooksButton, CheckRow, DEFENSE_TIP, Drawer, FairOddsCheck, FiltersButton, InfoTip, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail, PRICE_GRID, TAB_BAR, tabCls } from "./plays/common";
+import { BooksButton, CheckRow, DEFENSE_TIP, Drawer, FairOddsCheck, FiltersButton, InfoTip, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, MaxTag, money, stakeTip, type Stake, useRail, PRICE_GRID, TAB_BAR, tabCls } from "./plays/common";
 import { IAltLadder, IChevronDown, ICollapseAll, IExpandAll, IFootball, IGoal, IHand, ILadder, IMainHouse, IRun, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
 import FitRow from "./FitRow";
@@ -72,8 +73,12 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   const flatStakes = useApp((s) => s.settings.flatStakes);
   const setSettings = useApp((s) => s.setSettings);
   const unit = flatStakes?.[sport] ?? 20;
-  /** Suggested stake: 1u on main and alt lines; Anytime TD Yes follows the ATD stake table. */
-  const stakeOf = (pl: Play) => (isAtdYes(pl.e.market.key, pl.side) ? { amt: atdStake(pl.books[0].odds, pl.edge), atd: true } : { amt: unit, atd: false });
+  const limits = useApp((s) => s.settings.betLimits);
+  /** Suggested stake: 1u on main and alt lines; Anytime TD Yes follows the ATD stake table. Never above your limit at the book. */
+  const stakeOf = (pl: Play) => {
+    const atd = isAtdYes(pl.e.market.key, pl.side);
+    return { ...capStake(atd ? atdStake(pl.books[0].odds, pl.edge) : unit, limits, sport, pl.books[0].book), atd };
+  };
   const myBooks = useMemo(() => allMyBooks.filter((b) => !hidden.includes(b)), [allMyBooks, hidden]);
 
   const agree = useApp((s) => s.grid.playsAgree ?? false);
@@ -264,7 +269,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
 }
 
 interface Section { key: string; label: string | null; plays: Play[] }
-interface RowProps { fmt: OddsFormat; showFair: boolean; booksOf: (pl: Play) => BookLine[]; rungsOf: (pl: Play) => Rung[]; stakeOf: (pl: Play) => { amt: number; atd: boolean }; toOpp: (pl: Play) => EdgeOpp; selected: string | null; onSelect: (pl: Play) => void }
+interface RowProps { fmt: OddsFormat; showFair: boolean; booksOf: (pl: Play) => BookLine[]; rungsOf: (pl: Play) => Rung[]; stakeOf: (pl: Play) => Stake; toOpp: (pl: Play) => EdgeOpp; selected: string | null; onSelect: (pl: Play) => void }
 
 /** Photo, bet, edge, best price, stake, buttons. Phones stack these on two lines instead. Columns after the bet are centered and evenly spaced, same as Player Cards. */
 const COLS = "@[640px]:grid-cols-[56px_minmax(0,1fr)_72px_222px_44px_98px] @[760px]:grid-cols-[56px_minmax(0,1fr)_92px_222px_64px_108px] @[900px]:grid-cols-[56px_minmax(0,1fr)_120px_222px_84px_118px] @[1080px]:grid-cols-[56px_minmax(0,1fr)_160px_262px_124px_138px]";
@@ -366,7 +371,7 @@ function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected
         </div>
         {next && <div className={cx(PRICE_GRID, "mt-1 text-[12px] text-dim")}><span title="Next best price" className="whitespace-nowrap text-right tabular-nums"><span className="sr-only">Next best </span>{formatOdds(next.odds, fmt)}</span><span className="flex min-w-0 items-center gap-1.5 pl-[7px] pr-[23px]"><BookBadge book={next.book} size="xs" className="text-[12px]!" /><Liquidity money={next.money} className="ml-auto text-[12px]!" /></span></div>}
       </div>
-      <div className="hidden text-center text-[14px] font-semibold tabular-nums text-muted @[640px]:block" title={st.atd ? "From your Anytime TD stake table" : "1 unit"}>{money(st.amt)}</div>
+      <div className="hidden text-center text-[14px] font-semibold tabular-nums text-muted @[640px]:block" title={stakeTip(st)}>{money(st.amt)}{st.max && <MaxTag />}</div>
       <div className="flex items-center justify-end gap-1.5" onClick={(ev) => ev.stopPropagation()}>
         <PickButton o={toOpp(pl)} compact /><PlacedToggle k={placedKey(e.prop.id, pl.side, pl.line)} />
       </div>

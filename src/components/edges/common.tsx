@@ -6,14 +6,16 @@ import { formatOdds, formatPct } from "@/lib/odds";
 import { BookBadge, Headshot, Liquidity, TeamLogo, TeamMark, cx, edgeBg } from "../ui";
 import type { EvalProp } from "@/lib/evaluate";
 import { atdStake, isAtdYes } from "@/lib/atd";
+import { capStake, limitFor } from "@/lib/betLimits";
 import { ICopy, ITrash } from "../icons";
 import { moneyOn } from "@/lib/bookPrice";
 import { useData } from "@/store/data";
 import { PlayerPic } from "../plays/common";
 
 export function stakeFor(o: EdgeOpp, s: Settings): number {
-  if (s.stakeMode === "flat") return isAtdYes(o.e.market.key, o.side) ? atdStake(o.odds, o.edge) : s.flatStakes?.[o.e.player.sport] ?? 20;
-  return Math.max(1, Math.round(o.kelly * s.bankroll));
+  const sport = o.e.player.sport;
+  const amt = s.stakeMode !== "flat" ? Math.max(1, Math.round(o.kelly * s.bankroll)) : isAtdYes(o.e.market.key, o.side) ? atdStake(o.odds, o.edge) : s.flatStakes?.[sport] ?? 20;
+  return capStake(amt, s.betLimits, sport, o.book).amt;
 }
 
 export function toPick(o: EdgeOpp, s: Settings): SlipPick {
@@ -149,6 +151,7 @@ export function Slip() {
                   <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
                     <b className="text-fg">{formatOdds(p.odds, fmt)}</b> {!p.est && <span className="text-pos">{formatPct(p.edge)}</span>}
                     {p.sport !== sport && <span className="rounded bg-line px-1 text-[10px]">{p.sport}</span>}
+                    {(() => { const top = limitFor(settings.betLimits, p.sport, p.book); return top != null && <span title="Your bet limit at this book, from Settings" className={cx("whitespace-nowrap", p.stake > top && "font-semibold text-warn")}>Max ${top}</span>; })()}
                   </div>
                 </div>
                 <label className="flex items-center gap-0.5 text-sm">

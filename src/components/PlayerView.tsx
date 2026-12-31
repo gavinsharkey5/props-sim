@@ -11,6 +11,7 @@ import { NO_BET, passesBet } from "@/lib/betFilters";
 import { cardSide, collectPlays, ladderRungs, mainPrices } from "@/lib/plays";
 import { hasStarList, isStar } from "@/lib/stars";
 import type { EvalProp, Side } from "@/lib/evaluate";
+import { capStake } from "@/lib/betLimits";
 import { ATD_EDGE_BANDS, ATD_TABLE, atdCell, atdStake, isAtdYes } from "@/lib/atd";
 import { nflSimulatorHref } from "@/lib/nflSim/link";
 import { simulatorHref } from "@/lib/nbaSim/link";
@@ -22,7 +23,7 @@ import { isLadderRung, recentHit } from "@/lib/recent";
 import { placeholderOvers } from "@/lib/placeholder";
 import { useProjections } from "@/lib/useProjections";
 import LoadProjections, { UploadHint } from "./LoadProjections";
-import { FiltersButton, PlayerPhoto, money } from "./plays/common";
+import { FiltersButton, MaxTag, PlayerPhoto, money } from "./plays/common";
 import InjuryTag from "./InjuryTag";
 import Ladders from "./Ladders";
 import PlayerCards, { type CardsChrome } from "./PlayerCards";
@@ -293,11 +294,13 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
     }
     return ids;
   }, [players, rankBy, sport, myStars]);
+  const limits = useApp((st) => st.settings.betLimits);
   const unitUsd = useApp((st) => st.settings.flatStakes?.[sport] ?? 20);
-  /** Suggested stake for a card row: 1u on a play (at your edge floor), the ATD table for Anytime TD Yes, nothing below the floor. */
+  /** Suggested stake for a card row: 1u on a play (at your edge floor), the ATD table for Anytime TD Yes, nothing below the floor. Never above your limit at the book. */
   const stakeOf = (r: MarketRow) => {
     if (!r.best || r.edge == null || r.offLine || r.edge < floorOf(r)) return null;
-    return isAtdYes(r.e.market.key, r.over ? "over" : "under") ? { amt: atdStake(r.best.odds, r.edge), atd: true } : { amt: unitUsd, atd: false };
+    const atd = isAtdYes(r.e.market.key, r.over ? "over" : "under");
+    return { ...capStake(atd ? atdStake(r.best.odds, r.edge) : unitUsd, limits, sport, r.best.book), atd };
   };
   /** Ladder parlay legs: each target's rungs, at every book posting that line. */
   const ladderPool = useMemo(() => {
@@ -321,8 +324,9 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
   const atdSp = sortControl(atdSort, setAtdSort, ["player", "cell"]);
   const AtdTable = (c: CardsChrome) => {
     const rows = atdRows;
-    const total = rows.reduce((n, r) => n + atdStake(r.best!.odds, r.edge!), 0);
-    const ev = rows.reduce((n, r) => n + atdStake(r.best!.odds, r.edge!) * r.edge!, 0);
+    const atdUsd = (r: MarketRow) => capStake(atdStake(r.best!.odds, r.edge!), limits, sport, r.best!.book);
+    const total = rows.reduce((n, r) => n + atdUsd(r).amt, 0);
+    const ev = rows.reduce((n, r) => n + atdUsd(r).amt * r.edge!, 0);
     const open = rows.filter((r) => !slip[r.e.player.id]);
     return (
       <div className="@container mx-auto max-w-[1400px] pb-6 pt-2">
@@ -355,7 +359,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
         </div>
 
         {!c.priced ? <div className="mt-4"><LoadProjections page="TD Allocation" /></div> : (<div className="mt-4 flex flex-col gap-4">
-        <AtdStakeTable bets={rows.map((r) => ({ e: r.e, odds: r.best!.odds, edge: r.edge! }))} />
+        <AtdStakeTable bets={rows.map((r) => ({ e: r.e, odds: r.best!.odds, edge: r.edge!, usd: atdUsd(r).amt }))} />
 
         <div className="overflow-x-auto rounded-xl bg-panel">
           <table className="w-full text-[13px]">
@@ -378,7 +382,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
               {!rows.length && <tr><td colSpan={11} className="px-4 py-10 text-center text-muted">No Anytime TD plays at or above your {formatPct(atdFloor)} ATD floor. Upload projections or lower the floor.</td></tr>}
               {sortRows(rows, {
                 player: (r) => r.e.player.name, hit: (r) => r.e.fair?.pOver, fair: (r) => (r.e.fair ? 1 / r.e.fair.pOver : null), price: (r) => oddsKey(r.best?.odds), money: (r) => r.best?.money,
-                edge: (r) => r.edge, cell: (r) => { const [ri, ci] = atdCell(r.best!.odds, r.edge!); return ri * 100 + ci; }, stake: (r) => atdStake(r.best!.odds, r.edge!),
+                edge: (r) => r.edge, cell: (r) => { const [ri, ci] = atdCell(r.best!.odds, r.edge!); return ri * 100 + ci; }, stake: (r) => atdUsd(r).amt,
                 pick: (r) => (slip[r.e.player.id]?.propId === r.e.prop.id ? 1 : 0), bet: (r) => r.best?.book,
                 placed: (r) => (isPlaced(placedKey(r.e.prop.id, "over", r.e.line)) ? 1 : 0),
               }, atdSort).map((r) => {
@@ -401,7 +405,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
                     <td className="px-3 text-center"><Liquidity money={r.best!.money} className="text-[13px]!" /></td>
                     <td className={cx("px-3 text-center text-[15px] font-bold tabular-nums", edgeCls(r.edge))}>{formatPct(r.edge!)}</td>
                     <td className="px-3 text-center whitespace-nowrap text-[12px] text-muted">{ATD_TABLE[ri].odds}<br />Edge {ATD_EDGE_BANDS[ci]}</td>
-                    <td className="px-3 text-center text-[15px] font-bold tabular-nums text-strong">{money(atdStake(r.best!.odds, r.edge!))}</td>
+                    <td className="px-3 text-center text-[15px] font-bold tabular-nums text-strong">{money(atdUsd(r).amt)}{atdUsd(r).max && <MaxTag />}</td>
                     <td className="px-2 text-center">{o && <PickButton o={o} compact />}</td>
                     <td className="px-2 text-center">{o && <BetLink p={toPick(o, settings)} />}</td>
                     <td className="px-2 text-center"><PlacedToggle k={placedKey(r.e.prop.id, "over", r.e.line)} /></td>

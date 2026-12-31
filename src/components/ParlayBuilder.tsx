@@ -86,7 +86,7 @@ export function groupLegs(legs: Leg[]): LegGroup[] {
  */
 export default function ParlayBuilder({ tools, free, pool: listed, findHidden, priceFrom, books: myBooks, picks, setPicks, fmt, stakeOf, stars, legHitLabel, mixed, pricedAt }: {
   free?: boolean /* no projections: last-10 results stand in for the edge, and there is no EV */; pool: Leg[]; findHidden?: (name: string) => Leg[] /* lines a name search finds outside the star, game and edge filters */; priceFrom: Leg[] /* your picked legs at every book, whatever the filters */; books: string[]; picks: string[]; setPicks: (ids: string[]) => void; fmt: OddsFormat;
-  stakeOf: (odds: number, ev: number, legs?: Leg[]) => number; stars?: Set<string>; legHitLabel: string;
+  stakeOf: (book: string, odds: number, ev: number, legs?: Leg[]) => number; stars?: Set<string>; legHitLabel: string;
   tools?: React.ReactNode; // the page menu, beside the search on phones
   pricedAt?: string; // when these prices were pulled
   mixed?: boolean; // legs from main lines, alt lines and Anytime TDs together: show the stat buttons and tags
@@ -160,7 +160,7 @@ export default function ParlayBuilder({ tools, free, pool: listed, findHidden, p
   // keep the Slip button's copy of this parlay up to date
   const slipCopy = picks.length > 0 && !chosen.length ? null : JSON.stringify({ // picks from another sport or hidden by filters: leave the saved copy alone
     legs: chosen.map((g) => ({ id: g.id, name: g.first.e.player.name, text: phoneText(g.first), photo: g.first.e.player.headshot, team: g.first.e.team })), pricedAt, partial,
-    offers: [...offers].sort((a, b) => b.dec - a.dec).map((o) => ({ book: o.book, odds: o.odds, dec: o.dec, stake: stakeOf(o.odds, o.ev, o.legs), link: parlayLink(o.book, o.legs.map(linkOf)) ?? undefined })),
+    offers: [...offers].sort((a, b) => b.dec - a.dec).map((o) => ({ book: o.book, odds: o.odds, dec: o.dec, stake: stakeOf(o.book, o.odds, o.ev, o.legs), link: parlayLink(o.book, o.legs.map(linkOf)) ?? undefined })),
   });
   useEffect(() => {
     if (!slipCopy) return;
@@ -207,7 +207,7 @@ export default function ParlayBuilder({ tools, free, pool: listed, findHidden, p
   const flip = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const autoOpen = !onPhone && families.length <= 3 && q.trim() !== ""; // a narrow search opens its ladders
   const offerSort = useSort(offers, {
-    book: (o) => o.book, parlay: (o) => o.dec, ev: (o) => (est ? null : o.ev), stake: (o) => stakeOf(o.odds, o.ev, o.legs), placed: (o) => (isPlaced(offerKey(o.book)) ? 1 : 0),
+    book: (o) => o.book, parlay: (o) => o.dec, ev: (o) => (est ? null : o.ev), stake: (o) => stakeOf(o.book, o.odds, o.ev, o.legs), placed: (o) => (isPlaced(offerKey(o.book)) ? 1 : 0),
   }, ["book"]);
   /** Add or remove a rung; adding one replaces any other rung of the same player + market. */
   const toggle = (id: string) => {
@@ -423,7 +423,7 @@ export default function ParlayBuilder({ tools, free, pool: listed, findHidden, p
                 </thead>
                 <tbody>
                   {offerSort.sorted.map((o) => {
-                    const st = stakeOf(o.odds, o.ev, o.legs);
+                    const st = stakeOf(o.book, o.odds, o.ev, o.legs);
                     return (
                       <tr key={o.book} className={cx("border-t border-line/50", o === offers[0] && "bg-pos/5")}>
                         <td className="py-2 pl-2 pr-0.5 @[1040px]:pl-4 @[1040px]:pr-1.5" title={o.legs.map((l) => `${l.e.player.name} ${l.label} ${formatOdds(l.odds, fmt)}`).join("\n")}><span className="inline-flex items-center gap-1.5"><BookBadge book={o.book} size="sm" iconOnly /></span></td>

@@ -33,6 +33,12 @@ export function PosMatchup({ e, size = 18 }: { e: EvalProp; size?: number }) {
 
 export const money = (x: number) => `$${x.toLocaleString("en-US", { minimumFractionDigits: x % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
+/** A suggested stake: `atd` from the Anytime TD table, `max` lowered to your limit at the book. */
+export interface Stake { amt: number; max: boolean; atd: boolean }
+export const stakeTip = (s: Stake) => (s.max ? "Your bet limit at this book. Change it in Settings" : s.atd ? "From your Anytime TD stake table" : "1 unit");
+/** Under a stake that was lowered to your limit at the book. */
+export const MaxTag = () => <span className="block text-[11px] font-medium leading-tight text-warn">max</span>;
+
 /** Matches the width where the right-hand panel appears (min-[1400px] below). */
 const WIDE = "(min-width: 1400px)";
 export function useWide() {

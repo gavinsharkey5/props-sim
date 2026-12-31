@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { del } from "@vercel/blob";
 import { readJson, updateJson, writeJson } from "@/lib/archive/server";
+import type { BetLimits } from "@/lib/betLimits";
 import type { ProjectionSet } from "@/store/app";
 import type { Sport } from "@/lib/types";
 import { pruneAccount, type AccountSets } from "./sync";
@@ -51,3 +52,8 @@ export async function removeAccountSet(email: string | null, id: string, now = n
 async function dropFiles(email: string | null, ids: string[]) {
   if (ids.length && !process.env.ARCHIVE_DIR) await del(ids.map((id) => setFile(email, id))).catch(() => undefined);
 }
+
+const limitsFile = (email: string | null) => `projections/accounts/${accountKey(email)}/limits.json`;
+/** The account's bet limits; null when none were ever saved. Throws when they can't be read. */
+export const loadLimits = async (email: string | null) => (await updateJson<{ limits: BetLimits | null }>(limitsFile(email), { limits: null }, () => null)).limits;
+export const saveLimits = async (email: string | null, limits: BetLimits) => (await updateJson<{ limits: BetLimits | null }>(limitsFile(email), { limits: null }, () => ({ limits }))).limits;
