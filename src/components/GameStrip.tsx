@@ -4,6 +4,7 @@ import { useAccess } from "@/store/access";
 import { useApp } from "@/store/app";
 import { refreshGame, useData } from "@/store/data";
 import type { SlateBase } from "@/lib/data/provider";
+import { isLive, pulledTime } from "@/lib/oddsAge";
 import { GameMark, cx, fmtDay, fmtTime } from "./ui";
 
 /** `phoneStatus`: on phones, when the odds were pulled goes in the first day's box, in place of the live badge.
@@ -65,8 +66,8 @@ export default function GameStrip({ slate, bare, toRail, phoneStatus }: { slate:
             <span className="text-[10px] text-muted">{grp.games.length} {grp.games.length === 1 ? "Game" : "Games"}</span>
             {phoneStatus && gi === 0 && pulled && (
               <span className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-[10px] tabular-nums text-muted sm:hidden" title={pullError || undefined}>
-                <span className={cx("h-1.5 w-1.5 rounded-full", !live ? "bg-warn" : pullError ? "bg-neg" : "live-dot bg-pos")} />
-                {live ? <><span className="sr-only">Live odds, prices as of </span>{fmtTime(pulled)}</> : "Sample"}
+                <span className={cx("h-1.5 w-1.5 rounded-full", !live ? "bg-warn" : pullError ? "bg-neg" : isLive(pulled, Date.now()) ? "live-dot bg-pos" : "bg-dim")} />
+                {live ? <><span className="sr-only">{isLive(pulled, Date.now()) ? "Live odds, prices as of " : "Odds updated "}</span>{pulledTime(pulled, Date.now())}</> : "Sample"}
               </span>
             )}
           </button>
