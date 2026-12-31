@@ -21,7 +21,7 @@ export default function SettingsPage() {
     setSettings({ sim: { ...sim, custom: true, stats: { ...sim.stats, [key]: { ...sim.stats[key], skew: undefined, ...p } } } }); // an edited row uses its own numbers
 
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="mx-auto max-w-5xl space-y-4">
       <h1 className="page-title text-xl font-bold">Settings</h1>
 
       <section className={card}>
