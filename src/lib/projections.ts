@@ -33,7 +33,7 @@ export function parseCsvText(text: string): ParsedFile {
       const g = (raw[0][i] ?? "").trim();
       if (g) group = g;
       const name = h.trim();
-      return group && !/^projection$/i.test(group) ? `${group} ${name}` : name;
+      return group && !PLAIN_GROUP.test(group) ? `${group} ${name}` : name;
     });
     body = raw.slice(2);
   }
@@ -46,6 +46,9 @@ export function parseCsvText(text: string): ParsedFile {
   const rows = body.map((r) => Object.fromEntries(header.map((h, i) => [h, (r[i] ?? "").trim()])));
   return { columns: header, rows };
 }
+
+/** Group labels that say nothing about the stat, so its column keeps its own name. */
+const PLAIN_GROUP = /^(projection|projected stats|scoring)$/i;
 
 /** A header row that is mostly blank with a few group labels (and no player/name column). */
 function isGroupRow(cells: string[]) {
@@ -98,19 +101,19 @@ const SYNONYMS: Record<string, string[]> = {
   fga: ["fga", "field goal attempts"],
   fg3a: ["3pa", "fg3a", "3-point attempts"],
   ftm: ["ftm", "free throws made"],
-  pass_yds: ["pass yds", "passing yards", "pass_yds", "passing_yards", "passyds", "py", "passing yds"],
-  pass_td: ["pass td", "passing tds", "pass_td", "passing_touchdowns", "passtd", "passing td"],
-  pass_att: ["pass att", "pass attempts", "pass_att", "passing_attempts", "passing att"],
-  pass_cmp: ["completions", "pass_cmp", "passing_completions", "comp", "passing cmp"],
-  pass_int: ["interceptions", "pass_int", "passing_interceptions", "interceptions_thrown", "passing int"],
+  pass_yds: ["pyds", "pass yds", "passing yards", "pass_yds", "passing_yards", "passyds", "py", "passing yds"],
+  pass_td: ["ptd", "pass td", "passing tds", "pass_td", "passing_touchdowns", "passtd", "passing td"],
+  pass_att: ["patt", "pass att", "pass attempts", "pass_att", "passing_attempts", "passing att"],
+  pass_cmp: ["pcmp", "completions", "pass_cmp", "passing_completions", "comp", "passing cmp"],
+  pass_int: ["pint", "interceptions", "pass_int", "passing_interceptions", "interceptions_thrown", "passing int"],
   pass_long: ["longest completion", "longest_pass_completion", "pass_long"],
-  rush_yds: ["rush yds", "rushing yards", "rush_yds", "rushing_yards", "ry", "rushing yds"],
-  rush_att: ["rush att", "rush attempts", "rush_att", "rushing_attempts", "carries", "rushing att"],
-  rush_td: ["rush td", "rushing tds", "rush_td", "rushing_touchdowns", "rushing td"],
+  rush_yds: ["ruyds", "rush yds", "rushing yards", "rush_yds", "rushing_yards", "ry", "rushing yds"],
+  rush_att: ["ruatt", "rush att", "rush attempts", "rush_att", "rushing_attempts", "carries", "rushing att"],
+  rush_td: ["rutd", "rush td", "rushing tds", "rush_td", "rushing_touchdowns", "rushing td"],
   rush_long: ["longest rush", "longest_rush", "rush_long"],
-  rec_yds: ["rec yds", "receiving yards", "rec_yds", "receiving_yards", "receiving yds"],
+  rec_yds: ["recyds", "rec yds", "receiving yards", "rec_yds", "receiving_yards", "receiving yds"],
   rec: ["receptions", "receiving_receptions", "receiving rec"],
-  rec_td: ["rec td", "receiving tds", "rec_td", "receiving_touchdowns", "receiving td"],
+  rec_td: ["rectd", "rec td", "receiving tds", "rec_td", "receiving_touchdowns", "receiving td"],
   rec_long: ["longest reception", "longest_reception", "rec_long"],
   tgt: ["tgt", "targets"],
   anytime_td: ["anytime td", "anytime_td", "anytime_touchdown_scorer", "tds", "total td"],
@@ -124,7 +127,8 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9+]/g, "");
 
 export function autoMap(columns: string[], sport: Sport): Record<string, string> {
   const out: Record<string, string> = {};
-  const used = new Set<string>();
+  // a SACK column beside SACKYDS is sacks a QB takes, not sacks a defender makes
+  const used = new Set<string>(columns.some((c) => norm(c) === "sackyds") ? columns.filter((c) => norm(c) === "sack") : []);
   for (const f of targetFields(sport)) {
     const cands = [f.key, f.label, ...(SYNONYMS[f.key] ?? [])].map(norm);
     if (f.kind === "sd") cands.push(...[`${f.key.slice(3)}sd`, `${f.key.slice(3)}_sd`, `sd${f.key.slice(3)}`].map(norm));
@@ -210,6 +214,10 @@ export function buildRows(
     const x = parseFloat(String(v).replace(/[^0-9.\-]/g, ""));
     return isFinite(x) ? x : undefined;
   };
+  // files that spell teams out ("Texas Longhorns") are saved with our abbreviation, like every other file
+  const byFullName = new Map(Object.values(teams).map((t) => [normName(t.name), t]));
+  const abbr = (t: string | undefined) => byFullName.get(normName(t ?? ""))?.abbr ?? t;
+  const spelledOut = new Set(parsed.rows.map((r) => (mapping.team ? byFullName.get(normName(r[mapping.team] ?? ""))?.id : undefined)));
   return parsed.rows
     .map((r) => {
       const name = mapping.player ? r[mapping.player] : `${r[mapping.first_name] ?? ""} ${r[mapping.last_name] ?? ""}`;
@@ -230,13 +238,19 @@ export function buildRows(
       }
       delete values.anytime_td;
       if (!Object.keys(values).length) return null; // nothing projected for this player
-      const m = matchPlayer(name, team, players, teams, aliases);
+      const alias = aliases[`${normName(name)}|${(abbr(team) ?? "").toUpperCase().trim()}`];
+      let m = alias ? { playerId: alias, score: 1 } : matchPlayer(name, team, players, teams, aliases);
+      // same name at another school: the file spells out this player's team, and it isn't the one on this row.
+      // Players missing from ESPN's roster (id "CFB-x-...") sit under the home team, so for them the opponent counts too.
+      const theirs = m.score < 1 ? players.find((p) => p.id === m.playerId)?.teamId : undefined;
+      const rowTeams = [team, m.playerId?.startsWith(`${sport}-x-`) && mapping.opp ? r[mapping.opp] : ""].map((t) => byFullName.get(normName(t ?? ""))?.id);
+      if (theirs && spelledOut.has(theirs) && !rowTeams.includes(theirs)) m = { playerId: null, score: 0 };
       const idCol = parsed.columns.find((c) => c.toLowerCase() === "id");
       const srcId = idCol && r[idCol] && r[idCol] !== "0" ? String(r[idCol]) : undefined;
       return {
         srcId,
-        playerId: m.playerId, matchScore: m.score, name: name.trim(), team: (team ?? "").trim(),
-        opp: mapping.opp ? r[mapping.opp] : undefined, pos: mapping.pos ? r[mapping.pos] : undefined,
+        playerId: m.playerId, matchScore: m.score, name: name.trim(), team: (abbr(team) ?? "").trim(),
+        opp: mapping.opp ? abbr(r[mapping.opp]) : undefined, pos: mapping.pos ? r[mapping.pos] : undefined,
         minutes: num(mapping.minutes ? r[mapping.minutes] : undefined), values, sds,
       } as ProjectionRow;
     })

@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { autoMap, buildRows, parseCsvText } from "../src/lib/projections";
+import { toUnabatedNfl } from "../src/lib/archive/format";
+import type { Player, Team } from "../src/lib/types";
 
 // Synthetic rows in the same layouts as the user's three projection sources.
 
@@ -16,7 +18,54 @@ const CFB_UNABATED = `id,name,first_name,last_name,position,team,rushing_attempt
 1,Test Qb,Test,Qb,QB,AF,26.1,143.9,,4.8,1.6,48.0,0.20,,,143.9,,,,,,,,,,191.9,1.80
 2,Blank Guy,Blank,Guy,TE,AAM,,,,,,,,,,,,,,,,,,,,,`;
 
+const CFB_WEEKLY = `\uFEFF"","","","","","Scoring","Projected Stats","","","","","","","","","","","","","",""
+"RANK","NAME","POS","TEAM","OPP","FPTS","PATT","PCMP","PYDS","PTD","PINT","RUATT","RUYDS","RUTD","TGT","REC","RECYDS","RECTD","FMB","SACK","SACKYDS"
+"1","Test Passer","QB","Texas Longhorns","Utah Utes","26.7","29.4","19.5","269.9","1.7","0.7","15","69.2","0.7","","","","","0.4","0.5","-2.5"
+"2","Test Back","RB","Utah Utes","Texas Longhorns","20.1","","","","","","18","90.5","0.9","3","2.1","15.2","0.1","0.1","",""
+"3","Test Wideout","WR","Texas Longhorns","Utah Utes","18","","","","","","","","","9","6.1","80.3","0.4","0","",""
+"4","Same Name","WR","Oregon Ducks","Iowa Hawkeyes","9","","","","","","","","","4","3","40","0.3","0","",""
+"5","Bench Guy","RB","Utah Utes","Texas Longhorns","0.0","","","","","","0","0","0","0","0","0","0","0","",""`;
+
 describe("projection importer", () => {
+  describe("college football weekly file (short headers, teams spelled out)", () => {
+    const team = (abbr: string, name: string) => ({ id: `CFB-${abbr}`, sport: "CFB", abbr, name, color: "", record: "" }) as Team;
+    const player = (id: string, name: string, t: string) => ({ id, sport: "CFB", name, teamId: `CFB-${t}`, pos: "WR" }) as Player;
+    const teams = Object.fromEntries([team("TEX", "Texas Longhorns"), team("UTAH", "Utah Utes")].map((t) => [t.id, t]));
+    const players = [player("p1", "Test Passer", "TEX"), player("p2", "Test Back", "UTAH"), player("p3", "Test Wideout", "TEX"), player("p4", "Same Name", "UTAH")];
+    const p = parseCsvText(CFB_WEEKLY);
+    const m = autoMap(p.columns, "CFB");
+    const rows = buildRows(p, m, "CFB", players, teams, {});
+    const by = Object.fromEntries(rows.map((r) => [r.name, r]));
+
+    it("finds every stat, and doesn't read sacks a QB takes as sacks made", () => {
+      expect(m).toEqual({ player: "NAME", team: "TEAM", opp: "OPP", pos: "POS", pass_yds: "PYDS", pass_td: "PTD", pass_att: "PATT", pass_cmp: "PCMP", pass_int: "PINT",
+        rush_yds: "RUYDS", rush_att: "RUATT", rush_td: "RUTD", rec_yds: "RECYDS", rec: "REC", rec_td: "RECTD", ...(m.tgt ? { tgt: "TGT" } : {}) });
+      expect(by["Test Passer"].values).toMatchObject({ pass_yds: 269.9, pass_td: 1.7, rush_yds: 69.2, rush_td: 0.7 });
+      expect(by["Bench Guy"]).toBeUndefined();
+    });
+
+    it("makes Anytime TD from rushing plus receiving TDs, never passing, as in NFL", () => {
+      const td = Object.fromEntries(toUnabatedNfl(rows).map((r) => [r.name, r.anytime_touchdown_scorer]));
+      expect(td).toMatchObject({ "Test Passer": "0.70", "Test Back": "1.00", "Test Wideout": "0.40" });
+    });
+
+    it("saves team abbreviations and keeps a same-named player at another school apart", () => {
+      expect(by["Test Back"]).toMatchObject({ playerId: "p2", team: "UTAH", opp: "TEX" });
+      expect(by["Test Passer"].playerId).toBe("p1");
+      expect(by["Same Name"].playerId).toBeNull();
+    });
+
+    it("matches an away player ESPN's roster is missing, whom the site lists under the home team", () => {
+      const extra = [player("CFB-x-test-wideout", "Test Wideout", "UTAH"), player("CFB-x-same-name", "Same Name", "UTAH")];
+      const got = Object.fromEntries(buildRows(p, m, "CFB", extra, teams, {}).map((r) => [r.name, r.playerId]));
+      expect(got).toMatchObject({ "Test Wideout": "CFB-x-test-wideout", "Same Name": null });
+    });
+
+    it("remembers a match picked by hand", () => {
+      expect(buildRows(p, m, "CFB", [player("p9", "T. Backman", "UTAH")], teams, { "test back|UTAH": "p9" }).find((r) => r.name === "Test Back")?.playerId).toBe("p9");
+    });
+  });
+
   it("reads NBA DFS-style exports without manual mapping", () => {
     const p = parseCsvText(NBA_DFS);
     const m = autoMap(p.columns, "NBA");
