@@ -5,16 +5,17 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { normName } from "../projections";
+import { readFive, saidIs, type AnnouncedFive } from "../lineupAlerts";
 import { espnRoster, espnTeams, pool } from "./espn";
 
-/** `teams`: abbreviations of the teams the post is about. */
-export interface UnderdogPost { id: string; text: string; at: string; teams: string[] }
-type RawPost = Omit<UnderdogPost, "teams">;
+/** `teams`: abbreviations of the teams the post is about. `five`: the starters, when it announces them. */
+export interface UnderdogPost { id: string; text: string; at: string; teams: string[]; five?: AnnouncedFive }
+type RawPost = Omit<UnderdogPost, "teams" | "five">;
 export interface RosterTeam { abbr: string; name: string; players: string[] }
 
 const HOUR = 3600_000;
 const HOURS_BACK = 6;
-export const QUERY = 'from:UnderdogNBA (alert OR questionable OR doubtful OR probable OR injury OR "ruled out" OR "will not return" OR "minutes restriction") -is:retweet -is:reply';
+export const QUERY = 'from:UnderdogNBA (alert OR questionable OR doubtful OR probable OR injury OR "ruled out" OR "will not return" OR available OR listed OR "will play" OR "will not play" OR "minutes restriction") -is:retweet -is:reply';
 
 /** The clock hours to ask for, oldest first. An hour is closed a minute after it ends, so late posts aren't missed. */
 export function hourPieces(now: number, back = HOURS_BACK): { start: number; closed: boolean }[] {
@@ -34,9 +35,18 @@ async function askX(start: number, closed: boolean): Promise<RawPost[]> {
 }
 
 const piece = (start: number, closed: boolean) =>
-  unstable_cache(() => askX(start, closed), ["underdog-nba-v1", String(start), closed ? "closed" : "open"], { revalidate: closed ? 12 * 3600 : 60 })();
+  unstable_cache(() => askX(start, closed), ["underdog-nba-v2", String(start), closed ? "closed" : "open"], { revalidate: closed ? 12 * 3600 : 60 })();
 
 const has = (text: string, name: string) => !!name && new RegExp(`(^| )${name}s?( |$)`).test(text);
+
+/** The five a post announces, with who each name could be on that team's roster. */
+export function fiveIn(text: string, teams: RosterTeam[]): AnnouncedFive | undefined {
+  const read = readFive(text);
+  if (!read) return undefined;
+  const lead = teamsIn(text.split(/\b(?:will start|start|starting|lists? starters)\b/i)[0], teams.map((t) => ({ ...t, players: [] })));
+  const team = lead.length === 1 ? teams.find((t) => t.abbr === lead[0]) : undefined;
+  return team && { team: team.abbr, day: read.day, names: read.names.map((said) => ({ said, full: team.players.filter((p) => saidIs(said, p)) })) };
+}
 
 /** "Status alert: Steven Adams active..." -> HOU, from the rosters. "Lineup alert: Rockets will start..." -> HOU, from the name. */
 export function teamsIn(text: string, teams: RosterTeam[]): string[] {
@@ -60,5 +70,8 @@ export async function underdogPosts(now = Date.now()): Promise<UnderdogPost[] | 
   const posts = [...new Map(got.flatMap((g) => g ?? []).map((p) => [p.id, p])).values()].sort((a, b) => b.at.localeCompare(a.at));
   if (!posts.length) return [];
   const teams = await rosters().catch(() => []);
-  return posts.map((p) => ({ ...p, teams: teamsIn(p.text, teams) }));
+  return posts.map((p) => {
+    const five = fiveIn(p.text, teams);
+    return { ...p, teams: teamsIn(p.text, teams), ...(five && { five }) };
+  });
 }

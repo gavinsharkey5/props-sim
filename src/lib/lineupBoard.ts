@@ -6,7 +6,8 @@ import { sameName, type Lineup, type NbaLineupFile } from "./paper/lineups";
 
 /** `status` in ESPN's words (Out, Questionable...); missing for a healthy player. */
 export interface LineupPlayer { name: string; pos: string; status?: string; injury?: string; back?: string }
-export interface LineupTeam { abbr: string; confirmed: boolean; starters: LineupPlayer[]; sidelined: LineupPlayer[] }
+/** `confirmedBy`: set when an Underdog post confirmed it before the lineup source did. */
+export interface LineupTeam { abbr: string; confirmed: boolean; confirmedBy?: "Underdog"; confirmedAt?: string; starters: LineupPlayer[]; sidelined: LineupPlayer[] }
 /** `time` as the source writes it ("7:30 PM ET"); empty when it doesn't say. */
 export interface LineupGame { time: string; away: LineupTeam; home: LineupTeam }
 export interface LineupBoard { source: "RotoWire" | "NBA.com"; games: LineupGame[] }
