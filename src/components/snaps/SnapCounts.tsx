@@ -7,6 +7,7 @@ import { SportTitleLogo } from "@/components/shell/nav";
 import { TeamLogo, cx } from "@/components/ui";
 import { TEAM_DATA } from "@/lib/mock/teams";
 import { SIDES, type SnapSide, type TeamSnaps } from "@/lib/snapCounts";
+import type { TeamTargets } from "@/lib/targets";
 import { teamByAbbr } from "@/lib/teams";
 import type { Team } from "@/lib/types";
 import SnapTable from "./SnapTable";
@@ -15,11 +16,17 @@ const TEAM_KEY = "propsim-snaps-team";
 const TEAMS = TEAM_DATA.NFL.map(([a]) => teamByAbbr("NFL", a)!).sort((a, b) => a.name.localeCompare(b.name));
 const BOX = "h-10 rounded-lg border border-line bg-panel text-[14px] font-semibold text-fg";
 
-interface Loaded { seasons: number[]; updated: string; view: TeamSnaps }
+export type Kind = "snaps" | "targets";
+const COPY = {
+  snaps: { title: "Snap Counts", sub: "Snaps and share of team snaps by week", what: "snap counts", fail: "Snap counts aren't loading. Reload to try again." },
+  targets: { title: "Targets", sub: "Targets and share of team targets by week", what: "targets", fail: "Targets aren't loading. Reload to try again." },
+};
+interface Loaded { seasons: number[]; updated: string; view: TeamSnaps | TeamTargets }
 const fmtUpdated = (iso: string) => new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-/** Every player's snaps and share of the team's snaps, week by week, for one team and season. The choices live in the address. */
-export default function SnapCounts() {
+/** Every player's snaps or targets and his share of the team's, week by week, for one team and season. The choices live in the address. */
+export default function SnapCounts({ kind }: { kind: Kind }) {
+  const copy = COPY[kind];
   const params = useSearchParams(), router = useRouter();
   const [last, setLast] = useState<string | null>(); // the team viewed last; undefined until read
   useEffect(() => { let t: string | null = null; try { t = localStorage.getItem(TEAM_KEY); } catch { /* storage blocked */ } setLast(t); }, []);
@@ -36,19 +43,19 @@ export default function SnapCounts() {
     if (!abbr) return;
     const stop = new AbortController();
     setLoading(true); setFailed(false);
-    fetch(`/api/snaps?${new URLSearchParams({ team: abbr, ...(asked && { season: asked }) })}`, { signal: stop.signal })
+    fetch(`/api/${kind}?${new URLSearchParams({ team: abbr, ...(asked && { season: asked }) })}`, { signal: stop.signal })
       .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<Loaded>; })
       .then((d) => { setData(d); setLoading(false); })
       .catch(() => { if (stop.signal.aborted) return; setFailed(true); setLoading(false); });
     try { localStorage.setItem(TEAM_KEY, abbr); } catch { /* ignore */ }
     return () => stop.abort();
-  }, [abbr, asked]);
+  }, [abbr, asked, kind]);
 
   const season = data?.view.season;
   const go = (change: Record<string, string>) => {
     if (!team) return;
-    const next = { team: team.abbr, ...((asked || season) && { season: asked || String(season) }), side, ...change };
-    router.replace(`/snaps?${new URLSearchParams(next)}`, { scroll: false });
+    const next = { team: team.abbr, ...((asked || season) && { season: asked || String(season) }), ...(kind === "snaps" && { side }), ...change };
+    router.replace(`/${kind}?${new URLSearchParams(next)}`, { scroll: false });
   };
   const newest = data?.seasons[0];
   const shownSeason = data?.seasons.includes(Number(asked)) ? Number(asked) : season;
@@ -56,8 +63,8 @@ export default function SnapCounts() {
   return (
     <div className="mx-auto max-w-[1400px] space-y-4 pb-6 pt-2">
       <div>
-        <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport="NFL" /> Snap Counts</h1>
-        <p className="mt-1 text-[14px] text-muted max-sm:whitespace-nowrap max-sm:text-[13px]">Snaps and share of team snaps by week</p>
+        <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport="NFL" /> {copy.title}</h1>
+        <p className="mt-1 text-[14px] text-muted max-sm:whitespace-nowrap max-sm:text-[13px]">{copy.sub}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <TeamPick team={team} onPick={(t) => go({ team: t })} />
@@ -65,25 +72,25 @@ export default function SnapCounts() {
           {!data && <option value="">Season</option>}
           {data?.seasons.map((y) => <option key={y} value={y}>{y}</option>)}
         </select>
-        <a href={shownSeason ? `/api/snaps/csv?season=${shownSeason}` : undefined} download aria-label="Download CSV" title={`Every team's ${shownSeason ?? ""} snap counts`}
-          className={cx(BOX, "inline-flex shrink-0 items-center gap-2 px-3 hover:bg-panel-2 sm:order-last", !shownSeason && "pointer-events-none opacity-50")}>
+        <a href={shownSeason ? `/api/${kind}/csv?season=${shownSeason}` : undefined} download aria-label="Download CSV" title={`Every team's ${shownSeason ?? ""} ${copy.what}`}
+          className={cx(BOX, "inline-flex shrink-0 items-center gap-2 px-3 hover:bg-panel-2 sm:order-last sm:ml-auto", !shownSeason && "pointer-events-none opacity-50")}>
           <IDownload className="h-4 w-4" /><span className="max-sm:hidden">Download CSV</span>
         </a>
-        <div role="tablist" aria-label="Side of the ball" className={cx("flex max-sm:w-full sm:mr-auto", TAB_BAR)}>
+        {kind === "snaps" && <div role="tablist" aria-label="Side of the ball" className={cx("flex max-sm:w-full", TAB_BAR)}>
           {SIDES.map((s) => <button key={s} role="tab" aria-selected={side === s} onClick={() => go({ side: s })} className={cx(tabCls(side === s), "max-sm:flex-1")}>{s === "offense" ? "Offense" : "Defense"}</button>)}
-        </div>
+        </div>}
       </div>
-      {failed && <div className="rounded-xl bg-panel p-10 text-center text-muted">Snap counts aren&apos;t loading. Reload to try again.</div>}
-      {!failed && !data && <div className="rounded-xl bg-panel p-10 text-center text-muted">Loading snap counts…</div>}
+      {failed && <div className="rounded-xl bg-panel p-10 text-center text-muted">{copy.fail}</div>}
+      {!failed && !data && <div className="rounded-xl bg-panel p-10 text-center text-muted">Loading {copy.what}…</div>}
       {!failed && data && (
         <div className={cx("transition-opacity", loading && "opacity-50")} aria-busy={loading}>
           {/* the player page covers this season and last */}
-          <SnapTable view={data.view} side={side} links={data.view.season >= newest! - 1} color={teamByAbbr("NFL", data.view.team)?.color} />
+          <SnapTable kind={kind} weeks={data.view.weeks} side={"targets" in data.view ? data.view.targets : data.view[side]} links={data.view.season >= newest! - 1} color={teamByAbbr("NFL", data.view.team)?.color} />
         </div>
       )}
       <p className="text-[12px] text-dim">
         {data && season === newest && <>Updated {fmtUpdated(data.updated)} · </>}
-        Data: <a href="https://github.com/nflverse/nflverse-data" target="_blank" rel="noreferrer" className="underline hover:text-fg">nflverse</a> / Pro Football Reference (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className="underline hover:text-fg">CC BY 4.0</a>)
+        Data: <a href="https://github.com/nflverse/nflverse-data" target="_blank" rel="noreferrer" className="underline hover:text-fg">nflverse</a> {kind === "snaps" && " / Pro Football Reference"} (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className="underline hover:text-fg">CC BY 4.0</a>)
       </p>
     </div>
   );

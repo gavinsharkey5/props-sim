@@ -1,18 +1,20 @@
 import { NextResponse } from "next/server";
 import { archiveEnabled } from "@/lib/archive/server";
-import { runSnaps } from "@/lib/data/snapStore";
+import { runTargets } from "@/lib/data/targetStore";
+import { runSnaps, type SeasonRun } from "@/lib/data/snapStore";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-/** Saves NFL snap counts when nflverse has new ones, and any past season not saved yet. Free data, no odds credits. Called daily. */
+/** Saves NFL snap counts and targets when nflverse has new ones, and any past season not saved yet. Free data, no odds credits. Called daily. */
 export async function GET() {
   if (!archiveEnabled()) return NextResponse.json({ error: "Storage is not set up" }, { status: 503 });
-  try {
-    const r = await runSnaps();
-    return NextResponse.json(r, { status: Object.keys(r.errors).length ? 502 : 200 });
-  } catch (e) {
-    console.error("snap counts run failed", e);
-    return NextResponse.json({ error: e instanceof Error ? e.message : "failed" }, { status: 502 });
-  }
+  // one failing doesn't stop the other
+  const snaps = await runSnaps().catch(failed), targets = await runTargets().catch(failed);
+  return NextResponse.json({ snaps, targets }, { status: [snaps, targets].some((r) => Object.keys(r.errors).length) ? 502 : 200 });
+}
+
+function failed(e: unknown): SeasonRun {
+  console.error("snap counts or targets run failed", e);
+  return { updated: "", loaded: {}, errors: { all: e instanceof Error ? e.message : "failed" } };
 }
