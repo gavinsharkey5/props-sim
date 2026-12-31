@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { previousUpload, projectionChanges } from "@/lib/projectionChanges";
+import { previousUpload, projectionChanges, setBefore } from "@/lib/projectionChanges";
 import type { ProjectionRow } from "@/store/app";
 import type { Game, Sport, Team } from "@/lib/types";
 
@@ -32,6 +32,19 @@ describe("what changed since the last projections file", () => {
   it("skips games that have started, without moving them to the team's next game", () => {
     const a = [row("A", "PHI", { pts: 20 })], b = [row("A", "PHI", { pts: 10 })];
     for (const s of [game("early", "phi", "bos", "2026-12-29T22:00:00Z"), game("early", "phi", "bos", "2026-12-29T22:00:00Z", "live")]) expect(run(a, b, { teams, games: [s, slate.games[2]] })).toEqual([]);
+  });
+  it("looks back at an earlier upload as things stood then", () => {
+    const a = [row("A", "PHI", { pts: 20 })], b = [row("A", "PHI", { pts: 10 })];
+    const back = (at: string, status: string) => projectionChanges("NBA", { rows: a, createdAt: "x" }, b, { teams, games: [game("early", "phi", "bos", "2026-12-29T22:00:00Z", status), slate.games[2]] }, Date.parse(at), true).games.map((g) => g.gameId);
+    for (const status of ["pregame", "live", "final"]) {
+      expect(back("2026-12-29T21:30:00Z", status)).toEqual(["early"]);
+      expect(back("2026-12-29T22:30:00Z", status)).toEqual([]);
+    }
+  });
+  it("finds the file before one, skipping blends", () => {
+    const s = [["a", "17"], ["b", "18"], ["mix", "19"], ["c", "20"]].map(([id, h]) => ({ id, sport: "NBA" as Sport, createdAt: `2026-12-29T${h}`, blend: id === "mix" ? [] : undefined }));
+    expect(setBefore(s, s[3], (x) => x.slice(0, 10))?.id).toBe("b");
+    expect(setBefore(s, s[0], (x) => x.slice(0, 10))).toBeUndefined();
   });
   it("doesn't call a missing minutes column a change", () => expect(run([row("A", "PHI", { pts: 20 }, 34)], [row("A", "PHI", { pts: 20 })])).toEqual([]));
   it("shows touchdowns to two places, so rounding can't make a change", () => {
