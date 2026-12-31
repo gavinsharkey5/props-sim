@@ -10,6 +10,9 @@ const COPY = {
   snaps: { label: "Snap counts by week", none: "No snap counts for this team yet.", tip: "Share of team snaps in games he was active.", zero: "Dressed, no snaps on this side", sumTip: "", full: 1 },
   // a 40% share of the targets is about as high as it gets, so that is the darkest green
   targets: { label: "Targets by week", none: "No targets for this team yet.", tip: "Share of team targets in games he was active.", zero: "Active, no targets", sumTip: "Share of all the team's targets.", full: 0.4 },
+  "redzone-all": { label: "Red zone plays by week", none: "No red zone plays for this team yet.", tip: "Share of the team's red zone plays he threw, ran or was targeted on, in games he was active.", zero: "Active, none in the red zone", sumTip: "Share of all the team's red zone plays. A pass counts for the passer and the receiver, so groups add up to more than 100%.", full: 0.5 },
+  "redzone-rush": { label: "Red zone carries by week", none: "No red zone carries for this team yet.", tip: "Share of the team's red zone carries in games he was active.", zero: "Active, none in the red zone", sumTip: "Share of all the team's red zone carries.", full: 0.8 },
+  "redzone-targets": { label: "Red zone targets by week", none: "No red zone targets for this team yet.", tip: "Share of the team's red zone targets in games he was active.", zero: "Active, none in the red zone", sumTip: "Share of all the team's red zone targets.", full: 0.4 },
 };
 const START: SortState = { key: "total", dir: -1 };
 const photo = (espn?: string) => (espn ? `https://a.espncdn.com/i/headshots/nfl/players/full/${espn}.png` : undefined);

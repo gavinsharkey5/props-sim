@@ -2,6 +2,9 @@
  * NFL offensive snap counts from nflverse (ESPN's game log has none). Snap counts name players by
  * their Pro Football Reference id; the nflverse player list maps that to ESPN's.
  */
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { createGunzip } from "node:zlib";
 import Papa from "papaparse";
 import { unstable_cache } from "next/cache";
 import type { GameLog } from "../types";
@@ -12,6 +15,21 @@ export async function nflverseCsv(path: string): Promise<Record<string, string>[
   const r = await fetch(`${RELEASES}/${path}`, { cache: "no-store" });
   if (!r.ok) throw new Error(`nflverse ${r.status} for ${path}`);
   return Papa.parse<Record<string, string>>(await r.text(), { header: true, skipEmptyLines: true }).data;
+}
+
+/** Reads a zipped file line by line, for ones too big to hold in memory. Each row carries only the columns asked for. */
+export async function eachNflverseRow<K extends string>(path: string, columns: readonly K[], row: (r: Record<K, string>) => void): Promise<void> {
+  const r = await fetch(`${RELEASES}/${path}`, { cache: "no-store" });
+  if (!r.ok || !r.body) throw new Error(`nflverse ${r.status} for ${path}`);
+  let at: number[] | undefined;
+  await pipeline(Readable.fromWeb(r.body as Parameters<typeof Readable.fromWeb>[0]), createGunzip(), Papa.parse(Papa.NODE_STREAM_INPUT, { skipEmptyLines: true }), async (lines: AsyncIterable<string[]>) => {
+    for await (const l of lines) {
+      if (at) { row(Object.fromEntries(columns.map((c, i) => [c, l[at![i]] ?? ""])) as Record<K, string>); continue; }
+      at = columns.map((c) => l.indexOf(c));
+      const gone = columns.filter((_, i) => at![i] < 0);
+      if (gone.length) throw new Error(`${path} has no ${gone.join(", ")}`);
+    }
+  });
 }
 
 /** When nflverse last changed a set of files, as an ISO time. */
