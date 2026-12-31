@@ -6,7 +6,7 @@ import { isOldPrice, priceAge } from "@/lib/bookPrice";
 import { useNow } from "@/lib/useNow";
 import FeeNote from "../FeeNote";
 import { IChevronDown } from "../icons";
-import { BookBadge, cx, fmtLine } from "../ui";
+import { BookBadge, Liquidity, cx, fmtLine } from "../ui";
 
 /** The small arrow beside a row's price. The row itself still opens the player's details. */
 export function BookLinesToggle({ open, id, label, ladder, onToggle }: { open: boolean; id: string; label: string; ladder?: boolean /* opens an alt ladder instead */; onToggle: () => void }) {
@@ -24,7 +24,7 @@ export default function BookLines({ id, e, side, lines, fmt, showFair }: { id: s
   const now = useNow();
   const aged = lines.some((b) => b.updated); // sample data has no times
   const priced = lines.some((b) => b.edge != null); // no projections: no edge column
-  const price = (s: Side, x: number | null) => <td className={cx("py-1 text-right", s === side ? "font-bold text-strong" : "text-muted")}>{x != null ? formatOdds(x, fmt) : "—"}</td>;
+  const price = (s: Side, x: number | null, money?: number) => <td className={cx("py-1 text-right", s === side ? "font-bold text-strong" : "text-muted")}>{x != null ? formatOdds(x, fmt) : "—"}{x != null && <Liquidity money={money} className="block leading-tight max-sm:text-[10.5px]!" />}</td>;
   return (
     <div id={id} onClick={(ev) => ev.stopPropagation()} className="col-span-full mt-1 cursor-default rounded-lg border border-line bg-bg px-3 py-2 max-sm:px-2">
       <table className="w-full table-fixed text-[13px] tabular-nums max-sm:text-[12px]">
@@ -44,8 +44,8 @@ export default function BookLines({ id, e, side, lines, fmt, showFair }: { id: s
             <tr key={b.book} className={cx("border-t border-line", isOldPrice(b.updated, e.game.start, now) && "opacity-50")}>
               <td className="py-1"><BookBadge book={b.book} size="sm" className="max-w-full align-middle text-[13px]! text-fg max-sm:gap-1! max-sm:text-[11.5px]!" /></td>
               {!yesNo && <td className={cx("py-1 text-right font-semibold", b.line === e.line ? "text-fg" : "text-warn")} title={b.line === e.line ? undefined : `Most books have ${fmtLine(e.line)}`}>{fmtLine(b.line)}</td>}
-              {price("over", b.over)}
-              {price("under", b.under)}
+              {price("over", b.over, b.overMoney)}
+              {price("under", b.under, b.underMoney)}
               {aged && <td className="whitespace-nowrap py-1 text-right text-dim">{priceAge(b.updated, now)}</td>}
               {priced && <td className={cx("py-1 text-right font-semibold", showFair ? "text-strong" : (b.edge ?? 0) > 0 ? "text-pos" : "text-muted")}>{showFair ? (b.p != null ? formatOdds(probToAmerican(b.p), fmt) : "—") : b.edge != null ? formatPct(b.edge, 1) : "—"}</td>}
             </tr>

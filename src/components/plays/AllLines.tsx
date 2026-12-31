@@ -11,7 +11,7 @@ import { PickButton } from "../edges/common";
 import { hitLabel, recentHit } from "@/lib/recent";
 import FeeNote from "../FeeNote";
 import Unverified from "../Unverified";
-import { BookBadge, cx, fmtLine } from "../ui";
+import { BookBadge, Liquidity, cx, fmtLine } from "../ui";
 import { IArrowDown, IArrowUp } from "../icons";
 
 const GRID = "grid grid-cols-[52px_42px_72px_56px_62px] items-center justify-between gap-x-1";
@@ -42,13 +42,13 @@ export default function AllLines({ rows, main, side0, fmt, showFair, altOpp }: {
               <div className={cx(GRID, "py-1.5")}>
                 <button onClick={() => setOpenLine(on ? null : l.line)} aria-expanded={on} title={l.line === main ? "Main line. Click for every book" : "Click for every book"} className={cx("text-left font-semibold hover:underline", l.line === main ? "text-strong" : "text-fg")}>{fmtLine(l.line)}{l.line === main && <span className="block text-[10.5px] font-medium leading-none text-dim">main</span>}<Unverified e={s.e} line={l.line} className="block text-[10.5px] leading-none" /></button>
                 <span className="text-center text-muted">{(s.p * 100).toFixed(0)}%</span>
-                <span className="flex min-w-0 items-center justify-center gap-1.5 font-bold text-strong">{formatOdds(s.odds, fmt)}<BookBadge book={s.book} size="sm" iconOnly /></span>
+                <span className="min-w-0 text-center font-bold text-strong"><span className="flex items-center justify-center gap-1.5">{formatOdds(s.odds, fmt)}<BookBadge book={s.book} size="sm" iconOnly /></span><Liquidity money={s.money} className="block leading-tight" /></span>
                 <span className={cx("text-center font-semibold", cls(s))}>{value(s)}</span>
                 {s.edge > 0 || s.est ? <PickButton o={altOpp(s)} compact /> : <span />}
               </div>
               {on && (
                 <ul className="mb-2 space-y-1 rounded-lg bg-panel-2 px-3 py-2 text-[13px]">
-                  {books.map((b) => { const x = b[side]!; return <li key={b.book} className={cx("flex items-center gap-3", isOldPrice(x.updated, x.e.game.start, now) && "opacity-50")}><BookBadge book={b.book} size="sm" className="flex-1 text-muted" /><span className="whitespace-nowrap text-[12px] text-dim">{priceAge(x.updated, now)}</span><b className="text-strong">{formatOdds(x.odds, fmt)}</b><span className={cx("w-[72px] text-right", cls(x))}>{value(x)}</span></li>; })}
+                  {books.map((b) => { const x = b[side]!; return <li key={b.book} className={cx("flex items-center gap-3", isOldPrice(x.updated, x.e.game.start, now) && "opacity-50")}><BookBadge book={b.book} size="sm" className="flex-1 text-muted" /><Liquidity money={x.money} className="text-[12px]!" /><span className="whitespace-nowrap text-[12px] text-dim">{priceAge(x.updated, now)}</span><b className="text-strong">{formatOdds(x.odds, fmt)}</b><span className={cx("w-[72px] text-right", cls(x))}>{value(x)}</span></li>; })}
                 </ul>
               )}
             </li>

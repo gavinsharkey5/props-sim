@@ -8,7 +8,7 @@ import { countBetFilters, NO_BET } from "@/lib/betFilters";
 import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/common";
 import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
-import { BookBadge, cx } from "./ui";
+import { BookBadge, Liquidity, cx } from "./ui";
 import { BooksButton, CheckRow, DEFENSE_TIP, Drawer, FairOddsCheck, FiltersButton, InfoTip, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail, PRICE, TAB_BAR, tabCls } from "./plays/common";
 import { IAltLadder, IChevronDown, ICollapseAll, IExpandAll, IFootball, IGoal, IHand, ILadder, IMainHouse, IRun, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
@@ -347,8 +347,9 @@ function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected
         <div className="mt-[3px] flex items-center gap-2">
           <div className="min-w-0 flex-1"><BetLine pl={pl} alt={alt} /></div>
           {/* phones: the best price sits beside the bet, logo only; the arrow opens every other price */}
-          <div className="flex shrink-0 items-center gap-1.5 @[640px]:hidden" title={allPrices}>
-            {price}<BookBadge book={top.book} size="sm" iconOnly /><span className="sr-only">{top.book}</span>{toggle}
+          <div className="flex shrink-0 flex-col @[640px]:hidden" title={allPrices}>
+            <div className="flex items-center gap-1.5">{price}<BookBadge book={top.book} size="sm" iconOnly /><span className="sr-only">{top.book}</span>{toggle}</div>
+            <Liquidity money={top.money} word className="leading-tight" />
           </div>
         </div>
         <Unverified e={e} line={pl.line} className="block text-[12px]" />
@@ -364,7 +365,8 @@ function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected
           <BookBadge book={top.book} size="sm" className="text-[13px]! text-fg" />
           {toggle}
         </div>
-        {next && <div className="mx-auto flex w-[208px] max-w-full items-center gap-2 text-[12px] text-dim"><span className="w-[66px] shrink-0 whitespace-nowrap text-right">next {formatOdds(next.odds, fmt)}</span><BookBadge book={next.book} size="xs" className="align-middle text-[12px]!" /></div>}
+        {top.money != null && <div className="mx-auto w-[208px] max-w-full pl-[74px] leading-tight"><Liquidity money={top.money} word /></div>}
+        {next && <div className="mx-auto flex w-[208px] max-w-full items-center gap-2 text-[12px] text-dim"><span className="w-[66px] shrink-0 whitespace-nowrap text-right">next {formatOdds(next.odds, fmt)}</span><BookBadge book={next.book} size="xs" className="align-middle text-[12px]!" /><Liquidity money={next.money} /></div>}
       </div>
       <div className="hidden text-center text-[14px] font-semibold tabular-nums text-muted @[640px]:block" title={st.atd ? "From your Anytime TD stake table" : "1 unit"}>{money(st.amt)}</div>
       <div className="flex items-center justify-end gap-1.5" onClick={(ev) => ev.stopPropagation()}>

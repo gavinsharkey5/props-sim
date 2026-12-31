@@ -27,7 +27,7 @@ import InjuryTag from "./InjuryTag";
 import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
 import Unverified from "./Unverified";
 import { IChevronDown } from "./icons";
-import { BookBadge, CHIP, cx, favorTint, TeamLogo, TINTS } from "./ui";
+import { BookBadge, CHIP, Liquidity, cx, favorTint, TeamLogo, TINTS } from "./ui";
 import { ICollapseAll, IExpandAll, IFlask, ILadder, IStar } from "./icons";
 import { hasStarList } from "@/lib/stars";
 
@@ -320,9 +320,12 @@ function MarketLine({ r, priced, dvpTeams, star, fmt, showFair, linesOf, rungsFo
       ))}
       {!priced && <div className={cx(WIDE_ONLY, "text-[14px]")}>{r.e.dvpRank == null ? <span className="text-dim" title="No defense rank for this market">—</span>
         : <span title={`${r.e.opp.name} ranks ${r.e.dvpRank} of ${dvpTeams} against ${r.e.player.pos} (1 = toughest, ${dvpTeams} = softest)`} className={cx(CHIP, "tabular-nums", favorTint(favor))}>{r.e.dvpRank}</span>}</div>}
+      <div className="min-w-0">
       <div className={cx("flex min-w-0 items-center gap-2", PRICE)}>
         {r.best ? <><b className="text-[16px] font-bold tabular-nums text-strong">{formatOdds(r.best.odds, fmt)}</b><BookBadge book={r.best.book} size="sm" className="text-[13px]! text-fg" /></> : <span className="text-dim @[640px]:mx-auto">No price</span>}
         {lines.length > 0 && <BookLinesToggle open={open === "books"} id={id} label={`${r.e.player.name} ${r.e.market.label}`} onToggle={() => setOpen(open === "books" ? null : "books")} />}
+      </div>
+      {r.best?.money != null && <div className="leading-tight @[640px]:mx-auto @[640px]:w-[208px] @[640px]:max-w-full @[640px]:pl-[74px]"><Liquidity money={r.best.money} word /></div>}
       </div>
       {priced && <div className="hidden text-center text-[14px] font-semibold tabular-nums text-muted @[640px]:block" title={st ? (st.atd ? "From your Anytime TD stake table" : "1 unit") : "Below your minimum edge, so no stake is suggested"}>{st ? money(st.amt) : ""}</div>}
       <div className="flex items-center justify-end gap-1.5" onClick={(ev) => ev.stopPropagation()}>

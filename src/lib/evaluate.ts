@@ -1,4 +1,4 @@
-import { tooThin } from "./bookPrice";
+import { moneyOn, tooThin } from "./bookPrice";
 import { posGroup, pricingPos } from "./positions";
 import { MARKET_BY_KEY, defenseStats, marketStats, marketValue, type MarketDef } from "./markets";
 import { buildModel, noPushProbs, type PropModel, type SimSettings } from "./sim";
@@ -21,6 +21,8 @@ export interface EvalBook extends BookPrice {
 
 export interface Hit { hits: number; n: number; rate: number | null }
 
+export interface BestPrice { book: string; odds: number; money?: number /* dollars available, on prediction markets that say */ }
+
 export interface EvalProp {
   prop: Prop;
   player: Player;
@@ -34,7 +36,7 @@ export interface EvalProp {
   projMinutes?: number; // projected minutes/snaps from the projection file
   model?: PropModel | null;
   books: EvalBook[];
-  best: { over?: { book: string; odds: number }; under?: { book: string; odds: number } };
+  best: { over?: BestPrice; under?: BestPrice };
   fair?: { pOver: number; pUnder: number; over: number; under: number; source: FairSource | "sharp-only" | "proj-only" };
   bestEdge?: { book: string; side: Side; edge: number; odds: number; kelly: number };
   sideEdge?: { book: string; edge: number; odds: number }; // best edge on displayed side
@@ -171,8 +173,8 @@ export function evaluateProp(slate: SlateBase, prop: Prop, opts: EvalOptions): E
   const atLine = books.filter((b) => b.line === prop.line);
   const best: EvalProp["best"] = {}; // prices without enough money behind them don't count here or in any edge below
   for (const b of atLine) {
-    if (b.over != null && !tooThin(b, "over") && (!best.over || b.over > best.over.odds)) best.over = { book: b.book, odds: b.over };
-    if (b.under != null && !tooThin(b, "under") && (!best.under || b.under > best.under.odds)) best.under = { book: b.book, odds: b.under };
+    if (b.over != null && !tooThin(b, "over") && (!best.over || b.over > best.over.odds)) best.over = { book: b.book, odds: b.over, money: moneyOn(b, "over") ?? undefined };
+    if (b.under != null && !tooThin(b, "under") && (!best.under || b.under > best.under.odds)) best.under = { book: b.book, odds: b.under, money: moneyOn(b, "under") ?? undefined };
   }
   let bestEdge: EvalProp["bestEdge"];
   for (const b of books) {

@@ -1,5 +1,5 @@
 "use client";
-import { tooThin } from "@/lib/bookPrice";
+import { moneyOn, tooThin } from "@/lib/bookPrice";
 import { useCallback, useMemo, useState } from "react";
 import { useApp } from "@/store/app";
 import { americanToProb, formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
@@ -15,7 +15,7 @@ import { ATD_EDGE_BANDS, ATD_TABLE, atdCell, atdStake, isAtdYes } from "@/lib/at
 import { nflSimulatorHref } from "@/lib/nflSim/link";
 import { simulatorHref } from "@/lib/nbaSim/link";
 import AtdStakeTable, { AtdViewSwitch } from "./AtdStakeTable";
-import { BookBadge, TeamMark, cx, fmtLine } from "./ui";
+import { BookBadge, Liquidity, TeamMark, cx, fmtLine } from "./ui";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
 import { isLadderRung, recentHit } from "@/lib/recent";
@@ -35,13 +35,13 @@ export interface MarketRow {
   lean: string;
   edge: number | null;
   fair: number | null;
-  best?: { book: string; odds: number; line: number };
+  best?: { book: string; odds: number; line: number; money?: number /* dollars available */ };
   bookCount: number;
   offLine: boolean; // no book you use has the main line, so this price is at another line (never counted as a main-line play)
   alts: AltStep[]; // alt lines (both sides) clearing the alt floor
 }
 
-export interface AltStep { est?: boolean /* no fair odds: p is what the price implies, and there is no edge */; e: EvalProp; side: Side; line: number; book: string; odds: number; edge: number; p: number; books: number; updated?: string /* when the price was last checked */ }
+export interface AltStep { est?: boolean /* no fair odds: p is what the price implies, and there is no edge */; e: EvalProp; side: Side; line: number; book: string; odds: number; edge: number; p: number; books: number; updated?: string /* when the price was last checked */; money?: number /* dollars available, on prediction markets that say */ }
 const NO_STARS: string[] = [];
 /** "[logo] vs [logo]" */
 function Matchup({ e, size = 14 }: { e: EvalProp; size?: number }) {
@@ -80,10 +80,11 @@ function ladderRows(evals: EvalProp[], myBooks: string[], est = false /* keep pr
         const odds = side === "over" ? b.over : b.under;
         const edge = (side === "over" ? b.edgeOver : b.edgeUnder) ?? (est ? 0 : undefined), p = (side === "over" ? b.pOver : b.pUnder) ?? (est && odds != null ? americanToProb(odds) : undefined);
         if (odds == null || edge == null || p == null || tooThin(b, side) || (side === "over" && fake.has(b))) continue;
-        if (!br[side] || odds > br[side]!.odds) br[side] = { e, side, line: b.line, book: b.book, odds, edge, p, books: 1, est, updated: b.updated };
+        const money = moneyOn(b, side) ?? undefined;
+        if (!br[side] || odds > br[side]!.odds) br[side] = { e, side, line: b.line, book: b.book, odds, edge, p, books: 1, est, updated: b.updated, money };
         const cur = row[side];
-        if (!cur) row[side] = { e, side, line: b.line, book: b.book, odds, edge, p, books: 1, est };
-        else if (odds > cur.odds) Object.assign(cur, { e, book: b.book, odds, edge, p });
+        if (!cur) row[side] = { e, side, line: b.line, book: b.book, odds, edge, p, books: 1, est, money };
+        else if (odds > cur.odds) Object.assign(cur, { e, book: b.book, odds, edge, p, money });
       }
       by.set(b.line, row);
     }
@@ -183,7 +184,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
         lean: e.market.binary ? (over ? "Yes" : "No") : `${over ? "o" : "u"}${fmtLine(bks[0]?.line ?? e.line)}`,
         edge: bks[0]?.edge ?? null,
         fair: bks[0] && bks[0].line !== e.line && bks[0].p != null ? probToAmerican(bks[0].p) : e.fair ? (over ? e.fair.over : e.fair.under) : null,
-        best: bks[0] ? { book: bks[0].book, odds: bks[0].odds, line: bks[0].line } : undefined,
+        best: bks[0] ? { book: bks[0].book, odds: bks[0].odds, line: bks[0].line, money: bks[0].money } : undefined,
         bookCount: bks.length,
         offLine: !!bks[0] && bks[0].line !== e.line,
         alts: altsBy.get(`${e.player.id}|${e.market.key}`) ?? [],
@@ -395,7 +396,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
                     </td>
                     <td className="px-3 text-center tabular-nums text-fg">{r.e.fair ? `${(r.e.fair.pOver * 100).toFixed(1)}%` : "—"}</td>
                     <td className="px-3 text-center tabular-nums text-muted">{r.fair != null ? formatOdds(r.fair, fmt) : "—"}</td>
-                    <td className="px-3"><span className="mx-auto block w-fit min-w-[150px]"><Price odds={r.best!.odds} book={r.best!.book} /></span></td>
+                    <td className="px-3"><span className="mx-auto block w-fit min-w-[150px]"><Price odds={r.best!.odds} book={r.best!.book} /><Liquidity money={r.best!.money} word className="block pl-14 leading-tight" /></span></td>
                     <td className={cx("px-3 text-center text-[15px] font-bold tabular-nums", edgeCls(r.edge))}>{formatPct(r.edge!)}</td>
                     <td className="px-3 text-center whitespace-nowrap text-[12px] text-muted">{ATD_TABLE[ri].odds}<br />Edge {ATD_EDGE_BANDS[ci]}</td>
                     <td className="px-3 text-center text-[15px] font-bold tabular-nums text-strong">{money(atdStake(r.best!.odds, r.edge!))}</td>

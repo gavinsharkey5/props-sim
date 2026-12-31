@@ -1,3 +1,4 @@
+import { moneyOn } from "./bookPrice";
 import { MARKET_BY_KEY, type MarketDef } from "./markets";
 import { makeDist } from "./dist";
 import { americanToProb, noVig } from "./odds";
@@ -36,7 +37,7 @@ export function searchPlayers(players: Player[], teams: Record<string, Team>, te
 const FIRST = ["fanduel", "draftkings", "betmgm", "caesars"];
 const BOOK_ORDER = [...FIRST, ...BOOKS.map((b) => b.key).filter((k) => !FIRST.includes(k))];
 
-export interface Quote { line: number; over: number | null; under?: number }
+export interface Quote { line: number; over: number | null; under?: number; money?: number /* dollars available at the over price */ }
 export type Higher = "a" | "b" | null;
 export interface CompareRow { book: string; a: Quote | null; b: Quote | null; higher: Higher }
 export interface CompareMarket { market: MarketDef; a: Quote | null; b: Quote | null; higher: Higher; books: CompareRow[] }
@@ -73,7 +74,7 @@ function quotesByBook(prop: Prop | undefined): Map<string, Quote> {
   for (const b of prop.books) {
     if (b.over == null || isFarOff(b, prop.books)) continue;
     const cur = out.get(b.book);
-    if (!cur || gap(b) < gap(cur)) out.set(b.book, { line: b.line, over: b.over, under: b.under ?? undefined });
+    if (!cur || gap(b) < gap(cur)) out.set(b.book, { line: b.line, over: b.over, under: b.under ?? undefined, money: moneyOn(b, "over") ?? undefined });
   }
   return out;
 }

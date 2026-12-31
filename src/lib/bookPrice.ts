@@ -21,6 +21,12 @@ export const MIN_MONEY = 10;
 /** Dollars available on one side. Null when the book doesn't say (sportsbooks, Polymarket). */
 export const moneyOn = (b: Pick<BookPrice, "liquidity" | "overMoney" | "underMoney">, side: Side): number | null => (side === "over" ? b.overMoney : b.underMoney) ?? b.liquidity ?? null;
 
+/** Dollars available, short enough to sit beside a price: "$85", "$1.2k", "$48k". Rounds down, so it never promises more than is there. */
+export function shortMoney(m: number): string {
+  if (m < 1000) return `$${Math.floor(m)}`;
+  return m < 10_000 ? `$${Math.floor(m / 100) / 10}k` : `$${Math.floor(m / 1000)}k`;
+}
+
 /** Is there too little money on this side to bet it? */
 export function tooThin(b: Pick<BookPrice, "liquidity" | "overMoney" | "underMoney">, side: Side, min = MIN_MONEY): boolean {
   const m = moneyOn(b, side);

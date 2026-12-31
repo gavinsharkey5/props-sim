@@ -9,7 +9,7 @@ import { hitLabel, rankRate, recentHit } from "@/lib/recent";
 import MiniChart from "./MiniChart";
 import { PlayerPhoto, PosMatchup } from "./plays/common";
 import Unverified from "./Unverified";
-import { BookBadge, CHIP, Odds, cx, favorTint, fmtLine, gradeTint } from "./ui";
+import { BookBadge, CHIP, Liquidity, Odds, cx, favorTint, fmtLine, gradeTint } from "./ui";
 import { IArrowDown, IArrowUp, IStar } from "./icons";
 
 export type SortKey = "player" | "odds" | "season" | "h2h" | "l10" | "dvp" | "grade" | "proj" | "fair" | "edge";
@@ -91,7 +91,7 @@ export default function PropTable({ rows, dvpTeams, sort: outer, onSort, status 
   const hits = (e: EvalProp) => (plain ? e.overHit : e.hit);
   const shade = (rate: number | null) => (plain ? (rate == null ? "text-dim" : "text-fg") : tone(rate));
   const defTint = (e: EvalProp) => (plain ? "bg-panel-2 text-fg" : favorTint(e.dvpFavor));
-  const price = (o?: { book: string; odds: number }) => (o ? <span className="flex items-center justify-center gap-2"><b className="text-[15px] text-strong"><Odds v={o.odds} fmt={fmt} /></b><BookBadge book={o.book} size="sm" className="text-muted" iconOnly={plain && priced} /></span> : <span className="text-dim">—</span>);
+  const price = (o?: { book: string; odds: number; money?: number }) => (o ? <><span className="flex items-center justify-center gap-2"><b className="text-[15px] text-strong"><Odds v={o.odds} fmt={fmt} /></b><BookBadge book={o.book} size="sm" className="text-muted" iconOnly={plain && priced} /></span><Liquidity money={o.money} className="block text-center leading-tight" /></> : <span className="text-dim">—</span>);
   const counted = plain ? ". Counts games over the line" : "";
   const matchup = (e: EvalProp) => <PosMatchup e={e} size={16} />;
   const proj = (e: EvalProp) => (e.projection == null ? "—" : e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(2));
@@ -195,7 +195,7 @@ export default function PropTable({ rows, dvpTeams, sort: outer, onSort, status 
                     </span>
                     <span className="shrink-0 text-right">
                       {priced && !plain && <span className={cx("block text-[16px] font-bold", (e.sideEdge?.edge ?? 0) > 0 ? "text-pos" : "text-dim")}>{e.sideEdge ? formatPct(e.sideEdge.edge) : "—"}</span>}
-                      {(plain ? [["O", e.best.over], ["U", e.best.under]] as const : [["", odds]] as const).map(([l, o]) => o && <span key={l} className="flex items-center justify-end gap-1.5 text-[14px] font-semibold leading-6 text-strong">{l && <span className="font-medium text-dim">{e.market.binary ? (l === "O" ? "Yes" : "No") : l}</span>}<Odds v={o.odds} fmt={fmt} /><BookBadge book={o.book} size="sm" iconOnly /></span>)}
+                      {(plain ? [["O", e.best.over], ["U", e.best.under]] as const : [["", odds]] as const).map(([l, o]) => o && <span key={l} className="flex items-center justify-end gap-1.5 text-[14px] font-semibold leading-6 text-strong">{l && <span className="font-medium text-dim">{e.market.binary ? (l === "O" ? "Yes" : "No") : l}</span>}<Odds v={o.odds} fmt={fmt} /><BookBadge book={o.book} size="sm" iconOnly /><Liquidity money={o.money} /></span>)}
                     </span>
                   </span>
                   <span className="mt-2.5 flex items-end justify-between gap-3 text-[12px]">

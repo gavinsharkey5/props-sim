@@ -1,5 +1,5 @@
 "use client";
-import { EXCHANGE_FEE, isOldPrice, moneyOn, priceAge } from "@/lib/bookPrice";
+import { EXCHANGE_FEE, isOldPrice, moneyOn, priceAge, shortMoney } from "@/lib/bookPrice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -21,7 +21,7 @@ import PlayerView from "./PlayerView";
 import { parlayBuildOpen } from "./ParlayBoard";
 import { FiltersButton, MarketMenu, PlayerPhoto, PosMatchup, RowLabel } from "./plays/common";
 import Unverified from "./Unverified";
-import { BookBadge, cx, edgeBg, fmtLine } from "./ui";
+import { BookBadge, Liquidity, cx, edgeBg, fmtLine } from "./ui";
 import { IChevron, IChevronDown, IDownload, ISearch, IArrowDown, IArrowUp } from "./icons";
 import { SportTitleLogo } from "./shell/nav";
 
@@ -459,8 +459,8 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
                   </td></>}
                   <td className="whitespace-nowrap border-b border-r border-line px-4 text-center tabular-nums">
                     <div className="space-y-1 leading-tight">
-                      <div>{e.best.over ? <>{formatOdds(e.best.over.odds, fmt)} <BookBadge book={e.best.over.book} size="xs" className="text-dim" /></> : "—"}</div>
-                      <div className="text-muted">{e.best.under ? <>{formatOdds(e.best.under.odds, fmt)} <BookBadge book={e.best.under.book} size="xs" className="text-dim" /></> : "—"}</div>
+                      <div>{e.best.over ? <>{formatOdds(e.best.over.odds, fmt)} <BookBadge book={e.best.over.book} size="xs" className="text-dim" /> <Liquidity money={e.best.over.money} /></> : "—"}</div>
+                      <div className="text-muted">{e.best.under ? <>{formatOdds(e.best.under.odds, fmt)} <BookBadge book={e.best.under.book} size="xs" className="text-dim" /> <Liquidity money={e.best.under.money} /></> : "—"}</div>
                     </div>
                   </td>
                   {bookCols.map((k) => {
@@ -503,7 +503,7 @@ function BookCell({ b, e, fmt, showEdge }: { b: EvalBook; e: EvalProp; fmt: Odds
       </div>
     );
   };
-  const money = (["over", "under"] as const).map((s) => { const m = b[s] != null ? moneyOn(b, s) : null; return m == null ? "" : `${e.market.binary ? (s === "over" ? "Y" : "N") : s === "over" ? "o" : "u"} $${m >= 1000 ? (m / 1000).toFixed(1) + "k" : Math.floor(m)}`; });
+  const money = (["over", "under"] as const).map((s) => { const m = b[s] != null ? moneyOn(b, s) : null; return m == null ? "" : `${e.market.binary ? (s === "over" ? "Y" : "N") : s === "over" ? "o" : "u"} ${shortMoney(m)}`; });
   const now = Date.now(), age = priceAge(b.updated, now);
   return (
     <div className={cx("leading-tight", isOldPrice(b.updated, e.game.start, now) && "opacity-50")} title={age ? `Price from ${age === "now" ? "just now" : `${age} ago`}` : undefined}>
@@ -556,7 +556,7 @@ function LeanCells({ priced, e, fmt, layout, bookCols, changed, now }: { priced:
     </td>,
     <td key="fair" className="whitespace-nowrap border-b border-line px-2 text-right tabular-nums text-muted">{formatOdds(fair, fmt)}</td>,
     <td key="best" className={cx("whitespace-nowrap border-b border-line px-2", layout === "compact" && "border-r")}>
-      {best ? <span className="flex items-center gap-1.5"><b className="text-[14px] tabular-nums text-strong">{formatOdds(best.odds, fmt)}</b><BookBadge book={best.book} size="xs" className="text-muted" /></span> : <span className="text-dim">—</span>}
+      {best ? <span className="flex items-center gap-1.5"><b className="text-[14px] tabular-nums text-strong">{formatOdds(best.odds, fmt)}</b><BookBadge book={best.book} size="xs" className="text-muted" /><Liquidity money={best.money} /></span> : <span className="text-dim">—</span>}
     </td>,
   ].filter((c) => priced || !["proj", "edge", "fair"].includes(String(c.key)));
   if (layout === "best") {

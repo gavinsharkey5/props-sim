@@ -1,4 +1,5 @@
 "use client";
+import { shortMoney } from "@/lib/bookPrice";
 import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
 import { BOOK_BY_KEY, type Team } from "@/lib/types";
 import { useState } from "react";
@@ -202,6 +203,12 @@ export function BookBadge({ book, size = "sm", className, iconOnly }: { book: st
       {!iconOnly && <span className="truncate">{b.name}</span>}
     </span>
   );
+}
+
+/** Dollars available at a prediction market's price. Shows nothing for books that don't say (sportsbooks, Polymarket). */
+export function Liquidity({ money, word, className }: { money?: number | null; word?: boolean /* "$1.2k available" */; className?: string }) {
+  if (money == null) return null;
+  return <span className={cx("whitespace-nowrap text-[11.5px] font-normal tabular-nums tracking-normal text-dim", className)} title={`$${Math.floor(money).toLocaleString("en-US")} available to bet at this price`}>{shortMoney(money)}{word ? " available" : <span className="sr-only"> available</span>}</span>;
 }
 
 /** Background and text colors from best to worst for the bet: strong green, green, yellow, red, strong red. */

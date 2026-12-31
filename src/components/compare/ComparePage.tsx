@@ -10,7 +10,7 @@ import { useApp } from "@/store/app";
 import { useSportData } from "@/store/data";
 import DataStatus from "../DataStatus";
 import FitRow from "../FitRow";
-import { BookBadge, Headshot, TeamLogo, TeamMark, cx, fmtLine } from "../ui";
+import { BookBadge, Liquidity, Headshot, TeamLogo, TeamMark, cx, fmtLine } from "../ui";
 import { IChevronDown, ISearch } from "../icons";
 import { TAB_BAR, tabCls } from "../plays/common";
 import PlayerPicker, { PhonePlayerPicker } from "./PlayerPicker";
@@ -191,21 +191,21 @@ function MarketBlock({ r, side, fmt, open, onToggle }: { r: CompareMarket & { po
         {pts != null && <span className="ml-auto shrink-0 text-[14px] font-semibold sm:text-[15px]">{pts.toFixed(1)}<span className="font-medium text-muted"> pts</span></span>}
       </FitRow></div>
       {!open && (
-        <div className="mt-1 flex h-7 items-center justify-between gap-2 text-[13px] text-muted">
+        <FitRow className="mt-1 h-7 items-center justify-between gap-2 text-[13px] text-muted">
           {best
             ? <>
-                <span className="flex min-w-0 items-center gap-1.5">Best<span className="flex sm:hidden"><BookBadge book={best.book} iconOnly /></span><span className="hidden min-w-0 sm:flex"><BookBadge book={best.book} /></span></span>
+                <span className="flex min-w-0 items-center gap-1.5">Best<span className="flex sm:hidden"><BookBadge book={best.book} iconOnly /></span><span className="hidden min-w-0 sm:flex"><BookBadge book={best.book} /></span><Liquidity money={best.money} /></span>
                 <BookQuote q={best} yesNo={yesNo} up fmt={fmt} />
               </>
             : <span className="text-dim">—</span>}
-        </div>
+        </FitRow>
       )}
       {open && <ul className="mt-1">
         {r.books.map((x) => (
-          <li key={x.book} className="flex h-7 items-center justify-between gap-2 text-[13px]">
-            <span className="flex min-w-0 items-center text-muted"><span className="flex sm:hidden"><BookBadge book={x.book} iconOnly /></span><span className="hidden sm:flex"><BookBadge book={x.book} /></span></span>
+          <li key={x.book}><FitRow className="h-7 items-center justify-between gap-2 text-[13px]">
+            <span className="flex min-w-0 items-center gap-1.5 text-muted max-sm:shrink-0"><span className="flex sm:hidden"><BookBadge book={x.book} iconOnly /></span><span className="hidden sm:flex"><BookBadge book={x.book} /></span><Liquidity money={x[side]?.money} /></span>
             <BookQuote q={x[side]} yesNo={yesNo} up={x.higher === side} fmt={fmt} />
-          </li>
+          </FitRow></li>
         ))}
       </ul>}
     </div>
