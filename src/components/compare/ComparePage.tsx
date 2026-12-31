@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { COMPARE_TYPE_LABEL, FANTASY_TYPE_LABEL, bestOver, byFantasyPoints, comparablePlayers, compareFantasy, comparePlayers, compareType, fantasyType, mainProps, type CompareMarket, type FantasyTotal, type Quote } from "@/lib/compare";
+import { COMPARE_TYPE_LABEL, FANTASY_TYPE_LABEL, SCORING_LABEL, bestOver, byFantasyPoints, comparablePlayers, compareFantasy, comparePlayers, compareType, fantasyType, mainProps, type CompareMarket, type FantasyTotal, type Quote, type Scoring } from "@/lib/compare";
 import { formatOdds, type OddsFormat } from "@/lib/odds";
 import type { Game, Player, Team } from "@/lib/types";
 import { useApp } from "@/store/app";
@@ -32,6 +32,8 @@ function Compare() {
   const fmt = useApp((s) => s.settings.oddsFormat);
   const closed = useApp((s) => s.grid.compareClosed) ?? NONE; // by market, so both cards open and close together
   const fantasy = useApp((s) => s.grid.compareFantasy) ?? false;
+  const scoring = useApp((s) => s.grid.compareScoring) ?? "full";
+  const otherScoring: Scoring = scoring === "full" ? "half" : "full";
   const setGrid = useApp((s) => s.setGrid);
   const toggle = (key: string) => setGrid({ compareClosed: closed.includes(key) ? closed.filter((k) => k !== key) : [...closed, key] });
   const router = useRouter();
@@ -46,8 +48,8 @@ function Compare() {
   const main = useMemo(() => mainProps([...(odds?.props ?? []), ...(odds?.hiddenProps ?? [])]), [odds]);
   const pool = useMemo(() => {
     const all = slate ? comparablePlayers(slate.players, main) : [];
-    return fantasy ? byFantasyPoints(all, main) : all;
-  }, [slate, main, fantasy]);
+    return fantasy ? byFantasyPoints(all, main, scoring) : all;
+  }, [slate, main, fantasy, scoring]);
   const typeOf = fantasy ? fantasyType : compareType;
 
   const a = pool.find((p) => p.id === params.get("a"));
@@ -55,7 +57,8 @@ function Compare() {
   const b = second && second.id !== a?.id && (!a || typeOf(a) === typeOf(second)) ? second : undefined;
   const picked = { a, b };
   const type = compareType(a ?? b);
-  const ppr = useMemo(() => (fantasy ? compareFantasy(main, a, b) : null), [fantasy, main, a, b]);
+  const ppr = useMemo(() => (fantasy ? compareFantasy(main, a, b, scoring) : null), [fantasy, main, a, b, scoring]);
+  const otherPpr = useMemo(() => (fantasy ? compareFantasy(main, a, b, otherScoring) : null), [fantasy, main, a, b, otherScoring]);
   const lines = useMemo(() => (type && !fantasy ? comparePlayers(main, type, a?.id, b?.id) : []), [fantasy, main, type, a?.id, b?.id]);
   const rows: (CompareMarket & { points?: { a: number | null; b: number | null } })[] = ppr?.rows ?? lines;
 
@@ -95,7 +98,7 @@ function Compare() {
                 <div className="hidden w-full sm:block"><PlayerPicker key={`${side}-${label}`} label={label} players={choices} teams={slate.teams} autoFocus={editing === side} onPick={(id) => pick(side, id)} onCancel={me ? () => setEditing(null) : undefined} /></div>
               </>}
         </div>
-        {me && ppr?.[side] && <FantasyHead total={ppr[side]} up={ppr.higher === side} down={ppr.higher === other(side)} />}
+        {me && ppr?.[side] && <FantasyHead total={ppr[side]} scoring={scoring} also={type === "QB" ? `Same in ${SCORING_LABEL[otherScoring]}` : `${SCORING_LABEL[otherScoring]}: ${otherPpr?.[side]?.points.toFixed(1)}`} up={ppr.higher === side} down={ppr.higher === other(side)} />}
         {me && rows.map((r) => <MarketBlock key={r.market.key} r={r} side={side} fmt={fmt} open={!closed.includes(r.market.key)} onToggle={() => toggle(r.market.key)} />)}
       </section>
     );
@@ -106,22 +109,29 @@ function Compare() {
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
           <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport="NFL" /> Compare</h1>
-          <p className="mt-1 text-[14px] text-muted">{fantasy ? "Full PPR points from the books' lines" : "Two players' lines, side by side"}</p>
+          <p className="mt-1 text-[14px] text-muted">{fantasy ? `${SCORING_LABEL[scoring]} points from the books' lines` : "Two players' lines, side by side"}</p>
         </div>
         <DataStatus sport="NFL" />
       </div>
       {!pool.length
         ? <div className="mt-5 rounded-xl bg-panel p-10 text-center text-muted">No NFL player lines are posted right now.</div>
         : <>
-            <div role="radiogroup" aria-label="Compare by" className={cx("mt-4 inline-flex", TAB_BAR)}>
-              {([[false, "Lines"], [true, "Fantasy"]] as const).map(([on, label]) => (
-                <button key={label} type="button" role="radio" aria-checked={fantasy === on} onClick={() => { setEditing(null); setGrid({ compareFantasy: on }); }} className={tabCls(fantasy === on)}>{label}</button>
-              ))}
-            </div>
+            <FitRow className="mt-4 items-center gap-2">
+              <div role="radiogroup" aria-label="Compare by" className={cx("flex shrink-0", TAB_BAR)}>
+                {([[false, "Lines"], [true, "Fantasy"]] as const).map(([on, label]) => (
+                  <button key={label} type="button" role="radio" aria-checked={fantasy === on} onClick={() => { setEditing(null); setGrid({ compareFantasy: on }); }} className={tabCls(fantasy === on)}>{label}</button>
+                ))}
+              </div>
+              {fantasy && <div role="radiogroup" aria-label="Scoring" className={cx("flex shrink-0", TAB_BAR)}>
+                {(["full", "half"] as const).map((s) => (
+                  <button key={s} type="button" role="radio" aria-checked={scoring === s} onClick={() => setGrid({ compareScoring: s })} className={tabCls(scoring === s)}>{SCORING_LABEL[s]}</button>
+                ))}
+              </div>}
+            </FitRow>
             <div className="mt-3 grid grid-cols-2 items-start gap-2 sm:gap-4">{card("a")}{card("b")}</div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-[12px] text-dim">
               {fantasy
-                ? <p>Full PPR: 1 per catch, 0.1 per rushing or receiving yard, 6 per rushing or receiving TD. QBs: 0.04 per passing yard, 4 per passing TD, -2 per interception. Yards use the line. Catches, TDs and interceptions use the average the price points to, so 4.5 catches at -130 is worth more than 4.5 at +110. A stat with no line counts as 0.</p>
+                ? <p>{SCORING_LABEL[scoring]}: {scoring === "half" ? "0.5" : "1"} per catch, 0.1 per rushing or receiving yard, 6 per rushing or receiving TD. QBs: 0.04 per passing yard, 4 per passing TD, -2 per interception. Yards use the line. Catches, TDs and interceptions use the average the price points to, so 4.5 catches at -130 is worth more than 4.5 at +110. A stat with no line counts as 0.</p>
                 : <p>The higher line wins; on the same line, the over price decides. Top number: the line most books have, with its over price (FanDuel first, and the same book for both players when possible). Below: each book&apos;s line and over price. Collapsed: the best over price at that line.</p>}
               {(a || b) && <button onClick={clear} className="font-semibold text-muted hover:text-fg hover:underline">Clear Both</button>}
             </div>
@@ -151,20 +161,20 @@ function PlayerHead({ p, team, teams, game, onChange }: { p: Player; team: Team;
   );
 }
 
-/** Fantasy mode: the player's total. With a needed line missing it is marked partial, and nobody wins. */
-function FantasyHead({ total, up, down }: { total: FantasyTotal; up: boolean; down: boolean }) {
+/** Fantasy mode: the player's total, with the other scoring's total under it. With a needed line missing it is marked partial, and nobody wins. */
+function FantasyHead({ total, scoring, also, up, down }: { total: FantasyTotal; scoring: Scoring; also: string; up: boolean; down: boolean }) {
   const partial = total.missing.length > 0;
   return (
     <div className="border-t border-line px-3 py-3 sm:px-5">
       <div className="flex h-5 items-center justify-between gap-2">
-        <h2 className="truncate text-[13px] font-medium text-muted">Fantasy Points</h2>
+        <h2 className="truncate text-[13px] font-medium text-muted">{SCORING_LABEL[scoring]} Points</h2>
         {up && <span className="shrink-0 rounded-full bg-strong px-2 text-[11px] font-bold leading-[18px] text-bg" title="Higher"><span aria-hidden className="sm:hidden">▲</span><span className="sr-only sm:not-sr-only">Higher</span></span>}
       </div>
       <div className={cx("flex h-12 items-baseline gap-2 tabular-nums", down || partial ? "text-muted" : "text-strong")}>
         <span className="text-[34px] font-bold tracking-[-0.02em] sm:text-[40px]">{total.points.toFixed(1)}</span>
         {partial && <span className="text-[13px] font-semibold">Partial</span>}
       </div>
-      <p className="h-5 truncate text-[12px] text-dim" title={partial ? `No line: ${total.missing.join(", ")}` : undefined}>{partial ? `No line: ${total.missing.join(", ")}` : "Full PPR"}</p>
+      <p className="h-5 truncate text-[12px] text-dim" title={partial ? `No line: ${total.missing.join(", ")}` : undefined}>{partial ? `No line: ${total.missing.join(", ")}` : also}</p>
     </div>
   );
 }

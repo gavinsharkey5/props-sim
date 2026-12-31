@@ -92,6 +92,21 @@ describe("compare: fantasy mode", () => {
     expect([f.higher, f.a!.missing, f.b!.missing]).toEqual(["b", [], []]);
     expect(f.rows[0].points.b).toBeNull(); // no rushing line for the receiver
   });
+  it("half PPR takes away half a point per catch and nothing else", () => {
+    const main = mainProps([...rb, ...wr]);
+    const full = compareFantasy(main, pl("rb", "RB"), pl("wr", "WR")), half = compareFantasy(main, pl("rb", "RB"), pl("wr", "WR"), "half");
+    expect(full.a!.points - half.a!.points).toBeCloseTo(2.674 / 2, 2);
+    expect(full.b!.points - half.b!.points).toBeCloseTo(6.67 / 2, 2);
+    const others = (f: typeof full) => f.rows.filter((r) => r.market.key !== "rec").map((r) => r.points);
+    expect(others(half)).toEqual(others(full));
+  });
+  it("the scoring can change who is higher and who is listed first", () => {
+    // a runner without catches against a receiver with a lot of them
+    const main = mainProps([two("run", "rush_yds", 125.5, -110, -110), two("run", "anytime_td", 0.5, 100, null), ...wr]);
+    const run = pl("run", "RB"), rec = pl("wr", "WR");
+    expect([compareFantasy(main, run, rec).higher, compareFantasy(main, run, rec, "half").higher]).toEqual(["b", "a"]);
+    expect([byFantasyPoints([run, rec], main)[0].id, byFantasyPoints([run, rec], main, "half")[0].id]).toEqual(["wr", "run"]);
+  });
   it("reads passing TDs from the price, without the book's cut", () => {
     expect(fantasyPoints("pass_td", { line: 1.5, over: -110, under: -110 })! / 4).toBeCloseTo(1.678, 2);
     expect(fantasyPoints("pass_td", { line: 1.5, over: -200, under: 160 })!).toBeGreaterThan(fantasyPoints("pass_td", { line: 1.5, over: 130, under: -160 })!);

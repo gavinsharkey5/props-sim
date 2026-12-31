@@ -160,7 +160,8 @@ export interface GridPrefs {
   collapsed: string[]; // market keys
   atdView?: "heat" | "photos" | "bars"; // TD Allocation: how the stake table looks
   compareClosed?: string[]; // Compare: markets with their book list collapsed
-  compareFantasy?: boolean; // Compare: full PPR points, any RB, WR or TE together
+  compareFantasy?: boolean; // Compare: fantasy points, any RB, WR or TE together
+  compareScoring?: "full" | "half"; // Compare, Fantasy: points per catch (full PPR unless picked)
   oddsFull?: boolean; // Odds Grid density: Full instead of Compact
   playsAgree?: boolean; // Plays: only bets your projection is on the same side of
   parlaySource?: "main" | "plays" | "ladder" | "atd"; // Parlays page: where the legs come from
