@@ -378,7 +378,7 @@ export default function ParlayBuilder({ tools, free, pool: listed, findHidden, p
       </PhoneSearch>
 
       {/* your parlay */}
-      <div id="your-parlay" className={cx("min-w-0 scroll-mt-32 self-start rounded-xl border border-transparent bg-panel @[1040px]:sticky @[1040px]:top-[72px]", chosen.length > 0 && "gold-chest", chosen.length > 1 && "gold-glow")}>
+      <div id="your-parlay" className={cx("min-w-0 scroll-mt-32 self-start rounded-xl border border-transparent bg-panel @[1040px]:sticky @[1040px]:top-[calc(var(--head,56px)+16px)]", chosen.length > 0 && "gold-chest", chosen.length > 1 && "gold-glow")}>
         <div className="flex items-center gap-3 border-b border-line px-4 py-3">
           <div className="text-[14px] font-semibold text-strong">Your Parlay <span className="font-normal text-muted">· {chosen.length} leg{chosen.length === 1 ? "" : "s"}</span></div>
           {picks.length > 0 && <button onClick={() => setPicks([])} className="ml-auto text-[12px] text-muted hover:text-fg">Clear</button>}
