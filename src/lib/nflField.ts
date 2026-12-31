@@ -35,8 +35,8 @@ export function fieldSpots(offense: NflSpot[], defense: NflSpot[]): Placed[] {
   row(phone, ["rcb", "nb", ...backers, "lcb"], 122, 20);
   row(phone, line, 238, 20);
   row(phone, ["lt", "lg", "c", "rg", "rt"], 368, 20);
-  row(phone, ["wr1", "wr3", "te", "wr2"], 484, 24);
-  row(phone, ["qb", "rb"], 600, 30);
+  // quarterback behind the center, running back behind him, receivers on the sides
+  Object.assign(phone, { wr1: { x: 10, y: 484 }, wr3: { x: 30, y: 508 }, qb: { x: 50, y: 484 }, te: { x: 70, y: 508 }, wr2: { x: 90, y: 484 }, rb: { x: 50, y: 600 } });
 
   return [...spots.values()].flatMap((spot) => (wide[spot.slot] && phone[spot.slot] ? [{ spot, wide: wide[spot.slot], phone: phone[spot.slot] }] : []));
 }
