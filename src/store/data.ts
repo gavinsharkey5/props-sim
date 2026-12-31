@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import type { OddsMeta, SlateBase } from "@/lib/data/provider";
 import { isHiddenMarket } from "@/lib/markets";
+import { oddsDue } from "@/lib/oddsAge";
 import { posGroupsFor } from "@/lib/positions";
 import type { Prop, Sport } from "@/lib/types";
 
@@ -26,6 +27,8 @@ export const useData = create<DataState>()((set) => ({
 }));
 
 const inflight = new Set<string>();
+/** When each sport's odds were last asked for. */
+const askedAt: Partial<Record<Sport, number>> = {};
 
 /** Defense ranks can still be loading on the server right after a deploy: ask again a few times. */
 const DEFENSE_RETRIES = 4;
@@ -52,6 +55,7 @@ async function loadSlate(sport: Sport, retry = 0) {
 async function loadOdds(sport: Sport, bust = false) {
   if (inflight.has(`o:${sport}`)) return;
   inflight.add(`o:${sport}`);
+  askedAt[sport] = Date.now();
   try {
     // bust skips the 30s CDN cache right after a refresh
     const r = await fetch(`/api/odds/${sport}${bust ? `?t=${Date.now()}` : ""}`, { cache: "no-store" });
@@ -81,15 +85,17 @@ async function loadOdds(sport: Sport, bust = false) {
   }
 }
 
-/** Loads slate + odds for a sport and refreshes odds every 60s. */
+/** Loads slate + odds for a sport and refreshes odds every 60s, however many parts of the page use it. */
 export function useSportData(sport: Sport) {
   const slate = useData((s) => s.slates[sport]);
   const odds = useData((s) => s.odds[sport]);
   const loading = useData((s) => s.loading[sport]);
   useEffect(() => {
     loadSlate(sport);
-    loadOdds(sport);
-    const t = setInterval(() => loadOdds(sport), 60000);
+    const ask = () => { if (oddsDue(askedAt[sport], Date.now())) loadOdds(sport); };
+    if (useData.getState().odds[sport]) ask();
+    else loadOdds(sport); // nothing to show yet: don't wait, even right after a failed try
+    const t = setInterval(ask, 5000);
     return () => clearInterval(t);
   }, [sport]);
   return { slate, odds, loading: loading || !slate || !odds };
