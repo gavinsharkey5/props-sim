@@ -75,7 +75,7 @@ function GameCard({ g, slate }: { g: LineupGame; slate?: SlateBase }) {
         <TeamColumn t={g.away} team={away} slate={slate} />
         <TeamColumn t={g.home} team={home} slate={slate} />
       </div>
-      <GameNews g={g} />
+      <GameNews g={g} teams={[away, home]} />
     </section>
   );
 }
@@ -83,14 +83,14 @@ function GameCard({ g, slate }: { g: LineupGame; slate?: SlateBase }) {
 const MAX_POSTS = 3;
 
 /** @UnderdogNBA's newest posts about either team. Lineup posts drop off once that lineup is confirmed above. */
-function GameNews({ g }: { g: LineupGame }) {
+function GameNews({ g, teams }: { g: LineupGame; teams: (Team | undefined)[] }) {
   const posts = useLineupStore((s) => s.posts);
   const sides = [g.away, g.home];
   const mine = posts.filter((p) => {
     const about = sides.filter((t) => p.teams.includes(t.abbr));
     return about.length > 0 && !(/^lineup alert/i.test(p.text) && about.every((t) => t.confirmed));
-  }).slice(0, MAX_POSTS);
-  return <UnderdogPosts sport="NBA" posts={mine} />;
+  });
+  return <UnderdogPosts sport="NBA" posts={mine} sides={sides.map((t) => t.abbr)} teams={teams} max={MAX_POSTS} />;
 }
 
 function TeamColumn({ t, team, slate }: { t: LineupTeam; team?: Team; slate?: SlateBase }) {
