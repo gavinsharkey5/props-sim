@@ -96,7 +96,7 @@ describe("NFL lineups", () => {
     expect(got.snaps).toBeCloseTo(0.6);
     expect(got.usual).toBe(false);
   });
-  it("gives every player his own place on the field, five across at most on phones", () => {
+  it("gives every player his own place on the field, six across at most on phones", () => {
     const o = Object.fromEntries(["wr1", "wr2", "wr3", "lt", "lg", "c", "rg", "rt", "te", "qb", "rb"].map((s) => [s, [s]]));
     const d34 = { lde: ["a"], nt: ["b"], rde: ["c1"], wlb: ["d"], lilb: ["e"], rilb: ["f"], slb: ["g"], lcb: ["h"], ss: ["i"], fs: ["j"], rcb: ["k"], nb: ["l"] };
     for (const d of [DEF43, d34]) {
@@ -104,9 +104,17 @@ describe("NFL lineups", () => {
       expect(all).toHaveLength(22);
       const at = (slot: string) => all.find((p) => p.spot.slot === slot)!.phone;
       expect([at("qb").x, at("rb").x]).toEqual([at("c").x, at("c").x]); // lined up behind the center
+      expect(at("te").y - at("rt").y).toBe(10); // right of the tackle, a step back
+      expect(at("te").x).toBeGreaterThan(at("rt").x);
+      const backers = all.filter((x) => ["wlb", "mlb", "slb", "lilb", "rilb"].includes(x.spot.slot) && !(d === d34 && /^[ws]lb$/.test(x.spot.slot)));
+      const rush = all.filter((x) => ["rde", "rdt", "nt", "ldt", "lde"].includes(x.spot.slot));
+      for (const cb of ["rcb", "lcb"]) { // corners below the linebackers, above the line
+        for (const b of backers) expect(at(cb).y).toBeGreaterThan(b.phone.y);
+        for (const r of rush) expect(at(cb).y).toBeLessThan(r.phone.y);
+      }
       expect(at("c").y < at("qb").y && at("qb").y < at("rb").y).toBe(true);
       for (const size of ["wide", "phone"] as const) {
-        const w = size === "wide" ? 9.4 : 19;
+        const w = size === "wide" ? 9.4 : 16;
         for (const a of all) for (const b of all) if (a !== b && Math.abs(a[size].y - b[size].y) < 80) expect(Math.abs(a[size].x - b[size].x)).toBeGreaterThanOrEqual(w);
       }
     }
