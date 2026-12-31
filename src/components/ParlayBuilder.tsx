@@ -7,15 +7,18 @@ import { formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/od
 import { BookBadge, cx } from "./ui";
 import { ISearch, IX } from "./icons";
 import PhoneSearch from "./PhoneSearch";
-import { PlayerPhoto, money } from "./plays/common";
+import { PlayerPhoto, TAB_BAR, money, tabCls } from "./plays/common";
 import { LowMinutesTag } from "./LowMinutes";
+import PlayerBoard from "./board/PlayerBoard";
+import type { SlateBase } from "@/lib/data/provider";
+import type { EvalProp } from "@/lib/evaluate";
 import { MissingBooks } from "./ParlaySlipCard";
 import { BetLink, PlacedToggle, usePlaced } from "./edges/common";
 import { parlayLink } from "@/lib/parlayLink";
 import { useApp } from "@/store/app";
 import { SortTh, oddsKey, useSort, type SortState } from "./sortable";
 import { legText, type Leg } from "./ParlayBoard";
-import { groupLegs, legId, lineOf, linkOf, phoneText, priceParlay, sideOf, useSaveSlip, type LegGroup, type LegSide } from "./parlayPrice";
+import { groupLegs, legId, lineOf, linkOf, phoneText, priceParlay, sideOf, togglePick, useSaveSlip, type LegGroup, type LegSide } from "./parlayPrice";
 export { groupLegs, phoneText };
 import { groupOf, type PlayGroup } from "@/lib/markets";
 import { hitLabel, rankRate, recentHit } from "@/lib/recent";
@@ -48,11 +51,17 @@ let leftAt: View | null = null;
 /** One player + market with every rung (line and side) you can add. */
 interface Family { id: string; first: Leg; rows: LegGroup[]; best: LegGroup }
 
+/** What the Board view shows: every player in the games you picked. */
+export interface BuildBoard { slate: SlateBase; evals: EvalProp[] }
+/** Whether Build shows the board or the list. */
+export const buildView = (grid: { buildView?: "board" | "list" }) => grid.buildView ?? "board";
+
 /**
  * Build your own parlay: pick legs from the best ones (sorted by chance x edge), and see what the parlay pays
  * at every book that offers all of them, with the chance to hit, fair odds, EV and a suggested stake.
  */
-export default function ParlayBuilder({ tools, free, pool: listed, findHidden, priceFrom, books: myBooks, picks, setPicks, fmt, stakeOf, stars, legHitLabel, mixed, pricedAt }: {
+export default function ParlayBuilder({ tools, free, pool: listed, findHidden, priceFrom, books: myBooks, picks, setPicks, fmt, stakeOf, stars, legHitLabel, mixed, pricedAt, board }: {
+  board?: BuildBoard;
   free?: boolean /* no projections: last-10 results stand in for the edge, and there is no EV */; pool: Leg[]; findHidden?: (name: string) => Leg[] /* lines a name search finds outside the star, game and edge filters */; priceFrom: Leg[] /* your picked legs at every book, whatever the filters */; books: string[]; picks: string[]; setPicks: (ids: string[]) => void; fmt: OddsFormat;
   stakeOf: (book: string, odds: number, ev: number, legs?: Leg[]) => number; stars?: Set<string>; legHitLabel: string;
   tools?: React.ReactNode; // the page menu, beside the search on phones
@@ -276,8 +285,17 @@ export default function ParlayBuilder({ tools, free, pool: listed, findHidden, p
       </>
   );
 
+  const view = useApp((st) => buildView(st.grid)), setGrid = useApp((st) => st.setGrid);
+  const viewSwitch = board && (
+    <div role="radiogroup" aria-label="View" className={cx("flex shrink-0", TAB_BAR)}>
+      {([["board", "Board"], ["list", "List"]] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={view === k} onClick={() => setGrid({ buildView: k })} className={tabCls(view === k)}>{l}</button>)}
+    </div>
+  );
+
   return (
     <div className="@container min-w-0"><div className="grid gap-4 @[1040px]:grid-cols-[minmax(0,1fr)_408px]">
+      {board && view === "board" ? <PlayerBoard {...board} books={myBooks} picks={picks} onPick={(id) => setPicks(togglePick(picks, id))} lead={viewSwitch} tools={tools} /> : <div className="min-w-0">
+      {viewSwitch && <div className="mb-3 flex">{viewSwitch}</div>}
       {/* the legs to pick from */}
       <div ref={pageList} style={searching ? { minHeight: holdHeight } : undefined} className="rounded-xl bg-panel sm:overflow-hidden" /* phones: the page menu can hang below a short list */>
         {/* stat buttons, then search: on one line only when all of it fits */}
@@ -308,6 +326,7 @@ export default function ParlayBuilder({ tools, free, pool: listed, findHidden, p
         </div>
         {!searching && list}
       </div>
+      </div>}
 
       <PhoneSearch open={searching} label="Search legs" placeholder="Player, team or market" inputRef={searchInput} listRef={searchList} q={q} setQ={search} onDone={() => setSearching(false)} startY={back?.search ? back.listY : 0}
           picked={chosen.length}>

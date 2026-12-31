@@ -393,11 +393,14 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
     const mainLine = new Map(theirs.filter((e) => !e.prop.alt).map((e) => [`${e.player.id}|${e.market.key}`, e.line]));
     return boardLegs(theirs, ladderRows(theirs, myBooks), mainLine, myBooks).filter((l) => inRange(l.odds)); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchEvals, myBooks, minOdds, maxOdds]);
+  /** Build's Board view: every player and line in the games you picked. */
+  const pickedGames = useApp((st) => st.selectedGames);
+  const gameEvals = useMemo(() => (pickedGames.length ? boardEvals.filter((e) => pickedGames.includes(e.game.id)) : boardEvals), [boardEvals, pickedGames]);
   const ParlaysTab = () => (
     <>
-      {src === "atd" ? <ParlayBoard key="atd" kind="atd" sources={SOURCES} chrome={chrome} pool={atdPool} buildFrom={buildLegs} priceFrom={pickedLegs} findLegs={findLegs} buildStars={hasStarList(sport) ? starIds : undefined} books={myBooks} fmt={fmt} />
-        : src === "ladder" ? <ParlayBoard key="ladder" kind="ladder" sources={SOURCES} chrome={chrome} pool={ladderPool} buildFrom={buildLegs} priceFrom={pickedLegs} findLegs={findLegs} buildStars={hasStarList(sport) ? starIds : undefined} books={myBooks} fmt={fmt} stars={starIds} />
-        : <ParlayBoard key="main" kind="main" sources={SOURCES} chrome={chrome} pool={mainPool} buildFrom={buildLegs} priceFrom={pickedLegs} findLegs={findLegs} buildStars={hasStarList(sport) ? starIds : undefined} playsPool={playsPool} playsHelp="Only uses legs from your Plays page." books={myBooks} fmt={fmt} stars={hasStarList(sport) ? starIds : undefined} />}
+      {src === "atd" ? <ParlayBoard key="atd" kind="atd" sources={SOURCES} chrome={chrome} pool={atdPool} buildFrom={buildLegs} priceFrom={pickedLegs} findLegs={findLegs} boardEvals={gameEvals} buildStars={hasStarList(sport) ? starIds : undefined} books={myBooks} fmt={fmt} />
+        : src === "ladder" ? <ParlayBoard key="ladder" kind="ladder" sources={SOURCES} chrome={chrome} pool={ladderPool} buildFrom={buildLegs} priceFrom={pickedLegs} findLegs={findLegs} boardEvals={gameEvals} buildStars={hasStarList(sport) ? starIds : undefined} books={myBooks} fmt={fmt} stars={starIds} />
+        : <ParlayBoard key="main" kind="main" sources={SOURCES} chrome={chrome} pool={mainPool} buildFrom={buildLegs} priceFrom={pickedLegs} findLegs={findLegs} boardEvals={gameEvals} buildStars={hasStarList(sport) ? starIds : undefined} playsPool={playsPool} playsHelp="Only uses legs from your Plays page." books={myBooks} fmt={fmt} stars={hasStarList(sport) ? starIds : undefined} />}
     </>
   );
 
