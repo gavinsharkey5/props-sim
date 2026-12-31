@@ -8,6 +8,7 @@ import { TeamLogo, cx } from "../ui";
 type Range = "l5" | "l10" | "l20" | "season" | "last" | "h2h";
 const COUNT: Partial<Record<Range, number>> = { l5: 5, l10: 10, l20: 20 };
 const COPY = { snaps: { count: "Snaps", share: "Snap %", of: "Team Snaps" }, targets: { count: "Targets", share: "Target %", of: "Team Targets" } };
+const FULL_SHARE = 0.2; // full green from here up, red at 0 (Gavin's cutoffs)
 
 /** An NFL player's snaps or targets by game, this season and last. `games` is already filtered; `all` sets the season average line. */
 export default function UsageCard({ kind, games, all, season, teams, opp, filters, note }: { kind: UsageKind; games: UsageGame[] | null | undefined; all: UsageGame[] | null | undefined; season: number; teams: Record<string, Team>; opp?: Team; filters?: ReactNode; note?: string }) {
@@ -22,7 +23,7 @@ export default function UsageCard({ kind, games, all, season, teams, opp, filter
   const seasonAvg = usageAvg(src(all ?? []).filter((g) => g.season === season), kind, i);
   const pick = (r: Range) => (r === "season" ? played.filter((g) => g.season === season) : r === "last" ? played.filter((g) => g.season === season - 1) : r === "h2h" ? played.filter((g) => g.oppId === opp?.id) : played.slice(-COUNT[r]!));
   const shown = pick(range), avg = usageAvg(shown, kind, i), scale = share ? 100 : 1;
-  const inner = kind === "targets" && !share && catches ? { values: shown.map((g) => g.rec ?? 0), label: "Receptions", tops: shown.map((g) => (g.of === 0 ? "–" : `${Math.round(g.targets![1] * 100)}%`)) } : undefined;
+  const inner = kind === "targets" && !share && catches ? { values: shown.map((g) => g.rec ?? 0), label: "Receptions", notes: shown.map((g) => (g.of === 0 ? { text: "–", heat: null } : { text: `${Math.round(g.targets![1] * 100)}%`, heat: Math.min(g.targets![1] / FULL_SHARE, 1) })) } : undefined;
   const RANGES: [Range, string][] = [["l5", "Last 5"], ["l10", "Last 10"], ["l20", "Last 20"], ["season", "Season"], ["last", "Last Yr"]];
   if (opp) RANGES.push(["h2h", `vs ${opp.abbr}`]);
   return (
