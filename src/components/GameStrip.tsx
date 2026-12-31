@@ -93,12 +93,16 @@ export default function GameStrip({ slate, bare, toRail, phoneStatus }: { slate:
                 onClick={() => toggleGame(g.id)}
                 className={cx("flex shrink-0 flex-col gap-1 rounded-xl border px-3 py-2 text-left text-xs transition", on ? "border-fg bg-panel-2" : "border-line bg-panel hover:border-line-2")}
               >
-                <span className="flex min-w-[108px] items-center justify-between self-stretch px-1 pb-3">
+                <span className="flex min-w-[124px] items-center justify-between self-stretch px-1 pb-3">
                   <Side team={a} spread={fav?.side === "away" ? fav.text : undefined} />
-                  {fav && !fav.side ? <span title="Pick'em: no favorite" className="rounded-full bg-fg px-1.5 text-[9.5px] font-bold leading-[13px] text-bg">PK</span> : <span className="text-dim">@</span>}
+                  {g.total > 0 ? (
+                    <span title="Over/under: total points" className="flex flex-col items-center whitespace-nowrap leading-none">
+                      <span className="text-[15px] font-semibold tabular-nums">{g.total}</span>
+                      <span className="mt-1 text-[9.5px] text-muted">{fav && !fav.side && "PK · "}O/U</span>
+                    </span>
+                  ) : <span className="text-dim">@</span>}
                   <Side team={h} spread={fav?.side === "home" ? fav.text : undefined} />
                 </span>
-                {g.total > 0 && <span title="Over/under: total points" className="self-center whitespace-nowrap text-[13px] font-semibold leading-4 tabular-nums"><span className="text-[10px] font-normal text-muted">O/U</span> {g.total}</span>}
                 <span className="flex items-center justify-between gap-3 self-stretch whitespace-nowrap text-[10px] leading-[13px] text-muted">
                   {live && !canRefresh && <span className="tabular-nums" title="When this game's odds were pulled">{age(g.id) ?? ""}</span>}
                   {live && canRefresh && (
