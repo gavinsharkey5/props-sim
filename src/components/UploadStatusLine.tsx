@@ -62,9 +62,8 @@ export default function UploadStatusLine() {
       {changes?.count ? <button onClick={() => setOpenFor(open ? null : activeId!)} aria-expanded={open} className={row}>{line}</button>
         : <Link href="/projections" title="See today's projection files" className={row}>{line}</Link>}
       {open && changes?.found && (
-        <div className="bg-panel">
-          <div className="max-w-[560px]"><Changes sport={sport} found={changes.found} compared={changes.compared} /></div>
-          <Link href="/projections" className="flex h-10 items-center border-t border-line px-4 text-[13px] font-semibold text-muted hover:text-fg">See Every Upload Today</Link>
+        <div className="max-h-[65vh] overflow-y-auto overscroll-contain bg-panel">
+          <Changes sport={sport} found={changes.found} compared={changes.compared} cards link={<Link href="/projections" className="shrink-0 text-[13px] font-semibold text-muted hover:text-fg">Every Upload Today</Link>} />
         </div>
       )}
     </div>
