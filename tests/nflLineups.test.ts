@@ -21,7 +21,7 @@ describe("NFL lineups", () => {
     expect(spot(t, "lt").missing.map((p) => p.name)).toEqual(["Sewell"]);
     expect(spot(t, "rt").next).toBeUndefined(); // Borom is already playing left tackle
     expect(t.injured.find((p) => p.name === "Sewell")?.fill).toBe("Borom");
-    expect(t.injured.filter((p) => p.starter).map((p) => p.name)).toEqual(["Sewell"]); // Manu is a backup
+    expect(t.injured.filter((p) => p.string === 1).map((p) => p.name)).toEqual(["Sewell"]); // Manu is a backup
   });
   it("skips a first-stringer ESPN just ruled out, and never uses one player twice", () => {
     const t = buildTeam(team, chart({ wr1: ["A", "B"], wr2: ["B", "C"] }), new Map([hurt("A", "Out")]), { A: use(0.9) });
@@ -37,8 +37,40 @@ describe("NFL lineups", () => {
   it("doesn't call a hurt backup QB missing", () => {
     const t = buildTeam(team, chart({ qb: ["Third", ["Starter", "Injured Reserve"], ["Backup", "Out"]] }), new Map(), { Third: use(0.5, 200), Starter: use(1, 900), Backup: use(1, 60) });
     expect(spot(t, "qb").missing.map((p) => p.name)).toEqual(["Starter"]);
-    expect(t.injured.map((p) => !!p.starter)).toEqual([true, false]); // one S per team at QB
+    expect(t.injured.map((p) => p.string)).toEqual([1, undefined]); // one S per team at QB
     expect(t.injured.map((p) => p.fill)).toEqual(["Third", "Third"]); // the table still says who plays
+  });
+  it("knows the regular QB from the season's first game and from snaps for this team only", () => {
+    const snaps = {
+      Now: { ...use(1, 900), by: { ARI: 700, DET: 200 } }, Opener: { ...use(1, 224), by: { DET: 224 }, opened: ["DET"] }, Filler: { ...use(1, 325), by: { DET: 325 } },
+    };
+    const qb = (...outs: string[]) => buildTeam(team, chart({ qb: ["Now", ...["Opener", "Filler"].map((n): [string, string] | string => (outs.includes(n) ? [n, "Injured Reserve"] : n))] }), new Map(), snaps);
+    expect(spot(qb("Opener", "Filler"), "qb").missing.map((p) => p.name)).toEqual(["Opener"]);
+    const lock = { Now: { ...use(1, 705), by: { DET: 705 }, opened: ["DET"] }, Opener: { ...use(1, 239), by: { DET: 239 }, opened: ["DET"] } };
+    expect(spot(buildTeam(team, chart({ qb: ["Now", ["Opener", "Out"]] }), new Map(), lock), "qb")).toMatchObject({ missing: [], player: { string: 1 } }); // came in for a hurt starter
+    expect(spot(qb("Filler"), "qb").missing.map((p) => p.name)).toEqual(["Filler"]); // a healthy opener on the bench lost the job
+  });
+  it("numbers whoever is playing by how many are ahead of him, hurt or not", () => {
+    const t = buildTeam(team, chart({ lt: ["Borom", ["Sewell", "Injured Reserve"], ["Hubbard", "Out"]], lg: [["Rag", "Out"], "Mahogany", "Next"], c: [["Mays", "Questionable"], "Scruggs"], rt: ["Miller"] }), new Map(), { Sewell: use(0.9), Hubbard: use(0.6) });
+    expect(["lt", "lg", "c", "rt"].map((s) => spot(t, s).player?.string)).toEqual([3, 2, 1, 1]);
+    expect(t.injured.map((p) => [p.name, p.string, p.fill, p.fillString])).toEqual([["Sewell", 1, "Borom", 3], ["Hubbard", 1, "Borom", 3], ["Rag", undefined, undefined, undefined], ["Mays", 1, "Scruggs", 2]]);
+  });
+  it("doesn't call a regular a backup when the team's other regular is out", () => {
+    const log = (...x: number[]) => Object.fromEntries(x.map((v, g) => [`g${g}`, v]));
+    const smythe = { ...use(0.6), log: log(0.6, 0.6, 0.6, 0) }, both = { ...use(0.7), log: log(0.7, 0.3, 0.7, 0.9) }, after = { ...use(0.9), log: log(0.1, 0.1, 0.2, 0.9) };
+    const string = (name: string, u: Usage) => {
+      const t = buildTeam(team, chart({ te: [name, ["Smythe", "Out"]] }), new Map(), { [name]: u, Smythe: smythe });
+      return spot(t, "te").player?.string;
+    };
+    expect(string("Andrews", both)).toBe(1);
+    expect(string("Andrews", after)).toBe(2); // only plays because Smythe is out
+    expect(string("Brock Bowers", after)).toBe(1);
+  });
+  it("marks your stars, counts them as starters when out, and skips a defender with the same name", () => {
+    const t = buildTeam(team, chart({ rb: ["Bigsby", ["Saquon Barkley", "Injured Reserve"]], lcb: ["DeVonta Smith"] }), new Map(), { "Saquon Barkley": use(0.3) });
+    expect(spot(t, "rb").missing[0]).toMatchObject({ star: true, string: 1 });
+    expect(spot(t, "rb").player?.string).toBe(2);
+    expect(spot(t, "lcb").player?.star).toBeUndefined();
   });
   it("shows 11 on defense by sitting whoever plays least up front", () => {
     const t = buildTeam(team, chart(DEF43), new Map(), { w: use(0.4), m: use(1), s: use(0.6) });
@@ -47,6 +79,12 @@ describe("NFL lineups", () => {
     // a backup's low snaps don't bench the spot a hurt regular plays
     const u = buildTeam(team, chart({ ...DEF43, mlb: ["sub", ["Campbell", "Injured Reserve"]] }), new Map(), { w: use(0.7), sub: use(0.1), Campbell: use(0.94), s: use(0.3) });
     expect(u.base?.slot).toBe("slb");
+  });
+  it("counts snaps by team and finds who opened the season at QB", () => {
+    const row = (d: string, id: string, t: string, n: string) => ({ pfr_game_id: `2026${d}0xxx`, pfr_player_id: id, game_type: "REG", position: "QB", team: t, offense_pct: "1", offense_snaps: n, defense_snaps: "0" });
+    const got = parseUsage([row("0920", "b", "LA", "60"), row("0913", "a", "LA", "50"), row("0913", "b", "LA", "9"), row("0927", "a", "NYG", "40")], { a: "1", b: "2" });
+    expect(got["1"]).toMatchObject({ by: { LAR: 50, NYG: 40 }, opened: ["LAR", "NYG"] });
+    expect(got["2"].opened).toEqual(["LAR"]);
   });
   it("averages the last four games", () => {
     const row = (d: string, off: string, def = "0") => ({ pfr_game_id: `2026${d}0det`, pfr_player_id: "x", game_type: "REG", offense_pct: off, defense_pct: def, offense_snaps: "50", defense_snaps: "0" });
