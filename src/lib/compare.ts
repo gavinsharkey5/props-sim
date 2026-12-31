@@ -50,8 +50,8 @@ export function higher(a: Quote | null, b: Quote | null): Higher {
   return pa === pb ? null : pa > pb ? "a" : "b"; // +100 and -100 are the same price
 }
 
-/** How far a price's win chance can be from every other book's before Compare hides it. */
-const FAR_OFF = 0.25;
+/** How far a price's win chance can be from every other book's before Compare (and Ladders) hides it. */
+export const FAR_OFF = 0.25;
 
 /**
  * Exchanges post placeholder prices nobody can really bet (ProphetX -9750 where every other book is near +100).
