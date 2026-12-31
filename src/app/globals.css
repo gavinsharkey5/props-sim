@@ -2,10 +2,10 @@
 
 @theme {
   --color-bg: #08090b;
-  --color-panel: #101216;
-  --color-panel-2: #161920;
-  --color-line: #222630;
-  --color-line-2: #2c313d;
+  --color-panel: #171a20;
+  --color-panel-2: #20242d;
+  --color-line: #2b303b;
+  --color-line-2: #383e4c;
   --color-fg: #fafbfc;
   --color-muted: #d2d8e2;
   --color-dim: #b7bfcc;
@@ -31,10 +31,10 @@ html, body { background: var(--color-bg); color: var(--color-fg); }
 /* Slate: trader screen — blue-grey, square corners, default font (Inter). Same size as the other looks, so switching never moves the page. */
 html[data-theme="slate"] {
   --color-bg: #0a0e15;
-  --color-panel: #0f1520;
-  --color-panel-2: #162031;
-  --color-line: #1d2a3d;
-  --color-line-2: #2a3a52;
+  --color-panel: #151e2d;
+  --color-panel-2: #1e2b40;
+  --color-line: #273750;
+  --color-line-2: #354864;
   --color-fg: #f1f5fb;
   --color-muted: #b6c6dc;
   --color-dim: #8fa3c0;
