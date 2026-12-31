@@ -32,6 +32,16 @@ export function usual(logs: GameLog[] | undefined): number | null {
 }
 
 /**
+ * An undecided NBA player who can't hold up his game: the file gives him nothing, and he usually does little when he plays
+ * (Tyler Nickel, 12/30: no bets on the whole game). Both must be true. A star missing from the file still
+ * counts, because his teammates have his minutes. So does anyone whose usual isn't known.
+ */
+export function isMinor(rows: FileRow[], id: string, name: string, team: string, avg: number | null): boolean {
+  const mine = rows.filter((r) => r.playerId === id || (fixAbbr("NBA", r.team) === team && sameName(r.name, name)));
+  return avg != null && avg < ROLE && mine.every((r) => total(r.values) === 0);
+}
+
+/**
  * Team -> players who were questionable when the file was uploaded and have since been ruled in. Their teammates are still
  * projected for his minutes, which shows edges that aren't real. A newer file clears it, and so does one that already had
  * him near his usual numbers. Players ruled out are missingAhead's job.

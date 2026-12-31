@@ -57,9 +57,10 @@ export function ruledOut(sport: Sport, list: EspnInjury[]): Set<string> {
 
 /**
  * Team abbreviation -> players whose newest status is undecided. Null when the list is empty, which means the feed is broken.
- * A player in a confirmed starting five is playing, whatever the injury list still says.
+ * A player in a confirmed starting five is playing, whatever the injury list still says. `minor` is for players whose
+ * status can't change anyone's numbers (see isMinor in freshness.ts).
  */
-export function undecidedByTeam(sport: Sport, list: EspnInjury[], lineups?: Lineups): Map<string, string[]> | null {
+export function undecidedByTeam(sport: Sport, list: EspnInjury[], lineups?: Lineups, minor?: Set<string>): Map<string, string[]> | null {
   if (!list.length) return null;
   const out = new Map<string, string[]>();
   for (const i of newestEntries(list)) {
@@ -67,6 +68,7 @@ export function undecidedByTeam(sport: Sport, list: EspnInjury[], lineups?: Line
     const team = fixAbbr(sport, i.athlete?.team?.abbreviation ?? "");
     const five = lineups?.get(team);
     if (five?.confirmed && five.starters.some((n) => sameName(n, i.athlete?.displayName ?? ""))) continue;
+    if (minor?.has(`${sport}-${athleteId(i.athlete ?? {})}`)) continue;
     out.set(team, [...(out.get(team) ?? []), i.athlete?.displayName ?? ""]);
   }
   return out;

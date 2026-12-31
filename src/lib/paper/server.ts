@@ -1,6 +1,7 @@
 import { tooThin } from "../bookPrice";
 import { getProvider } from "../data/provider";
-import { fixAbbr } from "../data/espn";
+import { lastSeasonEspn } from "../data/oddsapi";
+import { espnPlayerLog, fixAbbr, pool } from "../data/espn";
 import { fetchInjuries, type EspnInjury } from "../data/news";
 import { createHash } from "node:crypto";
 import { listArchive, listPaths, getArchived, readJson, updateJson, writeJson } from "../archive/server";
@@ -10,9 +11,9 @@ import { collectPlays, ladderRungs } from "../plays";
 import { isStar } from "../stars";
 import { DEFAULT_SIM_SETTINGS } from "../sim";
 import type { ResolvedProj } from "../projections";
-import type { Sport } from "../types";
+import type { GameLog, Sport } from "../types";
 import { FINAL_WINDOW_MS, injuriesFinal, missingAhead, ruledOut, undecidedByTeam } from "./injuries";
-import { noteUndecided, ruledInSince, usual, type Seen } from "./freshness";
+import { isMinor, noteUndecided, ruledInSince, usual, type Seen } from "./freshness";
 import { fetchLineups, surpriseStarters, type FileRow, type Lineups } from "./lineups";
 import { canPaper, canRemove, ladderBets, mergeLadders, type LadderInput } from "./ladders";
 import { shouldReadOdds } from "./schedule";
@@ -25,7 +26,8 @@ import { ALT_MAX_ODDS, ATD_FLOOR, DEFENSE_FLOOR, PAPER_FLOOR, floorFor, STAKE, S
  * - Main lines (NBA + NFL) at 25%+ edge, picked like the Plays tab's main section, plus Anytime TD "Yes" at 0.1%+.
  * - Star ladders (NBA + NFL): every rung at 25%+ edge for players on the star list.
  * NBA defense markets (steals, blocks, steals + blocks, turnovers) use 20% in all three.
- * A bet is only logged once every injury in its game is final (NBA: and both lineups are confirmed) and the projections
+ * A bet is only logged once every injury in its game is final (NBA: except bench players the file doesn't project, and both
+ * lineups are confirmed) and the projections
  * match who is playing (see injuries.ts).
  * - Ladder rungs people add themselves, kept in one file per person so they never mix with the bets above.
  * Each bet's best price is tracked until the start (closing line), then graded from the ESPN box score.
@@ -191,6 +193,18 @@ async function nbaNow(now: Date): Promise<NbaNow> {
   return { list, lineups, seen };
 }
 
+/** Game logs for NBA players without props, who aren't on the slate. Anyone whose log didn't fully load is left out, so he still counts. */
+async function missingLogs(ids: string[]): Promise<Record<string, GameLog[]>> {
+  const out: Record<string, GameLog[]> = {};
+  await pool(ids, 8, async (id) => {
+    // a slow answer counts as none, so it can't use up the run's 60 seconds
+    const slow = new Promise<null>((r) => setTimeout(r, 6000, null));
+    const l = await Promise.race([espnPlayerLog("NBA", id.slice("NBA-".length), lastSeasonEspn("NBA")).catch(() => null), slow]);
+    if (l && !l.missing) out[id] = l.logs;
+  });
+  return out;
+}
+
 export async function logBets(bets: PaperBet[], now = new Date()) {
   const byId = new Map(bets.map((b) => [b.id, b]));
   const out: Record<string, { added: number; updated: number; note?: string; lineups?: string; outdated?: Record<string, string[]> }> = {};
@@ -209,8 +223,14 @@ export async function logBets(bets: PaperBet[], now = new Date()) {
       const soon = slate.games.some((g) => { const t = Date.parse(g.start) - now.getTime(); return t > 0 && t <= FINAL_WINDOW_MS; });
       const lineups: Lineups = sport === "NBA" ? nba.lineups : new Map();
       const upcoming = new Set(slate.games.filter((g) => new Date(g.start) > now && etDay(g.start) === etDay(now)).flatMap((g) => [g.homeId, g.awayId]).map((id) => slate.teams[id]?.abbr));
-      const outdated = sport === "NBA" ? ruledInSince(nba.seen, list, lineups, p.rows, p.uploadedAt, (id) => usual(slate.logs[id])) : new Map<string, string[]>();
-      const undecided = undecidedByTeam(sport, list, lineups);
+      // everyone questionable today whose game is close
+      const near = new Set(slate.games.filter((g) => { const t = Date.parse(g.start) - now.getTime(); return t > 0 && t <= FINAL_WINDOW_MS; }).flatMap((g) => [g.homeId, g.awayId]).map((id) => slate.teams[id]?.abbr));
+      const tagged = sport === "NBA" ? Object.entries(nba.seen).filter(([, s]) => near.has(s.team)) : [];
+      const extra = await missingLogs(tagged.map(([id]) => id).filter((id) => !slate.logs[id]?.length));
+      const usualFor = (id: string) => usual(slate.logs[id]?.length ? slate.logs[id] : extra[id]);
+      const outdated = sport === "NBA" ? ruledInSince(nba.seen, list, lineups, p.rows, p.uploadedAt, usualFor) : new Map<string, string[]>();
+      const minor = new Set(tagged.filter(([id, s]) => isMinor(p.rows, id, s.name, s.team, usualFor(id))).map(([id]) => id));
+      const undecided = undecidedByTeam(sport, list, lineups, minor);
       const gone = ruledOut(sport, list);
       const final = (e: EvalProp) => {
         const team = e.team.abbr, teams = [team, e.opp.abbr];
