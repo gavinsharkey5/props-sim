@@ -121,7 +121,7 @@ html[data-theme="daylight"] { --gold: #e09a10; --gold-text: #7a4a00; }
   background: linear-gradient(160deg, color-mix(in srgb, var(--gold) 38%, var(--color-panel)), color-mix(in srgb, var(--gold) 14%, var(--color-panel)));
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gold) 45%, transparent);
 }
-/* Page tabs under the header on phones and tablets: every tab blends the look's green with lime, drifting slowly; stronger on the open page. */
+/* Page group tabs (Bet, Research...) on phones and tablets: every tab blends the look's green with lime, drifting slowly; stronger on the open group. */
 :root { --lime: #a3e635; }
 html[data-theme="daylight"] { --lime: #84cc16; }
 @media (width < 64rem) {
@@ -134,7 +134,7 @@ html[data-theme="daylight"] { --lime: #84cc16; }
   animation: page-tab-drift 8s ease-in-out infinite alternate;
 }
 }
-.page-tab[aria-current="page"] { --edge: 100%; --tint: 48%; }
+.page-tab[data-active] { --edge: 100%; --tint: 48%; }
 @keyframes page-tab-drift { to { background-position: 100% 0; } }
 @media (prefers-reduced-motion: reduce) { .page-tab { animation: none; } }
 .gold-chest {
