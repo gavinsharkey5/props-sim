@@ -3,7 +3,7 @@ import { parlayProb } from "@/lib/sgpCorr";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
-import { americanToDecimal, decimalToAmerican, formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
+import { formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { BookBadge, cx } from "./ui";
 import { ISearch, IX } from "./icons";
 import PhoneSearch from "./PhoneSearch";
@@ -13,23 +13,15 @@ import { MissingBooks } from "./ParlaySlipCard";
 import { BetLink, PlacedToggle, usePlaced } from "./edges/common";
 import { parlayLink } from "@/lib/parlayLink";
 import { useApp } from "@/store/app";
-import { currentParlay, useParlaySlip } from "@/store/parlaySlip";
 import { SortTh, oddsKey, useSort, type SortState } from "./sortable";
 import { legText, type Leg } from "./ParlayBoard";
-import { PHONE_NAMES, groupOf, type PlayGroup } from "@/lib/markets";
+import { groupLegs, legId, lineOf, linkOf, phoneText, priceParlay, sideOf, useSaveSlip, type LegGroup, type LegSide } from "./parlayPrice";
+export { groupLegs, phoneText };
+import { groupOf, type PlayGroup } from "@/lib/markets";
 import { hitLabel, rankRate, recentHit } from "@/lib/recent";
 
-/** One bet (player + label) with every book's price for it. */
-interface LegGroup { id: string; first: Leg; p: number; byBook: Map<string, Leg>; best: Leg }
-
-const legId = (l: Leg) => `${l.e.player.id}|${l.label}`;
 /** A leg without its market: "o16.5", "Yes". */
 const shortText = (l: Leg) => legText(l).replace(` ${l.e.market.label}`, "");
-/** "o14.5 Rec Yds", "ATD". */
-export const phoneText = (l: Leg) => {
-  const m = l.e.market, name = PHONE_NAMES[m.key] ?? m.short;
-  return m.key === "anytime_td" ? name : m.binary ? `${name} ${sideOf(l) === "over" ? "Yes" : "No"}` : `${/^[ou][\d.]+/.exec(l.label)?.[0] ?? ""} ${name}`.trim();
-};
 /** The buttons above the list. Football splits by stat; NBA has none of those, so it splits by main and alt lines. */
 export type LegTab = PlayGroup | "main" | "alt";
 const FOOTBALL_TABS: [LegTab, string][] = [["all", "All"], ["pass", "Passing"], ["rush", "Rushing"], ["rec", "Receiving"], ["td", "ATD"], ["other", "Other"]];
@@ -37,16 +29,6 @@ const NBA_TABS: [LegTab, string][] = [["all", "All"], ["main", "Main"], ["alt", 
 /** The button a leg sits under. */
 export const legTab = (l: Leg): Exclude<LegTab, "all"> => (l.e.player.sport !== "NBA" ? groupOf(l.e.market.key) : l.type === "alt" ? "alt" : "main");
 const PAGE = 40;
-type LegSide = "over" | "under";
-/** Over or under (Yes / No for binary markets). */
-const sideOf = (l: Leg): LegSide => l.side ?? (/^u\d|\sNo$/.test(l.label) ? "under" : "over");
-const lineOf = (l: Leg) => l.line ?? (parseFloat(l.label.slice(1)) || 0);
-/** The book's own link for one leg at its price. */
-const linkOf = (l: Leg) => {
-  const over = sideOf(l) === "over", atd = l.e.market.key === "anytime_td";
-  const b = l.e.books.find((x) => x.book === l.book && (over ? x.over : x.under) === l.odds && (atd || x.line === lineOf(l)));
-  return over ? b?.overLink : b?.underLink;
-};
 /** Estimated legs (no projection) have no edge, so they show a dash. */
 const edgeText = (l: Leg) => (l.est ? "–" : formatPct(l.edge));
 const legEdgeCls = (l: Leg) => (l.est ? "text-dim" : edgeCls(l.edge));
@@ -65,20 +47,6 @@ interface View { q: string; type: LegTab; limit: number; open: Set<string>; side
 let leftAt: View | null = null;
 /** One player + market with every rung (line and side) you can add. */
 interface Family { id: string; first: Leg; rows: LegGroup[]; best: LegGroup }
-
-/** One entry per bet, with its price at each book and the best one. */
-export function groupLegs(legs: Leg[]): LegGroup[] {
-  const m = new Map<string, LegGroup>();
-  for (const l of legs) {
-    const id = legId(l);
-    const g = m.get(id);
-    if (!g) { m.set(id, { id, first: l, p: l.p, byBook: new Map([[l.book, l]]), best: l }); continue; }
-    const cur = g.byBook.get(l.book);
-    if (!cur || l.odds > cur.odds) g.byBook.set(l.book, l);
-    if (l.odds > g.best.odds) g.best = l;
-  }
-  return [...m.values()];
-}
 
 /**
  * Build your own parlay: pick legs from the best ones (sorted by chance x edge), and see what the parlay pays
@@ -141,35 +109,11 @@ export default function ParlayBuilder({ tools, free, pool: listed, findHidden, p
       && (!t || `${g.first.e.player.name} ${g.first.e.team.abbr} ${g.first.label} ${legText(g.first)} ${g.first.e.market.label}`.toLowerCase().includes(t)));
   }, [groups, q, type]);
 
-  const lacks = (book: string) => chosen.filter((g) => !g.byBook.has(book)).map((g) => g.id);
-  /** Your books that can't take the whole parlay, the closest first. */
-  const partial = chosen.length < 2 ? [] : myBooks.map((book) => ({ book, missing: lacks(book) })).filter((b) => b.missing.length).sort((a, b) => a.missing.length - b.missing.length);
-
-  // every book offering all the picked legs, best EV first
-  const offers = (() => {
-    if (chosen.length < 2) return [];
-    const books = myBooks.filter((b) => !lacks(b).length);
-    const p = pAll;
-    return books.map((book) => {
-      const legs = chosen.map((g) => g.byBook.get(book)!);
-      const dec = legs.reduce((a, l) => a * americanToDecimal(l.odds), 1);
-      return { book, legs, dec, odds: decimalToAmerican(dec), p, ev: p * dec - 1 };
-    }).sort((a, b) => b.ev - a.ev);
-  })();
+  /** Every book offering all the picked legs, best EV first, and your books that can't take the whole parlay. */
+  const { offers, partial, copy } = priceParlay(chosen, myBooks, stakeOf, pricedAt);
 
   // keep the Slip button's copy of this parlay up to date
-  const slipCopy = picks.length > 0 && !chosen.length ? null : JSON.stringify({ // picks from another sport or hidden by filters: leave the saved copy alone
-    legs: chosen.map((g) => ({ id: g.id, name: g.first.e.player.name, text: phoneText(g.first), photo: g.first.e.player.headshot, team: g.first.e.team })), pricedAt, partial,
-    offers: [...offers].sort((a, b) => b.dec - a.dec).map((o) => ({ book: o.book, odds: o.odds, dec: o.dec, stake: stakeOf(o.book, o.odds, o.ev, o.legs), link: parlayLink(o.book, o.legs.map(linkOf)) ?? undefined })),
-  });
-  useEffect(() => {
-    if (!slipCopy) return;
-    const { parlay, save } = useParlaySlip.getState();
-    const next = JSON.parse(slipCopy);
-    // a game or filter hides some of the legs here: keep the fuller copy rather than price part of the parlay
-    if (missing > 0 && (currentParlay(parlay, picks)?.legs.length ?? 0) > next.legs.length) return;
-    save(picks.length ? { ...next, savedAt: Date.now() } : null);
-  }, [slipCopy, picks, missing]);
+  useSaveSlip(picks, chosen.length, copy);
 
   const isPlaced = usePlaced();
   const offerKey = (book: string) => `parlay|${book}|${[...picks].sort().join("+")}`;

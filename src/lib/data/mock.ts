@@ -2,6 +2,7 @@ import Papa from "papaparse";
 import { generateSlate, tickProps, lineHistory } from "../mock/generate";
 import { rng, hashStr } from "../dist";
 import { STATS } from "../markets";
+import { mockGameLines } from "./mockGameLines";
 import type { DataProvider, SlateBase } from "./provider";
 import type { Sport } from "../types";
 
@@ -24,7 +25,7 @@ export const mockProvider: DataProvider = {
   async getOdds(sport) {
     const { slate } = generateSlate(sport);
     const tick = Math.floor(Date.now() / 60000);
-    return { updatedAt: new Date(tick * 60000).toISOString(), props: tickProps(slate.props, tick), meta: { lineHistory: true } };
+    return { updatedAt: new Date(tick * 60000).toISOString(), props: tickProps(slate.props, tick), gameLines: mockGameLines(slate.games, tick), meta: { lineHistory: true } };
   },
   async getLineHistory(sport, propId, book) {
     const { slate } = generateSlate(sport);

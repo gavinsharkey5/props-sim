@@ -5,12 +5,12 @@ import type { OddsMeta, SlateBase } from "@/lib/data/provider";
 import { isHiddenMarket } from "@/lib/markets";
 import { oddsDue } from "@/lib/oddsAge";
 import { posGroupsFor } from "@/lib/positions";
-import type { Prop, Sport } from "@/lib/types";
+import type { BookGameLine, Prop, Sport } from "@/lib/types";
 
 interface DataState {
   slates: Partial<Record<Sport, SlateBase>>;
   /** `hiddenProps`: markets kept off the site (see HIDDEN_MARKETS); only Compare reads them, for lines and prices. */
-  odds: Partial<Record<Sport, { updatedAt: string; props: Prop[]; hiddenProps?: Prop[]; gameAt?: Record<string, number>; meta?: OddsMeta }>>;
+  odds: Partial<Record<Sport, { updatedAt: string; props: Prop[]; hiddenProps?: Prop[]; gameAt?: Record<string, number>; gameLines?: Record<string, BookGameLine[]>; meta?: OddsMeta }>>;
   /** `${propId}|${book}` -> ms timestamp of last change */
   changed: Record<string, number>;
   loading: Partial<Record<Sport, boolean>>;
@@ -72,7 +72,7 @@ async function loadOdds(sport: Sport, bust = false) {
     // bust skips the 30s CDN cache right after a refresh
     const r = await fetch(`/api/odds/${sport}${bust ? `?t=${Date.now()}` : ""}`, { cache: "no-store" });
     if (!r.ok) throw new Error(`odds ${r.status}`);
-    const next: { updatedAt: string; props: Prop[]; hiddenProps?: Prop[]; gameAt?: Record<string, number>; meta?: OddsMeta } = await r.json();
+    const next: { updatedAt: string; props: Prop[]; hiddenProps?: Prop[]; gameAt?: Record<string, number>; gameLines?: Record<string, BookGameLine[]>; meta?: OddsMeta } = await r.json();
     next.hiddenProps = next.props.filter((p) => isHiddenMarket(sport, p.market));
     next.props = next.props.filter((p) => !isHiddenMarket(sport, p.market)); // before pricing, so a hidden combo can't replace a shown bet
     const prev = useData.getState().odds[sport];

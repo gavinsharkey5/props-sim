@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp, type Theme } from "@/store/app";
 import { SPORTS, type Sport } from "@/lib/types";
 import { cx } from "../ui";
-import { IBolt, IBookmark, IChart, ICheck, IFlask, IGrid, IProps, ISettings, IList, ICard, ILadder, ICoins, ILink, IReceipt, ITarget, ISliders, IScale, ICompare, IUser, IMarkets, IFootball, IGoal } from "../icons";
+import { IBoard, IBolt, IBookmark, IChart, ICheck, IFlask, IGrid, IProps, ISettings, IList, ICard, ILadder, ICoins, ILink, IReceipt, ITarget, ISliders, IScale, ICompare, IUser, IMarkets, IFootball, IGoal } from "../icons";
 
 export type SectionKey = "bet" | "research" | "model" | "results" | "settings";
 export interface SectionTab { key: string; label: string; icon: React.ReactNode; href: string; active: boolean }
@@ -23,6 +23,7 @@ export function useSections(): Section[] {
       tab("plays", "Plays", <IList />, "/"),
       tab("player", "Player Cards", <ICard />, "/cards"),
       tab("ladders", "Ladders", <ILadder />, "/ladders"),
+      tab("board", "Game Board", <IBoard />, "/board"),
       ...(sport === "NBA" ? [] : [tab("td", "TD Allocation", <ICoins />, "/td")]),
       tab("parlays", "Parlays", <ILink />, "/parlays"),
       ...(sport === "NFL" ? [tab("compare", "Compare", <ICompare />, "/compare")] : []),

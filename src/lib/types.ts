@@ -14,6 +14,11 @@ export interface Team {
   logo?: string;
 }
 
+/** Both sides of one game bet. a: away or over, b: home or under. aMoney/bMoney: dollars available, at exchanges that say. */
+export interface LinePair { a: number | null; b: number | null; aMoney?: number; bMoney?: number }
+/** One book's prices on a game. The spread's point is the home team's. */
+export interface BookGameLine { book: string; updated?: string; ml?: LinePair; spread?: LinePair & { point: number }; total?: LinePair & { point: number } }
+
 export interface Game {
   id: string;
   sport: Sport;
@@ -23,6 +28,7 @@ export interface Game {
   spread: number | null; // home spread; null: no book has posted one
   total: number; // 0: no book has posted one
   status: "pregame" | "live" | "final";
+  lines?: BookGameLine[]; // server only: the site gets these with the odds, which it asks for every minute
 }
 
 export interface Player {
