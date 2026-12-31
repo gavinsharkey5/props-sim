@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import type { EspnInjury } from "@/lib/data/news";
 import { injuriesFinal, isKeyPlayer, missingAhead, ruledOut, undecidedByTeam } from "@/lib/paper/injuries";
-import { noteUndecided, ruledInSince, usual } from "@/lib/paper/freshness";
+import { isMinor, noteUndecided, ruledInSince, usual } from "@/lib/paper/freshness";
 import type { GameLog } from "@/lib/types";
 import { fetchLineups, parseNba, parseRotowire, surpriseStarters, type FileRow } from "@/lib/paper/lineups";
 
@@ -151,5 +151,25 @@ describe("NBA projections older than the injury news", () => {
     const g = (date: string, pts: number, minutes: number): GameLog => ({ date, season: 2027, oppId: "x", home: true, minutes, stats: { pts } });
     expect(usual([g("2026-12-01", 10, 30), g("2026-12-02", 20, 30), g("2026-12-03", 0, 0)])).toBe(15);
     expect(usual([])).toBeNull();
+  });
+});
+
+describe("NBA bench players who can't hold up a game", () => {
+  const rows = (v?: Record<string, number>, id: string | null = null): FileRow[] => (v ? [{ playerId: id, name: "Tyler Nickel", team: "NYK", values: v }] : []);
+  const minor = (r: FileRow[], avg: number | null) => isMinor(r, "NBA-1", "Tyler Nickel", "NYK", avg);
+  it("lets the game through when he isn't projected and usually does little (Tyler Nickel, 12/30)", () => {
+    expect(minor(rows(), 4)).toBe(true);
+    expect(minor(rows({ pts: 0, reb: 0, ast: 0 }), 4)).toBe(true);
+  });
+  it("still waits on a star the file left out", () => expect(minor(rows(), 35)).toBe(false));
+  it("still waits on anyone the file projects, matched by id or by name", () => {
+    expect(minor(rows({ pts: 3 }), 4)).toBe(false);
+    expect(minor(rows({ pts: 3 }, "NBA-1"), 4)).toBe(false);
+  });
+  it("still waits when his usual isn't known", () => expect(minor(rows(), null)).toBe(false));
+  it("drops only him from the undecided list", () => {
+    const list = [inj("1", "NY", "Day-To-Day"), inj("2", "UTAH", "Questionable")];
+    expect([...undecidedByTeam("NBA", list, undefined, new Set(["NBA-1"]))!.keys()]).toEqual(["UTA"]);
+    expect(undecidedByTeam("NBA", [], undefined, new Set(["NBA-1"]))).toBeNull();
   });
 });
