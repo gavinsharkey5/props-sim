@@ -19,6 +19,7 @@ import { BookBadge, TeamMark, cx, fmtLine } from "./ui";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
 import { isLadderRung, recentHit } from "@/lib/recent";
+import { placeholderOvers } from "@/lib/placeholder";
 import { useProjections } from "@/lib/useProjections";
 import LoadProjections, { UploadHint } from "./LoadProjections";
 import { FiltersButton, PlayerPhoto, money } from "./plays/common";
@@ -58,7 +59,13 @@ export interface LadderRow { line: number; over?: AltStep; under?: AltStep; all:
 
 
 /** Every line posted for each player + market at your books, lowest first, with the best over and under. */
-function ladderRows(evals: EvalProp[], myBooks: string[], est = false /* keep prices without fair odds */): Map<string, LadderRow[]> {
+function ladderRows(evals: EvalProp[], myBooks: string[], est = false /* keep prices without fair odds */, real = false /* leave out placeholder overs */): Map<string, LadderRow[]> {
+  const fake = new Set<EvalProp["books"][number]>();
+  if (real) {
+    const quotes = new Map<string, EvalProp["books"]>();
+    for (const e of evals) { const pm = `${e.player.id}|${e.market.key}`; quotes.set(pm, [...(quotes.get(pm) ?? []), ...e.books]); }
+    for (const q of quotes.values()) for (const b of placeholderOvers(q)) fake.add(b);
+  }
   const all = new Map<string, Map<number, LadderRow>>();
   for (const e of evals) {
     const pm = `${e.player.id}|${e.market.key}`;
@@ -72,7 +79,7 @@ function ladderRows(evals: EvalProp[], myBooks: string[], est = false /* keep pr
       for (const side of ["over", "under"] as Side[]) {
         const odds = side === "over" ? b.over : b.under;
         const edge = (side === "over" ? b.edgeOver : b.edgeUnder) ?? (est ? 0 : undefined), p = (side === "over" ? b.pOver : b.pUnder) ?? (est && odds != null ? americanToProb(odds) : undefined);
-        if (odds == null || edge == null || p == null || tooThin(b, side)) continue;
+        if (odds == null || edge == null || p == null || tooThin(b, side) || (side === "over" && fake.has(b))) continue;
         if (!br[side] || odds > br[side]!.odds) br[side] = { e, side, line: b.line, book: b.book, odds, edge, p, books: 1, est, updated: b.updated };
         const cur = row[side];
         if (!cur) row[side] = { e, side, line: b.line, book: b.book, odds, edge, p, books: 1, est };
@@ -238,8 +245,8 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
   /** Every line posted for each player + market, best over and under at your books (built once). */
   const freeLadders = mode === "ladders" && !chrome.priced; // no edges: rungs are kept by how often they have hit
   const ladderMap = useMemo(() => {
-    return ladderRows(evals, myBooks, freeLadders);
-  }, [evals, myBooks, freeLadders]);
+    return ladderRows(evals, myBooks, freeLadders, mode === "ladders");
+  }, [evals, myBooks, freeLadders, mode]);
   const ladderFor = (playerId: string, marketKey: string) => ladderMap.get(`${playerId}|${marketKey}`) ?? [];
 
   /** Ladders to Target: overs above the main line where several rungs still carry an edge. */

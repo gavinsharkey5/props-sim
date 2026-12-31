@@ -336,8 +336,8 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
       {notice && <div className="mt-4">{notice}</div>}
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        {search}
-        <label className={soft}>Market {marketSelect}</label>
+        <div className="flex max-sm:basis-full sm:contents">{search}</div>{/* phones: a row of its own, or it shrinks to one letter */}
+        <label className={cx(soft, "max-sm:grow max-sm:[&_select]:max-w-none max-sm:[&_select]:grow")}>Market {marketSelect}</label>
         {layout !== "best" && (
           <div className="relative">
             <button aria-expanded={menu === "books"} title="Choose and reorder the book columns" className={cx(soft, "hover:bg-panel-2")} onClick={() => setMenu(menu === "books" ? null : "books")}>Books <b className="font-semibold text-fg">{bookCols.length}</b> <IChevronDown className="h-3 w-3 text-dim" /></button>

@@ -6,6 +6,7 @@ import { clv, gameLogHref, gameOf, kindOf, scratchHit, summarizePaper, ALT_MAX_O
 import { REPLAY_MAX_EDGE, isPast, restake, unpackReplay, winRates } from "@/lib/paper/replay";
 import { BookBadge, CHIP, TINTS, TeamMark, cx } from "@/components/ui";
 import FitRow from "@/components/FitRow";
+import { espnHeadshot } from "@/lib/headshot";
 import { PlayerPic, TAB_BAR, tabCls } from "@/components/plays/common";
 import { MARKET_BY_KEY } from "@/lib/markets";
 import { IChevronDown } from "@/components/icons";
@@ -217,9 +218,10 @@ export default function PaperPage() {
   useEffect(() => { try { const k = localStorage.getItem("propsim-paper-kind"); if (k === "all" || k === "ladder" || k === "main" || k === "star") setKind(k); } catch { /* storage blocked */ } }, []);
   const [scratchPick, setScratch] = useState<"all" | "hide" | "only">("all");
   const pickKind = (k: Tab) => { setKind(k); try { localStorage.setItem("propsim-paper-kind", k); } catch { /* ignore */ } };
-  const load = () => fetch("/api/paper", { cache: "no-store" }).then((r) => r.json()).then((d) => { setEnabled(d.enabled !== false); setBets(d.bets ?? []); }).catch(() => setBets([]));
+  const load = () => fetch("/api/paper", { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then((d) => { setEnabled(d.enabled !== false); setBets(d.bets ?? []); }).catch(() => setBets((b) => b ?? [])); // a failed reload keeps the bets already shown
   const [outdated, setOutdated] = useState<Record<string, string[]>>({}); // NBA teams waiting for a newer projection file
-  useEffect(() => { void fetch("/api/paper/run", { cache: "no-store" }).then((r) => r.json()).then((d) => setOutdated(d?.NBA?.outdated ?? {})).catch(() => null).finally(load); }, []);
+  // the saved bets show right away; a run can take up to a minute, so they load again once it is done
+  useEffect(() => { const first = load(); void fetch("/api/paper/run", { cache: "no-store" }).then((r) => r.json()).then((d) => setOutdated(d?.NBA?.outdated ?? {})).catch(() => null).then(() => first).then(load); }, []);
 
   // past games run afterward from saved odds; they stay in their own files, apart from the live record
   const [past, setPast] = useState<Partial<Record<"NBA" | "NFL", PaperBet[] | "failed">>>({});
@@ -292,14 +294,14 @@ export default function PaperPage() {
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => setLimit(PAGE), [sport, kind, filter, scratch, market, edge, onDate, game, from]);
 
-  // photos and team colors for players in the current slate; anyone else shows initials
+  // photos come from the current slate, else from ESPN by player id; initials when there is no photo
   const { slate } = useSportData(sport);
   const teams = useMemo(() => new Map(Object.values(slate?.teams ?? {}).map((t) => [t.abbr, t])), [slate]);
   const teamFor = (abbr: string): Team | undefined => { const t = teams.get(abbr); return t?.logo ? t : teamByAbbr(sport, abbr) ?? t; };
   const teamOf = (b: PaperBet) => teamFor(b.team);
   const versus = (b: PaperBet) => <>vs {teamFor(b.opp) ? <TeamMark team={teamFor(b.opp)} size={16} /> : b.opp}</>;
   const gameMark = (g: string, size: number) => { const [a, b] = g.split(" vs ").map((t) => (teamFor(t) ? <TeamMark key={t} team={teamFor(t)} size={size} /> : t)); return <span className="inline-flex items-center gap-1.5 whitespace-nowrap">{a}<span className="font-normal text-dim">vs</span>{b}</span>; };
-  const photo = (b: PaperBet, size: number) => <PlayerPic name={b.player} team={teamOf(b)} src={slate?.players[b.playerId]?.headshot} size={size} />;
+  const photo = (b: PaperBet, size: number) => <PlayerPic name={b.player} team={teamOf(b)} src={slate?.players[b.playerId]?.headshot ?? espnHeadshot(b.playerId)} size={size} />;
   const nameLink = (b: PaperBet) => <Link href={gameLogHref(b)} title={`${b.player} game log`} className="hover:underline">{b.player}</Link>;
   const main = (b: PaperBet) => b.main != null && <span className="text-dim"> · main line {b.main}</span>;
   const settled = total.won + total.lost;
