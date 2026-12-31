@@ -6,12 +6,13 @@ import UnderdogPosts from "@/components/lineups/UnderdogPosts";
 import WeatherLine from "@/components/lineups/WeatherLine";
 import { TAB_BAR, tabCls } from "@/components/plays/common";
 import { SportTitleLogo } from "@/components/shell/nav";
-import { GameMark, Headshot, StarterBadge, TeamLogo, TeamMark, cx, fmtDay, fmtTime } from "@/components/ui";
+import { GameMark, DepthBadge, Headshot, StarMark, TeamLogo, TeamMark, cx, fmtDay, fmtTime } from "@/components/ui";
 import type { NflBoard, NflGame, NflPlayer, NflTeamLineup } from "@/lib/data/nflLineups";
 import type { UnderdogPost } from "@/lib/data/underdog";
 import { injuryBadge, injuryText } from "@/lib/injury";
 import { fieldSpots, PHONE_H, PHONE_LOS, WIDE_H, WIDE_LOS, type Placed } from "@/lib/nflField";
 import { shortName } from "@/lib/names";
+import { useApp } from "@/store/app";
 import { useSportData } from "@/store/data";
 import { useNflLineups } from "@/store/lineups";
 
@@ -22,7 +23,13 @@ const pct = (n?: number) => (n == null ? "" : `${Math.round(n * 100)}%`);
 const about = (posts: UnderdogPost[], g: NflGame) => posts.filter((p) => p.teams.includes(g.away) || p.teams.includes(g.home));
 const photo = (id: string) => `https://a.espncdn.com/i/headshots/nfl/players/full/${id}.png`;
 const SNAPS_TIP = "Average share of his side's snaps, last 4 games he played";
-const tipFor = (p: NflPlayer) => [p.name, p.starter && "starter", p.status && injuryText({ ...p, status: p.status, date: "" }), p.snaps != null && `plays ${pct(p.snaps)} of snaps`].filter(Boolean).join(", ");
+const tipFor = (p: NflPlayer) => [p.name, p.string && ["starter", "2nd string", "3rd string or lower"][p.string - 1], p.status && injuryText({ ...p, status: p.status, date: "" }), p.snaps != null && `plays ${pct(p.snaps)} of snaps`].filter(Boolean).join(", ");
+
+/** On the star list, or starred by you on Player Cards. */
+function useStar() {
+  const mine = useApp((s) => s.grid.pvStars);
+  return (p?: NflPlayer) => !!p && (!!p.star || !!mine?.includes(`NFL-${p.id}`));
+}
 
 /** This week's NFL lineups on a field, one matchup at a time, or every injury in a table. */
 export default function NflLineups() {
@@ -102,8 +109,11 @@ function Matchup({ board, game, posts, linked }: { board: NflBoard; game: NflGam
         <Field off={off} def={def} linked={linked} />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-3 py-2 text-[12px] text-muted sm:px-4">
           <span><b className="text-fg">%</b> Snaps played, last 4 games</span>
-          <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded bg-neg/40" />Out, replaced by the player above</span>
-          <span className="flex items-center gap-1.5"><StarterBadge small />Starter</span>
+          <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded bg-neg/40" />Out at that spot</span>
+          <span className="flex items-center gap-1.5"><StarMark small />Your stars</span>
+          <span className="flex items-center gap-1.5"><DepthBadge n={1} small />Starter</span>
+          <span className="flex items-center gap-1.5"><DepthBadge n={2} small />2nd string</span>
+          <span className="flex items-center gap-1.5"><DepthBadge n={3} small />3rd string or lower</span>
           <span>WR and CB spots are estimates</span>
           {def.base?.player && <span>With 4 DBs, {def.team.abbr} adds {def.base.player.name} ({def.base.pos}{def.base.player.status ? `, ${def.base.player.status}` : ""})</span>}
         </div>
@@ -120,7 +130,7 @@ function Field({ off, def, linked }: { off: NflTeamLineup; def: NflTeamLineup; l
   const placed = fieldSpots(off.offense, def.defense);
   const names = placed.flatMap((p) => [p.spot.player, ...p.spot.missing]).flatMap((p) => (p ? [p.name] : []));
   return (
-    <div className="@container border-t border-line">
+    <div className="@container/field border-t border-line">
       <div className="relative h-[var(--ph)] overflow-hidden @[820px]:h-[var(--wh)]" style={{ "--ph": `${PHONE_H}px`, "--wh": `${WIDE_H}px`, backgroundImage: "repeating-linear-gradient(to bottom, transparent 0 57px, color-mix(in srgb, var(--color-line) 55%, transparent) 57px 58px)" } as React.CSSProperties}>
         {[def, off].map((t, n) => (
           <div key={t.team.abbr} aria-hidden className={cx("pointer-events-none absolute inset-x-0 flex h-1/2 items-center justify-center opacity-[0.07]", n ? "bottom-0" : "top-0")}><TeamLogo team={t.team} size={230} /></div>
@@ -135,11 +145,13 @@ function Field({ off, def, linked }: { off: NflTeamLineup; def: NflTeamLineup; l
 }
 
 /** The longest name still fits on one line: text shrinks with the length, inside a card that is its own container. */
-const fit = (text: string, max: number, room = 94) => ({ fontSize: `min(${max}px, calc(${room}cqw / ${Math.max(1, text.length * 0.64).toFixed(2)}))` });
+const size = (text: string, max: number, room = 94, taken = 0) => `min(${max}px, calc((${room}cqw - ${taken}px) / ${Math.max(1, text.length * 0.64).toFixed(2)}))`;
+const fit = (text: string, max: number, room = 94) => ({ fontSize: size(text, max, room) });
 
 function Spot({ p: { spot, wide, phone }, names, linked }: { p: Placed; names: string[]; linked: Set<string> }) {
-  const { player, missing } = spot;
+  const { player, missing } = spot, star = useStar();
   const [badge, cls] = player?.status ? injuryBadge(player.status) : ["", ""];
+  const tag = badge === "DOUBT" ? "D" : badge; // beside the name on computers, on the photo on phones
   const lost = missing[0];
   const name = player ? shortName(player.name, names) : "None listed";
   const lostText = lost ? `${lost.name.replace(/^\S+\s+/, "").replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/, "")} ${injuryBadge(lost.status!)[0]}` : "";
@@ -149,9 +161,14 @@ function Spot({ p: { spot, wide, phone }, names, linked }: { p: Placed; names: s
     <>
       <span className="relative">
         {player ? <Headshot name={player.name} size={38} src={photo(player.id)} /> : <span className="block h-[38px] w-[38px] rounded-full bg-line" />}
-        {badge && <span className={"absolute -top-0.5 left-full -ml-2.5 rounded bg-panel"}><span className={cx("block rounded px-1 text-[10px] font-extrabold leading-[15px]", cls)}>{badge}</span></span>}
+        {badge && <span className="absolute -top-0.5 left-full -ml-2.5 rounded bg-panel @[820px]/field:hidden"><span className={cx("block rounded px-1 text-[10px] font-extrabold leading-[15px]", cls)}>{badge}</span></span>}
+        {player?.string && <span className="absolute -left-1.5 -top-0.5 rounded-full ring-2 ring-panel"><DepthBadge n={player.string} /></span>}
+        {star(player) && <span className="absolute -bottom-0.5 -left-1.5 rounded-full bg-panel p-px"><StarMark /></span>}
       </span>
-      <span className="mt-0.5 block w-full overflow-hidden whitespace-nowrap font-semibold leading-[15px] text-strong" style={fit(name, 13)}>{name}</span>
+      <span className="mt-0.5 flex w-full items-center justify-center gap-1 overflow-hidden whitespace-nowrap font-semibold leading-[15px] text-strong">
+        <span className="text-[length:var(--f)] @[820px]/field:text-[length:var(--fw)]" style={{ "--f": size(name, 13), "--fw": size(name, 13, 94, tag ? tag.length * 6 + 14 : 0) } as React.CSSProperties}>{name}</span>
+        {tag && <span className={cx("hidden rounded px-1 text-[9px] font-extrabold leading-[13px] @[820px]/field:block", cls)}>{tag}</span>}
+      </span>
       <span className="block whitespace-nowrap text-[10.5px] leading-[13px] text-muted"><b className="text-dim">{spot.pos}</b> {pct(player?.snaps)}</span>
     </>
   );
@@ -162,7 +179,7 @@ function Spot({ p: { spot, wide, phone }, names, linked }: { p: Placed; names: s
       {id && linked.has(id) ? <Link href={`/player/${id}`} className={cx(box, "hover:bg-panel-2")}>{body}</Link> : <div className={box}>{body}</div>}
       {lost && (
         <div className="mt-[5px] flex items-center justify-center gap-[3px] overflow-hidden whitespace-nowrap rounded-md bg-neg/15 px-0.5 py-px font-semibold leading-[16px] text-down">
-          <span style={fit(lostText, 11, lost.starter ? 74 : 92)}>{lostText}</span>{lost.starter && <StarterBadge small />}
+          <span style={fit(lostText, 11, 74)}>{lostText}</span>{star(lost) ? <StarMark small /> : <DepthBadge n={lost.string} small />}
         </div>
       )}
     </div>
@@ -174,10 +191,10 @@ const rank = (pos: string) => { const i = ORDER.indexOf(pos); return i < 0 ? ORD
 type Hurt = NflTeamLineup["injured"][number];
 /** Skill positions first, then whoever plays the most. */
 const sorted = (list: Hurt[]) => [...list].sort((a, b) => rank(a.pos) - rank(b.pos) || (b.snaps ?? 0) - (a.snaps ?? 0));
-const regular = (p: Hurt) => !!p.usual || (p.snaps ?? 0) >= 0.5 || p.pos === "K";
+const regular = (p: Hurt) => !!p.usual || p.string === 1 || !!p.star || (p.snaps ?? 0) >= 0.5 || p.pos === "K";
 
 function InjuryList({ t, linked }: { t: NflTeamLineup; linked: Set<string> }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(false), star = useStar();
   const list = sorted(t.injured), shown = all ? list : list.filter(regular), names = list.map((p) => p.name);
   const group = (title: string, cls: string, rows: Hurt[]) => rows.length > 0 && (
     <><h3 className={cx("mt-3 text-[11px] font-bold uppercase tracking-wider", cls)}>{title}</h3>
@@ -188,7 +205,7 @@ function InjuryList({ t, linked }: { t: NflTeamLineup; linked: Set<string> }) {
           <li key={p.id} title={tipFor(p)}>
             <FitRow className="items-center gap-2 whitespace-nowrap py-[3px] text-[14px]">
               <span className="w-7 shrink-0 text-[11px] font-bold text-dim">{p.pos}</span>
-              {linked.has(`NFL-${p.id}`) ? <Link href={`/player/NFL-${p.id}`} className="font-medium text-strong hover:underline">{text}</Link> : <span className="font-medium text-fg">{text}</span>}{p.starter && <StarterBadge />}
+              {linked.has(`NFL-${p.id}`) ? <Link href={`/player/NFL-${p.id}`} className="font-medium text-strong hover:underline">{text}</Link> : <span className="font-medium text-fg">{text}</span>}{star(p) && <StarMark />}<DepthBadge n={p.string} />
               {badge && <span className={cx("rounded px-1.5 text-[10px] font-extrabold leading-[16px]", tag)}>{badge}</span>}
               {p.injury && <span className="min-w-0 truncate text-[12px] text-muted max-sm:hidden">{p.injury}</span>}
             </FitRow>
@@ -208,7 +225,7 @@ function InjuryList({ t, linked }: { t: NflTeamLineup; linked: Set<string> }) {
 }
 
 function InjuryTable({ board, games, posts, linked }: { board: NflBoard; games: NflGame[]; posts: UnderdogPost[]; linked: Set<string> }) {
-  const [backups, setBackups] = useState(false), [skill, setSkill] = useState(false);
+  const [backups, setBackups] = useState(false), [skill, setSkill] = useState(false), star = useStar();
   const rows = (abbr: string) => sorted(board.teams[abbr]?.injured ?? []).filter((p) => (backups || regular(p)) && (!skill || rank(p.pos) <= 5));
   const check = (label: string, on: boolean, set: (v: boolean) => void) => <label className="flex cursor-pointer items-center gap-2 whitespace-nowrap"><input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="h-4 w-4 accent-[var(--color-accent)]" />{label}</label>;
   const th = "px-2 py-2 font-semibold";
@@ -239,12 +256,12 @@ function InjuryTable({ board, games, posts, linked }: { board: NflBoard; games: 
                   return (
                     <tr key={p.id} title={tipFor(p)} className="border-t border-line">
                       <td className="py-1.5 pl-3 pr-2 sm:pl-4"><FitRow className="items-center gap-2 whitespace-nowrap"><TeamMark team={team} size={20} /><span className="w-7 shrink-0 text-[11px] font-bold text-dim">{p.pos}</span>
-                        {linked.has(`NFL-${p.id}`) ? <Link href={`/player/NFL-${p.id}`} className="font-medium text-strong hover:underline">{text}</Link> : <span className="font-medium text-strong">{text}</span>}{p.starter && <StarterBadge />}</FitRow></td>
+                        {linked.has(`NFL-${p.id}`) ? <Link href={`/player/NFL-${p.id}`} className="font-medium text-strong hover:underline">{text}</Link> : <span className="font-medium text-strong">{text}</span>}{star(p) && <StarMark />}<DepthBadge n={p.string} /></FitRow></td>
                       <td className="px-2"><span className={cx("inline-block rounded px-1.5 text-[10px] font-extrabold leading-[16px]", tag)}>{badge}</span></td>
                       <td className="truncate px-2 text-muted max-sm:hidden">{p.injury}</td>
                       <td className="whitespace-nowrap px-2 text-muted max-sm:hidden">{OUT.test(p.status!) && p.back}</td>
                       <td className="px-2 text-right tabular-nums">{pct(p.snaps)}</td>
-                      <td className="pl-2 pr-3 sm:pl-6"><FitRow className="whitespace-nowrap text-muted"><span className="sm:hidden">{p.fill && shortName(p.fill)}</span><span className="max-sm:hidden">{p.fill}</span></FitRow></td>
+                      <td className="pl-2 pr-3 sm:pl-6"><FitRow className="items-center gap-1.5 whitespace-nowrap text-muted"><span className="sm:hidden">{p.fill && shortName(p.fill)}</span><span className="max-sm:hidden">{p.fill}</span><DepthBadge n={p.fillString} /></FitRow></td>
                     </tr>
                   );
                 })}</tbody>

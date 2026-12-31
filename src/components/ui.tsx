@@ -4,7 +4,7 @@ import { BOOK_BY_KEY, type Team } from "@/lib/types";
 import { useState } from "react";
 import type { Hit } from "@/lib/evaluate";
 import { useApp } from "@/store/app";
-import { IChevron } from "./icons";
+import { IChevron, IStar } from "./icons";
 
 export function cx(...a: (string | false | null | undefined | 0)[]) {
   return a.filter(Boolean).join(" ");
@@ -31,10 +31,16 @@ export function TeamLogo({ team, size = 20 }: { team?: Team; size?: number }) {
   );
 }
 
-/** The purple S beside a starter's name. */
-export const StarterBadge = ({ small }: { small?: boolean }) => (
-  <span role="img" aria-label="Starter" title="Starter" className={cx("grid shrink-0 place-items-center rounded-full bg-fuchsia-600 font-extrabold leading-none text-white", small ? "h-3 w-3 text-[8px]" : "h-3.5 w-3.5 text-[9px]")}>S</span>
-);
+const DEPTH = { 1: ["S", "Starter", "bg-fuchsia-600"], 2: ["2", "2nd string", "bg-sky-600"], 3: ["3", "3rd string or lower", "bg-orange-600"] } as const;
+/** Where a player is on the depth chart: purple S for a starter, blue 2 or orange 3 for a backup who's playing. */
+export function DepthBadge({ n, small }: { n?: 1 | 2 | 3; small?: boolean }) {
+  if (!n) return null;
+  const [text, label, bg] = DEPTH[n];
+  return <span role="img" aria-label={label} title={label} className={cx("grid shrink-0 place-items-center rounded-full font-extrabold leading-none text-white", bg, small ? "h-3 w-3 text-[8px]" : "h-3.5 w-3.5 text-[9px]")}>{text}</span>;
+}
+export const StarterBadge = () => <DepthBadge n={1} />;
+/** The gold star beside one of your star players. */
+export const StarMark = ({ small }: { small?: boolean }) => <span role="img" aria-label="Star" title="Your star list" className="shrink-0 text-warn"><IStar filled className={small ? "h-3 w-3" : "h-3.5 w-3.5"} /></span>;
 
 /** A team's logo standing in for its name in text: hover and screen readers get the name. */
 export function TeamMark({ team, size = 18, className }: { team?: Team; size?: number; className?: string }) {
