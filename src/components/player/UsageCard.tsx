@@ -13,19 +13,21 @@ const COPY = { snaps: { count: "Snaps", share: "Snap %", of: "Team Snaps" }, tar
 export default function UsageCard({ kind, games, all, season, teams, opp, filters, note }: { kind: UsageKind; games: UsageGame[] | null | undefined; all: UsageGame[] | null | undefined; season: number; teams: Record<string, Team>; opp?: Team; filters?: ReactNode; note?: string }) {
   const [range, setRange] = useState<Range>("l10");
   const [share, setShare] = useState(false);
+  const [catches, setCatches] = useState(false); // draws his receptions inside each targets bar
   const copy = COPY[kind], i = share ? 1 : 0;
   const played = usageOf(games ?? [], kind);
   const show = (v: number | null) => (v == null ? "—" : share ? `${Math.round(v * 100)}%` : v.toFixed(1));
   const seasonAvg = usageAvg(usageOf(all ?? [], kind).filter((g) => g.season === season), kind, i);
   const pick = (r: Range) => (r === "season" ? played.filter((g) => g.season === season) : r === "last" ? played.filter((g) => g.season === season - 1) : r === "h2h" ? played.filter((g) => g.oppId === opp?.id) : played.slice(-COUNT[r]!));
   const shown = pick(range), avg = usageAvg(shown, kind, i), scale = share ? 100 : 1;
+  const inner = kind === "targets" && !share && catches ? { values: shown.map((g) => g.rec ?? 0), label: "Receptions", tops: shown.map((g) => `${Math.round(g.targets![1] * 100)}%`) } : undefined;
   const RANGES: [Range, string][] = [["l5", "Last 5"], ["l10", "Last 10"], ["l20", "Last 20"], ["season", "Season"], ["last", "Last Yr"]];
   if (opp) RANGES.push(["h2h", `vs ${opp.abbr}`]);
   return (
     <section aria-label={copy.count} className="min-w-0 rounded-xl bg-panel">
       <div className="relative flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
         <div>
-          <h2 className="text-[16px] font-semibold text-strong">{avg != null ? share ? `Avg ${show(avg)} of ${copy.of}` : `Avg ${show(avg)} ${copy.count}` : copy.count}</h2>
+          <h2 className="text-[16px] font-semibold text-strong">{avg != null ? share ? `Avg ${show(avg)} of ${copy.of}` : `Avg ${show(avg)} ${copy.count}${inner ? ` · ${(inner.values.reduce((a, b) => a + b, 0) / shown.length).toFixed(1)} Receptions` : ""}` : copy.count}</h2>
           <p className="mt-0.5 text-[13px] text-muted">Regular Season{seasonAvg != null && ` · Season Avg ${show(seasonAvg)}`}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
@@ -34,14 +36,19 @@ export default function UsageCard({ kind, games, all, season, teams, opp, filter
               <button key={label} role="radio" aria-checked={share === !!k} onClick={() => setShare(!!k)} className={cx("h-9 whitespace-nowrap rounded-md px-4 max-sm:flex-1 text-[14px] font-semibold", share === !!k ? "bg-panel-2 text-strong ring-1 ring-inset ring-line-2" : "text-muted hover:text-fg")}>{label}</button>
             ))}
           </div>
+          {kind === "targets" && !share && (
+            <label className="flex h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg bg-panel-2 px-3 text-[13px] font-medium text-fg max-sm:w-full">
+              <input type="checkbox" checked={catches} onChange={(ev) => setCatches(ev.target.checked)} className="h-4 w-4 accent-[var(--color-pos)]" /> Receptions
+            </label>
+          )}
           {filters}
         </div>
       </div>
       <div className="px-3 pt-3">
-        {all ? <GameChart games={shown} values={shown.map((g) => Math.round(g[kind]![i] * scale))} line={(seasonAvg ?? 0) * scale} teams={teams} side="over" matchups={shown.map(() => null)} lineLabel={false} />
+        {all ? <GameChart games={shown} values={shown.map((g) => Math.round(g[kind]![i] * scale))} line={(seasonAvg ?? 0) * scale} teams={teams} side="over" matchups={shown.map(() => null)} lineLabel={false} inner={inner} />
           : <div className="flex h-[284px] items-center justify-center text-sm text-muted">{all === null ? `${copy.count} couldn't be loaded. Reload to try again.` : "Loading…"}</div>}
         {note && <p role="status" className="mt-2 px-2 text-[12px] text-dim">{note}</p>}
-        {shown.length > 0 && seasonAvg != null && <p className="mt-2 px-2 text-[12px] text-dim">Dashed Line = Season Avg ({show(seasonAvg)}) · Green = Above It</p>}
+        {shown.length > 0 && seasonAvg != null && <p className="mt-2 px-2 text-[12px] text-dim">{inner ? "Gray = Targets · Green = Receptions · % = Share" : <>Dashed Line = Season Avg ({show(seasonAvg)}) · Green = Above It</>}</p>}
       </div>
       <div role="radiogroup" aria-label="Games" className={cx("grid gap-1 p-3", opp ? "grid-cols-3 sm:grid-cols-6" : "grid-cols-5")}>
         {RANGES.map(([r, label]) => {

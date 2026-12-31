@@ -8,8 +8,8 @@ import type { GameLog } from "./types";
 export type UsageKind = "snaps" | "targets";
 export const usageKind = (key: string | null): UsageKind | null => (key === "snaps" || key === "targets" ? key : null);
 
-/** [count, share of the team's]. Targets are left out when that game's aren't in yet. */
-export type UsageGame = GameLog & { snaps: [number, number]; targets?: [number, number] };
+/** [count, share of the team's]. Targets and catches (rec) are left out when that game's aren't in yet. */
+export type UsageGame = GameLog & { snaps: [number, number]; targets?: [number, number]; rec?: number };
 
 const THROWN_TO = new Set(["RB", "FB", "WR", "TE"]);
 /** Everyone has snaps; only backs, receivers and tight ends get a Targets tab. */
@@ -22,18 +22,18 @@ export function usageGames(espnId: string, s: SnapSeason, t: TargetSeason | null
   const rows = s.rows.filter((r) => ids.has(r.id));
   const sum = (k: "off" | "def") => rows.reduce((n, r) => n + r[k], 0);
   const defense = sum("def") > sum("off"); // the side he mostly plays
-  const team = new Map<string, number>(), his = new Map<string, number>();
+  const team = new Map<string, number>(), his = new Map<string, { tgt: number; rec: number }>();
   for (const r of t?.rows ?? []) {
     team.set(`${r.game} ${r.team}`, (team.get(`${r.game} ${r.team}`) ?? 0) + r.tgt);
-    if (ids.has(r.id)) his.set(r.game, r.tgt);
+    if (ids.has(r.id)) his.set(r.game, r);
   }
   return rows.flatMap((r: SnapRow): UsageGame[] => {
-    const date = days[r.game], all = team.get(`${r.game} ${r.team}`), n = his.get(r.game) ?? 0;
+    const date = days[r.game], all = team.get(`${r.game} ${r.team}`), { tgt: n, rec } = his.get(r.game) ?? { tgt: 0, rec: 0 };
     if (!date) return [];
     return [{
       date, season: s.season, oppId: `NFL-${r.opp}`, teamId: `NFL-${r.team}`, home: teamKey(r.game.split("_")[3] ?? "") === r.team, stats: {},
       snaps: defense ? [r.def, r.defPct] : [r.off, r.offPct],
-      ...(all && { targets: [n, n / all] as [number, number] }),
+      ...(all && { targets: [n, n / all] as [number, number], rec }),
     }];
   }).sort((a, b) => a.date.localeCompare(b.date));
 }
