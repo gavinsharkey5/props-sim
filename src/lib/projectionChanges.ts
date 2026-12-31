@@ -13,6 +13,8 @@ const FOOTBALL: typeof NBA = [
 /** A player who appears or disappears is only news if he was projected for at least this many steps of something (5 points, 10 minutes, 20 yards). */
 const REAL_ROLE = 5;
 const STATS_SHOWN = 2;
+/** Long enough for any game to end, so a team in the middle of one isn't moved on to its next. */
+const GAME_MS = 4 * 3600e3;
 
 export interface StatMove { key: string; label: string; from?: number; to?: number }
 export interface PlayerChange { name: string; team: string; kind: "moved" | "in" | "out"; stats: StatMove[]; size: number; playerId?: string | null; /** on the Plays page before and after ("on"), only before ("off") or only after ("new"); see markPlays */ plays?: "on" | "off" | "new" }
@@ -47,6 +49,7 @@ function comparePlayer(sport: Sport, a: ProjectionRow | undefined, b: Projection
 export function projectionChanges(
   sport: Sport, before: { rows: ProjectionRow[]; createdAt: string }, after: ProjectionRow[],
   slate: { games: Game[]; teams: Record<string, Team> }, now = Date.now(),
+  /** looking back at an earlier upload: `now` is when it went up, and games that tipped since still count */ past = false,
 ): ProjectionChanges {
   const byKey = (rows: ProjectionRow[]) => new Map(rows.map((r) => [`${normName(r.name)}|${teamAlias(r.team.toUpperCase().trim())}`, r]));
   const old = byKey(before.rows), cur = byKey(after);
@@ -55,7 +58,7 @@ export function projectionChanges(
 
   // each team's current game, so tomorrow's game isn't credited with tonight's numbers
   const current = new Map<string, Game>();
-  for (const g of [...slate.games].filter((x) => x.status !== "final").sort((a, b) => a.start.localeCompare(b.start)))
+  for (const g of [...slate.games].filter((x) => (past ? Date.parse(x.start) + GAME_MS > now : x.status !== "final")).sort((a, b) => a.start.localeCompare(b.start)))
     for (const id of [g.awayId, g.homeId]) {
       const abbr = slate.teams[id] && teamAlias(slate.teams[id].abbr.toUpperCase());
       if (abbr && !current.has(abbr)) current.set(abbr, g);
@@ -63,7 +66,7 @@ export function projectionChanges(
   const games = new Map<string, GameChange>();
   const entry = (team: string) => {
     const g = current.get(team);
-    if (!g || g.status !== "pregame" || Date.parse(g.start) <= now) return null;
+    if (!g || (!past && g.status !== "pregame") || Date.parse(g.start) <= now) return null;
     if (!games.has(g.id)) games.set(g.id, { gameId: g.id, awayId: g.awayId, homeId: g.homeId, start: g.start, players: [], teamsOut: [], teamsIn: [] });
     return games.get(g.id)!;
   };
@@ -84,4 +87,9 @@ export function projectionChanges(
 /** The upload this one follows: the latest from the same day, wherever it was made. Yesterday's numbers are for other games. */
 export function previousUpload<T extends { sport: Sport; at: string }>(list: T[], sport: Sport, at: string, day: (iso: string) => string): T | undefined {
   return list.filter((x) => x.sport === sport && x.at < at && day(x.at) === day(at)).sort((a, b) => b.at.localeCompare(a.at))[0];
+}
+
+/** previousUpload for the files in this browser. Blends and samples aren't uploads. */
+export function setBefore<T extends { id: string; sport: Sport; createdAt: string; blend?: unknown; sample?: boolean }>(sets: T[], cur: T, day: (iso: string) => string): T | undefined {
+  return previousUpload(sets.filter((s) => s.id !== cur.id && !s.blend && !s.sample).map((s) => ({ sport: s.sport, at: s.createdAt, set: s })), cur.sport, cur.createdAt, day)?.set;
 }

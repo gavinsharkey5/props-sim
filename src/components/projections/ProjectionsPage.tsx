@@ -8,6 +8,8 @@ import { useLinkedSets } from "@/lib/useProjections";
 import type { Sport } from "@/lib/types";
 import { cx } from "../ui";
 import { TemplateButton } from "../LoadProjections";
+import FitRow from "../FitRow";
+import { FileChanges } from "../UploadChanges";
 import { AutoTag, AutoUploads } from "../UploadStatusLine";
 import { isAutoFile } from "@/lib/autoUpload";
 import { IArchive, ITrash, IUpload } from "../icons";
@@ -208,23 +210,24 @@ export default function ProjectionsPage() {
         <h2 className={H2}>Your {sport} Files</h2>
         {!sets.length ? <p className="mt-2 text-[14px] text-muted">None yet. Files you upload show up here, on every device you sign in on.</p> : (
           <ul className="mt-3 border-b border-line">
-            {sets.map((s) => {
+            {[...sets].reverse().map((s) => {
               const on = activeSet[sport] === s.id;
               return (
                 <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line py-3">
-                  <span className="min-w-0 flex-1 basis-60">
+                  <div className="min-w-0 flex-1 basis-60">
                     <span className="flex">
                       <input aria-label="File name" title="Click to rename" defaultValue={s.name} onBlur={(e) => { const name = e.target.value || s.name; if (name === s.name) return; app.upsertSet({ ...s, name }); void pushSet(s.id); }} className="-ml-1.5 min-w-0 max-w-md flex-1 truncate rounded-md bg-transparent px-1.5 py-0.5 text-[15px] font-semibold text-strong outline-none hover:bg-panel focus:bg-panel" />
                     </span>
-                    <span className="mt-0.5 block text-[12.5px] text-muted">
-                      {s.blend ? `Blend of ${s.blend.map((b) => `${sets.find((x) => x.id === b.setId)?.name ?? "a deleted file"} ${Math.round(b.weight * 100)}%`).join(" + ")}` : `${s.rows.filter((r) => r.playerId).length} of ${s.rows.length} players matched`} · Added {added(s.createdAt)}{isAutoFile(s.fileName) && <AutoTag />}
-                    </span>
-                  </span>
+                    <FitRow className="mt-0.5 items-center text-[12.5px] text-muted">
+                      <span className={isAutoFile(s.fileName) ? "whitespace-nowrap" : undefined}>{s.blend ? `Blend of ${s.blend.map((b) => `${sets.find((x) => x.id === b.setId)?.name ?? "a deleted file"} ${Math.round(b.weight * 100)}%`).join(" + ")}` : `${s.rows.filter((r) => r.playerId).length} of ${s.rows.length} players matched`} · Added {added(s.createdAt)}</span>{isAutoFile(s.fileName) && <AutoTag />}
+                    </FitRow>
+                  </div>
                   <span className="flex items-center gap-1">
                     {on && <span className="mr-3 flex items-center gap-1.5 text-[13px] font-semibold text-strong"><span className="h-2 w-2 rounded-full bg-pos" />In Use</span>}
                     <button onClick={() => chooseSet(sport, on ? null : s.id)} className={QUIET}>{on ? "Stop Using" : "Use"}</button>
                     <button onClick={() => { if (confirm(`Delete "${s.name}"?`)) removeSet(s.id); }} className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] text-muted hover:text-neg"><ITrash className="h-3.5 w-3.5" />Delete</button>
                   </span>
+                  <FileChanges sport={sport} id={s.id} inUse={on} />
                 </li>
               );
             })}
