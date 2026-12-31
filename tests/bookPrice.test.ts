@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { betterQuote, feeNote, isOldPrice, moneyOn, priceAge, tooThin } from "@/lib/bookPrice";
+import { betterQuote, feeNote, isOldPrice, moneyOn, priceAge, shortMoney, tooThin } from "@/lib/bookPrice";
 import { bookLines, ladderRungs, mainPrices } from "@/lib/plays";
 import { evaluateProp, type EvalOptions, type EvalProp } from "@/lib/evaluate";
 import { DEFAULT_SIM_SETTINGS } from "@/lib/sim";
@@ -62,5 +62,19 @@ describe("after fees label", () => {
     expect(feeNote(["fanduel", "polymarket", "kalshi"])).toBe("Kalshi and Polymarket prices are after fees");
     expect(feeNote(["polymarket", "polymarket"])).toBe("Polymarket prices are after fees");
     expect(feeNote(["fanduel", "novig", "prophetx"])).toBe("");
+  });
+});
+
+describe("money available beside a price", () => {
+  it("is short and never rounds up", () => {
+    expect([10, 85.9, 999.9, 1000, 1290, 9999, 48411].map(shortMoney)).toEqual(["$10", "$85", "$999", "$1k", "$1.2k", "$9.9k", "$48k"]);
+  });
+  it("follows the side of each price to the dropdown", () => {
+    const books = [{ book: "kalshi", line: 9.5, over: 120, under: -130, overMoney: 40, underMoney: 900 }, { book: "fanduel", line: 9.5, over: 110, under: -120 }];
+    const e = { line: 9.5, books, prop: { alt: false } } as unknown as EvalProp, o = { myBooks: ["kalshi", "fanduel"], minLiquidity: 10 };
+    const by = Object.fromEntries(bookLines(e, "over", o).map((b) => [b.book, b]));
+    expect(by.kalshi).toMatchObject({ overMoney: 40, underMoney: 900 });
+    expect(by.fanduel.overMoney).toBeUndefined();
+    expect(mainPrices(e, "under", o).map((b) => [b.book, b.money])).toEqual([["fanduel", undefined], ["kalshi", 900]]);
   });
 });

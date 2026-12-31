@@ -3,10 +3,11 @@ import Link from "next/link";
 import { useApp, type Settings, type SlipPick } from "@/store/app";
 import type { EdgeOpp } from "@/lib/edges";
 import { formatOdds, formatPct } from "@/lib/odds";
-import { BookBadge, Headshot, TeamLogo, TeamMark, cx, edgeBg } from "../ui";
+import { BookBadge, Headshot, Liquidity, TeamLogo, TeamMark, cx, edgeBg } from "../ui";
 import type { EvalProp } from "@/lib/evaluate";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { ICopy, ITrash } from "../icons";
+import { moneyOn } from "@/lib/bookPrice";
 import { useData } from "@/store/data";
 import { PlayerPic } from "../plays/common";
 
@@ -109,6 +110,12 @@ export function Slip() {
     const slate = slates[p.sport], pl = slate?.players[p.playerId];
     return pl && <PlayerPic name={pl.name} team={slate.teams[pl.teamId]} src={pl.headshot} size={32} left />;
   };
+  const odds = useData((s) => s.odds);
+  /** Money there right now at a pick's price, not when it was picked. Unknown once the price has moved. */
+  const available = (p: SlipPick) => {
+    const b = odds[p.sport]?.props.find((x) => x.id === p.propId)?.books.find((x) => x.book === p.book && x.line === p.line && x[p.side] === p.odds);
+    return b && moneyOn(b, p.side);
+  };
   const fmt = settings.oddsFormat;
   const picks = Object.values(slip).sort((a, b) => a.book.localeCompare(b.book) || b.edge - a.edge);
   const books = Array.from(new Set(picks.map((p) => p.book)));
@@ -136,7 +143,7 @@ export function Slip() {
               </div>
           {picks.filter((p) => p.book === bk).map((p) => (
             <div key={p.playerId} className={cx("px-4 py-2.5", p.sport !== sport && "opacity-60")}>
-              <div className="flex items-center gap-3.5 pl-0.5 text-sm font-medium">{photo(p)}<span className="min-w-0">{p.label}</span></div>
+              <div className="flex items-center gap-3.5 pl-0.5 text-sm font-medium">{photo(p)}<span className="min-w-0">{p.label}{(() => { const m = available(p); return <Liquidity money={m} word className={cx("block leading-tight", m != null && m < p.stake && "font-semibold! text-warn!")} />; })()}</span></div>
               <div className="mt-1.5 flex items-center gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted">

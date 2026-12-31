@@ -20,7 +20,7 @@ import InjuryTag from "./InjuryTag";
 import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
 import Unverified from "./Unverified";
 import { unverified } from "@/lib/verified";
-import { BookBadge, cx, fmtLine } from "./ui";
+import { BookBadge, Liquidity, cx, fmtLine } from "./ui";
 import { IChevronDown, ICollapseAll, IExpandAll, IFlask, IReceipt, IStar } from "./icons";
 import { hasStarList } from "@/lib/stars";
 import { canPaper, ladderId } from "@/lib/paper/ladders";
@@ -260,13 +260,14 @@ function LadderRungs({ l, fmt, showFair, altOpp, paper, picking, onPicking, sele
       <div className="min-w-0">
         <ul>
           {(open || choosing ? l.rungs : l.rungs.slice(0, SHOWN)).map((x) => (
-            <li key={x.line} onClick={() => (!choosing ? onSelect(x.line) : !busy && !ids.has(idOf(x.line)) && toggle(x.line))} className={cx(RUNG, "h-9 cursor-pointer rounded-lg tabular-nums", (choosing ? checked.includes(x.line) : selected === x.line) ? "bg-panel-2" : "hover:bg-panel-2/50")}>
+            <li key={x.line} onClick={() => (!choosing ? onSelect(x.line) : !busy && !ids.has(idOf(x.line)) && toggle(x.line))} className={cx(RUNG, "min-h-9 cursor-pointer rounded-lg tabular-nums", (choosing ? checked.includes(x.line) : selected === x.line) ? "bg-panel-2" : "hover:bg-panel-2/50")}>
               <button aria-label={`Over ${fmtLine(x.line)} ${e.market.label} details`} title={`Over ${fmtLine(x.line)} ${e.market.label}`} className="whitespace-nowrap text-left text-[15px] font-semibold text-strong">o{fmtLine(x.line)}</button>
               <span className="text-[13px] text-muted" title={x.est ? "The chance the price implies" : "Chance to hit"}>{(x.p * 100).toFixed(0)}%</span>
               <span className={cx("text-[15px] font-bold", x.est || showFair ? "text-strong" : "text-pos")}>{x.est ? hitLabel(recentHit(x.e, x.line, "over")) : showFair ? formatOdds(probToAmerican(x.p), fmt) : formatPct(x.edge, 1)}</span>
               <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
                 <b className="min-w-[42px] text-right text-[15px] font-bold leading-tight text-strong">{formatOdds(x.odds, fmt)}</b>
                 <BookBadge book={x.book} size="sm" className="text-[12.5px]! text-fg [&>span:last-child]:hidden @[390px]:[&>span:last-child]:inline" />
+                <Liquidity money={x.money} className="max-w-[62px] basis-full text-right leading-none @[390px]:max-w-none @[390px]:pl-[48px] @[390px]:text-left" />
                 {!allUnverified && <Unverified e={x.e} line={x.line} className="text-[11px] leading-none" />}
               </span>
               <span onClick={(ev) => ev.stopPropagation()} className="flex justify-end">

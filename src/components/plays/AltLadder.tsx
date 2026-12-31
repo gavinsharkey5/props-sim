@@ -10,10 +10,10 @@ import { PickButton } from "../edges/common";
 import FeeNote from "../FeeNote";
 import { IChevronDown } from "../icons";
 import Unverified from "../Unverified";
-import { BookBadge, cx, fmtLine } from "../ui";
+import { BookBadge, Liquidity, cx, fmtLine } from "../ui";
 
 const FIRST = 8; // rungs shown before "more lines"
-const GRID = "grid grid-cols-[40px_minmax(0,1fr)_52px_30px_62px] items-center gap-x-1.5 @[640px]:grid-cols-[64px_64px_164px_72px_64px_62px] @[640px]:justify-between @[640px]:gap-x-3";
+const GRID = "grid grid-cols-[40px_minmax(0,1fr)_52px_30px_62px] items-center gap-x-1.5 @[640px]:grid-cols-[64px_64px_190px_72px_64px_62px] @[640px]:justify-between @[640px]:gap-x-3";
 
 /** The ladder under an alt line row on Plays, or a Player Cards row with alt lines: the best price at every rung, and every other book's price one click away. */
 export default function AltLadder({ id, rungs, side, line, main, fmt, showFair, toOpp }: { id: string; rungs: Rung[]; side: Side; line: number /* the row's own line */; main?: number; fmt: OddsFormat; showFair: boolean; toOpp: (pl: Play) => EdgeOpp }) {
@@ -26,11 +26,15 @@ export default function AltLadder({ id, rungs, side, line, main, fmt, showFair, 
     return {
       // phones have no room for a name beside a rung's best price: logo only there, full names in the opened list
       odds: (
-        <span title={priceAge(x.updated, now) && `Checked ${priceAge(x.updated, now)} ago`.replace("now ago", "just now")} className={cx("flex min-w-0 items-center gap-1.5 @[640px]:gap-2", i > 0 && "col-span-2 @[640px]:col-span-1", isOldPrice(x.updated, x.e.game.start, now) && "opacity-50")}>
+        <span className={cx("min-w-0", i > 0 && "col-span-2 @[640px]:col-span-1", isOldPrice(x.updated, x.e.game.start, now) && "opacity-50")}>
+        <span title={priceAge(x.updated, now) && `Checked ${priceAge(x.updated, now)} ago`.replace("now ago", "just now")} className="flex min-w-0 items-center gap-1.5 @[640px]:gap-2">
           <b className="text-strong @[640px]:w-[46px] @[640px]:text-right">{formatOdds(x.odds, fmt)}</b>
           {i === 0 && <BookBadge book={x.book} size="md" iconOnly className="shrink-0 @[640px]:hidden!" />}
           <BookBadge book={x.book} size="sm" className={cx("text-[12px]! text-fg @[640px]:text-[13px]!", i === 0 && "hidden! @[640px]:inline-flex!")} />
+          <Liquidity money={x.money} className={i === 0 ? "hidden @[640px]:inline" : ""} />
           {i > 0 && <span className="shrink-0 text-[12px] text-dim">{priceAge(x.updated, now)}</span>}
+        </span>
+        {i === 0 && <Liquidity money={x.money} className="block leading-tight @[640px]:hidden" />}
         </span>
       ),
       edge: <span className={cx("text-right font-semibold @[640px]:text-center", showFair ? "text-strong" : x.edge > 0 ? "text-pos" : "text-muted")}>{showFair ? formatOdds(probToAmerican(r.p), fmt) : formatPct(x.edge, 1)}</span>,

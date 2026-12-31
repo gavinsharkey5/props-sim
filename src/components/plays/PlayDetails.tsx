@@ -9,8 +9,9 @@ import InjuryTag from "../InjuryTag";
 import { LowMinutesNote } from "../LowMinutes";
 import Unverified from "../Unverified";
 import { PlayerPhoto, PosMatchup } from "./common";
+import { moneyOn } from "@/lib/bookPrice";
 import FeeNote from "../FeeNote";
-import { BookBadge, TeamMark, cx, fmtLine } from "../ui";
+import { BookBadge, Liquidity, TeamMark, cx, fmtLine } from "../ui";
 import { IUser } from "../icons";
 
 /** Names too long for a phone row, on top of the ones Parlays shortens. */
@@ -58,8 +59,8 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
   const { e, side, line } = pl;
   const prices = e.books
     .filter((b) => b.line === line)
-    .map((b) => ({ book: b.book, odds: side === "over" ? b.over : b.under, edge: side === "over" ? b.edgeOver : b.edgeUnder }))
-    .filter((b): b is { book: string; odds: number; edge: number | undefined } => b.odds != null)
+    .map((b) => ({ book: b.book, odds: side === "over" ? b.over : b.under, edge: side === "over" ? b.edgeOver : b.edgeUnder, money: moneyOn(b, side) }))
+    .filter((b): b is { book: string; odds: number; edge: number | undefined; money: number | null } => b.odds != null)
     .sort((a, b) => b.odds - a.odds);
   const href = `/player/${e.player.id}?market=${e.market.key}&line=${line}`;
   const rows: [string, React.ReactNode, React.ReactNode?][] = [
@@ -102,6 +103,7 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
         {(all ? prices : prices.slice(0, PRICES)).map((b) => (
           <li key={b.book} className="flex items-center gap-3">
             <BookBadge book={b.book} size="sm" className="flex-1 text-[13px]! text-muted" />
+            <Liquidity money={b.money} className="text-[12px]!" />
             <b className="tabular-nums text-strong">{formatOdds(b.odds, fmt)}</b>
             <span className={cx("w-20 text-right tabular-nums", (b.edge ?? 0) > 0 ? "text-pos" : "text-dim")}>{b.edge != null ? formatPct(b.edge) : ""}</span>
           </li>
