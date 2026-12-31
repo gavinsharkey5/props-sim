@@ -135,7 +135,7 @@ function Matchup({ board, game, posts, linked, sets, onSets }: { board: NflBoard
           {two && <span>2 TE lineup is an estimate from snap counts</span>}
         </div>
       </section>
-      <div className="overflow-hidden rounded-xl bg-panel empty:hidden [&>div]:border-t-0"><UnderdogPosts sport="NFL" days posts={about(posts, game).slice(0, 8)} /></div>
+      <div className="overflow-hidden rounded-xl bg-panel empty:hidden [&>div]:border-t-0"><UnderdogPosts sport="NFL" days posts={about(posts, game)} sides={[game.away, game.home]} teams={teams.map((t) => t.team)} max={8} /></div>
       <section aria-label="Injuries" className="grid grid-cols-2 divide-x divide-line overflow-hidden rounded-xl bg-panel">
         {teams.map((t) => <InjuryList key={t.team.abbr} t={t} linked={linked} />)}
       </section>
@@ -292,7 +292,7 @@ function InjuryTable({ board, games, posts, linked }: { board: NflBoard; games: 
                 })}</tbody>
               </table>
             )}
-            <UnderdogPosts sport="NFL" days posts={about(posts, g).slice(0, 3)} />
+            <UnderdogPosts sport="NFL" days posts={about(posts, g)} sides={[g.away, g.home]} teams={[board.teams[g.away]?.team, board.teams[g.home]?.team]} max={3} />
           </section>
         );
       })}
