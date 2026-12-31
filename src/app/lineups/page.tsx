@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useMemo } from "react";
+import NflLineups from "@/components/lineups/NflLineups";
+import UnderdogPosts from "@/components/lineups/UnderdogPosts";
 import FitRow from "@/components/FitRow";
 import { SportTitleLogo } from "@/components/shell/nav";
 import { TeamMark, cx, fmtTime } from "@/components/ui";
@@ -19,10 +21,11 @@ const OUT = /^(Out|Injured Reserve|Suspension)$/;
 const etDay = (d: string | number) => new Date(d).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const signed = (n: number) => (n === 0 ? "PK" : n > 0 ? `+${n}` : `${n}`);
 
-/** Tonight's NBA starting fives, and who is questionable or out. */
+/** Tonight's NBA starting fives and this week's NFL lineups, and who is questionable or out. */
 export default function LineupsPage() {
   const sport = useApp((s) => s.sport);
-  if (sport !== "NBA") return <div className="mx-auto max-w-[1100px] rounded-xl bg-panel p-10 text-center text-muted">Lineups are for NBA. Switch sport to see tonight&apos;s starters.</div>;
+  if (sport === "NFL") return <NflLineups />;
+  if (sport !== "NBA") return <div className="mx-auto max-w-[1100px] rounded-xl bg-panel p-10 text-center text-muted">Lineups are for the NFL and NBA. Switch sport to see the starters.</div>;
   return <Lineups />;
 }
 
@@ -87,21 +90,7 @@ function GameNews({ g }: { g: LineupGame }) {
     const about = sides.filter((t) => p.teams.includes(t.abbr));
     return about.length > 0 && !(/^lineup alert/i.test(p.text) && about.every((t) => t.confirmed));
   }).slice(0, MAX_POSTS);
-  if (!mine.length) return null;
-  return (
-    <div className="border-t border-line px-4 py-2.5">
-      <h3 className="text-[11px] font-bold uppercase tracking-wider text-dim">Underdog NBA on X</h3>
-      <ul>
-        {mine.map((p) => (
-          <li key={p.id}>
-            <a href={`https://x.com/UnderdogNBA/status/${p.id}`} target="_blank" rel="noopener noreferrer" className="flex gap-2.5 py-1 text-[13px] leading-snug text-fg hover:text-strong hover:underline">
-              <span className="w-14 shrink-0 whitespace-nowrap text-[12px] leading-[18px] text-dim">{fmtTime(p.at)}</span><span className="min-w-0">{p.text}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+  return <UnderdogPosts sport="NBA" posts={mine} />;
 }
 
 function TeamColumn({ t, team, slate }: { t: LineupTeam; team?: Team; slate?: SlateBase }) {

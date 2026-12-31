@@ -1,0 +1,249 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import FitRow from "@/components/FitRow";
+import UnderdogPosts from "@/components/lineups/UnderdogPosts";
+import { TAB_BAR, tabCls } from "@/components/plays/common";
+import { SportTitleLogo } from "@/components/shell/nav";
+import { GameMark, Headshot, TeamLogo, TeamMark, cx, fmtDay, fmtTime } from "@/components/ui";
+import type { NflBoard, NflGame, NflPlayer, NflTeamLineup } from "@/lib/data/nflLineups";
+import type { UnderdogPost } from "@/lib/data/underdog";
+import { injuryBadge, injuryText } from "@/lib/injury";
+import { fieldSpots, PHONE_H, PHONE_LOS, WIDE_H, WIDE_LOS, type Placed } from "@/lib/nflField";
+import { shortName } from "@/lib/names";
+import { useSportData } from "@/store/data";
+import { useNflLineups } from "@/store/lineups";
+
+type View = "field" | "table";
+const VIEW_KEY = "propsim-nfl-lineups-view";
+const OUT = /^(Out|Injured Reserve|Suspension)$/;
+const pct = (n?: number) => (n == null ? "" : `${Math.round(n * 100)}%`);
+const about = (posts: UnderdogPost[], g: NflGame) => posts.filter((p) => p.teams.includes(g.away) || p.teams.includes(g.home));
+const photo = (id: string) => `https://a.espncdn.com/i/headshots/nfl/players/full/${id}.png`;
+const SNAPS_TIP = "Average share of his side's snaps, last 4 games he played";
+const tipFor = (p: NflPlayer) => [p.name, p.status && injuryText({ ...p, status: p.status, date: "" }), p.snaps != null && `plays ${pct(p.snaps)} of snaps`].filter(Boolean).join(", ");
+
+/** This week's NFL lineups on a field, one matchup at a time, or every injury in a table. */
+export default function NflLineups() {
+  const { board, at, failed, posts } = useNflLineups();
+  const { slate } = useSportData("NFL"); // players with props link to their page
+  const [view, setView] = useState<View>("field");
+  const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => { try { if (localStorage.getItem(VIEW_KEY) === "table") setView("table"); } catch { /* storage blocked */ } }, []);
+  const pickView = (v: View) => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* ignore */ } };
+  const linked = useMemo(() => new Set(Object.keys(slate?.players ?? {})), [slate]);
+  const games = board?.games ?? [];
+  const chosen = games.find((g) => g.id === picked);
+  const game = chosen ?? games.find((g) => g.state !== "post") ?? games[0];
+  return (
+    <div className="mx-auto max-w-[1200px] space-y-4 pb-6 pt-2">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0 max-sm:w-full">
+          <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport="NFL" /> Lineups</h1>
+          <FitRow className="mt-1 gap-2 whitespace-nowrap text-[14px] text-muted">
+            <span>{!board ? (failed ? "Couldn't load lineups" : "Loading lineups…") : `${board.week} · Expected starters`}</span>
+            {at && <span>· Updated {fmtTime(at)}</span>}
+            {board && <span>· ESPN</span>}
+            {board && failed && <span className="text-warn">· Can&apos;t refresh right now</span>}
+          </FitRow>
+        </div>
+        <div role="tablist" aria-label="View" className={cx("flex", TAB_BAR)}>
+          {(["field", "table"] as const).map((v) => <button key={v} role="tab" aria-selected={view === v} onClick={() => pickView(v)} className={tabCls(view === v)}>{v === "field" ? "Field" : "Injury Table"}</button>)}
+        </div>
+      </div>
+      {!board && failed && <div className="rounded-xl bg-panel p-10 text-center text-muted">Lineups aren&apos;t loading. Trying again every minute.</div>}
+      {board && !games.length && <div className="rounded-xl bg-panel p-10 text-center text-muted">No NFL games this week.</div>}
+      {board && game && <>
+        <GamePicker board={board} all={view === "table"} on={view === "table" ? chosen?.id : game.id} onPick={setPicked} />
+        {view === "field" ? <Matchup key={game.id} board={board} game={game} posts={posts} linked={linked} /> : <InjuryTable board={board} games={chosen ? [chosen] : games} posts={posts} linked={linked} />}
+      </>}
+    </div>
+  );
+}
+
+function GamePicker({ board, all, on, onPick }: { board: NflBoard; all: boolean; on?: string; onPick: (id: string | null) => void }) {
+  const cls = (active: boolean) => cx("flex h-12 shrink-0 flex-col items-center justify-center whitespace-nowrap rounded-lg border px-3 text-[11px]", active ? "border-line-2 bg-line-2 text-strong" : "border-line bg-panel text-muted hover:bg-panel-2");
+  return (
+    <div role="group" aria-label="Game" className="no-scrollbar flex gap-1.5 overflow-x-auto">
+      {all && <button aria-pressed={!on} onClick={() => onPick(null)} className={cx(cls(!on), "text-[13px] font-semibold")}>All Games</button>}
+      {board.games.map((g) => {
+        const [a, h] = [board.teams[g.away]?.team, board.teams[g.home]?.team];
+        return (
+          <button key={g.id} aria-pressed={on === g.id} aria-label={`${a?.name ?? g.away} at ${h?.name ?? g.home}`} onClick={() => onPick(g.id)} className={cls(on === g.id)}>
+            <GameMark away={a} home={h} size={20} />
+            <span>{g.state === "in" ? <b className="text-up">Live</b> : g.state === "post" ? "Final" : `${fmtDay(g.start)} ${fmtTime(g.start)}`}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Matchup({ board, game, posts, linked }: { board: NflBoard; game: NflGame; posts: UnderdogPost[]; linked: Set<string> }) {
+  const [ball, setBall] = useState<"away" | "home">("away");
+  const teams = [board.teams[game.away], board.teams[game.home]];
+  const [off, def] = ball === "away" ? teams : [teams[1], teams[0]];
+  if (!off || !def) return <div className="rounded-xl bg-panel p-10 text-center text-muted">ESPN&apos;s depth chart for this game isn&apos;t loading. Trying again every minute.</div>;
+  return (
+    <div className="space-y-4">
+      <section aria-label={`${off.team.name} offense against ${def.team.name} defense`} className="overflow-hidden rounded-xl bg-panel">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2.5 sm:px-4">
+          <div role="tablist" aria-label="Team with the ball" className="flex gap-1 max-sm:w-full">
+            {(["away", "home"] as const).map((s, n) => (
+              <button key={s} role="tab" aria-selected={ball === s} onClick={() => setBall(s)} className={cx(tabCls(ball === s), "flex items-center justify-center gap-1.5 max-sm:flex-1")}>
+                <TeamLogo team={teams[n]?.team} size={20} />{teams[n]?.team.abbr} Offense
+              </button>
+            ))}
+          </div>
+          <span className="flex gap-3 whitespace-nowrap text-[13px] text-muted">{game.line && <span>{game.line}</span>}{game.total && <span>O/U {game.total}</span>}</span>
+        </div>
+        <Field off={off} def={def} linked={linked} />
+        <p className="border-t border-line px-3 py-2 text-[12px] leading-snug text-muted sm:px-4">
+          Percent is how much of the time he plays (last 4 games). A red name is the regular he fills in for. Where receivers and corners stand is a guess, so don&apos;t read it as who covers whom.
+          {def.base?.player && <> When {def.team.abbr} uses four defensive backs, {def.base.player.name} ({def.base.pos}{def.base.player.status ? `, ${def.base.player.status}` : ""}) comes in.</>}
+        </p>
+      </section>
+      <div className="overflow-hidden rounded-xl bg-panel empty:hidden [&>div]:border-t-0"><UnderdogPosts sport="NFL" days posts={about(posts, game).slice(0, 8)} /></div>
+      <section aria-label="Injuries" className="grid grid-cols-2 divide-x divide-line overflow-hidden rounded-xl bg-panel">
+        {teams.map((t) => <InjuryList key={t.team.abbr} t={t} linked={linked} />)}
+      </section>
+    </div>
+  );
+}
+
+function Field({ off, def, linked }: { off: NflTeamLineup; def: NflTeamLineup; linked: Set<string> }) {
+  const placed = fieldSpots(off.offense, def.defense);
+  const names = placed.flatMap((p) => [p.spot.player, ...p.spot.missing]).flatMap((p) => (p ? [p.name] : []));
+  return (
+    <div className="@container border-t border-line">
+      <div className="relative h-[var(--ph)] overflow-hidden @[820px]:h-[var(--wh)]" style={{ "--ph": `${PHONE_H}px`, "--wh": `${WIDE_H}px`, backgroundImage: "repeating-linear-gradient(to bottom, transparent 0 57px, color-mix(in srgb, var(--color-line) 55%, transparent) 57px 58px)" } as React.CSSProperties}>
+        {[def, off].map((t, n) => (
+          <div key={t.team.abbr} aria-hidden className={cx("pointer-events-none absolute inset-x-0 flex h-1/2 items-center justify-center opacity-[0.07]", n ? "bottom-0" : "top-0")}><TeamLogo team={t.team} size={230} /></div>
+        ))}
+        <div aria-hidden className="absolute inset-x-0 top-[var(--p)] h-[3px] bg-sky-500/70 @[820px]:top-[var(--w)]" style={{ "--p": `${PHONE_LOS}px`, "--w": `${WIDE_LOS}px` } as React.CSSProperties} />
+        <span className="absolute left-2 top-2 flex items-center gap-1 text-[11px] font-bold text-muted @[820px]:left-4 @[820px]:text-[13px]"><TeamLogo team={def.team} size={18} /><span className="hidden @[820px]:inline">Defense</span></span>
+        <span className="absolute bottom-2 left-2 flex items-center gap-1 text-[11px] font-bold text-muted @[820px]:left-4 @[820px]:text-[13px]"><TeamLogo team={off.team} size={18} /><span className="hidden @[820px]:inline">Offense</span></span>
+        {placed.map((p) => <Spot key={`${p.spot.slot}`} p={p} names={names} linked={linked} />)}
+      </div>
+    </div>
+  );
+}
+
+/** The longest name still fits on one line: text shrinks with the length, inside a card that is its own container. */
+const fit = (text: string, max: number) => ({ fontSize: `min(${max}px, calc(94cqw / ${Math.max(1, text.length * 0.64).toFixed(2)}))` });
+
+function Spot({ p: { spot, wide, phone }, names, linked }: { p: Placed; names: string[]; linked: Set<string> }) {
+  const { player, missing } = spot;
+  const [badge, cls] = player?.status ? injuryBadge(player.status) : ["", ""];
+  const lost = missing[0];
+  const name = player ? shortName(player.name, names) : "None listed";
+  const lostText = lost ? `${shortName(lost.name, names)} ${injuryBadge(lost.status!)[0]}` : "";
+  const id = player && `NFL-${player.id}`;
+  const tip = [player ? tipFor(player) : "", ...missing.map((m) => `Missing: ${tipFor(m)}`), spot.next && `Next up: ${spot.next.name}`].filter(Boolean).join("\n");
+  const body = (
+    <>
+      <span className="relative">
+        {player ? <Headshot name={player.name} size={38} src={photo(player.id)} /> : <span className="block h-[38px] w-[38px] rounded-full bg-line" />}
+        {badge && <span className={"absolute -top-0.5 left-full -ml-2.5 rounded bg-panel"}><span className={cx("block rounded px-1 text-[10px] font-extrabold leading-[15px]", cls)}>{badge}</span></span>}
+      </span>
+      <span className="mt-0.5 block w-full overflow-hidden whitespace-nowrap font-semibold leading-[15px] text-strong" style={fit(name, 13)}>{name}</span>
+      <span className="block whitespace-nowrap text-[10.5px] leading-[13px] text-muted"><b className="text-dim">{spot.pos}</b> {pct(player?.snaps)}</span>
+      {lost && <span className="mt-0.5 block w-full overflow-hidden whitespace-nowrap rounded bg-neg/15 font-semibold leading-[15px] text-down" style={fit(lostText, 11)}>{lostText}</span>}
+    </>
+  );
+  const box = cx("flex w-full flex-col items-center rounded-lg border bg-panel px-0.5 py-1 text-center", badge ? "border-warn/60" : lost ? "border-neg/50" : "border-line");
+  return (
+    <div title={tip} data-slot={spot.slot} className="@container absolute left-[var(--px)] top-[var(--py)] w-[19%] max-w-[92px] -translate-x-1/2 @[820px]:left-[var(--wx)] @[820px]:top-[var(--wy)] @[820px]:w-[9.4%] @[820px]:max-w-[112px]"
+      style={{ "--px": `${phone.x}%`, "--py": `${phone.y}px`, "--wx": `${wide.x}%`, "--wy": `${wide.y}px` } as React.CSSProperties}>
+      {id && linked.has(id) ? <Link href={`/player/${id}`} className={cx(box, "hover:bg-panel-2")}>{body}</Link> : <div className={box}>{body}</div>}
+    </div>
+  );
+}
+
+const ORDER = ["QB", "RB", "FB", "WR", "TE", "K", "LT", "LG", "C", "RG", "RT"];
+const rank = (pos: string) => { const i = ORDER.indexOf(pos); return i < 0 ? ORDER.length : i; };
+type Hurt = NflTeamLineup["injured"][number];
+/** Skill positions first, then whoever plays the most. */
+const sorted = (list: Hurt[]) => [...list].sort((a, b) => rank(a.pos) - rank(b.pos) || (b.snaps ?? 0) - (a.snaps ?? 0));
+const regular = (p: Hurt) => !!p.usual || (p.snaps ?? 0) >= 0.5 || p.pos === "K";
+
+function InjuryList({ t, linked }: { t: NflTeamLineup; linked: Set<string> }) {
+  const [all, setAll] = useState(false);
+  const list = sorted(t.injured), shown = all ? list : list.filter(regular), names = list.map((p) => p.name);
+  const group = (title: string, cls: string, rows: Hurt[]) => rows.length > 0 && (
+    <><h3 className={cx("mt-3 text-[11px] font-bold uppercase tracking-wider", cls)}>{title}</h3>
+      <ul>{rows.map((p) => {
+        const [badge, tag] = p.status === "Out" || p.status === "Questionable" ? ["", ""] : injuryBadge(p.status!); // the heading already says it
+        const text = <><span className="sm:hidden">{shortName(p.name, names)}</span><span className="max-sm:hidden">{p.name}</span></>;
+        return (
+          <li key={p.id} title={tipFor(p)}>
+            <FitRow className="items-center gap-2 whitespace-nowrap py-[3px] text-[14px]">
+              <span className="w-7 shrink-0 text-[11px] font-bold text-dim">{p.pos}</span>
+              {linked.has(`NFL-${p.id}`) ? <Link href={`/player/NFL-${p.id}`} className="font-medium text-strong hover:underline">{text}</Link> : <span className="font-medium text-fg">{text}</span>}
+              {badge && <span className={cx("rounded px-1.5 text-[10px] font-extrabold leading-[16px]", tag)}>{badge}</span>}
+              {p.injury && <span className="min-w-0 truncate text-[12px] text-muted max-sm:hidden">{p.injury}</span>}
+            </FitRow>
+          </li>
+        );
+      })}</ul></>
+  );
+  return (
+    <div className="min-w-0 px-3 py-3 sm:px-4">
+      <FitRow className="items-center gap-2 whitespace-nowrap"><TeamMark team={t.team} size={24} /><span className="text-[16px] font-bold text-strong">{t.team.abbr}</span><span className="text-[12px] text-muted">{t.team.record}</span></FitRow>
+      {group("Questionable", "text-warn", shown.filter((p) => !OUT.test(p.status!)))}
+      {group("Out", "text-down", shown.filter((p) => OUT.test(p.status!)))}
+      {!shown.length && <p className="mt-2 text-[13px] text-muted">No regulars hurt.</p>}
+      {list.some((p) => !regular(p)) && <button onClick={() => setAll(!all)} className="mt-2 text-[12px] font-semibold text-muted underline hover:text-fg">{all ? "Regulars only" : `Show ${list.filter((p) => !regular(p)).length} backups`}</button>}
+    </div>
+  );
+}
+
+function InjuryTable({ board, games, posts, linked }: { board: NflBoard; games: NflGame[]; posts: UnderdogPost[]; linked: Set<string> }) {
+  const [backups, setBackups] = useState(false), [skill, setSkill] = useState(false);
+  const rows = (abbr: string) => sorted(board.teams[abbr]?.injured ?? []).filter((p) => (backups || regular(p)) && (!skill || rank(p.pos) <= 5));
+  const check = (label: string, on: boolean, set: (v: boolean) => void) => <label className="flex cursor-pointer items-center gap-2 whitespace-nowrap"><input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="h-4 w-4 accent-[var(--color-accent)]" />{label}</label>;
+  const th = "px-2 py-2 font-semibold";
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-5 text-[13px] text-fg">{check("QB, RB, WR, TE, K only", skill, setSkill)}{check("Show backups", backups, setBackups)}</div>
+      {games.map((g) => {
+        const [a, h] = [board.teams[g.away]?.team, board.teams[g.home]?.team];
+        const list = [g.away, g.home].flatMap((t) => rows(t).map((p) => ({ p, team: board.teams[t].team })));
+        const names = list.map((r) => r.p.name);
+        return (
+          <section key={g.id} aria-label={`${a?.name ?? g.away} at ${h?.name ?? g.home}`} className="overflow-hidden rounded-xl bg-panel">
+            <FitRow className="mx-3 items-center gap-3 whitespace-nowrap py-2.5 text-[13px] text-muted sm:mx-4">
+              <GameMark away={a} home={h} size={24} roomy /><span className="font-semibold text-fg">{g.state === "post" ? "Final" : `${fmtDay(g.start)} ${fmtTime(g.start)}`}</span>
+              {g.line && <span>{g.line}</span>}{g.total && <span>O/U {g.total}</span>}
+            </FitRow>
+            {!list.length ? <p className="border-t border-line px-4 py-3 text-[13px] text-muted">Nobody to show.</p> : (
+              <table className="w-full table-fixed border-t border-line text-left text-[13.5px]">
+                <thead className="text-[12px] text-muted"><tr>
+                  <th className={cx(th, "w-[46%] pl-3 sm:w-[27%] sm:pl-4")}>Player</th><th className={cx(th, "w-[17%] sm:w-[9%]")}>Status</th>
+                  <th className={cx(th, "max-sm:hidden")}>Injury</th><th className={cx(th, "w-[10%] max-sm:hidden")}>Back</th>
+                  <th title={SNAPS_TIP} className={cx(th, "w-[14%] text-right sm:w-[9%]")}>Snaps</th><th className={cx(th, "pr-3 sm:w-[21%] sm:pl-6")}>Next Up</th>
+                </tr></thead>
+                <tbody>{list.map(({ p, team }) => {
+                  const [badge, tag] = injuryBadge(p.status!);
+                  const text = <><span className="sm:hidden">{shortName(p.name, names)}</span><span className="max-sm:hidden">{p.name}</span></>;
+                  return (
+                    <tr key={p.id} title={tipFor(p)} className="border-t border-line">
+                      <td className="py-1.5 pl-3 pr-2 sm:pl-4"><FitRow className="items-center gap-2 whitespace-nowrap"><TeamMark team={team} size={20} /><span className="w-7 shrink-0 text-[11px] font-bold text-dim">{p.pos}</span>
+                        {linked.has(`NFL-${p.id}`) ? <Link href={`/player/NFL-${p.id}`} className="font-medium text-strong hover:underline">{text}</Link> : <span className="font-medium text-strong">{text}</span>}</FitRow></td>
+                      <td className="px-2"><span className={cx("inline-block rounded px-1.5 text-[10px] font-extrabold leading-[16px]", tag)}>{badge}</span></td>
+                      <td className="truncate px-2 text-muted max-sm:hidden">{p.injury}</td>
+                      <td className="whitespace-nowrap px-2 text-muted max-sm:hidden">{OUT.test(p.status!) && p.back}</td>
+                      <td className="px-2 text-right tabular-nums">{pct(p.snaps)}</td>
+                      <td className="pl-2 pr-3 sm:pl-6"><FitRow className="whitespace-nowrap text-muted"><span className="sm:hidden">{p.fill && shortName(p.fill)}</span><span className="max-sm:hidden">{p.fill}</span></FitRow></td>
+                    </tr>
+                  );
+                })}</tbody>
+              </table>
+            )}
+            <UnderdogPosts sport="NFL" days posts={about(posts, g).slice(0, 3)} />
+          </section>
+        );
+      })}
+    </div>
+  );
+}

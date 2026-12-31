@@ -8,7 +8,7 @@ import type { GameLog } from "../types";
 
 const RELEASES = "https://github.com/nflverse/nflverse-data/releases/download";
 
-async function csv(path: string): Promise<Record<string, string>[]> {
+export async function nflverseCsv(path: string): Promise<Record<string, string>[]> {
   const r = await fetch(`${RELEASES}/${path}`, { cache: "no-store" });
   if (!r.ok) throw new Error(`nflverse ${r.status} for ${path}`);
   return Papa.parse<Record<string, string>>(await r.text(), { header: true, skipEmptyLines: true }).data;
@@ -31,15 +31,15 @@ export function parseSnaps(rows: Record<string, string>[], espnId: Record<string
   return out;
 }
 
-const playerIds = unstable_cache(async () => {
+export const playerIds = unstable_cache(async () => {
   const ids: Record<string, string> = {};
-  for (const p of await csv("players/players.csv")) if (p.pfr_id && p.espn_id) ids[p.pfr_id] = p.espn_id;
+  for (const p of await nflverseCsv("players/players.csv")) if (p.pfr_id && p.espn_id) ids[p.pfr_id] = p.espn_id;
   return ids;
 }, ["nfl-pfr-espn-v1"], { revalidate: 86400, tags: ["nflverse"] });
 
 const seasonSnaps = (season: number, hours: number) =>
   unstable_cache(async () => {
-    const [rows, ids] = await Promise.all([csv(`snap_counts/snap_counts_${season}.csv`), playerIds()]);
+    const [rows, ids] = await Promise.all([nflverseCsv(`snap_counts/snap_counts_${season}.csv`), playerIds()]);
     return parseSnaps(rows, ids);
   }, ["nfl-snaps-v1", String(season)], { revalidate: hours * 3600, tags: ["nflverse"] })()
     .catch((e) => { console.warn(`snap counts ${season} failed`, e); return {} as Snaps; });
@@ -62,7 +62,7 @@ export function startersBySnaps(rows: Record<string, string>[], espnId: Record<s
 }
 
 export const snapStarters = (season: number) => unstable_cache(async () => {
-  const [rows, ids] = await Promise.all([csv(`snap_counts/snap_counts_${season}.csv`), playerIds()]);
+  const [rows, ids] = await Promise.all([nflverseCsv(`snap_counts/snap_counts_${season}.csv`), playerIds()]);
   return startersBySnaps(rows, ids);
 }, ["nfl-snap-starters-v1", String(season)], { revalidate: 6 * 3600, tags: ["nflverse"] })();
 
