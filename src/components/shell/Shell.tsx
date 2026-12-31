@@ -13,10 +13,10 @@ import Shine from "../Shine";
 import ParlaySlipCard, { useParlay } from "../ParlaySlipCard";
 import FitRow from "../FitRow";
 import { PhoneNumber } from "../plays/common";
-import { EdgeHandle, cx } from "../ui";
-import { IChevronDown, IMenu, IStar } from "../icons";
+import { cx } from "../ui";
+import { IChevronDown, IMenu, ISettings, IStar } from "../icons";
 import OddsRefresh from "./OddsRefresh";
-import { AppearanceMenu, LookOptions, Logo, SignedIn, SignOutButton, SportSwitch, useSections, type Section } from "./nav";
+import { AppearanceMenu, LookOptions, Logo, SignedIn, SportSwitch, useSections, type Section } from "./nav";
 
 /** Pages whose toolbar already has a search that filters the list in place. */
 const OWN_SEARCH = ["/", "/cards", "/ladders", "/td", "/parlays", "/odds"];
@@ -59,14 +59,29 @@ function WatchCount() {
   );
 }
 
-/** One page in the sidebar: icon and name, or just the icon when the sidebar is small. */
-function SideLink({ t, small }: { small: boolean; t: { label: string; icon: React.ReactNode; href: string; active: boolean } }) {
+/** Computers: a group of pages (Bet, Research...) in the top row. Click for its first page, or point at it to pick any page. */
+function GroupLink({ s }: { s: Section }) {
+  const [open, setOpen] = useState(false);
   return (
-    <Link href={t.href} aria-current={t.active ? "page" : undefined} aria-label={t.label} title={small ? t.label : undefined}
-      className={cx("flex h-9 items-center gap-3 rounded-lg text-[13.5px]", small ? "justify-center" : "px-3", t.active ? "bg-panel-2 font-semibold text-strong" : "font-medium text-muted hover:bg-panel-2/60 hover:text-fg")}>
-      <span className="flex [&>svg]:h-[18px] [&>svg]:w-[18px]">{t.icon}</span>
-      {!small && t.label}
-    </Link>
+    <div className="relative" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }} onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); } }}>
+      <Link href={s.href} onClick={() => setOpen(false)} aria-haspopup="true" aria-expanded={open}
+        className={cx("flex h-9 items-center gap-1 rounded-lg px-3 text-[14px]", s.active ? "bg-panel-2 font-semibold text-strong" : "font-medium text-muted hover:bg-panel-2/60 hover:text-fg")}>
+        {s.label}<IChevronDown className={cx("h-3.5 w-3.5 opacity-60 transition-transform", open && "rotate-180")} />
+      </Link>
+      {open && (
+        <div className="absolute left-0 top-full z-50 pt-1.5">
+          <div className="w-48 rounded-xl border border-line-2 bg-panel p-1.5 shadow-2xl">
+            {s.tabs.map((t) => (
+              <Link key={t.key} href={t.href} onClick={() => setOpen(false)} aria-current={t.active ? "page" : undefined}
+                className={cx("flex h-9 items-center gap-3 rounded-lg px-2.5 text-[13.5px] [&>svg]:h-[18px] [&>svg]:w-[18px]", t.active ? "bg-panel-2 font-semibold text-strong" : "font-medium text-muted hover:bg-panel-2 hover:text-fg")}>
+                {t.icon}{t.label}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -146,16 +161,13 @@ function MobileMenu({ sections, onClose }: { sections: Section[]; onClose: () =>
   );
 }
 
-/** The site's one layout: every page in a sidebar on computers; on smaller screens a menu, with the section's pages as tabs. */
+/** The site's one layout: page groups across the top on computers, with the group's pages under them; on smaller screens a menu, with the section's pages as tabs. */
 export default function Shell({ children }: { children: React.ReactNode }) {
   const sections = useSections();
   const path = usePathname();
   usePinchFit();
   const [menu, setMenu] = useState(false);
-  const small = useApp((s) => !!s.grid.navSmall);
-  const setGrid = useApp((s) => s.setGrid);
   const cur = sections.find((s) => s.active);
-  const canRefresh = useAccess((s) => s.canRefresh); // the header search leaves room for the credits and Refresh
   const ownSearch = OWN_SEARCH.includes(path);
   // phones: bring the current page's tab into view when the row is wider than the screen
   const tabsRef = useRef<HTMLElement>(null);
@@ -164,53 +176,40 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     if (row && on) row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2;
   }, [path]);
   return (
-    <div className="ml-[var(--view-x,0px)] flex min-h-screen w-[var(--view-w,auto)]">
-      <aside className={cx("sticky top-[var(--view-y,0px)] z-30 hidden h-[var(--view-h,100vh)] shrink-0 flex-col border-r border-line px-2.5 py-3 lg:flex", small ? "w-[60px]" : "w-52")}>
-        <EdgeHandle label={small ? "Expand sidebar" : "Shrink sidebar to icons"} expanded={!small} points={small ? "right" : "left"} className="-right-3.5 top-[76px]" onClick={() => setGrid({ navSmall: !small })} />
-        <Link href="/" className={cx("mb-1 flex h-9 shrink-0 items-center", small ? "justify-center" : "px-2")} aria-label="BetPropsRight home"><Logo small mark={small} /></Link>
-        <nav className={cx("min-h-0 flex-1 overflow-y-auto", small && "no-scrollbar")} aria-label="All pages">
-          {sections.filter((s) => s.tabs.length > 0).map((s, i) => (
-            <div key={s.key} className={small ? cx(i > 0 && "mt-2 border-t border-line pt-2") : "mt-3"}>
-              {!small && <div className="px-3 pb-1 text-[12px] font-medium text-dim">{s.label}</div>}
-              {s.tabs.map((t) => <SideLink key={t.key} t={t} small={small} />)}
-            </div>
-          ))}
-        </nav>
-        <div className="shrink-0 border-t border-line pt-2">
-          {sections.filter((s) => s.tabs.length === 0).map((s) => <SideLink key={s.key} t={s} small={small} />)}
-          <SignOutButton small={small} />
-        </div>
-      </aside>
+    <div className="ml-[var(--view-x,0px)] flex min-h-screen w-[var(--view-w,auto)] lg:[--head:110px]">
       {menu && <MobileMenu sections={sections} onClose={() => setMenu(false)} />}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-[var(--view-y,0px)] z-40 border-b border-line bg-bg/95 backdrop-blur">
           {/* small screens: the page tabs get their own row; on phones search does too, under the tabs */}
-          <div className="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:gap-x-3 sm:px-5">
+          <div className="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:gap-x-3 sm:px-5 lg:gap-y-0 lg:pb-2 lg:pt-0">
             <FitRow className="w-full items-center gap-x-2 sm:contents">
             <button className="rounded-lg p-2 text-muted hover:bg-panel-2 max-sm:-ml-2 max-sm:shrink-0 lg:hidden" onClick={() => setMenu(true)} aria-label="Menu"><IMenu className="h-5 w-5" /></button>
-            {/* computers: this and the buttons on the right take equal room, so the search sits in the middle */}
-            <div className={cx("flex shrink-0", !ownSearch && "lg:flex-1 lg:basis-0")}><SportSwitch /></div>
+            {/* computers: logo and page groups up here, the group's pages and search in the row below */}
+            <Link href="/" className="hidden h-14 shrink-0 items-center lg:flex" aria-label="BetPropsRight home"><span className="xl:hidden"><Logo small mark /></span><span className="hidden xl:block"><Logo small /></span></Link>
+            <nav className="hidden shrink-0 items-center gap-1 lg:ml-3 lg:flex" aria-label="Page groups">{sections.filter((s) => s.tabs.length > 0).map((s) => <GroupLink key={s.key} s={s} />)}</nav>
+            <div className="flex shrink-0 lg:order-2 lg:ml-auto"><SportSwitch /></div>
             <UnitBox />
-            <div className={cx("flex shrink-0 items-center gap-1.5 sm:order-2", ownSearch ? "sm:ml-auto" : "lg:flex-1 lg:basis-0 lg:justify-end")}>
+            <div className={cx("flex shrink-0 items-center gap-1.5 sm:order-2", ownSearch && "sm:ml-auto", "lg:ml-0")}>
               <OddsRefresh />
               <SlipMenu />
               <WatchCount />
               <div className="max-sm:hidden"><AppearanceMenu /></div>
+              <Link href="/settings" aria-label="Settings" title="Settings" aria-current={path === "/settings" ? "page" : undefined} className={cx("hidden h-8 w-9 items-center justify-center rounded-lg border border-line lg:flex [&>svg]:h-4 [&>svg]:w-4", path === "/settings" ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}><ISettings /></Link>
             </div>
             </FitRow>
+            <div aria-hidden className="order-3 -mx-5 hidden h-px w-[calc(100%+2.5rem)] bg-line lg:block" />
             {cur && cur.tabs.length > 0 && (
-              <nav ref={tabsRef} className="no-scrollbar order-1 -mx-1 sm:order-3 flex w-full gap-1.5 overflow-x-auto px-1 lg:hidden" aria-label={`${cur.label} pages`}>
+              <nav ref={tabsRef} className="no-scrollbar order-1 -mx-1 sm:order-3 flex w-full gap-1.5 overflow-x-auto px-1 lg:order-4 lg:-ml-2.5 lg:h-11 lg:w-auto lg:min-w-0 lg:flex-[1_1_60%] lg:gap-0.5 lg:px-0" aria-label={`${cur.label} pages`}>
                 {cur.tabs.map((t) => (
                   <Link key={t.key} href={t.href} aria-current={t.active ? "page" : undefined}
-                    className={cx("sunset-tab flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg border px-3 text-[13px] font-semibold transition-colors",
-                      t.active ? "text-strong" : "text-muted hover:text-fg")}>
-                    {t.label}
+                    className={cx("sunset-tab flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg border px-3 text-[13px] font-semibold transition-colors lg:h-11 lg:gap-2 lg:rounded-none lg:border-0 lg:border-b-2 lg:px-2.5",
+                      t.active ? "text-strong lg:border-pos" : "text-muted hover:text-fg lg:border-transparent lg:font-medium")}>
+                    <span className="hidden xl:flex [&>svg]:h-4 [&>svg]:w-4">{t.icon}</span>{t.label}
                   </Link>
                 ))}
               </nav>
             )}
-            {!ownSearch && <SearchBox className={cx("order-2 w-full max-w-none flex-none sm:order-1 sm:mx-auto sm:w-auto sm:max-w-[360px] sm:flex-1 lg:mx-0 lg:max-w-none lg:flex-initial",
-              canRefresh ? "lg:w-[min(360px,calc(100%-450px))] xl:w-[min(360px,calc(100%-590px))]" : "lg:w-[min(360px,calc(100%-380px))]")} />}
+            {!ownSearch && <SearchBox className="order-2 w-full max-w-none flex-none sm:order-1 sm:mx-auto sm:w-auto sm:max-w-[360px] sm:flex-1 lg:order-5 lg:mx-0 lg:ml-auto lg:w-60 lg:flex-none" />}
           </div>
         </header>
         <main className="min-w-0 flex-1 px-3 pb-6 pt-4 sm:px-5"><NewsTicker />{children}</main>

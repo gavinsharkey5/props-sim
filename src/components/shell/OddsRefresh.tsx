@@ -42,7 +42,7 @@ export default function OddsRefresh() {
       {left && <span className="hidden whitespace-nowrap text-xs tabular-nums text-muted xl:inline">{left}</span>}
       <button onClick={onRefresh} disabled={busy} aria-label={`Refresh ${sport} odds`} title={`Re-pull every book's ${sport} odds now (spends credits; once per 5 min)${left ? `. ${left}` : ""}`}
         className="flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-line px-2.5 text-xs font-semibold text-muted hover:text-fg disabled:opacity-50">
-        <span aria-hidden className={cx("inline-block", busy && "animate-spin")}>↻</span><span className="hidden lg:inline">{busy ? "Refreshing…" : "Refresh"}</span>
+        <span aria-hidden className={cx("inline-block", busy && "animate-spin")}>↻</span><span className="hidden xl:inline">{busy ? "Refreshing…" : "Refresh"}</span>
       </button>
       {msg && <div role="status" className="absolute right-0 top-10 z-50 w-max max-w-[240px] rounded-lg border border-line-2 bg-panel px-3 py-2 text-xs text-warn shadow-2xl">{msg}</div>}
     </div>
