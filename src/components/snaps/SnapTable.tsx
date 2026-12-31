@@ -10,6 +10,12 @@ const SEASON_TIP = "Share of team snaps in games he was active.";
 const START: SortState = { key: "total", dir: -1 };
 const photo = (espn?: string) => (espn ? `https://a.espncdn.com/i/headshots/nfl/players/full/${espn}.png` : undefined);
 const pct = (n: number) => `${Math.round(n * 100)}%`;
+/** The more he plays, the greener the cell. One color, since a small share isn't bad for a bet. Drawn over the background, so the row's hover color still shows. */
+const shade = (share: number | null) => {
+  if (!share) return undefined;
+  const c = `color-mix(in srgb, var(--color-pos) ${Math.round(Math.min(share, 1) * 40)}%, transparent)`;
+  return { backgroundImage: `linear-gradient(${c}, ${c})` };
+};
 /** ESPN's game logs have nothing we show for defenders, so their page would be empty. */
 const linkable = (g: SnapGroup | "TWO") => g === "TWO" || SIDE_GROUPS.offense.includes(g);
 /** Stays put while the weeks scroll under it, so it needs a solid background. */
@@ -48,7 +54,7 @@ export default function SnapTable({ view, side, links, color }: { view: TeamSnap
                   </th>
                   {view.weeks.map((w, i) => <WeekCell key={i} week={w} at={p.weeks[i]} />)}
                   <td className="border-b border-l border-line px-2 text-center text-[14px] font-semibold text-fg group-hover:bg-panel-2">{p.total}</td>
-                  <td title={SEASON_TIP} className="border-b border-line px-2 pr-3 text-center text-[14px] font-bold text-fg group-hover:bg-panel-2 sm:pr-4">{p.pct == null ? "–" : pct(p.pct)}</td>
+                  <td title={SEASON_TIP} style={shade(p.pct)} className="border-b border-line px-2 pr-3 text-center text-[14px] font-bold text-fg group-hover:bg-panel-2 sm:pr-4">{p.pct == null ? "–" : pct(p.pct)}</td>
                 </tr>
               ))}
             </tbody>
@@ -71,9 +77,9 @@ function WeekCell({ week, at }: { week: WeekState; at: [number, number] | null }
   if (c.kind === "bye") return <td className={cx(td, "text-[11px] font-medium text-dim/70")}>BYE</td>;
   if (c.kind === "dnp") return <td className={cx(td, "text-[13px] text-dim")} title="Did not play">–</td>;
   return (
-    <td className={td} title={c.kind === "zero" ? "Dressed, no snaps on this side" : undefined}>
+    <td className={td} style={shade(c.pct)} title={c.kind === "zero" ? "Dressed, no snaps on this side" : undefined}>
       <span className={cx("block", c.kind === "zero" && "opacity-50")}>
-        <span className="block text-[11px] leading-[14px] text-dim">{c.snaps}</span>
+        <span className="block text-[11px] leading-[14px] text-muted">{c.snaps}</span>
         <span className="block text-[13.5px] font-bold leading-[17px] text-fg">{pct(c.pct)}</span>
       </span>
     </td>
