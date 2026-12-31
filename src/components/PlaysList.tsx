@@ -9,13 +9,13 @@ import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/co
 import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { BookBadge, Liquidity, cx } from "./ui";
-import { BooksButton, CheckRow, DEFENSE_TIP, Drawer, FairOddsCheck, FiltersButton, InfoTip, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail, PRICE, TAB_BAR, tabCls } from "./plays/common";
+import { BooksButton, CheckRow, DEFENSE_TIP, Drawer, FairOddsCheck, FiltersButton, InfoTip, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, money, useRail, PRICE_GRID, TAB_BAR, tabCls } from "./plays/common";
 import { IAltLadder, IChevronDown, ICollapseAll, IExpandAll, IFootball, IGoal, IHand, ILadder, IMainHouse, IRun, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
 import FitRow from "./FitRow";
 import GameStrip from "./GameStrip";
 import AltLadder from "./plays/AltLadder";
-import BookLines, { BookLinesToggle } from "./plays/BookLines";
+import BookLines, { BookChip, BookLinesToggle } from "./plays/BookLines";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import type { SlateBase } from "@/lib/data/provider";
 import LoadProjections, { UploadBarButton } from "./LoadProjections";
@@ -267,7 +267,7 @@ interface Section { key: string; label: string | null; plays: Play[] }
 interface RowProps { fmt: OddsFormat; showFair: boolean; booksOf: (pl: Play) => BookLine[]; rungsOf: (pl: Play) => Rung[]; stakeOf: (pl: Play) => { amt: number; atd: boolean }; toOpp: (pl: Play) => EdgeOpp; selected: string | null; onSelect: (pl: Play) => void }
 
 /** Photo, bet, edge, best price, stake, buttons. Phones stack these on two lines instead. Columns after the bet are centered and evenly spaced, same as Player Cards. */
-const COLS = "@[640px]:grid-cols-[56px_minmax(0,1fr)_78px_196px_44px_98px] @[760px]:grid-cols-[56px_minmax(0,1fr)_100px_208px_64px_108px] @[900px]:grid-cols-[56px_minmax(0,1fr)_120px_222px_84px_118px] @[1080px]:grid-cols-[56px_minmax(0,1fr)_160px_262px_124px_138px]";
+const COLS = "@[640px]:grid-cols-[56px_minmax(0,1fr)_72px_222px_44px_98px] @[760px]:grid-cols-[56px_minmax(0,1fr)_92px_222px_64px_108px] @[900px]:grid-cols-[56px_minmax(0,1fr)_120px_222px_84px_118px] @[1080px]:grid-cols-[56px_minmax(0,1fr)_160px_262px_124px_138px]";
 
 /** Main plays and alt lines each get one card: totals on top, then a row per market. */
 const CARD = "mt-3 rounded-xl border border-line-2 bg-panel px-3 sm:px-4";
@@ -290,7 +290,7 @@ function PlaySection({ s, open, onToggle, ...row }: { s: Section; open: boolean;
         </h3>
       )}
       <div id={id} hidden={!open}>{open && (<>
-      <div aria-hidden className={cx("-mx-3 hidden gap-x-3.5 px-3 pb-1.5 pt-1 text-[11px] font-medium leading-none text-dim @[640px]:grid", COLS)}>
+      <div aria-hidden className={cx("-mx-3 hidden gap-x-3.5 @[640px]:gap-x-2.5 @[760px]:gap-x-3.5 px-3 pb-1.5 pt-1 text-[11px] font-medium leading-none text-dim @[640px]:grid", COLS)}>
         <span className="col-span-2">Bet</span><span className="text-center">{row.showFair ? "Fair Odds" : "Edge"}</span><span className="text-center">Best Price</span><span className="text-center">Stake</span>
       </div>
       <ul>{s.plays.map((pl) => <PlayRow key={playKey(pl)} pl={pl} {...row} />)}</ul>
@@ -336,7 +336,7 @@ function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected
   const toggle = (alt || books.length > 0) && <BookLinesToggle open={open} id={id} ladder={alt} label={`${e.player.name} ${e.market.label}`} onToggle={() => setOpen(!open)} />;
   return (
     <li onClick={() => onSelect(pl)}
-      className={cx("-mx-3 grid cursor-pointer grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 border-t border-line px-3 py-3 @[640px]:gap-x-3.5", COLS,
+      className={cx("-mx-3 grid cursor-pointer grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 border-t border-line px-3 py-3 @[760px]:gap-x-3.5", COLS,
         selected === playKey(pl) ? "rounded-xl bg-panel-2" : "hover:bg-panel-2/60")}>
       <div className="row-span-2 @[640px]:row-span-1"><PlayerPhoto e={e} /></div>
       <div className="col-span-2 min-w-0 @[640px]:col-span-1">
@@ -349,7 +349,7 @@ function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected
           {/* phones: the best price sits beside the bet, logo only; the arrow opens every other price */}
           <div className="flex shrink-0 flex-col @[640px]:hidden" title={allPrices}>
             <div className="flex items-center gap-1.5">{price}<BookBadge book={top.book} size="sm" iconOnly /><span className="sr-only">{top.book}</span>{toggle}</div>
-            <Liquidity money={top.money} word className="leading-tight" />
+            <Liquidity money={top.money} word className="text-right leading-tight" />
           </div>
         </div>
         <Unverified e={e} line={pl.line} className="block text-[12px]" />
@@ -360,13 +360,11 @@ function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected
         {e.projection != null && !e.market.binary && <div title="Your projection" className="whitespace-nowrap text-[12px] font-medium leading-snug tracking-normal text-muted">Proj {e.projection.toFixed(2)}</div>}
       </div>
       <div className="hidden min-w-0 @[640px]:block" title={allPrices}>
-        <div className={cx("flex items-center gap-2", PRICE)}>
-          {price}
-          <BookBadge book={top.book} size="sm" className="text-[13px]! text-fg" />
-          {toggle}
+        <div className={PRICE_GRID}>
+          <span className="text-right">{price}</span>
+          <BookChip book={top.book} money={top.money} open={open} id={id} ladder={alt} label={`${e.player.name} ${e.market.label}`} onToggle={alt || books.length > 0 ? () => setOpen(!open) : undefined} />
         </div>
-        {top.money != null && <div className="mx-auto w-[208px] max-w-full pl-[74px] leading-tight"><Liquidity money={top.money} word /></div>}
-        {next && <div className="mx-auto flex w-[208px] max-w-full items-center gap-2 text-[12px] text-dim"><span className="w-[66px] shrink-0 whitespace-nowrap text-right">next {formatOdds(next.odds, fmt)}</span><BookBadge book={next.book} size="xs" className="align-middle text-[12px]!" /><Liquidity money={next.money} /></div>}
+        {next && <div className={cx(PRICE_GRID, "mt-1 text-[12px] text-dim")}><span title="Next best price" className="whitespace-nowrap text-right tabular-nums"><span className="sr-only">Next best </span>{formatOdds(next.odds, fmt)}</span><span className="flex min-w-0 items-center gap-1.5 pl-[7px] pr-[23px]"><BookBadge book={next.book} size="xs" className="text-[12px]!" /><Liquidity money={next.money} className="ml-auto text-[12px]!" /></span></div>}
       </div>
       <div className="hidden text-center text-[14px] font-semibold tabular-nums text-muted @[640px]:block" title={st.atd ? "From your Anytime TD stake table" : "1 unit"}>{money(st.amt)}</div>
       <div className="flex items-center justify-end gap-1.5" onClick={(ev) => ev.stopPropagation()}>

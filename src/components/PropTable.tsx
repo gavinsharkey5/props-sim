@@ -91,7 +91,7 @@ export default function PropTable({ rows, dvpTeams, sort: outer, onSort, status 
   const hits = (e: EvalProp) => (plain ? e.overHit : e.hit);
   const shade = (rate: number | null) => (plain ? (rate == null ? "text-dim" : "text-fg") : tone(rate));
   const defTint = (e: EvalProp) => (plain ? "bg-panel-2 text-fg" : favorTint(e.dvpFavor));
-  const price = (o?: { book: string; odds: number; money?: number }) => (o ? <><span className="flex items-center justify-center gap-2"><b className="text-[15px] text-strong"><Odds v={o.odds} fmt={fmt} /></b><BookBadge book={o.book} size="sm" className="text-muted" iconOnly={plain && priced} /></span><Liquidity money={o.money} className="block text-center leading-tight" /></> : <span className="text-dim">—</span>);
+  const price = (o?: { book: string; odds: number; money?: number }) => (o ? <span className={cx("mx-auto grid w-fit items-center gap-x-2 text-left", plain && priced ? "grid-cols-[48px_14px_36px]" : "grid-cols-[48px_78px_36px]")}><b className="text-right text-[15px] text-strong"><Odds v={o.odds} fmt={fmt} /></b><BookBadge book={o.book} size="sm" className="text-muted" iconOnly={plain && priced} /><Liquidity money={o.money} className="text-right" /></span> : <span className="text-dim">—</span>);
   const counted = plain ? ". Counts games over the line" : "";
   const matchup = (e: EvalProp) => <PosMatchup e={e} size={16} />;
   const proj = (e: EvalProp) => (e.projection == null ? "—" : e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(2));
