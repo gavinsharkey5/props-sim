@@ -29,12 +29,11 @@ export default function AltLadder({ id, rungs, side, line, main, fmt, showFair, 
         <span className={cx("min-w-0", i > 0 && "col-span-2 @[640px]:col-span-1", isOldPrice(x.updated, x.e.game.start, now) && "opacity-50")}>
         <span title={priceAge(x.updated, now) && `Checked ${priceAge(x.updated, now)} ago`.replace("now ago", "just now")} className="flex min-w-0 items-center gap-1.5 @[640px]:gap-2">
           <b className="text-strong @[640px]:w-[46px] @[640px]:text-right">{formatOdds(x.odds, fmt)}</b>
-          {i === 0 && <BookBadge book={x.book} size="md" iconOnly className="shrink-0 @[640px]:hidden!" />}
+          {i === 0 && <BookBadge book={x.book} size="sm" iconOnly className="shrink-0 @[640px]:hidden!" />}
           <BookBadge book={x.book} size="sm" className={cx("text-[12px]! text-fg @[640px]:text-[13px]!", i === 0 && "hidden! @[640px]:inline-flex!")} />
-          <Liquidity money={x.money} className={i === 0 ? "hidden @[640px]:inline" : ""} />
+          <Liquidity money={x.money} className="text-[11px]! ml-auto @[640px]:ml-0 @[640px]:text-[12px]!" />
           {i > 0 && <span className="shrink-0 text-[12px] text-dim">{priceAge(x.updated, now)}</span>}
         </span>
-        {i === 0 && <Liquidity money={x.money} className="block leading-tight @[640px]:hidden" />}
         </span>
       ),
       edge: <span className={cx("text-right font-semibold @[640px]:text-center", showFair ? "text-strong" : x.edge > 0 ? "text-pos" : "text-muted")}>{showFair ? formatOdds(probToAmerican(r.p), fmt) : formatPct(x.edge, 1)}</span>,

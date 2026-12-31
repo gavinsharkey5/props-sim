@@ -183,8 +183,8 @@ export function CheckRow({ label, on, info, phone, onChange }: { label: string; 
 export const TAB_BAR = "gap-1 rounded-xl border border-line-2 bg-panel p-1";
 export const tabCls = (on: boolean) => cx("h-8 shrink-0 whitespace-nowrap rounded-lg px-2.5 text-[14px] font-semibold sm:px-3", on ? "bg-line-2 text-strong" : "text-muted hover:bg-panel-2 hover:text-fg");
 
-/** Best price in a row on wide screens: odds, logo and name start at the same spot in every row, and the whole block is centered under its heading. */
-export const PRICE = "@[640px]:mx-auto @[640px]:w-[208px] @[640px]:max-w-full @[640px]:[&>b]:w-[66px] @[640px]:[&>b]:shrink-0 @[640px]:[&>b]:text-right";
+/** Best price in a row on wide screens: odds, then one fixed-width book button (BookChip), so every row lines up. The block is centered in its cell. */
+export const PRICE_GRID = "@[640px]:mx-auto @[640px]:grid @[640px]:w-[218px] @[640px]:max-w-full @[640px]:grid-cols-[66px_minmax(0,1fr)] @[640px]:items-center @[640px]:gap-x-2";
 
 /** Checkbox and a gold "★s": only your star players, overs only. Used on Parlays and beside Alt Lines on Plays. */
 export function StarsCheck({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {

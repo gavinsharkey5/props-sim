@@ -556,7 +556,7 @@ function LeanCells({ priced, e, fmt, layout, bookCols, changed, now }: { priced:
     </td>,
     <td key="fair" className="whitespace-nowrap border-b border-line px-2 text-right tabular-nums text-muted">{formatOdds(fair, fmt)}</td>,
     <td key="best" className={cx("whitespace-nowrap border-b border-line px-2", layout === "compact" && "border-r")}>
-      {best ? <span className="flex items-center gap-1.5"><b className="text-[14px] tabular-nums text-strong">{formatOdds(best.odds, fmt)}</b><BookBadge book={best.book} size="xs" className="text-muted" /><Liquidity money={best.money} /></span> : <span className="text-dim">—</span>}
+      {best ? <span className="flex items-center gap-1.5"><b className="text-[14px] tabular-nums text-strong">{formatOdds(best.odds, fmt)}</b><BookBadge book={best.book} size="xs" className="text-muted" /><Liquidity money={best.money} className="ml-auto pl-1" /></span> : <span className="text-dim">—</span>}
     </td>,
   ].filter((c) => priced || !["proj", "edge", "fair"].includes(String(c.key)));
   if (layout === "best") {

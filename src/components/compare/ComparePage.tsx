@@ -194,7 +194,7 @@ function MarketBlock({ r, side, fmt, open, onToggle }: { r: CompareMarket & { po
         <FitRow className="mt-1 h-7 items-center justify-between gap-2 text-[13px] text-muted">
           {best
             ? <>
-                <span className="flex min-w-0 items-center gap-1.5">Best<span className="flex sm:hidden"><BookBadge book={best.book} iconOnly /></span><span className="hidden min-w-0 sm:flex"><BookBadge book={best.book} /></span><Liquidity money={best.money} /></span>
+                <span className="flex shrink-0 items-center gap-1.5 sm:min-w-0 sm:shrink">Best<span className="flex sm:hidden"><BookBadge book={best.book} iconOnly /></span><span className="hidden min-w-0 sm:flex"><BookBadge book={best.book} /></span></span>
                 <BookQuote q={best} yesNo={yesNo} up fmt={fmt} />
               </>
             : <span className="text-dim">—</span>}
@@ -203,7 +203,7 @@ function MarketBlock({ r, side, fmt, open, onToggle }: { r: CompareMarket & { po
       {open && <ul className="mt-1">
         {r.books.map((x) => (
           <li key={x.book}><FitRow className="h-7 items-center justify-between gap-2 text-[13px]">
-            <span className="flex min-w-0 items-center gap-1.5 text-muted max-sm:shrink-0"><span className="flex sm:hidden"><BookBadge book={x.book} iconOnly /></span><span className="hidden sm:flex"><BookBadge book={x.book} /></span><Liquidity money={x[side]?.money} /></span>
+            <span className="flex min-w-0 items-center gap-1.5 text-muted max-sm:shrink-0"><span className="flex sm:hidden"><BookBadge book={x.book} iconOnly /></span><span className="hidden sm:flex"><BookBadge book={x.book} /></span></span>
             <BookQuote q={x[side]} yesNo={yesNo} up={x.higher === side} fmt={fmt} />
           </FitRow></li>
         ))}
@@ -215,9 +215,10 @@ function MarketBlock({ r, side, fmt, open, onToggle }: { r: CompareMarket & { po
 function BookQuote({ q, yesNo, up, fmt }: { q: Quote | null; yesNo: boolean; up: boolean; fmt: OddsFormat }) {
   if (!q) return <span className="text-dim">—</span>;
   return (
-    <span className={cx("flex shrink-0 tabular-nums", up ? "font-bold text-strong" : "text-muted")}>
-      {!yesNo && <span>{fmtLine(q.line)}</span>}
-      <span className="w-14 text-right">{formatOdds(q.over, fmt)}</span>
+    <span className={cx("flex shrink-0 items-baseline tabular-nums", up ? "font-bold text-strong" : "text-muted")}>
+      <Liquidity money={q.money} className="text-[12px]!" />
+      {!yesNo && <span className="ml-2 text-right sm:ml-0 sm:w-16">{fmtLine(q.line)}</span>}
+      <span className="w-11 text-right sm:w-14">{formatOdds(q.over, fmt)}</span>
     </span>
   );
 }

@@ -18,16 +18,16 @@ import { hitIn, hitLabel, rankRate, recentHit } from "@/lib/recent";
 import { marketOrder } from "@/lib/markets";
 import ModelChips from "./model/ModelChips";
 import AltLadder from "./plays/AltLadder";
-import BookLines, { BookLinesToggle } from "./plays/BookLines";
+import BookLines, { BookChip, BookLinesToggle } from "./plays/BookLines";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import AllLines from "./plays/AllLines";
-import { BooksButton, CheckRow, DEFENSE_TIP, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ClearFilters, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, money, useRail, PRICE, TAB_BAR, tabCls } from "./plays/common";
+import { BooksButton, CheckRow, DEFENSE_TIP, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ClearFilters, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, money, useRail, PRICE_GRID, TAB_BAR, tabCls } from "./plays/common";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
 import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
 import Unverified from "./Unverified";
 import { IChevronDown } from "./icons";
-import { BookBadge, CHIP, Liquidity, cx, favorTint, TeamLogo, TINTS } from "./ui";
+import { CHIP, cx, favorTint, TeamLogo, TINTS } from "./ui";
 import { ICollapseAll, IExpandAll, IFlask, ILadder, IStar } from "./icons";
 import { hasStarList } from "@/lib/stars";
 
@@ -208,10 +208,10 @@ export default function PlayerCards({ players: given, fmt, inEdge, floorOf, stak
 }
 
 /** Bet, edge, best price, stake, buttons. Phones stack these on two lines instead. Each column after the bet is centered, and the widths leave the same space between them. */
-const COLS = "@[640px]:grid-cols-[minmax(0,1fr)_78px_196px_44px_98px] @[760px]:grid-cols-[minmax(0,1fr)_100px_208px_64px_108px] @[900px]:grid-cols-[minmax(0,1fr)_120px_222px_84px_118px] @[1080px]:grid-cols-[minmax(0,1fr)_160px_262px_124px_138px]";
+const COLS = "@[640px]:grid-cols-[minmax(0,1fr)_72px_222px_44px_98px] @[760px]:grid-cols-[minmax(0,1fr)_92px_222px_64px_108px] @[900px]:grid-cols-[minmax(0,1fr)_120px_222px_84px_118px] @[1080px]:grid-cols-[minmax(0,1fr)_160px_262px_124px_138px]";
 
 /** Without fair odds there is no stake. Wide screens use that space, and some of the bet's, for Last 20, the games against this opponent and its defense rank. */
-const FREE_COLS = "@[640px]:grid-cols-[minmax(0,1fr)_78px_196px_98px] @[760px]:grid-cols-[minmax(0,1fr)_52px_52px_48px_56px_204px_104px] @[900px]:grid-cols-[minmax(0,1fr)_72px_72px_72px_76px_216px_112px] @[1080px]:grid-cols-[minmax(0,1fr)_104px_104px_104px_108px_250px_138px]";
+const FREE_COLS = "@[640px]:grid-cols-[minmax(0,1fr)_72px_222px_98px] @[760px]:grid-cols-[minmax(0,1fr)_52px_52px_48px_56px_222px_104px] @[900px]:grid-cols-[minmax(0,1fr)_68px_68px_68px_76px_222px_112px] @[1080px]:grid-cols-[minmax(0,1fr)_104px_104px_104px_108px_250px_138px]";
 const WIDE_ONLY = "hidden text-center @[760px]:block";
 const hitTone = (h: { rate: number | null }) => ((h.rate ?? 0) >= 0.6 ? "text-pos" : h.rate == null ? "text-dim" : "text-fg");
 
@@ -238,7 +238,7 @@ function Card({ rows, shown, closedCount, open, onToggle, star, pinned, onStar, 
         <button onClick={onStar} aria-pressed={pinned} aria-label={pinned ? `Remove ${e.player.name} from your stars` : `Star ${e.player.name}`} title={pinned ? "Remove from your stars" : star ? "Already a star. Click to keep it on your list" : "Mark as a star"}
           className={cx("shrink-0 rounded-lg px-2 py-1 text-[17px] leading-none", pinned ? "text-warn" : star ? "text-warn/50" : "text-dim hover:text-warn")}>{star ? "★" : "☆"}</button>
       </header>
-      {shown.length > 0 && <div aria-hidden className={cx("-mx-2 hidden gap-x-3.5 px-2 pb-1 text-[11px] font-medium leading-none text-dim @[640px]:grid", row.priced ? COLS : FREE_COLS)}>
+      {shown.length > 0 && <div aria-hidden className={cx("-mx-2 hidden gap-x-3.5 @[640px]:gap-x-2.5 @[760px]:gap-x-3.5 px-2 pb-1 text-[11px] font-medium leading-none text-dim @[640px]:grid", row.priced ? COLS : FREE_COLS)}>
         <span>Bet</span><span className="text-center">{!row.priced ? "Last 10" : row.showFair ? "Fair Odds" : "Edge"}</span>
         {!row.priced && <><span className={WIDE_ONLY}>Last 20</span>
           <span className="-my-1 hidden items-center justify-center gap-1 @[760px]:flex" title={`vs ${e.opp.name}`}>vs <TeamLogo team={e.opp} size={16} /></span>
@@ -299,7 +299,7 @@ function MarketLine({ r, priced, dvpTeams, star, fmt, showFair, linesOf, rungsFo
   const bet = betText(pl, true), betFull = betText(pl); // "o26.5 …" on screen, "Over 26.5 …" on hover and for screen readers
   return (
     <li onClick={o ? onSelect : undefined}
-      className={cx("-mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1 border-t border-line px-2 py-2.5", priced ? COLS : FREE_COLS,
+      className={cx("-mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 @[640px]:gap-x-2.5 @[760px]:gap-x-3.5 gap-y-1 border-t border-line px-2 py-2.5", priced ? COLS : FREE_COLS,
         o && "cursor-pointer", selected ? "rounded-lg bg-panel-2" : o && "hover:bg-panel-2/50")}>
       <div className="min-w-0">
         {o ? <button aria-label={betFull} title={betFull} className={cx("text-left text-[15px] font-semibold leading-snug", good ? "text-strong" : "text-fg")}>{bet}</button> : <span title={betFull} className="text-[15px] font-semibold text-fg">{bet}</span>}
@@ -320,12 +320,9 @@ function MarketLine({ r, priced, dvpTeams, star, fmt, showFair, linesOf, rungsFo
       ))}
       {!priced && <div className={cx(WIDE_ONLY, "text-[14px]")}>{r.e.dvpRank == null ? <span className="text-dim" title="No defense rank for this market">—</span>
         : <span title={`${r.e.opp.name} ranks ${r.e.dvpRank} of ${dvpTeams} against ${r.e.player.pos} (1 = toughest, ${dvpTeams} = softest)`} className={cx(CHIP, "tabular-nums", favorTint(favor))}>{r.e.dvpRank}</span>}</div>}
-      <div className="min-w-0">
-      <div className={cx("flex min-w-0 items-center gap-2", PRICE)}>
-        {r.best ? <><b className="text-[16px] font-bold tabular-nums text-strong">{formatOdds(r.best.odds, fmt)}</b><BookBadge book={r.best.book} size="sm" className="text-[13px]! text-fg" /></> : <span className="text-dim @[640px]:mx-auto">No price</span>}
-        {lines.length > 0 && <BookLinesToggle open={open === "books"} id={id} label={`${r.e.player.name} ${r.e.market.label}`} onToggle={() => setOpen(open === "books" ? null : "books")} />}
-      </div>
-      {r.best?.money != null && <div className="leading-tight @[640px]:mx-auto @[640px]:w-[208px] @[640px]:max-w-full @[640px]:pl-[74px]"><Liquidity money={r.best.money} word /></div>}
+      <div className={cx("flex min-w-0 items-center gap-2", PRICE_GRID)}>
+        {r.best ? <><b className="text-[16px] font-bold tabular-nums text-strong @[640px]:text-right">{formatOdds(r.best.odds, fmt)}</b><BookChip book={r.best.book} money={r.best.money} open={open === "books"} id={id} label={`${r.e.player.name} ${r.e.market.label}`} onToggle={lines.length > 0 ? () => setOpen(open === "books" ? null : "books") : undefined} /></> : <span className={cx("text-dim", !lines.length && "@[640px]:col-span-2 @[640px]:text-center")}>No price</span>}
+        {!r.best && lines.length > 0 && <span className="flex justify-end"><BookLinesToggle open={open === "books"} id={id} label={`${r.e.player.name} ${r.e.market.label}`} onToggle={() => setOpen(open === "books" ? null : "books")} /></span>}
       </div>
       {priced && <div className="hidden text-center text-[14px] font-semibold tabular-nums text-muted @[640px]:block" title={st ? (st.atd ? "From your Anytime TD stake table" : "1 unit") : "Below your minimum edge, so no stake is suggested"}>{st ? money(st.amt) : ""}</div>}
       <div className="flex items-center justify-end gap-1.5" onClick={(ev) => ev.stopPropagation()}>

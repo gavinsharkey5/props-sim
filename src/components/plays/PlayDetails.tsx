@@ -98,14 +98,14 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
       <dl className="mt-4 space-y-2 text-[13.5px]">
         {rows.map(([k, v, label]) => <div key={k} className="flex justify-between gap-3"><dt className="text-muted">{label ?? k}</dt><dd className="font-semibold tabular-nums text-strong">{v}</dd></div>)}
       </dl>
-      <h3 className="mb-2 mt-5 text-[13px] font-semibold text-strong">Prices at This Line</h3>
+      <div className="mb-2 mt-5 flex items-baseline gap-3 text-[11.5px] text-dim"><h3 className="flex-1 whitespace-nowrap text-[13px] font-semibold text-strong">Prices at This Line</h3>{prices.some((b) => b.money != null) && <span title="Dollars available to bet at that price">Liquidity</span>}<span className="w-11 text-right">Odds</span><span className="w-[68px] text-right">{prices.some((b) => b.edge != null) && "Edge"}</span></div>
       <ul className="space-y-1.5 text-[13.5px]">
         {(all ? prices : prices.slice(0, PRICES)).map((b) => (
           <li key={b.book} className="flex items-center gap-3">
             <BookBadge book={b.book} size="sm" className="flex-1 text-[13px]! text-muted" />
             <Liquidity money={b.money} className="text-[12px]!" />
-            <b className="tabular-nums text-strong">{formatOdds(b.odds, fmt)}</b>
-            <span className={cx("w-20 text-right tabular-nums", (b.edge ?? 0) > 0 ? "text-pos" : "text-dim")}>{b.edge != null ? formatPct(b.edge) : ""}</span>
+            <b className="w-11 text-right tabular-nums text-strong">{formatOdds(b.odds, fmt)}</b>
+            <span className={cx("w-[68px] text-right tabular-nums", (b.edge ?? 0) > 0 ? "text-pos" : "text-dim")}>{b.edge != null ? formatPct(b.edge) : ""}</span>
           </li>
         ))}
       </ul>

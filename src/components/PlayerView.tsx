@@ -365,6 +365,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
                 <SortTh label="Hit %" {...atdSp("hit")} className="px-3 py-2.5 text-center font-semibold" />
                 <SortTh label="Fair" {...atdSp("fair")} className="px-3 py-2.5 text-center font-semibold" />
                 <SortTh label="Best Price" {...atdSp("price")} className="px-3 py-2.5 text-center font-semibold" />
+                <SortTh label="Liquidity" {...atdSp("money")} className="px-3 py-2.5 text-center font-semibold" title="Dollars available to bet at that price. Blank for sportsbooks and Polymarket" />
                 <SortTh label="Edge" {...atdSp("edge")} className="px-3 py-2.5 text-center font-semibold" />
                 <SortTh label="Table Cell" {...atdSp("cell")} className="px-3 py-2.5 text-center font-semibold" />
                 <SortTh label="Stake" {...atdSp("stake")} className="px-3 py-2.5 text-center font-semibold" />
@@ -374,9 +375,9 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
               </tr>
             </thead>
             <tbody>
-              {!rows.length && <tr><td colSpan={10} className="px-4 py-10 text-center text-muted">No Anytime TD plays at or above your {formatPct(atdFloor)} ATD floor. Upload projections or lower the floor.</td></tr>}
+              {!rows.length && <tr><td colSpan={11} className="px-4 py-10 text-center text-muted">No Anytime TD plays at or above your {formatPct(atdFloor)} ATD floor. Upload projections or lower the floor.</td></tr>}
               {sortRows(rows, {
-                player: (r) => r.e.player.name, hit: (r) => r.e.fair?.pOver, fair: (r) => (r.e.fair ? 1 / r.e.fair.pOver : null), price: (r) => oddsKey(r.best?.odds),
+                player: (r) => r.e.player.name, hit: (r) => r.e.fair?.pOver, fair: (r) => (r.e.fair ? 1 / r.e.fair.pOver : null), price: (r) => oddsKey(r.best?.odds), money: (r) => r.best?.money,
                 edge: (r) => r.edge, cell: (r) => { const [ri, ci] = atdCell(r.best!.odds, r.edge!); return ri * 100 + ci; }, stake: (r) => atdStake(r.best!.odds, r.edge!),
                 pick: (r) => (slip[r.e.player.id]?.propId === r.e.prop.id ? 1 : 0), bet: (r) => r.best?.book,
                 placed: (r) => (isPlaced(placedKey(r.e.prop.id, "over", r.e.line)) ? 1 : 0),
@@ -396,7 +397,8 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
                     </td>
                     <td className="px-3 text-center tabular-nums text-fg">{r.e.fair ? `${(r.e.fair.pOver * 100).toFixed(1)}%` : "—"}</td>
                     <td className="px-3 text-center tabular-nums text-muted">{r.fair != null ? formatOdds(r.fair, fmt) : "—"}</td>
-                    <td className="px-3"><span className="mx-auto block w-fit min-w-[150px]"><Price odds={r.best!.odds} book={r.best!.book} /><Liquidity money={r.best!.money} word className="block pl-14 leading-tight" /></span></td>
+                    <td className="px-3"><span className="mx-auto block w-fit min-w-[150px]"><Price odds={r.best!.odds} book={r.best!.book} /></span></td>
+                    <td className="px-3 text-center"><Liquidity money={r.best!.money} className="text-[13px]!" /></td>
                     <td className={cx("px-3 text-center text-[15px] font-bold tabular-nums", edgeCls(r.edge))}>{formatPct(r.edge!)}</td>
                     <td className="px-3 text-center whitespace-nowrap text-[12px] text-muted">{ATD_TABLE[ri].odds}<br />Edge {ATD_EDGE_BANDS[ci]}</td>
                     <td className="px-3 text-center text-[15px] font-bold tabular-nums text-strong">{money(atdStake(r.best!.odds, r.edge!))}</td>
