@@ -57,28 +57,6 @@ const seasonSnaps = (season: number, hours: number) =>
   }, ["nfl-snaps-v1", String(season)], { revalidate: hours * 3600, tags: ["nflverse"] })()
     .catch((e) => { console.warn(`snap counts ${season} failed`, e); return {} as Snaps; });
 
-/** ESPN ids of players who usually play at least half the snaps (the middle game of their season), plus each team's QB with the most snaps. */
-export function startersBySnaps(rows: Record<string, string>[], espnId: Record<string, string>): string[] {
-  const share: Record<string, number[]> = {}, qb: Record<string, Record<string, number>> = {};
-  for (const r of rows) {
-    const id = espnId[r.pfr_player_id], pct = Number(r.offense_pct), n = Number(r.offense_snaps);
-    if (!SKILL.has(r.position) || r.game_type === "PRE" || !id || !(n > 0)) continue;
-    // a backup QB plays every snap of a fill-in start, so QBs go by season total instead
-    if (r.position === "QB") { const t = (qb[r.team] ??= {}); t[id] = (t[id] ?? 0) + n; }
-    else (share[id] ??= []).push(pct);
-  }
-  const mid = (a: number[]) => { const s = [...a].sort((x, y) => x - y), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
-  return [
-    ...Object.keys(share).filter((id) => mid(share[id]) >= 0.5),
-    ...Object.values(qb).map((t) => Object.keys(t).reduce((a, b) => (t[b] > t[a] ? b : a))),
-  ];
-}
-
-export const snapStarters = (season: number) => unstable_cache(async () => {
-  const [rows, ids] = await Promise.all([nflverseCsv(`snap_counts/snap_counts_${season}.csv`), playerIds()]);
-  return startersBySnaps(rows, ids);
-}, ["nfl-snap-starters-v1", String(season)], { revalidate: 6 * 3600, tags: ["nflverse"] })();
-
 /** This season's and last season's snaps (the chart covers both). */
 export async function nflSnaps(season: number): Promise<Snaps> {
   const [cur, prev] = await Promise.all([seasonSnaps(season, 6), seasonSnaps(season - 1, 24 * 7)]);

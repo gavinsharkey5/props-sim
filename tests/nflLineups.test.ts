@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ unstable_cache: (f: () => unknown) => f }));
 import type { EspnInjury } from "@/lib/data/news";
-import { buildTeam, parseUsage, type NflDepth, type Usage } from "@/lib/data/nflLineups";
+import { buildTeam, parseUsage, starterIds, type NflDepth, type Usage } from "@/lib/data/nflLineups";
 import { fieldSpots } from "@/lib/nflField";
 import type { Team } from "@/lib/types";
 
@@ -65,6 +65,10 @@ describe("NFL lineups", () => {
     expect(string("Andrews", both)).toBe(1);
     expect(string("Andrews", after)).toBe(2); // only plays because Smythe is out
     expect(string("Brock Bowers", after)).toBe(1);
+  });
+  it("gives the injury bar the same starters, hurt or playing", () => {
+    const t = buildTeam(team, chart({ lt: ["Borom", ["Sewell", "Injured Reserve"], ["Manu", "Out"]], rt: ["Miller"], wr1: [["A", "Questionable"], "B"] }), new Map(), { Sewell: use(0.9) });
+    expect([...starterIds([t])].sort()).toEqual(["A", "Miller", "Sewell"]);
   });
   it("marks your stars, counts them as starters when out, and skips a defender with the same name", () => {
     const t = buildTeam(team, chart({ rb: ["Bigsby", ["Saquon Barkley", "Injured Reserve"]], lcb: ["DeVonta Smith"] }), new Map(), { "Saquon Barkley": use(0.3) });

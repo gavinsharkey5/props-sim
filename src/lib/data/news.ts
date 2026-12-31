@@ -114,7 +114,7 @@ export async function getNews(sport: Sport): Promise<News> {
   const out = [...latest.filter((n) => n.prop).slice(0, 60), ...latest.filter((n) => !n.prop)].sort((x, y) => y.date.localeCompare(x.date));
   // starters get an S badge; the first lookup is slow, so the bar doesn't wait long for it
   const ids = out.flatMap((n) => (n.skill && n.espnId ? [n.espnId] : []));
-  const starters = await Promise.race([findStarters(sport, ids).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), STARTERS_WAIT_MS))]);
+  const starters = await Promise.race([findStarters(sport, ids, list).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), STARTERS_WAIT_MS))]);
   for (const n of out) if (n.espnId && starters?.has(n.espnId)) n.starter = true;
   const news = { at: Date.now(), items: out, injuries: injuriesByPlayer(sport, list) };
   if (starters) cache.set(sport, news); // try again next time if the starters weren't ready
