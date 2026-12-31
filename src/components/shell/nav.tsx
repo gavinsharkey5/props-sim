@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp, type Theme } from "@/store/app";
 import { SPORTS, type Sport } from "@/lib/types";
 import { cx } from "../ui";
-import { IBolt, IBookmark, IChart, ICheck, IFlask, IGrid, IProps, ISettings, IList, ICard, ILadder, ICoins, ILink, IReceipt, ITarget, ISliders, IScale, ICompare } from "../icons";
+import { IBolt, IBookmark, IChart, ICheck, IFlask, IGrid, IProps, ISettings, IList, ICard, ILadder, ICoins, ILink, IReceipt, ITarget, ISliders, IScale, ICompare, IUser } from "../icons";
 
 export type SectionKey = "bet" | "research" | "model" | "results" | "settings";
 export interface SectionTab { key: string; label: string; icon: React.ReactNode; href: string; active: boolean }
@@ -31,6 +31,7 @@ export function useSections(): Section[] {
     section("research", "Research", <IGrid />, [
       tab("odds", "Odds Grid", <IGrid />, "/odds"),
       tab("props", "Props", <IProps />, "/props"),
+      ...(sport === "NBA" ? [tab("lineups", "Lineups", <IUser />, "/lineups")] : []),
       tab("watchlist", "Watchlist", <IBookmark />, "/watchlist"),
     ]),
     section("model", "Model", <IFlask />, [
@@ -80,7 +81,7 @@ export function SportSwitch() {
   const pick = (s: Sport) => {
     setSport(s);
     // leave pages the new sport doesn't have
-    if (path.startsWith("/player/") || (path === "/td" && s === "NBA") || (path === "/compare" && s !== "NFL")) router.push("/");
+    if (path.startsWith("/player/") || (path === "/td" && s === "NBA") || (path === "/compare" && s !== "NFL") || (path === "/lineups" && s !== "NBA")) router.push("/");
     else if (path.startsWith("/model") && s !== "NFL") router.push("/projections");
     else if (path === "/simulator") router.push("/simulator"); // drop the old sport from the address
   };
