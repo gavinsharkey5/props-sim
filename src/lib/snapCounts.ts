@@ -7,9 +7,11 @@ export type SnapSide = (typeof SIDES)[number];
 
 export type SnapGroup = "QB" | "RB" | "WR" | "TE" | "DL" | "LB" | "CB" | "S" | "DB";
 export const SIDE_GROUPS: Record<SnapSide, SnapGroup[]> = { offense: ["QB", "RB", "WR", "TE"], defense: ["DL", "LB", "CB", "S", "DB"] };
-export const GROUP_NAME: Record<SnapGroup | "TWO", string> = {
+/** TWO: plays both sides (snaps). OTHER: a lineman, quarterback or defender who was thrown to (targets). */
+export type GroupKey = SnapGroup | "TWO" | "OTHER";
+export const GROUP_NAME: Record<GroupKey, string> = {
   QB: "Quarterback", RB: "Running Back", WR: "Wide Receiver", TE: "Tight End",
-  DL: "Defensive Line", LB: "Linebacker", CB: "Cornerback", S: "Safety", DB: "Defensive Back", TWO: "Two-Way",
+  DL: "Defensive Line", LB: "Linebacker", CB: "Cornerback", S: "Safety", DB: "Defensive Back", TWO: "Two-Way", OTHER: "Other",
 };
 const GROUP_OF: Record<string, SnapGroup> = {
   QB: "QB", RB: "RB", HB: "RB", FB: "RB", WR: "WR", TE: "TE",
@@ -39,12 +41,12 @@ export interface SnapSeason {
 }
 
 type Csv = Record<string, string>;
-const n = (v: string | undefined) => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
+export const csvNum = (v: string | undefined) => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
 
 export const parseSnapRows = (csv: Csv[]): SnapRow[] =>
-  csv.filter((r) => r.game_type === "REG" && r.game_id && r.pfr_player_id && n(r.week) > 0).map((r) => ({
-    game: r.game_id, week: n(r.week), team: teamKey(r.team), opp: teamKey(r.opponent), id: r.pfr_player_id, pos: (r.position ?? "").trim(),
-    off: n(r.offense_snaps), offPct: n(r.offense_pct), def: n(r.defense_snaps), defPct: n(r.defense_pct), st: n(r.st_snaps), stPct: n(r.st_pct),
+  csv.filter((r) => r.game_type === "REG" && r.game_id && r.pfr_player_id && csvNum(r.week) > 0).map((r) => ({
+    game: r.game_id, week: csvNum(r.week), team: teamKey(r.team), opp: teamKey(r.opponent), id: r.pfr_player_id, pos: (r.position ?? "").trim(),
+    off: csvNum(r.offense_snaps), offPct: csvNum(r.offense_pct), def: csvNum(r.defense_snaps), defPct: csvNum(r.defense_pct), st: csvNum(r.st_snaps), stPct: csvNum(r.st_pct),
   }));
 
 /** Weeks each team plays, from nflverse's schedule. */
@@ -52,7 +54,7 @@ export function parseSchedule(csv: Csv[], season: number): Record<string, number
   const out: Record<string, number[]> = {};
   for (const g of csv) {
     if (Number(g.season) !== season || g.game_type !== "REG") continue;
-    for (const t of [g.away_team, g.home_team]) (out[teamKey(t)] ??= []).push(n(g.week));
+    for (const t of [g.away_team, g.home_team]) (out[teamKey(t)] ??= []).push(csvNum(g.week));
   }
   return out;
 }
@@ -74,10 +76,17 @@ export function teamSnaps(rows: SnapRow[], side: SnapSide): number {
 /** The source's share, unless it can't be right for the snaps (Joe Fagnano, 2026 week 8: 3 of 51 listed as 40%). */
 export const trueShare = (snaps: number, listed: number, total: number) => (total > 0 && Math.abs(snaps / total - listed) > 0.02 ? snaps / total : listed);
 
-/** game: has snap counts. off: no game, but not a bye. pending: unplayed, or not in the data yet. */
-export type WeekState = "game" | "bye" | "off" | "pending";
+/** game: has numbers. early: has targets, but not the snap counts that say who else played. off: no game, but not a bye. pending: unplayed, or not in the data yet. */
+export type WeekState = "game" | "early" | "bye" | "off" | "pending";
 /** Called off and never replayed, so it's in no schedule and would look like a second bye. */
 const CANCELED: Record<number, { week: number; teams: string[] }> = { 2022: { week: 17, teams: ["BUF", "CIN"] } };
+
+/** Newest game decides a player's position, since they change week to week. */
+export function latestRows(rows: SnapRow[], ids: Set<string>): Map<string, SnapRow> {
+  const out = new Map<string, SnapRow>();
+  for (const r of rows) if (ids.has(r.id) && r.week >= (out.get(r.id)?.week ?? 0)) out.set(r.id, r);
+  return out;
+}
 
 export function weekState(season: number, team: string, week: number, hasRows: boolean, plays: number[] | undefined): WeekState {
   if (hasRows) return "game";
@@ -88,16 +97,16 @@ export function weekState(season: number, team: string, week: number, hasRows: b
 }
 
 export type Cell = { kind: "played" | "zero"; snaps: number; pct: number } | { kind: "dnp" } | { kind: "bye" } | { kind: "blank" };
-/** `at`: his snaps that week, null when he has no row. */
+/** `at`: his snaps (or targets) and share that week, null when he didn't play. */
 export function cellFor(week: WeekState, at: [snaps: number, pct: number] | null): Cell {
   if (week === "bye") return { kind: "bye" };
   if (week === "pending") return { kind: "blank" };
-  if (!at) return { kind: "dnp" };
+  if (!at) return { kind: week === "early" ? "blank" : "dnp" };
   return { kind: at[0] > 0 ? "played" : "zero", snaps: at[0], pct: at[1] };
 }
 
 export interface TeamPlayer { id: string; name: string; espn?: string; weeks: ([number, number] | null)[]; total: number; pct: number | null }
-export interface TeamSide { groups: { key: SnapGroup | "TWO"; players: TeamPlayer[] }[]; snaps: number[] }
+export interface TeamSide { groups: { key: GroupKey; players: TeamPlayer[]; sum?: TeamPlayer /* the group added up */ }[]; snaps: number[] }
 export interface TeamSnaps { team: string; season: number; weeks: WeekState[] /* week 1 first */; offense: TeamSide; defense: TeamSide }
 
 const TWO_WAY_MIN = 0.1; // of the snaps in one game, so a trick play doesn't count
@@ -110,9 +119,7 @@ export function teamView(s: SnapSeason, team: string): TeamSnaps {
   for (const r of mine) byWeek[r.week - 1].push(r);
   const weeks = byWeek.map((rows, i) => weekState(s.season, team, i + 1, rows.length > 0, s.schedule[team]));
 
-  const ids = new Set(mine.map((r) => r.id));
-  const latest = new Map<string, SnapRow>(); // positions change week to week, so his newest game decides
-  for (const r of s.rows) if (ids.has(r.id) && r.week >= (latest.get(r.id)?.week ?? 0)) latest.set(r.id, r);
+  const latest = latestRows(s.rows, new Set(mine.map((r) => r.id)));
   const games = new Map<string, SnapRow[]>();
   for (const r of mine) games.set(r.id, [...(games.get(r.id) ?? []), r]);
 
@@ -146,7 +153,7 @@ export function teamView(s: SnapSeason, team: string): TeamSnaps {
 }
 
 const CSV_HEAD = ["season", "week", "game_id", "player", "pfr_player_id", "espn_id", "position", "team", "opponent", "offense_snaps", "offense_pct", "defense_snaps", "defense_pct", "st_snaps", "st_pct"];
-const quote = (v: string | number) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+export const csvCell = (v: string | number) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 
 /** Every team, one line per player per game. Shares are whole percents. */
 export function snapsCsv(s: SnapSeason): string {
@@ -158,5 +165,5 @@ export function snapsCsv(s: SnapSeason): string {
     const t = totals.get(`${r.game} ${r.team}`)!, p = s.players[r.id];
     return [s.season, r.week, r.game, p?.name ?? r.id, r.id, p?.espn ?? "", r.pos || p?.pos || "", r.team, r.opp,
       r.off, whole(trueShare(r.off, r.offPct, t.offense)), r.def, whole(trueShare(r.def, r.defPct, t.defense)), r.st, whole(r.stPct)];
-  })].map((l) => l.map(quote).join(",")).join("\n") + "\n";
+  })].map((l) => l.map(csvCell).join(",")).join("\n") + "\n";
 }

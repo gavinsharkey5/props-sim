@@ -38,35 +38,44 @@ export function buildSeason(season: number, updated: string, snaps: Csv[], ids: 
   return { season, updated, rows, players, schedule: parseSchedule(games, season) };
 }
 
+export interface SeasonRun { updated: string; loaded: Record<string, number>; errors: Record<string, string> }
 /**
  * Loads any season not saved yet, and the current one when the source has changed. A failed, empty or cut-short download
- * leaves the saved season alone and is tried again next time.
+ * leaves the saved season alone and is tried again next time. `prepare` runs only when there is something to load.
  */
-export async function runSnaps(now = new Date()) {
-  const cur = currentSeason(now);
-  const saved = (await snapIndex())?.seasons ?? {};
-  const updated = await nflverseUpdated("snap_counts");
+export async function runSeasons(folder: string, release: string, now: Date, prepare: (updated: string) => Promise<(season: number) => Promise<{ rows: unknown[] }>>): Promise<SeasonRun> {
+  const index = `${folder}/index.json`, cur = currentSeason(now);
+  const saved = (await readJson<SnapIndex>(index))?.seasons ?? {};
+  const updated = await nflverseUpdated(release);
   const want = Array.from({ length: cur - FIRST_SEASON + 1 }, (_, i) => cur - i).filter((y) => !saved[y] || (y === cur && saved[y].updated !== updated));
-  const loaded: Record<string, number> = {}, errors: Record<string, string> = {};
+  const loaded: SeasonRun["loaded"] = {}, errors: SeasonRun["errors"] = {};
   if (!want.length) return { updated, loaded, errors };
-
-  const [players, games, names] = await Promise.all([
-    nflverseCsv("players/players.csv"), nflverseCsv("schedules/games.csv"),
-    siteNames().catch((e) => { console.warn("ESPN names for snap counts failed", e); return {}; }),
-  ]);
-  const ids = new Map(players.filter((p) => p.pfr_id).map((p) => [p.pfr_id, p]));
+  const load = await prepare(updated);
   for (const y of want) {
     try {
-      const s = buildSeason(y, updated, await nflverseCsv(`snap_counts/snap_counts_${y}.csv`), ids, games, names);
-      const bad = badDownload(s.rows.length, saved[y]?.rows) ?? (Object.keys(s.schedule).length ? null : "no schedule");
+      const s = await load(y);
+      const bad = badDownload(s.rows.length, saved[y]?.rows);
       if (bad) throw new Error(bad);
-      await writeJson(file(y), s);
-      await updateJson<SnapIndex>(INDEX, { seasons: {} }, (i) => ({ seasons: { ...i.seasons, [y]: { updated, rows: s.rows.length } } }));
+      await writeJson(`${folder}/nfl-${y}.json`, s);
+      await updateJson<SnapIndex>(index, { seasons: {} }, (i) => ({ seasons: { ...i.seasons, [y]: { updated, rows: s.rows.length } } }));
       loaded[y] = s.rows.length;
     } catch (e) {
-      console.error(`snap counts ${y} not updated`, e);
+      console.error(`${folder} ${y} not updated`, e);
       errors[y] = e instanceof Error ? e.message : String(e);
     }
   }
   return { updated, loaded, errors };
 }
+
+export const runSnaps = (now = new Date()) => runSeasons("snaps", "snap_counts", now, async (updated) => {
+  const [players, games, names] = await Promise.all([
+    nflverseCsv("players/players.csv"), nflverseCsv("schedules/games.csv"),
+    siteNames().catch((e) => { console.warn("ESPN names for snap counts failed", e); return {}; }),
+  ]);
+  const ids = new Map(players.filter((p) => p.pfr_id).map((p) => [p.pfr_id, p]));
+  return async (y) => {
+    const s = buildSeason(y, updated, await nflverseCsv(`snap_counts/snap_counts_${y}.csv`), ids, games, names);
+    if (!Object.keys(s.schedule).length) throw new Error("no schedule");
+    return s;
+  };
+});
