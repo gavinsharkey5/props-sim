@@ -184,7 +184,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       {menu && <MobileMenu sections={sections} onClose={() => setMenu(false)} />}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-[var(--view-y,0px)] z-40 border-b border-line bg-bg/95 backdrop-blur">
-          {/* small screens: the page tabs (and, on phones, search) get their own row */}
+          {/* small screens: the page tabs get their own row; on phones search does too, under the tabs */}
           <div className="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:gap-x-3 sm:px-5">
             <FitRow className="w-full items-center gap-x-2 sm:contents">
             <button className="rounded-lg p-2 text-muted hover:bg-panel-2 max-sm:-ml-2 max-sm:shrink-0 lg:hidden" onClick={() => setMenu(true)} aria-label="Menu"><IMenu className="h-5 w-5" /></button>
@@ -199,7 +199,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             </div>
             </FitRow>
             {cur && cur.tabs.length > 0 && (
-              <nav ref={tabsRef} className="no-scrollbar order-3 -mx-1 flex w-full gap-1.5 overflow-x-auto px-1 lg:hidden" aria-label={`${cur.label} pages`}>
+              <nav ref={tabsRef} className="no-scrollbar order-1 -mx-1 sm:order-3 flex w-full gap-1.5 overflow-x-auto px-1 lg:hidden" aria-label={`${cur.label} pages`}>
                 {cur.tabs.map((t) => (
                   <Link key={t.key} href={t.href} aria-current={t.active ? "page" : undefined}
                     className={cx("sunset-tab flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg border px-3 text-[13px] font-semibold transition-colors",
