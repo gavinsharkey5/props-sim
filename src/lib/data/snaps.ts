@@ -14,6 +14,19 @@ export async function nflverseCsv(path: string): Promise<Record<string, string>[
   return Papa.parse<Record<string, string>>(await r.text(), { header: true, skipEmptyLines: true }).data;
 }
 
+/** When nflverse last changed a set of files, as an ISO time. */
+export async function nflverseUpdated(release: string): Promise<string> {
+  const r = await fetch(`${RELEASES}/${release}/timestamp.json`, { cache: "no-store" });
+  if (!r.ok) throw new Error(`nflverse ${r.status} for ${release} timestamp`);
+  return isoStamp(((await r.json()) as { last_updated?: string }).last_updated ?? "");
+}
+/** "2026-12-29 07:01:13 EST" -> an ISO time. */
+export function isoStamp(s: string): string {
+  const m = s.match(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) (EST|EDT|UTC)$/);
+  if (!m) throw new Error(`unexpected nflverse timestamp "${s}"`);
+  return new Date(`${m[1]}T${m[2]}${{ EST: "-05:00", EDT: "-04:00", UTC: "Z" }[m[3]]}`).toISOString();
+}
+
 /** snaps[ESPN athlete id][US Eastern date] = offensive snaps */
 export type Snaps = Record<string, Record<string, number>>;
 

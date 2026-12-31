@@ -1,0 +1,81 @@
+"use client";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { SortTh, sortControl, sortRows, type Getters, type SortState } from "@/components/sortable";
+import { Headshot, cx } from "@/components/ui";
+import { shortName } from "@/lib/names";
+import { GROUP_NAME, SIDE_GROUPS, cellFor, type SnapGroup, type SnapSide, type TeamPlayer, type TeamSnaps, type WeekState } from "@/lib/snapCounts";
+
+const SEASON_TIP = "Share of team snaps in games he was active.";
+const START: SortState = { key: "total", dir: -1 };
+const photo = (espn?: string) => (espn ? `https://a.espncdn.com/i/headshots/nfl/players/full/${espn}.png` : undefined);
+const pct = (n: number) => `${Math.round(n * 100)}%`;
+/** ESPN's game logs have nothing we show for defenders, so their page would be empty. */
+const linkable = (g: SnapGroup | "TWO") => g === "TWO" || SIDE_GROUPS.offense.includes(g);
+/** Stays put while the weeks scroll under it, so it needs a solid background. */
+const PIN = "sticky left-0 z-10 border-r border-line";
+
+export default function SnapTable({ view, side, links, color }: { view: TeamSnaps; side: SnapSide; links: boolean; color?: string }) {
+  const [sort, setSort] = useState<SortState>(START);
+  const { groups } = view[side];
+  const names = useMemo(() => groups.flatMap((g) => g.players.map((p) => p.name)), [groups]);
+  const getters = useMemo<Getters<TeamPlayer>>(() => ({
+    total: (p) => p.total, pct: (p) => p.pct,
+    ...Object.fromEntries(view.weeks.map((_, i) => [`w${i}`, (p: TeamPlayer) => p.weeks[i]?.[0]])),
+  }), [view.weeks]);
+  const by = sortControl(sort, setSort);
+  if (!groups.length) return <div className="rounded-xl bg-panel p-10 text-center text-muted">No snap counts for this team yet.</div>;
+  const th = "h-9 whitespace-nowrap border-b border-line bg-panel-2 px-2 text-center text-[12px] font-semibold text-muted";
+  return (
+    <div className="overflow-hidden rounded-xl bg-panel">
+      <div className="overflow-x-auto" role="region" aria-label="Snap counts by week" tabIndex={0}>
+        <table className="w-full border-separate border-spacing-0 tabular-nums">
+          {groups.map((g) => (
+            <tbody key={g.key}>
+              <tr>
+                <th scope="col" className={cx(th, PIN, "px-3 text-left text-[13px] text-strong sm:px-4")}>{GROUP_NAME[g.key]}</th>
+                {view.weeks.map((_, i) => <SortTh key={i} quiet label={`Wk ${i + 1}`} {...by(`w${i}`)} className={th} />)}
+                <SortTh quiet label="Total" {...by("total")} className={cx(th, "border-l")} />
+                <SortTh quiet label="Season %" title={SEASON_TIP} {...by("pct")} className={cx(th, "pr-3 sm:pr-4")} />
+              </tr>
+              {sortRows(g.players, getters, sort).map((p) => (
+                <tr key={p.id} className="group">
+                  <th scope="row" className={cx(PIN, "border-b bg-(--color-panel) px-3 py-1.5 text-left font-medium group-hover:bg-(--color-panel-2) sm:px-4")}>
+                    <span className="flex items-center gap-2 whitespace-nowrap text-[13px] sm:gap-2.5 sm:text-[14px]">
+                      <Headshot name={p.name} color={color} size={28} src={photo(p.espn)} />
+                      <Name p={p} names={names} link={links && linkable(g.key)} />
+                    </span>
+                  </th>
+                  {view.weeks.map((w, i) => <WeekCell key={i} week={w} at={p.weeks[i]} />)}
+                  <td className="border-b border-l border-line px-2 text-center text-[14px] font-semibold text-fg group-hover:bg-panel-2">{p.total}</td>
+                  <td title={SEASON_TIP} className="border-b border-line px-2 pr-3 text-center text-[14px] font-bold text-fg group-hover:bg-panel-2 sm:pr-4">{p.pct == null ? "–" : pct(p.pct)}</td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function Name({ p, names, link }: { p: TeamPlayer; names: string[]; link: boolean }) {
+  const text = <><span className="sm:hidden">{shortName(p.name, names)}</span><span className="max-sm:hidden">{p.name}</span></>;
+  return link && p.espn ? <Link href={`/player/NFL-${p.espn}`} aria-label={p.name} className="text-strong hover:underline">{text}</Link> : <span className="text-fg">{text}</span>;
+}
+
+function WeekCell({ week, at }: { week: WeekState; at: [number, number] | null }) {
+  const c = cellFor(week, at);
+  const td = "h-[46px] min-w-[46px] border-b border-line px-1.5 text-center group-hover:bg-panel-2";
+  if (c.kind === "blank") return <td className={td} title="Not in the data yet" />;
+  if (c.kind === "bye") return <td className={cx(td, "text-[11px] font-medium text-dim/70")}>BYE</td>;
+  if (c.kind === "dnp") return <td className={cx(td, "text-[13px] text-dim")} title="Did not play">–</td>;
+  return (
+    <td className={td} title={c.kind === "zero" ? "Dressed, no snaps on this side" : undefined}>
+      <span className={cx("block", c.kind === "zero" && "opacity-50")}>
+        <span className="block text-[11px] leading-[14px] text-dim">{c.snaps}</span>
+        <span className="block text-[13.5px] font-bold leading-[17px] text-fg">{pct(c.pct)}</span>
+      </span>
+    </td>
+  );
+}
