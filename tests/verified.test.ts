@@ -17,11 +17,13 @@ const price = (sport: Sport, market: string, means: Record<string, number>, line
 
 describe("bets Unabated can't check", () => {
   const opts = { myBooks: ["dk"], floor: 0.1, alts: false };
-  it("keeps NFL QB rushing yards off Plays, but not RB, CFB or Paper Trades", () => {
+  it("keeps NFL and college QB rushing yards off Plays, but not RB or Paper Trades", () => {
     expect(collectPlays([ev("QB", "rush_yds", 49.5, 45)], opts)).toHaveLength(0);
     expect(collectPlays([ev("QB", "rush_yds", 49.5, 45)], { ...opts, unchecked: true })).toHaveLength(1);
     expect(collectPlays([ev("RB", "rush_yds", 49.5, 45)], opts)).toHaveLength(1);
-    expect(collectPlays([ev("QB", "rush_yds", 49.5, 45, "CFB")], opts)).toHaveLength(1);
+    expect(collectPlays([ev("QB", "rush_yds", 49.5, 45, "CFB")], opts)).toHaveLength(0);
+    expect(collectPlays([ev("QB", "rush_yds", 49.5, 45, "CFB")], { ...opts, unchecked: true })).toHaveLength(1);
+    expect(collectPlays([ev("RB", "rush_yds", 49.5, 45, "CFB")], opts)).toHaveLength(1);
   });
   it("lets a QB's rush attempts through when rushing yards is left out", () => {
     const att = ev("QB", "rush_att", 8.5, 8.3);
@@ -44,6 +46,7 @@ describe("bets Unabated can't check", () => {
   });
   it("labels QB rushing yards and far-off WR/TE receiving lines only", () => {
     expect(unverified(ev("QB", "rush_yds", 49.5, 45))).toBeTruthy();
+    expect(unverified(ev("QB", "rush_yds", 49.5, 45, "CFB"))).toBeTruthy();
     expect(unverified(ev("WR", "rec_yds", 95.5, 101.9))).toBeNull();
     expect(unverified(ev("WR", "rec_yds", 95.5, 101.9), 149.5)).toBeTruthy();
     expect(unverified(ev("TE", "rec_yds", 9.5, 43.2))).toBeTruthy();
@@ -75,6 +78,8 @@ describe("No Anytime TD on NFL Player Cards", () => {
 const CFB_UNABATED: [string, Record<string, number>, number, string, number][] = [
   ["pass_yds", { pass_yds: 302, pass_cmp: 21.6 }, 260.5, "QB", 0.658],
   ["pass_yds", { pass_yds: 217.9, pass_cmp: 20.3 }, 269.5, "QB", 0.237],
+  ["pass_cmp", { pass_cmp: 18.3 }, 15.5, "QB", 0.664],
+  ["pass_cmp", { pass_cmp: 14.6 }, 19.5, "QB", 0.169],
   ["rush_yds", { rush_yds: 75.6 }, 59.5, "RB", 0.632],
   ["rec_yds", { rec_yds: 31.8, rec: 2 }, 19.5, "WR", 0.571],
   ["rec_yds", { rec_yds: 41.6, rec: 4.7 }, 35.5, "TE", 0.517],
@@ -85,6 +90,10 @@ const CFB_UNABATED: [string, Record<string, number>, number, string, number][] =
 describe("pricing scope", () => {
   it("prices college within 1.5 points of Unabated", () => {
     for (const [m, means, line, pos, theirs] of CFB_UNABATED) expect(Math.abs(price("CFB", m, means, line, pos) - theirs), `${m} ${line}`).toBeLessThan(0.015);
+  });
+  it("leaves the NFL completions spread alone", () => {
+    expect(DEFAULT_SIM_SETTINGS.stats["NFL:pass_cmp"].disp).toBe(1.45);
+    expect(price("CFB", "pass_cmp", { pass_cmp: 18.3 }, 15.5, "QB")).toBeLessThan(price("NFL", "pass_cmp", { pass_cmp: 18.3 }, 15.5, "QB"));
   });
   it("ignores completions for college passing yards, as Unabated does", () => {
     const at = (pass_cmp: number) => price("CFB", "pass_yds", { pass_yds: 191, pass_cmp }, 199.5, "QB");
