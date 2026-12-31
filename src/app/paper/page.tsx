@@ -2,7 +2,7 @@
 import { SortTh, oddsKey, useSort, type SortVal } from "@/components/sortable";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { clv, gameLogHref, gameOf, kindOf, scratchHit, summarizePaper, ALT_MAX_ODDS, ATD_FLOOR, PAPER_FLOOR, STAKE, STAR_MAX_ODDS, stakeFor, type PaperBet, type PaperSummary } from "@/lib/paper/types";
+import { clv, gameLogHref, gameOf, kindOf, scratchHit, summarizePaper, ALT_MAX_ODDS, ATD_FLOOR, DEFENSE_FLOOR, PAPER_FLOOR, STAKE, STAR_MAX_ODDS, stakeFor, type PaperBet, type PaperSummary } from "@/lib/paper/types";
 import { REPLAY_MAX_EDGE, isPast, restake, unpackReplay, winRates } from "@/lib/paper/replay";
 import { BookBadge, CHIP, TINTS, TeamMark, cx } from "@/components/ui";
 import FitRow from "@/components/FitRow";
@@ -22,7 +22,7 @@ const TABS = [["all", "All"], ["main", "Main Lines"], ["alt", "Alternates"], ["s
 type Tab = (typeof TABS)[number][0];
 const TAG: Record<Kind, string> = { main: "Main", alt: "Alt", star: "Star", ladder: "Mine" }; // beside each bet on All
 const PAGE = 50; // bets shown before "Show more"
-const FLOOR = Math.round(PAPER_FLOOR * 100);
+const FLOOR = Math.round(PAPER_FLOOR * 100), DEF = Math.round(DEFENSE_FLOOR * 100);
 const am = (v: number) => (v > 0 ? `+${v}` : `${v}`);
 const zero = (x: number, d: number) => Number(x.toFixed(d)) === 0; // rounds to 0, so no sign and no color
 const pct = (x: number | null, d = 1) => (x == null ? "—" : zero(x * 100, d) ? `${(0).toFixed(d)}%` : `${x > 0 ? "+" : ""}${(x * 100).toFixed(d)}%`);
@@ -33,6 +33,7 @@ const day = (b: PaperBet) => new Date(`${b.date}T12:00:00`).toLocaleDateString("
 const dateText = (date: string) => date.slice(5).split("-").map(Number).join("/"); // 2026-10-29 -> 10/29
 const BUCKETS: [string, number, number][] = [["25–30%", 0.25, 0.3], ["30–40%", 0.3, 0.4], ["40–60%", 0.4, 0.6], ["60%+", 0.6, Infinity]];
 const LOW: [string, number, number] = ["Under 25%", -Infinity, 0.25];
+const NBA_LOW: [string, number, number] = ["Under 20%", -Infinity, 0.2], DEF_BUCKET: [string, number, number] = ["20–25%", 0.2, 0.25]; // NBA defense bets start at 20%
 
 /* ---------- wording for one bet ---------- */
 const DOUBLES: Record<string, string> = { dd: "Double-Double", td: "Triple-Double" };
@@ -245,7 +246,9 @@ export default function PaperPage() {
     const has = new Set(all.map(marketOf));
     return [...DOUBLE_NAMES.filter((l) => has.has(l)), ...Array.from(has).filter((l) => !DOUBLE_NAMES.includes(l)).sort()];
   }, [all]);
-  const buckets = kind === "all" || kind === "ladder" || (kind === "main" && sport === "NFL") ? [LOW, ...BUCKETS] : BUCKETS; // your own rungs and Anytime TDs can be under the floor
+  const defNote = sport === "NBA" ? ` (${DEF}%+ on defense)` : "";
+  const low = kind === "all" || kind === "ladder" || (kind === "main" && sport === "NFL");
+  const buckets = sport === "NBA" ? [...(low ? [NBA_LOW] : []), DEF_BUCKET, ...BUCKETS] : low ? [LOW, ...BUCKETS] : BUCKETS; // your own rungs and Anytime TDs can be under the floor
   // Market, Edge, Day and Game narrow everything on the page; Status only the bets list
   const [view, setView] = useState<"bets" | "type" | "edge" | "day">("bets");
   const shownView = view === "type" && kind !== "all" ? "bets" : view; // By Type is only on All
@@ -311,12 +314,12 @@ export default function PaperPage() {
   return (
     <div className="@container mx-auto max-w-[1400px] space-y-6 pb-6 pt-2">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div>
+        <div className="min-w-0 max-sm:w-full">
           <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> Paper Trades</h1>
-          <p className="mt-1 text-[14px] text-muted" title={kind === "ladder" ? "Practice bets you added from the Ladders page. Only you see these. Nothing is ever placed." : "Practice bets the site logs by itself in the last hour before a game, once every injury in it is final. Nothing is ever placed."}>
-            {kind === "all" ? "Every practice bet: main lines, alternates and ladders" : kind === "ladder" ? "Practice rungs you added from Ladders" : kind === "star" ? `Practice star player ladders up to +${STAR_MAX_ODDS} at ${FLOOR}%+ edge` : kind === "main" ? `Practice main lines at ${FLOOR}%+ edge${sport === "NFL" ? `, Anytime TDs at ${ATD_FLOOR * 100}%+` : ""}` : <>Practice {sport === "NBA" && "Double-Doubles, Triple-Doubles and "}alt lines up to +{ALT_MAX_ODDS} at {FLOOR}%+ edge</>} {kind !== "all" && <>· ${dollars(stakeFor(kind, sport))} {kind === "star" ? "a ladder" : kind === "ladder" ? "a rung" : "each"}</>}{kind === "main" && sport === "NFL" && ", TDs by your TD Allocation table"}
+          <div className="mt-1 text-[14px] text-muted" title={kind === "ladder" ? "Practice bets you added from the Ladders page. Only you see these. Nothing is ever placed." : "Practice bets the site logs by itself in the last hour before a game, once every injury in it is final. Nothing is ever placed."}><FitRow><span className={kind === "main" && sport === "NBA" ? "max-sm:whitespace-nowrap" : undefined}>
+            {kind === "all" ? "Every practice bet: main lines, alternates and ladders" : kind === "ladder" ? "Practice rungs you added from Ladders" : kind === "star" ? `Practice star player ladders up to +${STAR_MAX_ODDS} at ${FLOOR}%+ edge${defNote}` : kind === "main" ? `Practice main lines at ${FLOOR}%+ edge${defNote}${sport === "NFL" ? `, Anytime TDs at ${ATD_FLOOR * 100}%+` : ""}` : <>Practice {sport === "NBA" && "Double-Doubles, Triple-Doubles and "}alt lines up to +{ALT_MAX_ODDS} at {FLOOR}%+ edge{defNote}</>} {kind !== "all" && <>· ${dollars(stakeFor(kind, sport))} {kind === "star" ? "a ladder" : kind === "ladder" ? "a rung" : "each"}</>}{kind === "main" && sport === "NFL" && ", TDs by your TD Allocation table"}
             {appSport === "CFB" && " · No CFB paper trades, showing NBA"}
-          </p>
+          </span></FitRow></div>
         </div>
         <FitRow className="max-sm:w-full"><Tabs tight label="Bet Type" value={kind} items={TABS.map(([k, l]) => [k, l, bets && pastBets ? count(k) : undefined] as const)} onPick={pickKind} /></FitRow>
       </div>
@@ -460,12 +463,12 @@ export default function PaperPage() {
             <p className="mt-1">
               {kind === "all" ? "Every bet from the other tabs in one list, each at its own stake. A rung that is in both Alternates and Star Ladders is two separate bets, so it counts twice here."
                 : kind === "ladder" ? "You pick these on the Ladders page, at the best price shown when you add them. Injuries aren't checked first. You can take a rung off there until its game starts."
-                : kind === "star" ? `Overs above the main line at ${FLOOR}%+ edge, up to +${STAR_MAX_ODDS}, for players on your star list, when at least two rungs on a ladder qualify. One unit covers the whole ladder, with more on the lower rungs so each pays about the same. Rungs on one player tend to win and lose together, and a rung can also be in Alternates.`
+                : kind === "star" ? `Overs above the main line at ${FLOOR}%+ edge${defNote}, up to +${STAR_MAX_ODDS}, for players on your star list, when at least two rungs on a ladder qualify. One unit covers the whole ladder, with more on the lower rungs so each pays about the same. Rungs on one player tend to win and lose together, and a rung can also be in Alternates.`
                 : kind === "main" ? `Main lines are picked like the ones on Plays: the best market when a player's markets overlap, logged at the best book.${sport === "NFL" ? " Anytime TDs are Yes only. Kicking, interception and longest completion bets are left out: they can't be graded." : " First quarter bets are left out: they can't be graded."}`
                 : <>Alt lines are picked like the ones on Plays: the best line for each player and market, logged at the best book.{sport === "NBA" && " Double-Doubles and Triple-Doubles are priced by our simulation, not the projection file's numbers; their Projection and Actual show points / rebounds / assists."}</>}
               {" "}The price is tracked until the start, then each bet is graded from the ESPN box score. The site checks every 15 minutes.{kind !== "ladder" && <> New bets wait until every injury in the game is final{sport === "NBA" ? ", both lineups are confirmed, and the projections are newer than the injury news and match who is playing" : ", and until the projections leave out any ruled-out starter ahead of the player at his position"}.</>}
             </p>
-            {kind !== "ladder" && <p className="mt-2">Bets marked Past are finished games run through these same rules and stakes afterward, using prices from about 5 to 10 minutes before each start and the last projections made before that. Bets already in your live record aren&apos;t repeated, and edges over {REPLAY_MAX_EDGE * 100}% are left out as stray prices. Injury news from the time can&apos;t be fully rebuilt, so trust them a little less. They have one saved price, so no CLV. Live bets logged before Dec 29, 2026 keep the stakes they had then.</p>}
+            {kind !== "ladder" && <p className="mt-2">Bets marked Past are finished games run through these same rules and stakes afterward, using prices from about 5 to 10 minutes before each start and the last projections made before that. Bets already in your live record aren&apos;t repeated, and edges over {REPLAY_MAX_EDGE * 100}% are left out as stray prices. Injury news from the time can&apos;t be fully rebuilt, so trust them a little less.{sport === "NBA" && ` Past defense bets used ${FLOOR}%, so the ones from ${DEF}% to ${FLOOR}% are all live, from Dec 30, 2026.`} They have one saved price, so no CLV. Live bets logged before Dec 29, 2026 keep the stakes they had then.</p>}
           </section>
         </>
       )}

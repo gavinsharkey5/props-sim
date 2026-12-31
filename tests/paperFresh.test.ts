@@ -7,7 +7,7 @@ vi.mock("@/lib/archive/server", () => ({
   listArchive: async () => [{ id: "f", sport: "NBA", name: "f", uploadedAt: world.uploadedAt }],
   getArchived: async () => ({ rows: [
     { playerId: "NBA-1", name: "Joel Embiid", team: "PHI", sds: {}, values: { pts: world.star } },
-    { playerId: "NBA-2", name: "Role Player", team: "PHI", sds: {}, values: { pts: 20, reb: 12, ast: 3 } },
+    { playerId: "NBA-2", name: "Role Player", team: "PHI", sds: {}, values: { pts: 20, reb: 12, ast: 3, stl: 1.4 } },
   ] }),
 }));
 vi.mock("@/lib/data/news", async (orig) => ({ ...(await orig<object>()), fetchInjuries: async () => [
@@ -82,6 +82,20 @@ describe("main lines", () => {
     expect(mains(bets)[0]).toMatchObject({ odds: 200, close: { odds: 180 } });
   });
   it("skips one under the floor, and first quarter bets the box score can't grade", async () => expect(mains(await night(-110))).toEqual([]));
+  it("logs defense markets from 20%, the rest from 25%", async () => {
+    // the shortest price that gets logged, 5 cents at a time
+    const first = async (market: string, line: number) => {
+      for (let odds = 100; odds <= 600; odds += 5) {
+        world.extra = [{ id: "d", playerId: "NBA-2", gameId: "g", market, line, alt: false, books: [{ book: "fanduel", line, over: odds, under: null }] }];
+        const got = mains(await night(-110)).find((b) => b.market === market);
+        world.extra = [];
+        if (got) return got.edge;
+      }
+    };
+    const stl = await first("stl", 1.5), ast = await first("ast", 3.5);
+    expect(stl).toBeGreaterThanOrEqual(0.2); expect(stl).toBeLessThan(0.24);
+    expect(ast).toBeGreaterThanOrEqual(0.25); expect(ast).toBeLessThan(0.29);
+  });
   it("doesn't log a bet again that is already there as an alt line", async () => {
     const alt = { id: "old", kind: "alt", sport: "NBA", date: "2026-12-28", playerId: "NBA-2", market: "reb", side: "over", line: 11.5, start: "2026-12-29T00:30:00Z", status: "open" } as PaperBet;
     expect(mains(await night(200, [alt]))).toEqual([]);
