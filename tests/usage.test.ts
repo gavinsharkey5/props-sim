@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SnapRow, SnapSeason } from "@/lib/snapCounts";
 import type { TargetSeason } from "@/lib/targets";
 import type { RedZoneSeason } from "@/lib/redZone";
-import { inRedZone, usageAvg, usageGames, usageOf, usageTabs, withUsageTabs } from "@/lib/usage";
+import { inRedZone, passShare, usageAvg, usageGames, usageOf, usageTabs, withUsageTabs } from "@/lib/usage";
 
 const row = (game: string, week: number, o: Partial<SnapRow> = {}): SnapRow => ({ game, week, team: "LAR", opp: "SF", id: "A", pos: "WR", off: 40, offPct: 0.8, def: 0, defPct: 0, st: 0, stPct: 0, ...o });
 const season = (rows: SnapRow[]): SnapSeason => ({ season: 2026, updated: "", rows, players: { A: { name: "A", espn: "9" }, B: { name: "B", espn: "8" } }, schedule: {} });
@@ -32,6 +32,21 @@ describe("player snaps and targets", () => {
     const g = inRedZone(usageGames("9", s, t, days, z)); // week 3 isn't in the red zone data
     expect(g.map((x) => [x.targets, x.rec, x.of])).toEqual([[[3, 0.5], 2, 6], [[0, 0], 0, 0]]);
     expect([usageAvg(g, "targets", 0), usageAvg(g, "targets", 1)]).toEqual([1.5, 0.5]); // the game with no team throws there doesn't lower his share
+  });
+
+  it("puts his receiving yards inside his team's passing yards, with a plain bar when there's no team total", () => {
+    const g = usageGames("9", s, { ...t, pass: { "2026_01_SF_LA LAR": 250, "2026_02_LA_SF LAR": 200 } }, days);
+    expect(g.map((x) => x.passYds)).toEqual([250, 200, undefined]);
+    const p = passShare(g, [100, -4, 60], g, (v) => v > 64.5);
+    expect(p.values).toEqual([250, 200, 60]);
+    expect(p.inner.notes).toEqual([{ text: "40%", heat: 1 }, { text: "0%", heat: 0 }, null]);
+    expect(p.inner.hits).toEqual([true, false, false]);
+    expect(p.share).toBeCloseTo(96 / 450);
+  });
+
+  it("adds up receivers for a season saved before team passing yards were", () => {
+    const old = { ...t, rows: t.rows.map((r) => ({ ...r, yds: 50 })) };
+    expect(usageGames("9", s, old, days).map((x) => x.passYds)).toEqual([100, 50, undefined]);
   });
 
   it("leaves out games he dressed for but didn't play, and uses defensive snaps for a defender", () => {

@@ -5,7 +5,8 @@ import { csvCell, csvNum, type GroupKey, type SnapSeason, type TeamSide, type We
 
 /** One player in one regular-season game he was thrown to in. */
 export interface TargetRow { game: string; week: number; team: string; opp: string; id: string; name: string; pos: string; tgt: number; rec: number; yds: number }
-export interface TargetSeason { season: number; updated: string; rows: TargetRow[] }
+/** `pass`: each team's passing yards by "game team". Seasons saved before it was added don't have it. */
+export interface TargetSeason { season: number; updated: string; rows: TargetRow[]; pass?: Record<string, number> }
 export interface TeamTargets { team: string; season: number; weeks: WeekState[]; targets: TeamSide }
 
 const GROUPS: GroupKey[] = ["RB", "WR", "TE", "OTHER"];
@@ -16,6 +17,16 @@ export const parseTargets = (csv: Record<string, string>[], pfr: Map<string, str
     game: r.game_id, week: csvNum(r.week), team: teamKey(r.team), opp: teamKey(r.opponent_team), id: pfr.get(r.player_id) ?? r.player_id,
     name: r.player_display_name, pos: r.position ?? "", tgt: csvNum(r.targets), rec: csvNum(r.receptions), yds: csvNum(r.receiving_yards),
   }));
+
+/** Each team's passing yards by game, sacks not taken off. Counted from the passers: adding up targeted receivers misses yards after a lateral. */
+export function parsePassYds(csv: Record<string, string>[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const r of csv) if (r.season_type === "REG" && csvNum(r.attempts) > 0) {
+    const k = `${r.game_id} ${teamKey(r.team)}`;
+    out[k] = (out[k] ?? 0) + csvNum(r.passing_yards);
+  }
+  return out;
+}
 
 /** One team's page: its backs, receivers and tight ends who played, and anyone else with a target. Only targets for that team count for a traded player. */
 export function targetView(t: TargetSeason, s: SnapSeason, team: string): TeamTargets {

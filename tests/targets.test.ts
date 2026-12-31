@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cellFor, type SnapRow, type SnapSeason } from "@/lib/snapCounts";
-import { parseTargets, targetView, targetsCsv, type TargetSeason } from "@/lib/targets";
+import { parsePassYds, parseTargets, targetView, targetsCsv, type TargetSeason } from "@/lib/targets";
 
 const line = (o: Record<string, string | number>) => Object.fromEntries(Object.entries({ season_type: "REG", player_id: "g1", player_display_name: "Player", position: "WR", week: 1, game_id: "G", team: "ARI", opponent_team: "SF", targets: 5, receptions: 3, receiving_yards: 40, ...o }).map(([k, v]) => [k, String(v)]));
 const pfr = new Map([["g1", "A"], ["g2", "B"], ["g3", "C"]]);
@@ -41,6 +41,11 @@ describe("targets", () => {
     const wr = v.targets.groups.find((g) => g.key === "WR")!;
     expect(wr.players.map((p) => [p.id, p.total])).toEqual([["A", 6], ["B", 0]]);
     expect(wr.sum).toMatchObject({ name: "WR Totals", total: 6, pct: 0.75, weeks: [[6, 0.75]] });
+  });
+
+  it("adds up a team's passers, regular season only", () => {
+    const p = (o: Record<string, string>) => ({ season_type: "REG", game_id: "G", team: "LA", attempts: "20", passing_yards: "150", ...o });
+    expect(parsePassYds([p({}), p({ attempts: "2", passing_yards: "30" }), p({ season_type: "POST" }), p({ attempts: "0", passing_yards: "" })])).toEqual({ "G LAR": 180 });
   });
 
   it("counts a traded player's targets for each team apart", () => {
