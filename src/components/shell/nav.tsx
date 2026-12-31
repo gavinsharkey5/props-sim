@@ -10,7 +10,7 @@ export type SectionKey = "bet" | "research" | "model" | "results" | "settings";
 export interface SectionTab { key: string; label: string; icon: React.ReactNode; href: string; active: boolean }
 export interface Section { key: SectionKey; label: string; icon: React.ReactNode; href: string; active: boolean; tabs: SectionTab[] }
 
-/** Every page on the site, by section. The sidebar, the page tabs and the phone menu all read this list. */
+/** Every page on the site, by section. The top menu, the page tabs and the phone menu all read this list. */
 export function useSections(): Section[] {
   const path = usePathname();
   const sport = useApp((s) => s.sport);
@@ -137,21 +137,6 @@ export function LookOptions() {
 }
 
 /** "Signed in as … · Sign out" (hidden when login isn't on) */
-/** Side-menu Sign out (shown only when the login is on and you're signed in). */
-export function SignOutButton({ small }: { small?: boolean }) {
-  const [email, setEmail] = useState<string | null>(null);
-  useEffect(() => { fetch("/api/auth/me").then((r) => r.json()).then((d: { email: string | null }) => setEmail(d.email)).catch(() => {}); }, []);
-  if (!email) return null;
-  return (
-    <button title={`Signed in as ${email}. Click to sign out`} aria-label="Sign out"
-      onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); window.location.href = "/login"; }}
-      className={cx("flex h-9 w-full items-center gap-3 rounded-lg text-[13.5px] font-medium text-muted hover:bg-neg/10 hover:text-neg", small ? "justify-center" : "px-3")}>
-      <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="M10 17l-5-5 5-5" /><path d="M5 12h11" /></svg>
-      {!small && "Sign out"}
-    </button>
-  );
-}
-
 export function SignedIn() {
   const [email, setEmail] = useState<string | null>(null);
   useEffect(() => { fetch("/api/auth/me").then((r) => r.json()).then((d: { email: string | null }) => setEmail(d.email)).catch(() => {}); }, []);
