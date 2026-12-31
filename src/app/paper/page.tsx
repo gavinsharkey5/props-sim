@@ -6,7 +6,7 @@ import { clv, gameLogHref, gameOf, kindOf, scratchHit, summarizePaper, ALT_MAX_O
 import { REPLAY_MAX_EDGE, isPast, restake, unpackReplay, winRates } from "@/lib/paper/replay";
 import { BookBadge, CHIP, TINTS, TeamMark, cx } from "@/components/ui";
 import FitRow from "@/components/FitRow";
-import { PlayerPic } from "@/components/plays/common";
+import { PlayerPic, TAB_BAR, tabCls } from "@/components/plays/common";
 import { MARKET_BY_KEY } from "@/lib/markets";
 import { IChevronDown } from "@/components/icons";
 import { teamByAbbr } from "@/lib/teams";
@@ -71,13 +71,13 @@ function Stat({ label, value, cls, sub }: { label: string; value: string; cls?: 
   );
 }
 
-/** `tight`: on phones, counts are hidden and the padding is smaller, so a long row stays readable. */
-function Tabs<K extends string>({ label, value, items, onPick, tight }: { tight?: boolean; label: string; value: K; items: readonly (readonly [K, string, number?])[]; onPick: (k: K) => void }) {
+/** `main`: the page's top tabs, in the same filled bar as Plays. On phones their counts are hidden and the padding is smaller, so the long row stays readable. */
+function Tabs<K extends string>({ label, value, items, onPick, main }: { main?: boolean; label: string; value: K; items: readonly (readonly [K, string, number?])[]; onPick: (k: K) => void }) {
   return (
-    <div role="tablist" aria-label={label} className="flex gap-1">
+    <div role="tablist" aria-label={label} className={cx("flex", main ? TAB_BAR : "gap-1")}>
       {items.map(([k, l, n]) => (
-        <button key={k} role="tab" aria-selected={value === k} onClick={() => onPick(k)} className={cx("h-9 whitespace-nowrap rounded-lg px-3 text-[14px] font-semibold", tight && "max-sm:px-2", value === k ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>
-          {l}{n != null && <span className={cx("ml-1.5 text-[12.5px] font-medium text-dim", tight && "max-sm:hidden")}>{n}</span>}
+        <button key={k} role="tab" aria-selected={value === k} onClick={() => onPick(k)} className={main ? cx(tabCls(value === k), "max-sm:px-2", value !== k && "text-fg!") : cx("h-9 whitespace-nowrap rounded-lg px-3 text-[14px] font-semibold", value === k ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>
+          {l}{n != null && <span className={cx("ml-1.5 text-[12.5px] font-medium text-dim", main && "max-sm:hidden")}>{n}</span>}
         </button>
       ))}
     </div>
@@ -317,7 +317,7 @@ export default function PaperPage() {
       <div>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]"><SportTitleLogo sport={sport} /> Paper Trades</h1>
-          <FitRow className="max-sm:w-full"><Tabs tight label="Bet Type" value={kind} items={TABS.map(([k, l]) => [k, l, bets && pastBets ? count(k) : undefined] as const)} onPick={pickKind} /></FitRow>
+          <FitRow className="max-sm:w-full"><Tabs main label="Bet Type" value={kind} items={TABS.map(([k, l]) => [k, l, bets && pastBets ? count(k) : undefined] as const)} onPick={pickKind} /></FitRow>
         </div>
         <div className="mt-1 text-[14px] text-muted" title={kind === "ladder" ? "Practice bets you added from the Ladders page. Only you see these. Nothing is ever placed." : "Practice bets the site logs by itself in the last hour before a game, once every injury in it is final. Nothing is ever placed."}><FitRow><span className={kind === "main" && sport === "NBA" ? "max-sm:whitespace-nowrap" : undefined}>
             {kind === "all" ? "Every practice bet: main lines, alternates and ladders" : kind === "ladder" ? "Practice rungs you added from Ladders" : kind === "star" ? `Practice star player ladders up to +${STAR_MAX_ODDS} at ${FLOOR}%+ edge${defNote}` : kind === "main" ? `Practice main lines at ${FLOOR}%+ edge${defNote}${sport === "NFL" ? `, Anytime TDs at ${ATD_FLOOR * 100}%+` : ""}` : <>Practice {sport === "NBA" && "Double-Doubles, Triple-Doubles and "}alt lines up to +{ALT_MAX_ODDS} at {FLOOR}%+ edge{defNote}</>} {kind !== "all" && <>· ${dollars(stakeFor(kind, sport))} {kind === "star" ? "a ladder" : kind === "ladder" ? "a rung" : "each"}</>}{kind === "main" && sport === "NFL" && ", TDs by your TD Allocation table"}
