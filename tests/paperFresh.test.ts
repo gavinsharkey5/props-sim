@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-const { files, world } = vi.hoisted(() => ({ files: new Map<string, unknown>(), world: { uploadedAt: "", star: 0, questionable: false, confirmed: false, alts: false, mainOver: -110, extra: [] as unknown[] } }));
+const { files, world } = vi.hoisted(() => ({ files: new Map<string, unknown>(), world: { uploadedAt: "", star: 0, questionable: false, confirmed: false, alts: false, mainOver: -110, extra: [] as unknown[], posts: null as unknown[] | null } }));
 vi.mock("@/lib/archive/server", () => ({
   readJson: async (p: string) => files.get(p) ?? null,
   writeJson: async (p: string, d: unknown) => void files.set(p, d),
@@ -14,6 +14,7 @@ vi.mock("@/lib/data/news", async (orig) => ({ ...(await orig<object>()), fetchIn
   { id: "9", status: "Out", date: "2026-12-28T12:00Z", athlete: { id: "9", displayName: "Other", team: { abbreviation: "BOS" } } },
   ...(world.questionable ? [{ id: "1", status: "Questionable", date: "2026-12-28T12:00Z", athlete: { id: "1", displayName: "Joel Embiid", team: { abbreviation: "PHI" } } }] : []),
 ] }));
+vi.mock("@/lib/data/underdog", () => ({ nbaTipSoon: async () => true, underdogPosts: async () => world.posts }));
 vi.mock("@/lib/paper/lineups", async (orig) => ({ ...(await orig<object>()), fetchLineups: async () => new Map(["PHI", "LAC"].map((t) => [t, { confirmed: world.confirmed, starters: t === "PHI" ? ["Role Player"] : [] }])) }));
 vi.mock("@/lib/data/provider", () => ({ getProvider: () => {
   const team = (id: string, abbr: string) => ({ id, abbr, name: abbr, shortName: abbr, color: "#000" });
@@ -50,6 +51,21 @@ describe("a night with a questionable star, 7:30 PM tip", () => {
     const fresh = await run("00:06", { uploadedAt: at("00:05").toISOString(), star: 24 });
     expect(fresh.nba.outdated).toEqual({});
     expect(fresh.bets).toEqual(["Role Player"]);
+  });
+  it("Underdog rules the star out before ESPN does: no bets until a file without him", async () => {
+    const posts = [{ id: "p", at: at("23:50").toISOString(), text: "", teams: ["PHI"], status: { id: "1", name: "Joel Embiid", team: "PHI", out: true } }];
+    const old = await run("00:00", { uploadedAt: at("23:00").toISOString(), star: 24, questionable: false, confirmed: true, posts });
+    expect(old.bets).toEqual([]);
+    expect(old.nba.underdog).toBe("1 out, 0 available");
+    expect((await run("00:06", { uploadedAt: at("00:05").toISOString(), star: 0 })).bets).toEqual(["Role Player"]);
+    world.posts = null;
+  });
+  it("Underdog rules him in while ESPN still says questionable: he stops holding the game up", async () => {
+    const w = { uploadedAt: at("23:55").toISOString(), star: 24, questionable: true, confirmed: true };
+    expect((await run("00:00", w)).bets).toEqual([]);
+    const posts = [{ id: "p", at: at("23:50").toISOString(), text: "", teams: ["PHI"], status: { id: "1", name: "Joel Embiid", team: "PHI", out: false } }];
+    expect((await run("00:01", { posts })).bets).toEqual(["Role Player"]);
+    world.posts = null;
   });
   it("bets as usual when nobody was questionable", async () => expect((await run("00:00", { uploadedAt: at("23:00").toISOString(), questionable: false, confirmed: true })).bets).toEqual(["Role Player"]));
   it("waits for lineups", async () => expect((await run("00:00", { uploadedAt: at("23:00").toISOString(), questionable: false, confirmed: false })).bets).toEqual([]));

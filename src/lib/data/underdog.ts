@@ -6,12 +6,14 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { normName } from "../projections";
 import { readFive, saidIs, type AnnouncedFive } from "../lineupAlerts";
-import { espnRoster, espnTeams, pool } from "./espn";
+import { readStatus, type PostStatus } from "../injuryPosts";
+import { espnRoster, espnTeams, getJson, pool } from "./espn";
 
-/** `teams`: abbreviations of the teams the post is about. `five`: the starters, when it announces them. */
-export interface UnderdogPost { id: string; text: string; at: string; teams: string[]; five?: AnnouncedFive }
-type RawPost = Omit<UnderdogPost, "teams" | "five">;
-export interface RosterTeam { abbr: string; name: string; players: string[] }
+/** `teams`: abbreviations of the teams the post is about. `five`: the starters, when it announces them. `status`: when it clearly rules a player out or in for that day. */
+export interface UnderdogPost { id: string; text: string; at: string; teams: string[]; five?: AnnouncedFive; status?: PostStatus }
+type RawPost = Omit<UnderdogPost, "teams" | "five" | "status">;
+/** `ids`: ESPN id by player name. */
+export interface RosterTeam { abbr: string; name: string; players: string[]; ids?: Record<string, string> }
 
 const HOUR = 3600_000;
 /** NFL posts are mostly practice reports ("DeVonta Smith (calf) doesn't practice Wednesday"), and stay useful for a day. `keep`: hours a finished piece is saved, longer than `back` so it isn't paid for twice. */
@@ -52,6 +54,14 @@ export function fiveIn(text: string, teams: RosterTeam[]): AnnouncedFive | undef
   return team && { team: team.abbr, day: read.day, names: read.names.map((said) => ({ said, full: team.players.filter((p) => saidIs(said, p)) })) };
 }
 
+/** The player a post rules out or in. Undefined when it isn't clear, or the name isn't exactly one NBA player. */
+export function statusIn(text: string, at: string, teams: RosterTeam[]): PostStatus | undefined {
+  const read = readStatus(text, at);
+  if (!read) return undefined;
+  const hits = teams.flatMap((t) => t.players.filter((p) => normName(p) === normName(read.name)).map((name) => ({ id: t.ids?.[name] ?? "", name, team: t.abbr, out: read.out })));
+  return hits.length === 1 && hits[0].id ? hits[0] : undefined;
+}
+
 /** "Status alert: Steven Adams active..." -> HOU, from the rosters. "Lineup alert: Rockets will start..." -> HOU, from the name. */
 export function teamsIn(text: string, teams: RosterTeam[]): string[] {
   const t = normName(text.replace(/\s+/g, " "));
@@ -63,19 +73,33 @@ export function teamsIn(text: string, teams: RosterTeam[]): string[] {
 
 async function rosters(sport: PostSport): Promise<RosterTeam[]> {
   const teams = await espnTeams(sport);
-  return pool(teams, 8, async (t) => ({ abbr: t.abbr, name: t.name, players: (await espnRoster(sport, t.id)).map((a) => a.name) }));
+  return pool(teams, 8, async (t) => {
+    const list = await espnRoster(sport, t.id);
+    return { abbr: t.abbr, name: t.name, players: list.map((a) => a.name), ids: Object.fromEntries(list.map((a) => [a.name, a.id])) };
+  });
 }
 
-/** The last few hours of posts, newest first. Null when there is no key, or X won't answer at all. */
-export async function underdogPosts(sport: PostSport = "NBA", now = Date.now()): Promise<UnderdogPost[] | null> {
+/** True when an NBA game tips within 75 minutes. Paper Trades only bets in the last hour, so there's no reason to pay X earlier. */
+export async function nbaTipSoon(now: number): Promise<boolean> {
+  const date = new Date(now).toLocaleDateString("en-CA", { timeZone: "America/New_York" }).replace(/-/g, "");
+  const d = await getJson<{ events?: { date: string }[] }>(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=${date}`, 600);
+  return !!d?.events?.some((e) => { const t = Date.parse(e.date) - now; return t > 0 && t <= 75 * 60_000; });
+}
+
+/**
+ * The last few hours of posts, newest first. Null when there is no key, or X won't answer at all.
+ * `fresh` asks X for the current hour now. The saved copy can be as old as the last visit, too old to bet on; posts already paid for today are free.
+ */
+export async function underdogPosts(sport: PostSport = "NBA", now = Date.now(), fresh = false): Promise<UnderdogPost[] | null> {
   if (!process.env.X_BEARER_TOKEN) return null;
-  const got = await Promise.all(hourPieces(now, FEED[sport].back).map((p) => piece(sport, p.start, p.closed).catch((e) => { console.warn("Underdog posts", e); return null; })));
+  const got = await Promise.all(hourPieces(now, FEED[sport].back).map((p) => (fresh && !p.closed ? askX(sport, p.start, false) : piece(sport, p.start, p.closed)).catch((e) => { console.warn("Underdog posts", e); return null; })));
   if (got.every((g) => !g)) return null;
   const posts = [...new Map(got.flatMap((g) => g ?? []).map((p) => [p.id, p])).values()].sort((a, b) => b.at.localeCompare(a.at));
   if (!posts.length) return [];
   const teams = await rosters(sport).catch(() => []);
   return posts.map((p) => {
     const five = fiveIn(p.text, teams);
-    return { ...p, teams: teamsIn(p.text, teams), ...(five && { five }) };
+    const status = sport === "NBA" ? statusIn(p.text, p.at, teams) : undefined;
+    return { ...p, teams: teamsIn(p.text, teams), ...(five && { five }), ...(status && { status }) };
   });
 }
