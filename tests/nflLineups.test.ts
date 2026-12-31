@@ -102,6 +102,9 @@ describe("NFL lineups", () => {
     for (const d of [DEF43, d34]) {
       const t = buildTeam(team, chart({ ...o, ...d }), new Map(), {}), all = fieldSpots(t.offense, t.defense);
       expect(all).toHaveLength(22);
+      const at = (slot: string) => all.find((p) => p.spot.slot === slot)!.phone;
+      expect([at("qb").x, at("rb").x]).toEqual([at("c").x, at("c").x]); // lined up behind the center
+      expect(at("c").y < at("qb").y && at("qb").y < at("rb").y).toBe(true);
       for (const size of ["wide", "phone"] as const) {
         const w = size === "wide" ? 9.4 : 19;
         for (const a of all) for (const b of all) if (a !== b && Math.abs(a[size].y - b[size].y) < 80) expect(Math.abs(a[size].x - b[size].x)).toBeGreaterThanOrEqual(w);
