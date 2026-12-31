@@ -6,6 +6,7 @@ import { useAccess } from "@/store/access";
 import { useApp } from "@/store/app";
 import { usePinchFit } from "@/lib/usePinchFit";
 import NewsTicker from "../NewsTicker";
+import UploadStatusLine from "../UploadStatusLine";
 import GamesList from "../GamesList";
 import SearchBox from "../SearchBox";
 import { Slip } from "../edges/common";
@@ -254,7 +255,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             {!ownSearch && <SearchBox className="order-2 w-full max-w-none flex-none sm:order-1 sm:mx-auto sm:w-auto sm:max-w-[360px] sm:flex-1 lg:order-5 lg:mx-0 lg:ml-auto lg:w-60 lg:flex-none" />}
           </div>
         </header>
-        <main className="min-w-0 flex-1 px-3 pb-6 pt-4 sm:px-5"><NewsTicker />{children}</main>
+        <main className="min-w-0 flex-1 px-3 pb-6 pt-4 sm:px-5"><NewsTicker /><UploadStatusLine />{children}</main>
       </div>
     </div>
   );
