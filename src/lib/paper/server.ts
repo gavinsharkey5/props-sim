@@ -16,7 +16,7 @@ import { noteUndecided, ruledInSince, usual, type Seen } from "./freshness";
 import { fetchLineups, surpriseStarters, type FileRow, type Lineups } from "./lineups";
 import { canPaper, canRemove, ladderBets, mergeLadders, type LadderInput } from "./ladders";
 import { shouldReadOdds } from "./schedule";
-import { ALT_MAX_ODDS, ATD_FLOOR, PAPER_FLOOR, STAKE, STAR_MAX_ODDS, ladderStakes, stakeFor, gradeAlt, gradeBet, kindOf, type PaperBet } from "./types";
+import { ALT_MAX_ODDS, ATD_FLOOR, DEFENSE_FLOOR, PAPER_FLOOR, floorFor, STAKE, STAR_MAX_ODDS, ladderStakes, stakeFor, gradeAlt, gradeBet, kindOf, type PaperBet } from "./types";
 
 /**
  * Paper trading. Server only.
@@ -24,6 +24,7 @@ import { ALT_MAX_ODDS, ATD_FLOOR, PAPER_FLOOR, STAKE, STAR_MAX_ODDS, ladderStake
  * - Alt lines (NBA + NFL) at 25%+ edge up to +2000, picked like the Plays tab's Alt lines section (which has its own odds limit).
  * - Main lines (NBA + NFL) at 25%+ edge, picked like the Plays tab's main section, plus Anytime TD "Yes" at 0.1%+.
  * - Star ladders (NBA + NFL): every rung at 25%+ edge for players on the star list.
+ * NBA defense markets (steals, blocks, steals + blocks, turnovers) use 20% in all three.
  * A bet is only logged once every injury in its game is final (NBA: and both lineups are confirmed) and the projections
  * match who is playing (see injuries.ts).
  * - Ladder rungs people add themselves, kept in one file per person so they never mix with the bets above.
@@ -127,7 +128,7 @@ function logLines(kind: "main" | "alt", sport: Sport, bets: PaperBet[], byId: Ma
   const sameBet = (b: Pick<PaperBet, "date" | "playerId" | "market" | "side" | "line">) => [b.date, b.playerId, b.market, b.side, b.line].join("|");
   // when the main line moves, the same bet can turn from main to alt (or back): it is only logged once
   const other = new Set(bets.filter((b) => kindOf(b) === (kind === "main" ? "alt" : "main")).map(sameBet));
-  const plays = collectPlays(live.filter(final), { myBooks: BOOKS, floor: PAPER_FLOOR, atdFloor: kind === "main" ? ATD_FLOOR : null, alts: false, altsOnly: kind === "alt", maxOdds, unchecked: true });
+  const plays = collectPlays(live.filter(final), { myBooks: BOOKS, floor: PAPER_FLOOR, defFloor: DEFENSE_FLOOR, atdFloor: kind === "main" ? ATD_FLOOR : null, alts: false, altsOnly: kind === "alt", maxOdds, unchecked: true });
   for (const pl of plays) {
     const e = pl.e, date = etDay(e.game.start);
     const id = `${date}|${kind}|${e.player.id}|${e.market.key}|${pl.side}`; // one of each kind per player, market and side per day
@@ -146,7 +147,7 @@ function logLines(kind: "main" | "alt", sport: Sport, bets: PaperBet[], byId: Ma
 }
 
 /**
- * Ladders for the players on the star list: overs above the main line at 25%+ edge, up to +500, once two or more rungs qualify.
+ * Ladders for the players on the star list: overs above the main line at 25%+ edge (20%+ on defense markets), up to +500, once two or more rungs qualify.
  * One unit covers the whole ladder, so it is logged in one go and never grows. Kept apart from the alt lines, since rungs on one player win and lose together.
  */
 function logStars(sport: Sport, bets: PaperBet[], byId: Map<string, PaperBet>, evals: EvalProp[], file: string, now: Date, final: (e: EvalProp) => boolean) {
@@ -161,7 +162,7 @@ function logStars(sport: Sport, bets: PaperBet[], byId: Map<string, PaperBet>, e
     const prefix = `${etDay(m.game.start)}|star|${m.player.id}|${m.market.key}|over|`;
     const rungs = ladderRungs(list, "over", m.line, { myBooks: BOOKS, minLiquidity: 10 }).flatMap((r) => {
       const top = r.prices.find((x) => x.odds <= ALT_MAX_ODDS); // best price first
-      return r.line > m.line && top && top.odds <= STAR_MAX_ODDS && top.edge >= PAPER_FLOOR ? [{ line: r.line, p: r.p, top }] : [];
+      return r.line > m.line && top && top.odds <= STAR_MAX_ODDS && top.edge >= floorFor(m.market.key) ? [{ line: r.line, p: r.p, top }] : [];
     });
     if (rungs.length < 2 || bets.some((b) => b.id.startsWith(prefix))) continue;
     const stakes = ladderStakes(STAKE[sport], rungs.map((r) => r.top.odds));

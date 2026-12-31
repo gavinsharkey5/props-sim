@@ -1,3 +1,4 @@
+import { groupOf } from "../markets";
 import { atdStake, isAtdYes } from "../atd";
 import { americanToDecimal } from "../odds";
 import type { Sport } from "../types";
@@ -5,7 +6,7 @@ import type { Sport } from "../types";
 /**
  * A paper (logged, not placed) bet. Five kinds:
  * - "doubles": NBA double-double / triple-double priced by our simulation
- * - "alt": an alt-ladder line at 25%+ edge, as shown in the Plays tab's Alt lines section
+ * - "alt": an alt-ladder line at 25%+ edge (20%+ on NBA defense markets, here and below), as shown in the Plays tab's Alt lines section
  * - "main": a main line at 25%+ edge, picked like the Plays tab's main section, or an Anytime TD "Yes" at 0.1%+
  * - "star": a rung of a star player's ladder (overs above the main line, 25%+ edge); several per player and market
  * - "ladder": a rung you added yourself from the Ladders page (see ladders.ts); kept apart from the bets the site picks
@@ -53,6 +54,8 @@ export const gameOf = (b: Pick<PaperBet, "team" | "opp">) => [b.team, b.opp].sor
 
 export const kindOf = (b: PaperBet) => b.kind ?? "doubles";
 export const PAPER_FLOOR = 0.25;
+export const DEFENSE_FLOOR = 0.2; // NBA steals, blocks, steals + blocks and turnovers, as on Plays
+export const floorFor = (market: string) => (groupOf(market) === "defense" ? DEFENSE_FLOOR : PAPER_FLOOR);
 export const ATD_FLOOR = 0.001; // Anytime TD "Yes"
 export const STAKE: Record<Sport, number> = { NBA: 25, NFL: 30, CFB: 30 };
 /** Everything under Alternates (alt lines, double-doubles, triple-doubles) is half a unit; Anytime TDs follow the TD Allocation table; the rest is a full unit. Star ladders split theirs: ladderStakes. */
