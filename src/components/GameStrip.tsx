@@ -4,9 +4,20 @@ import { useAccess } from "@/store/access";
 import { useApp } from "@/store/app";
 import { refreshGame, useData } from "@/store/data";
 import type { SlateBase } from "@/lib/data/provider";
+import type { Team } from "@/lib/types";
 import { favorite } from "@/lib/gameLine";
 import { isLive, pulledTime } from "@/lib/oddsAge";
-import { GameMark, cx, fmtDay, fmtTime } from "./ui";
+import { TeamMark, cx, fmtDay, fmtTime } from "./ui";
+
+/** A team's logo. The favorite's has the spread in a small badge just under it. */
+function Side({ team, spread }: { team?: Team; spread?: string }) {
+  return (
+    <span className="relative flex">
+      <TeamMark team={team} size={32} />
+      {spread && <span title="Spread" className="absolute left-1/2 top-[30px] -translate-x-1/2 whitespace-nowrap rounded-full bg-fg px-1.5 text-[9.5px] font-bold leading-[13px] tabular-nums text-bg">{spread}</span>}
+    </span>
+  );
+}
 
 /** `phoneStatus`: on phones, when the odds were pulled goes in the first day's box, in place of the live badge.
  * `toRail`: run past the page column to the side panel's edge, so games slide under it. Needs a gap-5 before the panel. */
@@ -82,13 +93,12 @@ export default function GameStrip({ slate, bare, toRail, phoneStatus }: { slate:
                 onClick={() => toggleGame(g.id)}
                 className={cx("flex shrink-0 flex-col gap-1 rounded-xl border px-3 py-2 text-left text-xs transition", on ? "border-fg bg-panel-2" : "border-line bg-panel hover:border-line-2")}
               >
-                {(fav || g.total > 0) && (
-                  <span className="flex items-center justify-between gap-3 self-stretch whitespace-nowrap text-[11px] font-semibold tabular-nums text-fg">
-                    {fav && <span title="Spread">{fav.side && `${(fav.side === "home" ? h : a)?.abbr ?? ""} `}{fav.text}</span>}
-                    {g.total > 0 && <span title="Over/under: total points"><span className="font-normal text-muted">O/U</span> {g.total}</span>}
-                  </span>
-                )}
-                <span className="self-center"><GameMark away={a} home={h} size={22} roomy /></span>
+                <span className="flex min-w-[108px] items-center justify-between self-stretch px-1 pb-3">
+                  <Side team={a} spread={fav?.side === "away" ? fav.text : undefined} />
+                  {fav && !fav.side ? <span title="Pick'em: no favorite" className="rounded-full bg-fg px-1.5 text-[9.5px] font-bold leading-[13px] text-bg">PK</span> : <span className="text-dim">@</span>}
+                  <Side team={h} spread={fav?.side === "home" ? fav.text : undefined} />
+                </span>
+                {g.total > 0 && <span title="Over/under: total points" className="self-center whitespace-nowrap text-[13px] font-semibold leading-4 tabular-nums"><span className="text-[10px] font-normal text-muted">O/U</span> {g.total}</span>}
                 <span className="flex items-center justify-between gap-3 self-stretch whitespace-nowrap text-[10px] leading-[13px] text-muted">
                   {live && !canRefresh && <span className="tabular-nums" title="When this game's odds were pulled">{age(g.id) ?? ""}</span>}
                   {live && canRefresh && (
