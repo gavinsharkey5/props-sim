@@ -2,8 +2,8 @@ import type { EvalProp } from "./evaluate";
 
 type Bet = Pick<EvalProp, "game" | "player" | "market" | "projection" | "line">;
 
-/** NFL QB rushing yards: Unabated shows a projection but no fair price, so the edge can't be checked. Kept off Plays. */
-export const isQbRushYds = (e: Bet): boolean => e.game.sport === "NFL" && e.market.key === "rush_yds" && /^QB/i.test(e.player.pos);
+/** NFL and college QB rushing yards: Unabated shows a projection but no fair price, so the edge can't be checked. Kept off Plays. */
+export const isQbRushYds = (e: Bet): boolean => e.game.sport !== "NBA" && e.market.key === "rush_yds" && /^QB/i.test(e.player.pos);
 
 /** NBA markets no Unabated audit has covered yet. Kept off Plays; take a market out of this list once an audit has checked it. */
 export const NBA_UNCHECKED = ["dd", "td", "tov", "sb", "fga", "fg3a", "ftm", "q1pts", "q1reb", "q1ast"];

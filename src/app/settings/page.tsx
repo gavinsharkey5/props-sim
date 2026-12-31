@@ -6,10 +6,13 @@ import { defaultStatSettings } from "@/lib/sim";
 import { BOOKS, SPORTS, type Sport } from "@/lib/types";
 import type { DistKind } from "@/lib/dist";
 import { BookBadge, cx } from "@/components/ui";
+import { changeLimits } from "@/lib/account/limits";
+import { limitFor, withLimit } from "@/lib/betLimits";
 import { LookOptions } from "@/components/shell/nav";
 
 export default function SettingsPage() {
   const { settings, setSettings } = useApp();
+  const limitsUnsaved = useApp((s) => !!s.limitsSync?.unsaved);
   const [sport, setSport] = useState<Sport>("NBA");
   const sim = settings.sim;
   const card = "rounded-xl border border-line bg-panel p-4";
@@ -72,6 +75,29 @@ export default function SettingsPage() {
             return <button key={b.key} onClick={() => setSettings({ myBooks: on ? settings.myBooks.filter((x) => x !== b.key) : [...settings.myBooks, b.key] })} className={cx("rounded-md border px-2 py-1 text-xs", on ? "border-pos/50 bg-pos/10 text-pos" : "border-line text-muted")}><BookBadge book={b.key} size="xs" /></button>;
           })}
         </div>
+      </section>
+
+      <section id="limits" className={card}>
+        <h2 className="mb-1 font-semibold">My Bet Limits</h2>
+        <p className="mb-3 text-xs text-dim">The most each book lets you bet on one prop. Suggested stakes never go above it. Leave a box empty for no limit. {limitsUnsaved ? "Not saved to your login yet." : "Saved to your login, so it follows you to every device."}</p>
+        <table className="text-sm">
+          <thead className="text-[11px] uppercase text-muted"><tr><th className="pr-4 text-left">Book</th>{SPORTS.map((sp) => <th key={sp} className="px-1.5 pb-1">{sp}</th>)}</tr></thead>
+          <tbody>
+            {BOOKS.filter((b) => settings.myBooks.includes(b.key)).map((b) => (
+              <tr key={b.key}>
+                <td className="py-1 pr-4"><BookBadge book={b.key} size="xs" /></td>
+                {SPORTS.map((sp) => (
+                  <td key={sp} className="px-1.5 py-1">
+                    <label className="flex h-8 items-center rounded-md border border-line bg-panel-2 px-1.5 text-muted">$
+                      <input type="number" inputMode="decimal" min={0} placeholder="–" aria-label={`${b.name} ${sp} limit, in dollars`} value={limitFor(settings.betLimits, sp, b.key) ?? ""}
+                        onChange={(ev) => changeLimits(withLimit(settings.betLimits, sp, b.key, ev.target.value === "" ? null : +ev.target.value))} className="w-11 bg-transparent text-right text-fg outline-none" />
+                    </label>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </section>
 
       <section className={card}>

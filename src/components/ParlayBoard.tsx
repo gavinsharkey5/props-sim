@@ -5,6 +5,7 @@ import { useData } from "@/store/data";
 import type { EvalProp } from "@/lib/evaluate";
 import { americanToDecimal, americanToProb, noVig, decimalToAmerican, formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { atdStake } from "@/lib/atd";
+import { capStake } from "@/lib/betLimits";
 import { countBetFilters, NO_BET, passesBet, type BetFilters } from "@/lib/betFilters";
 import { parlayProb } from "@/lib/sgpCorr";
 import { BookBadge, GameMark, cx } from "./ui";
@@ -242,9 +243,10 @@ export default function ParlayBoard({ kind, sources, chrome, pool: givenPool, bo
   const sport = useApp((st) => st.sport);
   const pricedAt = useData((st) => st.odds[sport]?.updatedAt);
   const unit = useApp((st) => st.settings.flatStakes?.[sport] ?? 20);
+  const limits = useApp((st) => st.settings.betLimits);
   const stakeU = pr.stakeU ?? 0.5; // parlays default to half a unit
-  /** Suggested stake: ATD parlays follow the ATD stake table; main and ladder parlays are a set number of units. */
-  const stakeOf = (x: Parlay) => (kind === "atd" ? atdStake(x.odds, x.ev) : Math.round(unit * stakeU * 100) / 100);
+  /** Suggested stake: ATD parlays follow the ATD stake table; main and ladder parlays are a set number of units. Never above your limit at the book. */
+  const stakeOf = (x: Parlay) => capStake(kind === "atd" ? atdStake(x.odds, x.ev) : Math.round(unit * stakeU * 100) / 100, limits, sport, x.book).amt;
   const build = !!pr.build;
   /** The bet filters shared with Plays, Player Cards and Ladders. Alt Lines and ATD are all overs, so Bet Side is left out there. */
   const overs = !build && kind !== "main";
@@ -304,7 +306,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: givenPool, bo
   const page = allowed.slice(0, limit);
   const capped = list.length - allowed.length; // held back by Max per player
   /** A built parlay of only Anytime TDs follows the ATD stake table; anything else is the set number of units. */
-  const stakeFor = (odds: number, ev: number, legs?: Leg[]) => ((free ? false : legs ? legs.every((l) => l.e.market.key === "anytime_td") : kind === "atd") ? atdStake(odds, ev) : Math.round(unit * stakeU * 100) / 100);
+  const stakeFor = (book: string, odds: number, ev: number, legs?: Leg[]) => capStake((free ? false : legs ? legs.every((l) => l.e.market.key === "anytime_td") : kind === "atd") ? atdStake(odds, ev) : Math.round(unit * stakeU * 100) / 100, limits, sport, book).amt;
   const defaults = kind === "atd" ? DEFAULT_PARLAY : DEFAULT_LADDER_PARLAY;
   const reset = () => { setGrid({ pvMinOdds: null, pvMaxOdds: null, phase: "pregame", pvBet: {} }); set({ playsOnly: false, minLegHit: defaults.minLegHit, minHit: HIT_FLOOR[kind][pr.legs], minEv: defaults.minEv, maxPerPlayer: defaults.maxPerPlayer, sameGame: false }); };
   const minOdds = grid.pvMinOdds ?? null, maxOdds = grid.pvMaxOdds ?? null;

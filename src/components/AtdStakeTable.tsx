@@ -1,7 +1,7 @@
 "use client";
 import { Fragment } from "react";
 import { useApp } from "@/store/app";
-import { ATD_EDGE_BANDS, ATD_TABLE, atdCell, atdStake } from "@/lib/atd";
+import { ATD_EDGE_BANDS, ATD_TABLE, atdCell } from "@/lib/atd";
 import type { EvalProp } from "@/lib/evaluate";
 import { Headshot, TINTS, cx } from "./ui";
 import { ICard, IGrid, IList } from "./icons";
@@ -13,7 +13,7 @@ const VIEWS: { key: AtdView; label: string; title: string; icon: React.ReactNode
   { key: "photos", label: "Photos", title: "Who is in each box", icon: <ICard className="h-4 w-4" /> },
   { key: "bars", label: "Bars", title: "Money by odds range", icon: <IList className="h-4 w-4" /> },
 ];
-interface Bet { e: EvalProp; odds: number; edge: number }
+interface Bet { e: EvalProp; odds: number; edge: number; usd: number }
 interface Cell { bets: Bet[]; usd: number }
 
 const players = (n: number) => `${n} ${n === 1 ? "player" : "players"}`;
@@ -42,7 +42,7 @@ export default function AtdStakeTable({ bets }: { bets: Bet[] }) {
   for (const b of [...bets].sort((x, y) => y.edge - x.edge)) { // best edges first, so they get the photos
     const [i, j] = atdCell(b.odds, b.edge);
     grid[i][j].bets.push(b);
-    grid[i][j].usd += atdStake(b.odds, b.edge);
+    grid[i][j].usd += b.usd;
   }
   const topCell = Math.max(1, ...grid.flat().map((c) => c.usd)), topRow = Math.max(1, ...grid.map(total));
   const totals = view !== "photos", bars = view === "bars";

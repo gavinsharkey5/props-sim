@@ -26,12 +26,16 @@ export interface SimSettings {
   custom?: boolean;
 }
 
+/** College completions spread (variance / mean), fitted to Unabated's college prices on Dec 31, 2026 (16 lines, 10 QBs). NFL uses 1.45. */
+export const CFB_CMP_DISP = 1.85;
+
 export function defaultStatSettings(): Record<string, StatSetting> {
   const out: Record<string, StatSetting> = {};
   for (const sport of ["NBA", "NFL", "CFB"] as Sport[]) {
     for (const st of STATS[sport]) out[`${sport}:${st.key}`] = { dist: st.dist, cv: st.cv, minSd: st.minSd, ...(st.disp != null ? { disp: st.disp } : {}), ...(st.dispByPos ? { dispByPos: st.dispByPos } : {}), ...(st.dispSlope ? { dispSlope: st.dispSlope } : {}), ...(st.shift ? { shift: st.shift } : {}), ...(st.skew ? { skew: st.skew } : {}), ...(st.sdK != null ? { sdK: st.sdK, sdPow: st.sdPow ?? 0.5 } : {}) };
     for (const c of COMBOS[sport]) out[`${sport}:${c.key}`] = { dist: "negbin", cv: 0, minSd: 0, disp: c.disp, ...(c.shift ? { shift: c.shift } : {}), ...(c.dispByPos ? { dispByPos: c.dispByPos } : {}), ...(c.skew ? { skew: c.skew } : {}) };
   }
+  out["CFB:pass_cmp"].disp = CFB_CMP_DISP;
   return out;
 }
 
