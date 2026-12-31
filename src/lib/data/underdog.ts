@@ -13,7 +13,7 @@ import { espnRoster, espnTeams, getJson, pool } from "./espn";
 export interface UnderdogPost { id: string; text: string; at: string; teams: string[]; five?: AnnouncedFive; status?: PostStatus }
 type RawPost = Omit<UnderdogPost, "teams" | "five" | "status">;
 /** `ids`: ESPN id by player name. */
-export interface RosterTeam { abbr: string; name: string; players: string[]; ids?: Record<string, string> }
+export interface RosterTeam { abbr: string; name: string; players: string[]; ids?: Record<string, string>; pos?: Record<string, string> }
 
 const HOUR = 3600_000;
 /** NFL posts are mostly practice reports ("DeVonta Smith (calf) doesn't practice Wednesday"), and stay useful for a day. `keep`: hours a finished piece is saved, longer than `back` so it isn't paid for twice. */
@@ -62,20 +62,36 @@ export function statusIn(text: string, at: string, teams: RosterTeam[]): PostSta
   return hits.length === 1 && hits[0].id ? hits[0] : undefined;
 }
 
-/** "Status alert: Steven Adams active..." -> HOU, from the rosters. "Lineup alert: Rockets will start..." -> HOU, from the name. */
+const PROP_POS = /^(QB|RB|FB|WR|TE|K)$/;
+/**
+ * "Status alert: Steven Adams active..." -> HOU, from the rosters. "Lineup alert: Rockets will start..." -> HOU, from the name.
+ * When players on two teams share the name, it's the one whose team the post names, then the one whose "Jr." or "II" it writes,
+ * then the one who plays a position with props (DeVonta Smith the Eagles WR, not the Panthers CB). Still tied: every team.
+ */
 export function teamsIn(text: string, teams: RosterTeam[]): string[] {
   const t = normName(text.replace(/\s+/g, " "));
-  return teams.filter((x) => {
-    const nick = normName(x.name).split(" ").at(-1) ?? "";
-    return has(t, nick) || (x.abbr === "PHI" && has(t, "sixers")) || x.players.some((p) => has(t, normName(p)));
-  }).map((x) => x.abbr);
+  const named = new Set(teams.filter((x) => has(t, normName(x.name).split(" ").at(-1) ?? "") || (x.abbr === "PHI" && has(t, "sixers"))).map((x) => x.abbr));
+  const people = new Map<string, { abbr: string; name: string; pos?: string }[]>();
+  for (const x of teams) for (const name of x.players) {
+    const k = normName(name);
+    if (has(t, k)) people.set(k, [...(people.get(k) ?? []), { abbr: x.abbr, name, pos: x.pos?.[name] }]);
+  }
+  const about = new Set(named);
+  for (let who of people.values()) {
+    const narrow = (ok: (p: (typeof who)[number]) => boolean) => { const left = who.filter(ok); if (left.length) who = left; };
+    narrow((p) => named.has(p.abbr));
+    narrow((p) => /\b(jr|sr|ii|iii|iv|v)\b\.?$/i.test(p.name) && has(text.toLowerCase().replace(/[^a-z ]/g, ""), p.name.toLowerCase().replace(/[^a-z ]/g, "")));
+    narrow((p) => PROP_POS.test(p.pos ?? ""));
+    for (const p of who) about.add(p.abbr);
+  }
+  return teams.filter((x) => about.has(x.abbr)).map((x) => x.abbr);
 }
 
 async function rosters(sport: PostSport): Promise<RosterTeam[]> {
   const teams = await espnTeams(sport);
   return pool(teams, 8, async (t) => {
     const list = await espnRoster(sport, t.id);
-    return { abbr: t.abbr, name: t.name, players: list.map((a) => a.name), ids: Object.fromEntries(list.map((a) => [a.name, a.id])) };
+    return { abbr: t.abbr, name: t.name, players: list.map((a) => a.name), ids: Object.fromEntries(list.map((a) => [a.name, a.id])), pos: Object.fromEntries(list.map((a) => [a.name, a.pos])) };
   });
 }
 
