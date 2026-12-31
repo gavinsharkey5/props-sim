@@ -19,7 +19,7 @@ import ParlayBuilder, { buildView } from "./ParlayBuilder";
 import { NO_PARLAY, PARLAY_PREFS, parlayKind, parlayStake } from "./boardLegs";
 export { unpricedLegs } from "./boardLegs";
 import type { CardsChrome } from "./PlayerCards";
-import { BooksButton, CheckRow, FiltersButton, NumberRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, PlayerPhoto, PosMatchup, ROW, PickRow, FilterRow, StakeBox, StarsCheck, ToolbarTop, money, TAB_BAR, tabCls } from "./plays/common";
+import { BooksButton, CheckRow, FiltersButton, NumberRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, PlayerPhoto, PosMatchup, ROW, PickRow, FilterRow, StakeBox, StakeChip, StarsCheck, ToolbarTop, money, TAB_BAR, tabCls } from "./plays/common";
 import { SportTitleLogo } from "./shell/nav";
 
 /** One bet that can go in a parlay: a player's Anytime TD, a main line, or one alt line (e.g. o79.5 Rush+Rec Yards). */
@@ -275,10 +275,11 @@ export default function ParlayBoard({ kind, sources, chrome, pool: givenPool, bo
 
   return (
     <div className="@container mx-auto -mt-1 max-w-[1400px] pb-6">
-      <FitRow className="items-end justify-between gap-x-2 gap-y-2 sm:flex-wrap sm:gap-x-6">
+      <FitRow className="items-center justify-between gap-x-2 gap-y-2 sm:flex-wrap sm:items-end sm:gap-x-6">
         <div className="max-sm:shrink-0">
-          <h1 className={cx("max-sm:whitespace-nowrap text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]", !build && "max-sm:sr-only")}><SportTitleLogo sport={sport} /> {build ? "Build a Parlay" : `${allowed.length.toLocaleString("en-US")} ${allowed.length === 1 ? "Parlay" : "Parlays"}`}</h1>
+          <h1 className={cx("max-sm:whitespace-nowrap text-[28px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]", build ? "max-sm:text-[22px]" : "max-sm:sr-only")}><SportTitleLogo sport={sport} /> {build ? "Build a Parlay" : `${allowed.length.toLocaleString("en-US")} ${allowed.length === 1 ? "Parlay" : "Parlays"}`}</h1>
         </div>
+        {build && <div className="flex shrink-0 items-center gap-1.5 sm:hidden"><UploadBarButton short="hidden" />{chrome.tools}</div>}
         <div className="max-sm:hidden"><DataStatus sport={sport} stacked /></div>
       </FitRow>
 
@@ -287,11 +288,11 @@ export default function ParlayBoard({ kind, sources, chrome, pool: givenPool, bo
       <LowMinutesLine slate={chrome.slate} listed={build ? buildPool.map((l) => l.e) : list.flatMap((x) => x.legs.map((l) => l.e))} />
 
       {!free && <div className="mt-3 sm:mt-5 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <FitRow className="max-sm:w-full sm:contents"><div role="tablist" aria-label="Parlay legs from" className={cx("flex", TAB_BAR)}>
+        <FitRow className="max-sm:w-full sm:contents"><div role="tablist" aria-label="Parlay legs from" className={cx("flex max-sm:w-full max-sm:min-w-max", TAB_BAR)}>
           {sources.map(([k, l, help]) => (
-            <button key={k} role="tab" aria-selected={!build && kind === k} title={help} onClick={() => setGrid({ parlaySource: k, [PARLAY_PREFS[k]]: { ...(grid[PARLAY_PREFS[k]] ?? {}), build: false } })} className={tabCls(!build && kind === k)}>{l}</button>
+            <button key={k} role="tab" aria-selected={!build && kind === k} title={help} onClick={() => setGrid({ parlaySource: k, [PARLAY_PREFS[k]]: { ...(grid[PARLAY_PREFS[k]] ?? {}), build: false } })} className={cx(tabCls(!build && kind === k), "max-sm:flex-1")}>{l}</button>
           ))}
-          <button role="tab" aria-selected={build} title="Pick your own legs and price them at every book" onClick={() => { chrome.clearSearch(); set({ build: true }); }} className={tabCls(build)}>Build</button>
+          <button role="tab" aria-selected={build} title="Pick your own legs and price them at every book" onClick={() => { chrome.clearSearch(); set({ build: true }); }} className={cx(tabCls(build), "max-sm:flex-1")}>Build</button>
         </div></FitRow>
         {!build && <FitRow className="items-center gap-x-3 max-sm:w-full sm:contents">
           <div role="radiogroup" aria-label="Legs per parlay" className={cx("flex items-center text-[13px] text-muted", TAB_BAR)}>
@@ -301,15 +302,15 @@ export default function ParlayBoard({ kind, sources, chrome, pool: givenPool, bo
         </FitRow>}
       </div>}
 
-      <div className={cx("bar-parlays bar-grow mt-2 flex flex-wrap items-center gap-1.5 sm:gap-2", free ? "sm:mt-5" : "sm:mt-3")}>
+      <div className={cx("bar-parlays bar-grow mt-2 flex flex-wrap items-center gap-1.5 sm:gap-2", free ? "sm:mt-5" : "sm:mt-3", onBoard && "max-sm:hidden" /* phones: the board has its own row */)}>
         {!build && <ToolbarTop tools={chrome.tools}>{chrome.search}</ToolbarTop>}
         <PickRow>
           {build && <ToolbarTop tools={chrome.tools} />}
           {!onBoard && chrome.phoneMarket}
-          <BooksButton />
-          <UploadBarButton className="sm:hidden" short="hidden" />
+          {onBoard ? <div className="contents max-sm:hidden"><BooksButton /></div> : <BooksButton /> /* phones: the board's price menu has the books */}
+          {!build && <UploadBarButton className="sm:hidden" short="hidden" />}
         </PickRow>
-        {!atdUi && <StakeBox value={stakeU} each={money(stakeEach)} info={stakeHelp} onChange={(v) => set({ stakeU: v })} />}
+        {!atdUi && !onBoard && <StakeBox value={stakeU} each={money(stakeEach)} info={stakeHelp} onChange={(v) => set({ stakeU: v })} />}
         {onBoard && <label title={stakeHelp} className="flex h-9 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted max-sm:hidden">
           Stake Each
           <input type="number" aria-label="Stake each, units" step={0.25} min={0} value={stakeU} onChange={(ev) => set({ stakeU: Math.max(0, +ev.target.value || 0) })} className="w-12 bg-transparent text-right font-semibold text-fg outline-none" />u
@@ -344,8 +345,8 @@ export default function ParlayBoard({ kind, sources, chrome, pool: givenPool, bo
 
       <div className="mt-2 sm:mt-4">
         {build ? (
-          <ParlayBuilder tools={chrome.tools} free={free} pool={buildPool} findHidden={findHidden} priceFrom={priceFrom ?? buildFrom ?? pool} books={parlayBooks} picks={buildFrom ? buildPicks : pr.picks ?? []} setPicks={(ids) => (buildFrom ? setGrid({ pvBuildPicks: ids }) : set({ picks: ids }))} fmt={fmt} stakeOf={stakeFor} stars={stars}
-            legHitLabel={buildFrom ? "Hit" : kind === "atd" ? "Score" : "Leg hit"} mixed={!!buildFrom} pricedAt={pricedAt} board={buildFrom && boardEvals && { slate: chrome.slate, evals: boardEvals }} />
+          <ParlayBuilder free={free} pool={buildPool} findHidden={findHidden} priceFrom={priceFrom ?? buildFrom ?? pool} books={parlayBooks} picks={buildFrom ? buildPicks : pr.picks ?? []} setPicks={(ids) => (buildFrom ? setGrid({ pvBuildPicks: ids }) : set({ picks: ids }))} fmt={fmt} stakeOf={stakeFor} stars={stars}
+            legHitLabel={buildFrom ? "Hit" : kind === "atd" ? "Score" : "Leg hit"} mixed={!!buildFrom} pricedAt={pricedAt} board={buildFrom && boardEvals && { slate: chrome.slate, evals: boardEvals, stake: <StakeChip value={stakeU} each={money(stakeEach)} help={stakeHelp} onChange={(v) => set({ stakeU: v })} /> }} />
         ) : (<>
           {oneGame && (
             <p className="mb-3 rounded-xl bg-warn/10 px-4 py-3 text-[13px] text-muted">
