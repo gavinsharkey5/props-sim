@@ -86,7 +86,7 @@ function UnitBox() {
 /** Phone menu groups. Any page not listed here lands in Model, so a new page can't go missing. */
 const MENU_GROUPS: { label: string; keys: string[] | null }[] = [
   { label: "Today's Bets", keys: ["plays", "player", "ladders", "td", "parlays", "compare", "watchlist", "calculator"] },
-  { label: "Research", keys: ["props", "odds", "simulator"] },
+  { label: "Research", keys: ["lineups", "props", "odds", "simulator"] },
   { label: "Model", keys: null },
 ];
 const MENU_LISTED = MENU_GROUPS.flatMap((g) => g.keys ?? []);
