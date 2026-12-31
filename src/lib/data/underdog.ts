@@ -1,5 +1,5 @@
 /**
- * @UnderdogNBA's injury and lineup posts, from X's paid API. X charges for every post it returns, but only once per post per UTC day.
+ * @UnderdogNBA's and @UnderdogNFL's injury and lineup posts, from X's paid API. X charges for every post it returns, but only once per post per UTC day.
  * So we ask only for alerts (not video highlights), and in one-hour pieces: a finished hour is asked for once and kept.
  */
 import "server-only";
@@ -14,11 +14,15 @@ type RawPost = Omit<UnderdogPost, "teams" | "five">;
 export interface RosterTeam { abbr: string; name: string; players: string[] }
 
 const HOUR = 3600_000;
-const HOURS_BACK = 6;
-export const QUERY = 'from:UnderdogNBA (alert OR questionable OR doubtful OR probable OR injury OR "ruled out" OR "will not return" OR available OR listed OR "will play" OR "will not play" OR "minutes restriction") -is:retweet -is:reply';
+/** NFL posts are mostly practice reports ("DeVonta Smith (calf) doesn't practice Wednesday"), and stay useful for a day. `keep`: hours a finished piece is saved, longer than `back` so it isn't paid for twice. */
+const FEED: Record<"NBA" | "NFL", { query: string; back: number; keep: number; version: string }> = {
+  NBA: { back: 6, keep: 12, version: "underdog-nba-v2", query: 'from:UnderdogNBA (alert OR questionable OR doubtful OR probable OR injury OR "ruled out" OR "will not return" OR available OR listed OR "will play" OR "will not play" OR "minutes restriction") -is:retweet -is:reply' },
+  NFL: { back: 24, keep: 36, version: "underdog-nfl-v1", query: 'from:UnderdogNFL (alert OR practice OR practices OR questionable OR doubtful OR injury OR inactive OR active OR IR OR "ruled out" OR "will not return" OR "will play" OR "will not play" OR "won\'t play" OR "expected to play") -is:retweet -is:reply' },
+};
+export type PostSport = keyof typeof FEED;
 
 /** The clock hours to ask for, oldest first. An hour is closed a minute after it ends, so late posts aren't missed. */
-export function hourPieces(now: number, back = HOURS_BACK): { start: number; closed: boolean }[] {
+export function hourPieces(now: number, back = FEED.NBA.back): { start: number; closed: boolean }[] {
   const first = Math.floor(now / HOUR) * HOUR - back * HOUR;
   return Array.from({ length: back + 1 }, (_, i) => ({ start: first + i * HOUR, closed: now >= first + (i + 1) * HOUR + 60_000 }));
 }
@@ -26,18 +30,18 @@ export function hourPieces(now: number, back = HOURS_BACK): { start: number; clo
 const stamp = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
 const clean = (s: string) => s.replace(/https:\/\/t\.co\/\w+/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
 
-async function askX(start: number, closed: boolean): Promise<RawPost[]> {
-  const q = new URLSearchParams({ query: QUERY, max_results: "100", "tweet.fields": "created_at", start_time: stamp(start), ...(closed && { end_time: stamp(start + HOUR) }) });
+async function askX(sport: PostSport, start: number, closed: boolean): Promise<RawPost[]> {
+  const q = new URLSearchParams({ query: FEED[sport].query, max_results: "100", "tweet.fields": "created_at", start_time: stamp(start), ...(closed && { end_time: stamp(start + HOUR) }) });
   const r = await fetch(`https://api.x.com/2/tweets/search/recent?${q}`, { headers: { Authorization: `Bearer ${process.env.X_BEARER_TOKEN?.trim()}` }, cache: "no-store", signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error(`X ${r.status} ${(await r.text()).slice(0, 200)}`); // thrown, so a failure is never saved
   const d = (await r.json()) as { data?: { id: string; text: string; created_at: string }[] };
   return (d.data ?? []).map((p) => ({ id: p.id, text: clean(p.text), at: p.created_at }));
 }
 
-const piece = (start: number, closed: boolean) =>
-  unstable_cache(() => askX(start, closed), ["underdog-nba-v2", String(start), closed ? "closed" : "open"], { revalidate: closed ? 12 * 3600 : 60 })();
+const piece = (sport: PostSport, start: number, closed: boolean) =>
+  unstable_cache(() => askX(sport, start, closed), [FEED[sport].version, String(start), closed ? "closed" : "open"], { revalidate: closed ? FEED[sport].keep * 3600 : 60 })();
 
-const has = (text: string, name: string) => !!name && new RegExp(`(^| )${name}s?( |$)`).test(text);
+const has = (text: string, name: string) => !!name && text.includes(name) && new RegExp(`(^| )${name}s?( |$)`).test(text);
 
 /** The five a post announces, with who each name could be on that team's roster. */
 export function fiveIn(text: string, teams: RosterTeam[]): AnnouncedFive | undefined {
@@ -57,19 +61,19 @@ export function teamsIn(text: string, teams: RosterTeam[]): string[] {
   }).map((x) => x.abbr);
 }
 
-async function rosters(): Promise<RosterTeam[]> {
-  const teams = await espnTeams("NBA");
-  return pool(teams, 8, async (t) => ({ abbr: t.abbr, name: t.name, players: (await espnRoster("NBA", t.id)).map((a) => a.name) }));
+async function rosters(sport: PostSport): Promise<RosterTeam[]> {
+  const teams = await espnTeams(sport);
+  return pool(teams, 8, async (t) => ({ abbr: t.abbr, name: t.name, players: (await espnRoster(sport, t.id)).map((a) => a.name) }));
 }
 
 /** The last few hours of posts, newest first. Null when there is no key, or X won't answer at all. */
-export async function underdogPosts(now = Date.now()): Promise<UnderdogPost[] | null> {
+export async function underdogPosts(sport: PostSport = "NBA", now = Date.now()): Promise<UnderdogPost[] | null> {
   if (!process.env.X_BEARER_TOKEN) return null;
-  const got = await Promise.all(hourPieces(now).map((p) => piece(p.start, p.closed).catch((e) => { console.warn("Underdog posts", e); return null; })));
+  const got = await Promise.all(hourPieces(now, FEED[sport].back).map((p) => piece(sport, p.start, p.closed).catch((e) => { console.warn("Underdog posts", e); return null; })));
   if (got.every((g) => !g)) return null;
   const posts = [...new Map(got.flatMap((g) => g ?? []).map((p) => [p.id, p])).values()].sort((a, b) => b.at.localeCompare(a.at));
   if (!posts.length) return [];
-  const teams = await rosters().catch(() => []);
+  const teams = await rosters(sport).catch(() => []);
   return posts.map((p) => {
     const five = fiveIn(p.text, teams);
     return { ...p, teams: teamsIn(p.text, teams), ...(five && { five }) };
