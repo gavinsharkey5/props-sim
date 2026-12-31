@@ -1,12 +1,14 @@
 "use client";
-import { moneyOn, tooThin } from "@/lib/bookPrice";
+import { tooThin } from "@/lib/bookPrice";
 import { useCallback, useMemo, useState } from "react";
 import { useApp } from "@/store/app";
 import { americanToProb, formatOdds, formatPct, kellyFraction, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { oppLabel, type EdgeOpp } from "@/lib/edges";
 import { groupOf } from "@/lib/markets";
 import { BetLink, PickButton, PlacedToggle, placedKey, toPick, usePlaced } from "./edges/common";
-import ParlayBoard, { atdLegs, mainLegs, parlayKind, unpricedLegs, type Leg, type ParlayKind } from "./ParlayBoard";
+import ParlayBoard, { atdLegs, mainLegs, type Leg, type ParlayKind } from "./ParlayBoard";
+import { boardLegs, ladderRows, parlayKind, type AltStep, type LadderRow } from "./boardLegs";
+export type { AltStep, LadderRow };
 import { NO_BET, passesBet } from "@/lib/betFilters";
 import { cardSide, collectPlays, ladderRungs, mainPrices } from "@/lib/plays";
 import { hasStarList, isStar } from "@/lib/stars";
@@ -20,7 +22,6 @@ import { BookBadge, Liquidity, TeamMark, cx, fmtLine } from "./ui";
 import DataStatus from "./DataStatus";
 import GameStrip from "./GameStrip";
 import { isLadderRung, recentHit } from "@/lib/recent";
-import { placeholderOvers } from "@/lib/placeholder";
 import { useProjections } from "@/lib/useProjections";
 import LoadProjections, { UploadHint } from "./LoadProjections";
 import { FiltersButton, MaxTag, PlayerPhoto, money } from "./plays/common";
@@ -42,7 +43,6 @@ export interface MarketRow {
   alts: AltStep[]; // alt lines (both sides) clearing the alt floor
 }
 
-export interface AltStep { est?: boolean /* no fair odds: p is what the price implies, and there is no edge */; e: EvalProp; side: Side; line: number; book: string; odds: number; edge: number; p: number; books: number; updated?: string /* when the price was last checked */; money?: number /* dollars available, on prediction markets that say */ }
 const NO_STARS: string[] = [];
 /** "[logo] vs [logo]" */
 function Matchup({ e, size = 14 }: { e: EvalProp; size?: number }) {
@@ -54,70 +54,6 @@ function Matchup({ e, size = 14 }: { e: EvalProp; size?: number }) {
     </span>
   );
 }
-interface BookRung { book: string; over?: AltStep; under?: AltStep }
-export interface LadderRow { line: number; over?: AltStep; under?: AltStep; all: BookRung[] }
-
-
-
-/** Every line posted for each player + market at your books, lowest first, with the best over and under. */
-function ladderRows(evals: EvalProp[], myBooks: string[], est = false /* keep prices without fair odds */, real = false /* leave out placeholder overs */): Map<string, LadderRow[]> {
-  const fake = new Set<EvalProp["books"][number]>();
-  if (real) {
-    const quotes = new Map<string, EvalProp["books"]>();
-    for (const e of evals) { const pm = `${e.player.id}|${e.market.key}`; quotes.set(pm, [...(quotes.get(pm) ?? []), ...e.books]); }
-    for (const q of quotes.values()) for (const b of placeholderOvers(q)) fake.add(b);
-  }
-  const all = new Map<string, Map<number, LadderRow>>();
-  for (const e of evals) {
-    const pm = `${e.player.id}|${e.market.key}`;
-    const by = all.get(pm) ?? new Map<number, LadderRow>();
-    all.set(pm, by);
-    for (const b of e.books) {
-      if (!myBooks.includes(b.book)) continue;
-      const row = by.get(b.line) ?? { line: b.line, all: [] };
-      let br = row.all.find((x) => x.book === b.book); // a book can post the same line twice (main + alt feed)
-      if (!br) { br = { book: b.book }; row.all.push(br); }
-      for (const side of ["over", "under"] as Side[]) {
-        const odds = side === "over" ? b.over : b.under;
-        const edge = (side === "over" ? b.edgeOver : b.edgeUnder) ?? (est ? 0 : undefined), p = (side === "over" ? b.pOver : b.pUnder) ?? (est && odds != null ? americanToProb(odds) : undefined);
-        if (odds == null || edge == null || p == null || tooThin(b, side) || (side === "over" && fake.has(b))) continue;
-        const money = moneyOn(b, side) ?? undefined;
-        if (!br[side] || odds > br[side]!.odds) br[side] = { e, side, line: b.line, book: b.book, odds, edge, p, books: 1, est, updated: b.updated, money };
-        const cur = row[side];
-        if (!cur) row[side] = { e, side, line: b.line, book: b.book, odds, edge, p, books: 1, est, money };
-        else if (odds > cur.odds) Object.assign(cur, { e, book: b.book, odds, edge, p, money });
-      }
-      by.set(b.line, row);
-    }
-  }
-  const out = new Map<string, LadderRow[]>();
-  for (const [k, by] of all) {
-    const rows = [...by.values()].sort((a, b) => a.line - b.line);
-    for (const r of rows) for (const sd of ["over", "under"] as Side[]) { const c = r[sd]; if (c) c.books = r.all.filter((x) => x[sd]).length; }
-    for (const r of rows) r.all.sort((a, b) => (b.over?.odds ?? -1e9) - (a.over?.odds ?? -1e9) || (b.under?.odds ?? -1e9) - (a.under?.odds ?? -1e9));
-    out.set(k, rows);
-  }
-  return out;
-}
-
-/** Every posted line, over and under, at every one of your books, as parlay legs. */
-function boardLegs(evals: EvalProp[], ladderMap: Map<string, LadderRow[]>, mainLine: Map<string, number>, myBooks: string[]): Leg[] {
-  const out: Leg[] = [];
-  for (const [pm, rows] of ladderMap) {
-    for (const row of rows) for (const br of row.all) for (const side of ["over", "under"] as Side[]) {
-      const x = br[side];
-      if (!x || x.e.market.model.type === "multiDouble") continue;
-      const m = x.e.market, atd = m.key === "anytime_td";
-      if (atd && (side === "under" || x.e.player.sport === "NBA")) continue;
-      const label = atd ? "Anytime TD" : m.binary ? `${m.label} ${side === "over" ? "Yes" : "No"}` : `${side === "over" ? "o" : "u"}${fmtLine(row.line)} ${m.short}`;
-      const type = atd ? "atd" : m.binary || !x.e.prop.alt || row.line === mainLine.get(pm) ? "main" : "alt"; // a book's own main line counts as main
-      out.push({ e: x.e, label, book: br.book, odds: x.odds, p: x.p, edge: x.edge, type, side, line: row.line, isMain: row.line === (mainLine.get(pm) ?? (x.e.prop.alt ? null : x.e.line)) });
-    }
-  }
-  for (const l of unpricedLegs(evals, (b, side) => myBooks.includes(b.book) && !tooThin(b, side), mainLine)) out.push(l); // players without a projection
-  return out;
-}
-
 const NO_EVALS: EvalProp[] = [];
 
 export default function PlayerView({ evals, fmt, mode = "player", chrome, boardEvals = evals, searchEvals = NO_EVALS }: { evals: EvalProp[]; boardEvals?: EvalProp[] /* every game and market, whatever the filters: keeps your picked legs priced */; searchEvals?: EvalProp[] /* every game, in the markets shown: who a name search in the parlay builder can find */; fmt: OddsFormat; mode?: "player" | "ladders" | "td" | "parlays"; chrome: CardsChrome }) {

@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useApp } from "@/store/app";
 import { useData } from "@/store/data";
 import type { EvalProp } from "@/lib/evaluate";
-import { americanToDecimal, americanToProb, noVig, decimalToAmerican, formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
+import { americanToDecimal, decimalToAmerican, formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
 import { atdStake } from "@/lib/atd";
 import { capStake } from "@/lib/betLimits";
 import { countBetFilters, NO_BET, passesBet, type BetFilters } from "@/lib/betFilters";
@@ -16,12 +16,11 @@ import GameStrip from "./GameStrip";
 import { UploadBarButton } from "./LoadProjections";
 import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
 import ParlayBuilder from "./ParlayBuilder";
+import { NO_PARLAY, PARLAY_PREFS, parlayKind, parlayStake } from "./boardLegs";
+export { unpricedLegs } from "./boardLegs";
 import type { CardsChrome } from "./PlayerCards";
 import { BooksButton, CheckRow, FiltersButton, NumberRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, PlayerPhoto, PosMatchup, ROW, PickRow, FilterRow, StakeBox, StarsCheck, ToolbarTop, money, TAB_BAR, tabCls } from "./plays/common";
 import { SportTitleLogo } from "./shell/nav";
-
-/** Exchanges don't take parlays. */
-const NO_PARLAY = new Set(["kalshi", "polymarket", "novig", "prophetx"]);
 
 /** One bet that can go in a parlay: a player's Anytime TD, a main line, or one alt line (e.g. o79.5 Rush+Rec Yards). */
 /** type: which list the leg came from (used by the builder, which mixes main lines, alt lines and Anytime TDs). */
@@ -37,11 +36,8 @@ export const DEFAULT_LADDER_PARLAY: ParlayPrefs = { legs: 2, sort: "balanced", m
 /** default "Parlay hit" floor for each leg count */
 const HIT_FLOOR: Record<ParlayKind, Record<LegCount, number>> = { atd: { 2: 8, 3: 3, 4: 1 }, ladder: { 2: 15, 3: 6, 4: 2.5 }, main: { 2: 15, 3: 6, 4: 2.5 } };
 export type ParlayKind = "atd" | "ladder" | "main";
-const PREFS = { atd: "pvParlay", main: "pvMainParlay", ladder: "pvLadParlay" } as const;
-/** Where the Parlays legs come from. Plays is now a switch on Main Lines, and there are no NBA touchdowns. */
-export const parlayKind = (source: ParlayKind | "plays" | undefined, sport: string): ParlayKind => (!source || source === "plays" || (source === "atd" && sport === "NBA") ? "main" : source);
 /** The Build tab is open on Parlays. */
-export const parlayBuildOpen = (grid: { [K in (typeof PREFS)[ParlayKind]]?: Partial<ParlayPrefs> } & { parlaySource?: ParlayKind | "plays" }, sport: string): boolean => !!grid[PREFS[parlayKind(grid.parlaySource, sport)]]?.build;
+export const parlayBuildOpen = (grid: { [K in (typeof PARLAY_PREFS)[ParlayKind]]?: Partial<ParlayPrefs> } & { parlaySource?: ParlayKind | "plays" }, sport: string): boolean => !!grid[PARLAY_PREFS[parlayKind(grid.parlaySource, sport)]]?.build;
 const SORTS: [ParlaySort, string][] = [["balanced", "Balanced"], ["ev", "Best EV"], ["likely", "Most Likely"]];
 
 /** "o9.5 KICK PTS" with the full market name: "o9.5 Kicking Points". */
@@ -63,48 +59,6 @@ export function mainLegs(evals: EvalProp[]): Leg[] {
         if (odds == null || p == null || edge == null) continue; // edge is checked by the filters ("Legs without an edge" lets any through)
         const label = e.market.binary ? `${e.market.label} ${over ? "Yes" : "No"}` : `${over ? "o" : "u"}${b.line} ${e.market.short}`;
         out.push({ e, label, book: b.book, odds, p, edge });
-      }
-    }
-  }
-  return out;
-}
-
-/** Names the books list in player markets that aren't players. */
-const NOT_A_PLAYER = /D\/ST$|^no (touchdown|td|scorer)/i;
-
-/**
- * Lines we have no fair price for (no projection for that player or stat), so the builder can still list every player with odds.
- * The chance to hit comes from the books: the average with the vig taken out where a book posts both sides, else the average of the
- * one-sided prices (a little high, since the vig is still in them).
- */
-export function unpricedLegs(evals: EvalProp[], usable: (b: EvalProp["books"][number], side: "over" | "under") => boolean, mainLine: Map<string, number>): Leg[] {
-  type Px = { e: EvalProp; b: EvalProp["books"][number] };
-  const lines = new Map<string, Px[]>();
-  for (const e of evals) {
-    if (e.market.model.type === "multiDouble" || NOT_A_PLAYER.test(e.player.name)) continue;
-    for (const b of e.books) {
-      if (b.pOver != null) continue; // priced: already in the list
-      const k = `${e.player.id}|${e.market.key}|${b.line}`;
-      const l = lines.get(k);
-      if (l) l.push({ e, b }); else lines.set(k, [{ e, b }]);
-    }
-  }
-  const avg = (xs: number[]) => (xs.length ? xs.reduce((a, x) => a + x, 0) / xs.length : null);
-  const out: Leg[] = [];
-  for (const pxs of lines.values()) {
-    const fair = avg(pxs.flatMap(({ b }) => (b.over != null && b.under != null ? [noVig(b.over, b.under)[0]] : [])));
-    for (const side of ["over", "under"] as const) {
-      const p = fair != null ? (side === "over" ? fair : 1 - fair) : avg(pxs.flatMap(({ b }) => (b[side] != null ? [americanToProb(b[side])] : [])));
-      if (p == null) continue;
-      for (const { e, b } of pxs) {
-        const odds = b[side], m = e.market, atd = m.key === "anytime_td";
-        if (odds == null || !usable(b, side) || (atd && (side === "under" || e.player.sport === "NBA"))) continue;
-        out.push({
-          e, book: b.book, odds, p, edge: 0, est: true, side, line: b.line,
-          label: atd ? "Anytime TD" : m.binary ? `${m.label} ${side === "over" ? "Yes" : "No"}` : `${side === "over" ? "o" : "u"}${b.line} ${m.short}`,
-          isMain: b.line === (mainLine.get(`${e.player.id}|${m.key}`) ?? (e.prop.alt ? null : e.line)),
-          type: atd ? "atd" : m.binary || !e.prop.alt || b.line === mainLine.get(`${e.player.id}|${m.key}`) ? "main" : "alt",
-        });
       }
     }
   }
@@ -230,7 +184,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: givenPool, bo
   findLegs?: (name: string) => Leg[] /* every line for the players a name matches, in any game */;
 }) {
   const setGrid = useApp((st) => st.setGrid);
-  const key = PREFS[kind];
+  const key = PARLAY_PREFS[kind];
   const grid = useApp((st) => st.grid);
   const saved = grid[key];
   const prefs: ParlayPrefs = { ...(kind === "atd" ? DEFAULT_PARLAY : DEFAULT_LADDER_PARLAY), starsOnly: !!listStars?.size, ...(saved ?? {}) }; // your stars by default
@@ -306,7 +260,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: givenPool, bo
   const page = allowed.slice(0, limit);
   const capped = list.length - allowed.length; // held back by Max per player
   /** A built parlay of only Anytime TDs follows the ATD stake table; anything else is the set number of units. */
-  const stakeFor = (book: string, odds: number, ev: number, legs?: Leg[]) => capStake((free ? false : legs ? legs.every((l) => l.e.market.key === "anytime_td") : kind === "atd") ? atdStake(odds, ev) : Math.round(unit * stakeU * 100) / 100, limits, sport, book).amt;
+  const stakeFor = (book: string, odds: number, ev: number, legs?: Leg[]) => parlayStake(free ? false : legs ? legs.every((l) => l.e.market.key === "anytime_td") : kind === "atd", odds, ev, unit, stakeU, limits, sport, book);
   const defaults = kind === "atd" ? DEFAULT_PARLAY : DEFAULT_LADDER_PARLAY;
   const reset = () => { setGrid({ pvMinOdds: null, pvMaxOdds: null, phase: "pregame", pvBet: {} }); set({ playsOnly: false, minLegHit: defaults.minLegHit, minHit: HIT_FLOOR[kind][pr.legs], minEv: defaults.minEv, maxPerPlayer: defaults.maxPerPlayer, sameGame: false }); };
   const minOdds = grid.pvMinOdds ?? null, maxOdds = grid.pvMaxOdds ?? null;
@@ -333,7 +287,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: givenPool, bo
       {!free && <div className="mt-3 sm:mt-5 flex flex-wrap items-center gap-x-3 gap-y-2">
         <FitRow className="max-sm:w-full sm:contents"><div role="tablist" aria-label="Parlay legs from" className={cx("flex", TAB_BAR)}>
           {sources.map(([k, l, help]) => (
-            <button key={k} role="tab" aria-selected={!build && kind === k} title={help} onClick={() => setGrid({ parlaySource: k, [PREFS[k]]: { ...(grid[PREFS[k]] ?? {}), build: false } })} className={tabCls(!build && kind === k)}>{l}</button>
+            <button key={k} role="tab" aria-selected={!build && kind === k} title={help} onClick={() => setGrid({ parlaySource: k, [PARLAY_PREFS[k]]: { ...(grid[PARLAY_PREFS[k]] ?? {}), build: false } })} className={tabCls(!build && kind === k)}>{l}</button>
           ))}
           <button role="tab" aria-selected={build} title="Pick your own legs and price them at every book" onClick={() => { chrome.clearSearch(); set({ build: true }); }} className={tabCls(build)}>Build</button>
         </div></FitRow>

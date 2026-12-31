@@ -1,4 +1,4 @@
-import type { Prop, Slate, Sport } from "../types";
+import type { BookGameLine, Prop, Slate, Sport } from "../types";
 import { mockProvider } from "./mock";
 import { oddsApiProvider } from "./oddsapi";
 import type { HeldOdds } from "../paper/schedule";
@@ -15,7 +15,7 @@ export type SlateBase = Omit<Slate, "props">;
 export interface DataProvider {
   name: string;
   getSlate(sport: Sport): Promise<SlateBase>;
-  getOdds(sport: Sport): Promise<{ updatedAt: string; props: Prop[]; gameAt?: Record<string, number>; meta?: OddsMeta }>;
+  getOdds(sport: Sport): Promise<{ updatedAt: string; props: Prop[]; gameAt?: Record<string, number>; gameLines?: Record<string, BookGameLine[]>; meta?: OddsMeta }>;
   /** Force-refresh cached odds (live providers only). */
   refresh?(sport: Sport): Promise<OddsMeta>;
   /** When live odds were last pulled (ms), shared across server instances. */

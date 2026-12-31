@@ -6,7 +6,7 @@
  * hourly (ODDS_TTL_MIN; NFL only on game days), then every 5 minutes from 4 hours out and every 2 in the last hour (oddsCache.ts).
  * The /events list and /sports calls are free.
  */
-import { linesFrom } from "../gameLine";
+import { bookLinesFrom, linesFrom, splitLines } from "../gameLine";
 import { last10Csv } from "./last10";
 import { revalidateTag } from "next/cache";
 import { archiveEnabled, readJson, versionOf, writeJson } from "../archive/server";
@@ -121,10 +121,12 @@ async function build(sport: Sport, only?: Set<string>, skip?: Set<string>): Prom
     return t > now - 10 * 60000 && t < now + horizon(sport) && (!only || only.has(e.id));
   });
 
-  // spreads/totals for the slate (cheap: 2 markets x 1 book group per call)
-  type Lines = (OaEvent & { bookmakers: { key: string; markets: { key: string; outcomes: OaOutcome[] }[] }[] })[];
+  // moneyline, spread and total for the slate, at most once per ODDS_TTL_MIN: 3 markets x 2 book groups = 6 credits a call.
+  // The end date is a whole day so the address (and the saved copy) stays the same all day, and the answer stays under Next's 2MB cache limit.
+  type Lines = (OaEvent & { bookmakers: { key: string; last_update?: string; markets: { key: string; last_update?: string; outcomes: OaOutcome[] }[] }[] })[];
+  const DAY = 86_400_000, until = `${new Date((Math.floor((now + horizon(sport)) / DAY) + 1) * DAY).toISOString().slice(0, 19)}Z`;
   const lines = upcoming.length
-    ? (await oa<Lines>(`/v4/sports/${SPORT_KEY[sport]}/odds?markets=spreads,totals&bookmakers=draftkings,fanduel&oddsFormat=american`, TTL(), tag)) ?? []
+    ? (await oa<Lines>(`/v4/sports/${SPORT_KEY[sport]}/odds?markets=h2h,spreads,totals&bookmakers=${Object.keys(BOOKS).join(",")}&oddsFormat=american&includeBetLimits=true&commenceTimeTo=${until}`, TTL(), tag)) ?? []
     : [];
 
   const teams: Record<string, Team> = {};
@@ -138,7 +140,8 @@ async function build(sport: Sport, only?: Set<string>, skip?: Set<string>): Prom
       teams[ourTeamId(sport, t)] ??= { id: ourTeamId(sport, t), sport, abbr: t.abbr, name: t.name, color: t.color, logo: t.logo, record: "" };
     }
     const l = lines.find((x) => x.id === e.id);
-    games.push({ id: `${sport}-${e.id}`, sport, homeId: ourTeamId(sport, home), awayId: ourTeamId(sport, away), start: e.commence_time, ...linesFrom(l?.bookmakers, e.home_team), status: "pregame" });
+    const cards = l?.bookmakers.filter((b) => b.key === "draftkings" || b.key === "fanduel"); // the game cards' spread and total
+    games.push({ id: `${sport}-${e.id}`, sport, homeId: ourTeamId(sport, home), awayId: ourTeamId(sport, away), start: e.commence_time, ...linesFrom(cards, e.home_team), status: "pregame", lines: bookLinesFrom(l?.bookmakers, e.home_team, e.away_team, BOOKS, withFee) });
   }
 
   // records from ESPN scoreboards for the slate's dates
@@ -381,12 +384,12 @@ async function withDefense(sport: Sport, slate: Promise<SlateBase>): Promise<Sla
 export const oddsApiProvider: DataProvider = {
   name: "oddsapi",
   async getSlate(sport) {
-    return withDefense(sport, withSnaps(sport, getBuilt(sport).then((b) => b.slate)));
+    return withDefense(sport, withSnaps(sport, getBuilt(sport).then((b) => ({ ...b.slate, games: splitLines(b.slate.games).games }))));
   },
   async getOdds(sport) {
     const b = await getBuilt(sport);
     const gameAt = Object.fromEntries(b.slate.games.map((g) => [g.id, b.gameAt?.[g.id] ?? b.builtAt]));
-    return { updatedAt: new Date(b.lastPull ?? b.builtAt).toISOString(), props: b.props, gameAt, meta: { ...(b.meta ?? lastMeta), provider: "oddsapi" } };
+    return { updatedAt: new Date(b.lastPull ?? b.builtAt).toISOString(), props: b.props, gameAt, gameLines: splitLines(b.slate.games).gameLines, meta: { ...(b.meta ?? lastMeta), provider: "oddsapi" } };
   },
   /** Demo projections for live mode: each player's average over his last 10 games. */
   async sampleProjectionsCsv(sport) {

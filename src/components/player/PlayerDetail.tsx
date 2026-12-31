@@ -37,9 +37,15 @@ import { SortTh, oddsKey, sortControl, sortRows, type SortState } from "../sorta
 
 type Range = "l5" | "l10" | "l20" | "l30" | "season" | "last" | "h2h";
 
-export default function PlayerDetail() {
-  const { id } = useParams<{ id: string }>();
-  const search = useSearchParams();
+/** Which bet the player screen is on. */
+export interface PlayerSpot { id: string; market?: string; line?: number; side?: Side }
+
+/** `popup`: shown over another page, which keeps the market and line here instead of in the address bar. */
+export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; onSpot?: (s: PlayerSpot) => void }) {
+  const params = useParams<{ id: string }>();
+  const id = popup?.id ?? params.id;
+  const query = useSearchParams();
+  const search = popup ? new URLSearchParams(Object.entries({ market: popup.market, line: popup.line, side: popup.side }).flatMap(([k, v]) => (v == null ? [] : [[k, String(v)]]))) : query;
   const router = useRouter();
   const app = useApp();
   const minLiquidity = app.edgePrefs.minLiquidity ?? 10;
@@ -165,7 +171,7 @@ export default function PlayerDetail() {
   const fair = e.fair ? (isOver ? e.fair.over : e.fair.under) : null;
   const watchOn = app.watchlist.includes(e.watchKey);
   const tabKey = onMinutes ? MINUTES : onUsage ?? marketKey;
-  const setQuery = (m: string, l?: number) => router.replace(`/player/${id}?market=${m}${l != null ? `&line=${l}` : ""}${backTo ? `&from=${from}` : ""}`, { scroll: false });
+  const setQuery = (m: string, l?: number) => popup ? onSpot?.({ id, market: m, line: l }) : router.replace(`/player/${id}?market=${m}${l != null ? `&line=${l}` : ""}${backTo ? `&from=${from}` : ""}`, { scroll: false });
   const bookSp = sortControl(bookSort, setBookSort, ["book"]);
   const sortedBooks = [...e.books].sort((a, b) => Math.abs(a.line - e.line) - Math.abs(b.line - e.line) || (isOver ? (b.over ?? -9999) - (a.over ?? -9999) : (b.under ?? -9999) - (a.under ?? -9999)));
   // one row per book, at its line closest to this one; its other lines go in a collapsed list
@@ -256,7 +262,7 @@ export default function PlayerDetail() {
           )}
         </div>
   );
-  const matchTile = <Stat label={side === e.side ? "Matchup" : `${lean(e.side)} Matchup`}><a href="#matchup" title="Defense, recent form and history combined, A to F" className={cx(CHIP, "text-[16px]", gradeTint(e.grade))}>{e.grade}</a></Stat>;
+  const matchTile = <Stat label={side === e.side ? "Matchup" : `${lean(e.side)} Matchup`}><a href="#matchup" onClick={popup && ((ev) => { ev.preventDefault(); document.getElementById("matchup")?.scrollIntoView({ block: "start" }); })} title="Defense, recent form and history combined, A to F" className={cx(CHIP, "text-[16px]", gradeTint(e.grade))}>{e.grade}</a></Stat>;
   const edgeTile = (
     <Stat big className="min-[106rem]:flex-1" label={<>
       <span role="radiogroup" aria-label="Show Edge or Fair Odds" className="inline-flex rounded bg-bg p-px text-[10.5px] font-semibold leading-none">
@@ -396,7 +402,7 @@ export default function PlayerDetail() {
           <div className="flex items-center gap-1">
             <h1 className="mr-1.5 min-w-0 text-[26px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{player.name}</h1>
             <button onClick={() => app.toggleWatch(e.watchKey)} aria-pressed={watchOn} className="shrink-0 rounded-md p-1.5 hover:bg-panel-2" aria-label="Watch" title="Watchlist"><IStar className={cx("h-[18px] w-[18px]", watchOn ? "text-warn" : "text-dim")} filled={watchOn} /></button>
-            <button onClick={() => navigator.clipboard?.writeText(window.location.href)} className="shrink-0 rounded-md p-1.5 text-dim hover:bg-panel-2 hover:text-fg" aria-label="Copy link" title="Copy link"><IShare className="h-[18px] w-[18px]" /></button>
+            <button onClick={() => navigator.clipboard?.writeText(popup ? `${window.location.origin}/player/${id}?${search}` : window.location.href)} className="shrink-0 rounded-md p-1.5 text-dim hover:bg-panel-2 hover:text-fg" aria-label="Copy link" title="Copy link"><IShare className="h-[18px] w-[18px]" /></button>
           </div>
           <p className="mt-1 text-[14px] text-muted">
             {[player.pos, team.name].filter(Boolean).join(" · ")}
