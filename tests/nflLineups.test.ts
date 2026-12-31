@@ -21,6 +21,7 @@ describe("NFL lineups", () => {
     expect(spot(t, "lt").missing.map((p) => p.name)).toEqual(["Sewell"]);
     expect(spot(t, "rt").next).toBeUndefined(); // Borom is already playing left tackle
     expect(t.injured.find((p) => p.name === "Sewell")?.fill).toBe("Borom");
+    expect(t.injured.filter((p) => p.starter).map((p) => p.name)).toEqual(["Sewell"]); // Manu is a backup
   });
   it("skips a first-stringer ESPN just ruled out, and never uses one player twice", () => {
     const t = buildTeam(team, chart({ wr1: ["A", "B"], wr2: ["B", "C"] }), new Map([hurt("A", "Out")]), { A: use(0.9) });
@@ -36,6 +37,7 @@ describe("NFL lineups", () => {
   it("doesn't call a hurt backup QB missing", () => {
     const t = buildTeam(team, chart({ qb: ["Third", ["Starter", "Injured Reserve"], ["Backup", "Out"]] }), new Map(), { Third: use(0.5, 200), Starter: use(1, 900), Backup: use(1, 60) });
     expect(spot(t, "qb").missing.map((p) => p.name)).toEqual(["Starter"]);
+    expect(t.injured.map((p) => !!p.starter)).toEqual([true, false]); // one S per team at QB
     expect(t.injured.map((p) => p.fill)).toEqual(["Third", "Third"]); // the table still says who plays
   });
   it("shows 11 on defense by sitting whoever plays least up front", () => {
