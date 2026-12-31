@@ -31,6 +31,11 @@ export function TeamLogo({ team, size = 20 }: { team?: Team; size?: number }) {
   );
 }
 
+/** The purple S beside a starter's name. */
+export const StarterBadge = ({ small }: { small?: boolean }) => (
+  <span role="img" aria-label="Starter" title="Starter" className={cx("grid shrink-0 place-items-center rounded-full bg-fuchsia-600 font-extrabold leading-none text-white", small ? "h-3 w-3 text-[8px]" : "h-3.5 w-3.5 text-[9px]")}>S</span>
+);
+
 /** A team's logo standing in for its name in text: hover and screen readers get the name. */
 export function TeamMark({ team, size = 18, className }: { team?: Team; size?: number; className?: string }) {
   if (!team) return null;

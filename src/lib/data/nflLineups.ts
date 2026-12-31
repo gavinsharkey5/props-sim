@@ -11,7 +11,8 @@ import type { Team } from "../types";
 
 /** `snaps`: average share of his side's snaps in his last few games. `usual`: he has played at least half in a typical game this season. */
 export interface Usage { snaps: number; usual: boolean; total: number }
-export interface NflPlayer { id: string; name: string; status?: string; injury?: string; back?: string; snaps?: number; usual?: boolean }
+/** `starter`: first at his position now, or a regular when healthy. At QB, only whoever has played the most counts as the regular. */
+export interface NflPlayer { id: string; name: string; status?: string; injury?: string; back?: string; snaps?: number; usual?: boolean; starter?: boolean }
 /** One position. `player` is the first one on the depth chart who can play; `missing` are regulars he fills in for; `next` is who comes in after him. */
 export interface NflSpot { slot: string; pos: string; player?: NflPlayer; missing: NflPlayer[]; next?: NflPlayer }
 /** `spots`: 11 on offense, 11 on defense (five defensive backs). `base`: the front seven player who sits for the fifth defensive back. */
@@ -64,6 +65,11 @@ export function buildTeam(team: Team, depth: NflDepth, hurt: Map<string, EspnInj
     return { id: a.id, name: a.displayName, ...(status && status !== "Active" && { status, ...(injury && { injury }), ...(back && { back }) }), ...(u && { snaps: u.snaps, usual: u.usual }) };
   };
 
+  const qbs = (slots.qb?.athletes ?? []).filter((a) => use[a.id]?.total);
+  const topQb = qbs.length ? qbs.reduce((a, b) => (use[b.id].total > use[a.id].total ? b : a)).id : undefined;
+  const isQb = new Set((slots.qb?.athletes ?? []).map((a) => a.id));
+  const regular = (p: NflPlayer) => (isQb.has(p.id) ? p.id === topQb : !!p.usual);
+
   const fill = (order: string[]): NflSpot[] => {
     const here = order.filter((s) => slots[s]?.athletes.length);
     const lists = Object.fromEntries(here.map((s) => [s, slots[s].athletes.map(read)]));
@@ -82,6 +88,7 @@ export function buildTeam(team: Team, depth: NflDepth, hurt: Map<string, EspnInj
         gone.add(p.id);
         return true;
       }).sort((a, b) => (use[b.id]?.total ?? 0) - (use[a.id]?.total ?? 0)); // the main regular first
+      for (const p of missing) if (regular(p)) p.starter = true;
       const next = lists[s].find((p) => p.id !== player?.id && !isOut(p.status) && !taken.has(p.id));
       return { slot: s, pos: label(s), ...(player && { player }), missing, ...(next && { next }) };
     });
@@ -97,6 +104,7 @@ export function buildTeam(team: Team, depth: NflDepth, hurt: Map<string, EspnInj
     const p = read(a);
     if (!p.status || seen.has(p.id) || /^(h|pr|kr)$/.test(slot)) continue; // holders and returners are listed at their own position too
     seen.add(p.id);
+    if (regular(p) || (!isOut(p.status) && athletes[0].id === p.id)) p.starter = true;
     const kicks = /^(pk|p|ls)$/.test(slot); // no snaps to show: they only play special teams
     if (kicks) { delete p.snaps; delete p.usual; }
     const fillIn = spots.find((s) => s.missing.some((m) => m.id === p.id) || (slot === "qb" && s.slot === "qb" && isOut(p.status)))?.player ?? (isOut(p.status) ? undefined : spots.find((s) => s.player?.id === p.id)?.next);

@@ -4,7 +4,7 @@ import { useApp } from "@/store/app";
 import { useData } from "@/store/data";
 import { useNews, useNewsPolling, type NewsItem } from "@/store/news";
 import { injuryBadge } from "@/lib/injury";
-import { GameMark, cx } from "./ui";
+import { GameMark, cx, StarterBadge } from "./ui";
 
 const NONE: NewsItem[] = [];
 const SPEED = 40; // px per second
@@ -133,7 +133,7 @@ export default function NewsTicker() {
         className="flex shrink-0 items-center gap-1.5 whitespace-nowrap pr-8 text-[12px] hover:text-strong">
         <Logo src={n.logo} team={n.team} />
         <span className={n.skill === false ? "font-normal text-muted" : "font-bold text-strong"}>{n.name}</span>
-        {n.starter && <span role="img" aria-label="Starter" className="grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full bg-fuchsia-600 text-[9px] font-extrabold leading-none text-white">S</span>}
+        {n.starter && <StarterBadge />}
         {games.length > 0 && <span className={cx("text-[11px]", n.skill === false ? "text-dim" : "font-bold text-fg")}>{n.pos}</span>}
         {badge && <span className={cx("rounded px-1.5 py-px text-[10px] tracking-wide", n.skill === false ? "font-semibold opacity-70" : "font-extrabold", cls)}>{badge}</span>}
         <span className="text-muted">{n.injury ?? "status update"}{n.back && /Out|Reserve|Doubtful|Suspension/.test(n.status) && <span className="text-dim"> · back ~{n.back}</span>}</span>
