@@ -130,7 +130,7 @@ export function comparablePlayers(players: Record<string, Player>, main: Map<str
     .sort((x, y) => yards(y) - yards(x) || x.name.localeCompare(y.name));
 }
 
-// ---------- Fantasy mode: full PPR points from the books' lines ----------
+// ---------- Fantasy mode: full or half PPR points from the books' lines ----------
 
 /** Who can be compared on fantasy points: QBs with QBs, and any RB, WR or TE with any other. */
 export type FantasyType = "QB" | "FLEX";
@@ -141,8 +141,13 @@ export function fantasyType(p: Player | undefined): FantasyType | null {
   return t && (t === "QB" ? "QB" : "FLEX");
 }
 
+/** Full PPR gives a point per catch, half PPR half a point. Everything else scores the same. */
+export type Scoring = "full" | "half";
+export const SCORING_LABEL: Record<Scoring, string> = { full: "Full PPR", half: "Half PPR" };
+
 /** Full PPR points for one of each stat. */
-export const PPR: Record<string, number> = { pass_yds: 0.04, pass_td: 4, pass_int: -2, rush_yds: 0.1, rec: 1, rec_yds: 0.1, anytime_td: 6 };
+const PPR: Record<string, number> = { pass_yds: 0.04, pass_td: 4, pass_int: -2, rush_yds: 0.1, rec: 1, rec_yds: 0.1, anytime_td: 6 };
+const worth = (market: string, scoring: Scoring) => PPR[market] * (market === "rec" && scoring === "half" ? 0.5 : 1);
 const FANTASY_MARKETS: Record<FantasyType, string[]> = {
   QB: ["pass_yds", "pass_td", "pass_int", "rush_yds", "anytime_td"],
   FLEX: ["rush_yds", "rec", "rec_yds", "anytime_td"],
@@ -153,7 +158,7 @@ const FANTASY_NEEDS: Record<CompareType, string[]> = {
   RB: ["rush_yds", "anytime_td"],
   REC: ["rec", "rec_yds", "anytime_td"],
 };
-/** Counts, where the line alone is too coarse (nearly every QB is 1.5 TDs, and a catch is a full point), so the price sets the average. */
+/** Counts, where the line alone is too coarse (nearly every QB is 1.5 TDs, and a catch is up to a full point), so the price sets the average. */
 const FROM_PRICE = new Set(["rec", "pass_td", "pass_int", "anytime_td"]);
 
 /** The average whose chance of going over the line matches the price, with the book's cut removed when it posts both sides. */
@@ -170,23 +175,24 @@ function averageFromPrice(q: Quote): number {
 }
 
 /** Fantasy points a market is worth: the line itself for yards; for catches, touchdowns and interceptions, the average the price points to. */
-export function fantasyPoints(market: string, q: Quote | null): number | null {
+export function fantasyPoints(market: string, q: Quote | null, scoring: Scoring = "full"): number | null {
   if (!q) return null;
-  if (!FROM_PRICE.has(market)) return q.line * PPR[market];
-  if (q.over != null) return averageFromPrice(q) * PPR[market];
-  return market === "anytime_td" ? null : q.line * PPR[market]; // a yes/no market says nothing without a price
+  const each = worth(market, scoring);
+  if (!FROM_PRICE.has(market)) return q.line * each;
+  if (q.over != null) return averageFromPrice(q) * each;
+  return market === "anytime_td" ? null : q.line * each; // a yes/no market says nothing without a price
 }
 
 export interface FantasyTotal { points: number; missing: string[] } // missing: labels of lines the total can't do without
 export interface FantasyMarket extends CompareMarket { points: { a: number | null; b: number | null } }
 export interface FantasyCompare { a: FantasyTotal | null; b: FantasyTotal | null; higher: Higher; rows: FantasyMarket[] }
 
-export function compareFantasy(main: Map<string, Prop>, a: Player | undefined, b: Player | undefined): FantasyCompare {
+export function compareFantasy(main: Map<string, Prop>, a: Player | undefined, b: Player | undefined, scoring: Scoring = "full"): FantasyCompare {
   const type = fantasyType(a ?? b);
   if (!type) return { a: null, b: null, higher: null, rows: [] };
   const rows = compareMarkets(main, FANTASY_MARKETS[type], a?.id, b?.id)
     .map((r): FantasyMarket => {
-      const points = { a: fantasyPoints(r.market.key, r.a), b: fantasyPoints(r.market.key, r.b) };
+      const points = { a: fantasyPoints(r.market.key, r.a, scoring), b: fantasyPoints(r.market.key, r.b, scoring) };
       return { ...r, points, higher: morePoints(points.a, points.b), books: PPR[r.market.key] < 0 ? r.books.map((x) => ({ ...x, higher: flip(x.higher) })) : r.books };
     })
     .filter((r) => r.a || r.b)
@@ -211,8 +217,8 @@ function morePoints(a: number | null, b: number | null): Higher {
 const flip = (h: Higher): Higher => (h === "a" ? "b" : h === "b" ? "a" : null);
 
 /** The same players, most fantasy points first. Anyone missing a line the total needs goes last. */
-export function byFantasyPoints(players: Player[], main: Map<string, Prop>): Player[] {
-  const totals = new Map(players.map((p) => [p.id, compareFantasy(main, p, undefined).a!]));
+export function byFantasyPoints(players: Player[], main: Map<string, Prop>, scoring: Scoring = "full"): Player[] {
+  const totals = new Map(players.map((p) => [p.id, compareFantasy(main, p, undefined, scoring).a!]));
   const short = (p: Player) => (totals.get(p.id)!.missing.length ? 1 : 0);
   return [...players].sort((x, y) => short(x) - short(y) || totals.get(y.id)!.points - totals.get(x.id)!.points);
 }
