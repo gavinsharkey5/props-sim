@@ -198,7 +198,7 @@ function MobileMenu({ sections, onClose }: { sections: Section[]; onClose: () =>
   );
 }
 
-/** The site's one layout: page groups across the top on computers, with the group's pages under them; the same two rows on smaller screens, plus a menu. */
+/** The site's one layout: page groups across the top on computers, with the group's pages under them; on smaller screens just the groups, whose dropdowns list the pages, plus a menu. */
 export default function Shell({ children }: { children: React.ReactNode }) {
   const sections = useSections();
   const path = usePathname();
@@ -206,7 +206,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const [menu, setMenu] = useState(false);
   const cur = sections.find((s) => s.active);
   const ownSearch = OWN_SEARCH.includes(path);
-  // phones: bring the current page's tab into view when the row is wider than the screen
+  // small laptops: bring the current page's tab into view when the row is wider than the screen
   const tabsRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const row = tabsRef.current, on = row?.querySelector<HTMLElement>('[aria-current="page"]');
@@ -217,7 +217,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       {menu && <MobileMenu sections={sections} onClose={() => setMenu(false)} />}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-[var(--view-y,0px)] z-40 border-b border-line bg-bg/95 backdrop-blur">
-          {/* small screens: the page groups and the group's pages each get a row; on phones search does too, under them */}
+          {/* small screens: the page groups get their own row; on phones search does too, under it */}
           <div className="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:gap-x-3 sm:px-5 lg:gap-y-0 lg:pb-2 lg:pt-0">
             <FitRow className="w-full items-center gap-x-2 sm:contents">
             <button className="rounded-lg p-2 text-muted hover:bg-panel-2 max-sm:-ml-2 max-sm:shrink-0 lg:hidden" onClick={() => setMenu(true)} aria-label="Menu"><IMenu className="h-5 w-5" /></button>
@@ -237,10 +237,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <div aria-hidden className="order-3 -mx-5 hidden h-px w-[calc(100%+2.5rem)] bg-line lg:block" />
             <GroupTabs sections={sections.filter((s) => s.tabs.length > 0)} />
             {cur && cur.tabs.length > 0 && (
-              <nav ref={tabsRef} className="no-scrollbar order-1 -mx-1 -my-1 flex w-full gap-0.5 overflow-x-auto sm:order-3 lg:order-4 lg:my-0 lg:-ml-2.5 lg:h-11 lg:w-auto lg:min-w-0 lg:flex-[1_1_60%]" aria-label={`${cur.label} pages`}>
+              <nav ref={tabsRef} className="no-scrollbar order-4 -ml-2.5 -mr-1 hidden h-11 min-w-0 flex-[1_1_60%] gap-0.5 overflow-x-auto lg:flex" aria-label={`${cur.label} pages`}>
                 {cur.tabs.map((t) => (
                   <Link key={t.key} href={t.href} aria-current={t.active ? "page" : undefined}
-                    className={cx("flex h-9 shrink-0 items-center whitespace-nowrap border-b-2 px-2.5 text-[13px] transition-colors lg:h-11 lg:gap-2",
+                    className={cx("flex h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-2.5 text-[13px] transition-colors",
                       t.active ? "border-pos font-semibold text-strong" : "border-transparent font-medium text-muted hover:text-fg")}>
                     <span className="hidden xl:flex [&>svg]:h-4 [&>svg]:w-4">{t.icon}</span>{t.label}
                   </Link>
