@@ -109,7 +109,7 @@ function Matchup({ board, game, posts, linked }: { board: NflBoard; game: NflGam
         <Field off={off} def={def} linked={linked} />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-3 py-2 text-[12px] text-muted sm:px-4">
           <span><b className="text-fg">%</b> Snaps played, last 4 games</span>
-          <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded bg-neg/40" />Out at that spot</span>
+          <span className="flex items-center gap-1.5"><span className="h-3.5 w-3.5 rounded-full border-2 border-neg sm:hidden" /><span className="h-3 w-5 rounded bg-neg/40 max-sm:hidden" />Out at that spot</span>
           <span className="flex items-center gap-1.5"><StarMark small />Your stars</span>
           <span className="flex items-center gap-1.5"><DepthBadge n={1} small />Starter</span>
           <span className="flex items-center gap-1.5"><DepthBadge n={2} small />2nd string</span>
@@ -146,40 +146,48 @@ function Field({ off, def, linked }: { off: NflTeamLineup; def: NflTeamLineup; l
 
 /** The longest name still fits on one line: text shrinks with the length, inside a card that is its own container. */
 const size = (text: string, max: number, room = 94, taken = 0) => `min(${max}px, calc((${room}cqw - ${taken}px) / ${Math.max(1, text.length * 0.64).toFixed(2)}))`;
-const fit = (text: string, max: number, room = 94) => ({ fontSize: size(text, max, room) });
+
+/** Phones: from each letter's own width (Inter semibold), so long last names stay as big as they can. */
+const ems = (text: string) => [...text].reduce((n, c) => n + (/[ilIj.'’ ]/.test(c) ? 0.3 : /[rtf-]/.test(c) ? 0.43 : /[mwMW]/.test(c) ? 0.96 : /[A-Z]/.test(c) ? 0.75 : 0.62), 0);
+const slim = (text: string, max: number, room = 91) => `min(${max}px, calc(${room}cqw / ${Math.max(1, ems(text)).toFixed(2)}))`;
+const lastName = (name: string) => name.replace(/^\S+\s+/, "").replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/, "");
 
 function Spot({ p: { spot, wide, phone }, names, linked }: { p: Placed; names: string[]; linked: Set<string> }) {
   const { player, missing } = spot, star = useStar();
   const [badge, cls] = player?.status ? injuryBadge(player.status) : ["", ""];
-  const tag = badge === "DOUBT" ? "D" : badge; // beside the name on computers, on the photo on phones
+  const tag = badge === "DOUBT" ? "D" : badge; // short, so it fits: beside the name on computers, on the photo on phones
   const lost = missing[0];
   const name = player ? shortName(player.name, names) : "None listed";
-  const lostText = lost ? `${lost.name.replace(/^\S+\s+/, "").replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/, "")} ${injuryBadge(lost.status!)[0]}` : "";
+  const phoneName = player ? lastName(player.name) : name;
+  const lostText = lost ? `${lastName(lost.name)} ${injuryBadge(lost.status!)[0]}` : "";
   const id = player && `NFL-${player.id}`;
   const tip = [player ? tipFor(player) : "", ...missing.map((m) => `Missing: ${tipFor(m)}`), spot.next && `Next up: ${spot.next.name}`].filter(Boolean).join("\n");
   const body = (
     <>
-      <span className="relative">
+      <span className={cx("relative rounded-full [zoom:1.2] @[820px]/field:[zoom:1] @[820px]/field:ring-0", badge ? "ring-2 ring-warn" : lost && "ring-2 ring-neg")}>
         {player ? <Headshot name={player.name} size={38} src={photo(player.id)} /> : <span className="block h-[38px] w-[38px] rounded-full bg-line" />}
-        {badge && <span className="absolute -top-0.5 left-full -ml-2.5 rounded bg-panel @[820px]/field:hidden"><span className={cx("block rounded px-1 text-[10px] font-extrabold leading-[15px]", cls)}>{badge}</span></span>}
+        {badge && <span className="absolute -top-0.5 left-full -ml-3.5 rounded bg-panel @[820px]/field:hidden"><span className={cx("block rounded px-1 text-[10px] font-extrabold leading-[15px]", cls)}>{tag}</span></span>}
         {player?.string && <span className="absolute -left-1.5 -top-0.5 rounded-full ring-2 ring-panel"><DepthBadge n={player.string} /></span>}
         {star(player) && <span className="absolute -bottom-0.5 -left-1.5 rounded-full bg-panel p-px"><StarMark /></span>}
       </span>
       <span className="mt-0.5 flex w-full items-center justify-center gap-1 overflow-hidden whitespace-nowrap font-semibold leading-[15px] text-strong">
-        <span className="text-[length:var(--f)] @[820px]/field:text-[length:var(--fw)]" style={{ "--f": size(name, 13), "--fw": size(name, 13, 94, tag ? tag.length * 6 + 14 : 0) } as React.CSSProperties}>{name}</span>
+        <span className="text-[length:var(--f)] @[820px]/field:text-[length:var(--fw)]" style={{ "--f": slim(phoneName, 13), "--fw": size(name, 13, 94, tag ? tag.length * 6 + 14 : 0) } as React.CSSProperties}><span className="@[820px]/field:hidden">{phoneName}</span><span className="hidden @[820px]/field:inline">{name}</span></span>
         {tag && <span className={cx("hidden rounded px-1 text-[9px] font-extrabold leading-[13px] @[820px]/field:block", cls)}>{tag}</span>}
       </span>
-      <span className="block whitespace-nowrap text-[10.5px] leading-[13px] text-muted"><b className="text-dim">{spot.pos}</b> {pct(player?.snaps)}</span>
+      <span className="block whitespace-nowrap text-[length:min(10.5px,18.5cqw)] leading-[13px] text-muted"><b className="text-dim">{spot.pos}</b> {pct(player?.snaps)}</span>
     </>
   );
-  const box = cx("flex w-full flex-col items-center rounded-lg border bg-panel px-0.5 py-1 text-center", badge ? "border-warn/60" : lost ? "border-neg/50" : "border-line");
+  // phones: no box, a colored ring around the photo instead
+  const box = cx("flex w-full flex-col items-center rounded-lg border border-transparent py-1 text-center @[820px]/field:bg-panel @[820px]/field:px-0.5", badge ? "@[820px]/field:border-warn/60" : lost ? "@[820px]/field:border-neg/50" : "@[820px]/field:border-line");
   return (
-    <div title={tip} data-slot={spot.slot} className="@container absolute left-[var(--px)] top-[var(--py)] w-[19%] max-w-[92px] -translate-x-1/2 @[820px]:left-[var(--wx)] @[820px]:top-[var(--wy)] @[820px]:w-[9.4%] @[820px]:max-w-[112px]"
+    <div title={tip} data-slot={spot.slot} className="@container absolute left-[var(--px)] top-[var(--py)] max-w-[92px] -translate-x-1/2 @[820px]:left-[var(--wx)] @[820px]:top-[var(--wy)] @[820px]:w-[9.4%] @[820px]:max-w-[112px] w-[16%]"
       style={{ "--px": `${phone.x}%`, "--py": `${phone.y}px`, "--wx": `${wide.x}%`, "--wy": `${wide.y}px` } as React.CSSProperties}>
       {id && linked.has(id) ? <Link href={`/player/${id}`} className={cx(box, "hover:bg-panel-2")}>{body}</Link> : <div className={box}>{body}</div>}
       {lost && (
-        <div className="mt-[5px] flex items-center justify-center gap-[3px] overflow-hidden whitespace-nowrap rounded-md bg-neg/15 px-0.5 py-px font-semibold leading-[16px] text-down">
-          <span style={fit(lostText, 11, 74)}>{lostText}</span>{star(lost) ? <StarMark small /> : <DepthBadge n={lost.string} small />}
+        <div className="-mt-[3px] flex items-center justify-center gap-[3px] @[820px]/field:mt-[5px] @[820px]/field:bg-neg/15 overflow-hidden whitespace-nowrap rounded-md px-0.5 py-px font-semibold leading-[16px] text-down">
+          {/* phones: the name gets the badge's room, except a star's */}
+          <span className="text-[length:var(--f)] @[820px]/field:text-[length:var(--fw)]" style={{ "--f": slim(lostText, 11, star(lost) ? 68 : 91), "--fw": size(lostText, 11, 74) } as React.CSSProperties}>{lostText}</span>
+          {star(lost) ? <StarMark small /> : <span className="hidden @[820px]/field:contents"><DepthBadge n={lost.string} small /></span>}
         </div>
       )}
     </div>
