@@ -8,6 +8,8 @@ import { useLinkedSets } from "@/lib/useProjections";
 import type { Sport } from "@/lib/types";
 import { cx } from "../ui";
 import { TemplateButton } from "../LoadProjections";
+import { AutoTag, AutoUploads } from "../UploadStatusLine";
+import { isAutoFile } from "@/lib/autoUpload";
 import { IArchive, ITrash, IUpload } from "../icons";
 import { MARKET_BY_KEY } from "@/lib/markets";
 import Link from "next/link";
@@ -103,6 +105,8 @@ export default function ProjectionsPage() {
         </div>
         <Link href="/projections/archive" className={cx(QUIET, "inline-flex items-center gap-1.5")}><IArchive />Archive</Link>
       </div>
+
+      {step === "idle" && <AutoUploads />}
 
       {step === "idle" && (
         <section
@@ -213,7 +217,7 @@ export default function ProjectionsPage() {
                       <input aria-label="File name" title="Click to rename" defaultValue={s.name} onBlur={(e) => { const name = e.target.value || s.name; if (name === s.name) return; app.upsertSet({ ...s, name }); void pushSet(s.id); }} className="-ml-1.5 min-w-0 max-w-md flex-1 truncate rounded-md bg-transparent px-1.5 py-0.5 text-[15px] font-semibold text-strong outline-none hover:bg-panel focus:bg-panel" />
                     </span>
                     <span className="mt-0.5 block text-[12.5px] text-muted">
-                      {s.blend ? `Blend of ${s.blend.map((b) => `${sets.find((x) => x.id === b.setId)?.name ?? "a deleted file"} ${Math.round(b.weight * 100)}%`).join(" + ")}` : `${s.rows.filter((r) => r.playerId).length} of ${s.rows.length} players matched`} · Added {added(s.createdAt)}
+                      {s.blend ? `Blend of ${s.blend.map((b) => `${sets.find((x) => x.id === b.setId)?.name ?? "a deleted file"} ${Math.round(b.weight * 100)}%`).join(" + ")}` : `${s.rows.filter((r) => r.playerId).length} of ${s.rows.length} players matched`} · Added {added(s.createdAt)}{isAutoFile(s.fileName) && <AutoTag />}
                     </span>
                   </span>
                   <span className="flex items-center gap-1">
