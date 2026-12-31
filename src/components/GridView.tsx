@@ -446,7 +446,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
                   {layout !== "full" && <LeanCells priced={priced} e={e} fmt={fmt} layout={layout} bookCols={bookCols} changed={changed} now={now} />}
                   {layout === "full" && <>
                   {priced && <><td className="border-b border-line px-4 text-center font-semibold tabular-nums">
-                    {e.projection != null ? (e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(1)) : <span className="text-dim">—</span>}
+                    {e.projection != null ? (e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(2)) : <span className="text-dim">—</span>}
                   </td>
                   <td className="border-b border-line px-4 text-center tabular-nums">
                     {e.fair ? (
@@ -540,14 +540,14 @@ function LeanCells({ priced, e, fmt, layout, bookCols, changed, now }: { priced:
     <td key="proj" className="hidden whitespace-nowrap sm:table-cell border-b border-line px-2 text-right tabular-nums">
       {e.projection == null ? <span className="text-dim">—</span> : (
         <>
-          <div className="text-[13px] font-semibold text-fg">{e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(1)}</div>
+          <div className="text-[13px] font-semibold text-fg">{e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(2)}</div>
         </>
       )}
     </td>,
     <td key="bet" className="whitespace-nowrap border-b border-line px-2 text-center">
       <span className="text-[13px] font-medium text-fg">{leanLabel}</span>
       <Unverified e={e} className="block text-[11px] leading-tight" />
-      {e.projection != null && <div className="text-[11.5px] tabular-nums text-dim sm:hidden">Proj {e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(1)}</div>}
+      {e.projection != null && <div className="text-[11.5px] tabular-nums text-dim sm:hidden">Proj {e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(2)}</div>}
     </td>,
     <td key="edge" className="whitespace-nowrap border-b border-line px-2 text-center">
       {bestEdge == null ? <span className="text-dim">—</span> : (

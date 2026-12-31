@@ -45,7 +45,7 @@ const pickText = (b: PaperBet) => (isAtd(b) ? "Anytime TD" : isDouble(b) ? DOUBL
 const nameOf = (b: PaperBet) => MARKET_BY_KEY[b.market]?.label ?? b.label ?? b.market;
 const marketText = (b: PaperBet) => (isDouble(b) || isAtd(b) ? (b.side === "over" ? "Yes" : "No") : nameOf(b));
 const marketOf = (b: PaperBet) => (isDouble(b) ? DOUBLES[b.market] : null) ?? nameOf(b); // its row in the By Market table
-const projText = (b: PaperBet) => (isAtd(b) ? "—" : isDouble(b) ? [b.proj.pts, b.proj.reb, b.proj.ast].map((x) => (x == null ? "–" : x.toFixed(1))).join(" / ") : b.proj.mean != null ? b.proj.mean.toFixed(1) : "—");
+const projText = (b: PaperBet) => (isAtd(b) ? "—" : isDouble(b) ? [b.proj.pts, b.proj.reb, b.proj.ast].map((x) => (x == null ? "–" : x.toFixed(2))).join(" / ") : b.proj.mean != null ? b.proj.mean.toFixed(2) : "—");
 const actualText = (b: PaperBet) => (b.status === "open" ? "—" : b.status === "void" ? "Did not play" : isDouble(b) ? `${b.result?.pts ?? 0} / ${b.result?.reb ?? 0} / ${b.result?.ast ?? 0}` : isAtd(b) && b.actual != null ? `${b.actual} TD${b.actual === 1 ? "" : "s"}` : `${b.actual ?? "—"}`);
 
 /** Names the teammates who made the projection wrong: out when he was counted on, or starting when he wasn't. */
@@ -440,12 +440,12 @@ export default function PaperPage() {
                           <span className="block whitespace-nowrap text-[12.5px] text-muted">${dollars(b.stake)} {kind === "all" ? TAG[tabOf(b)] : "stake"}</span>
                         </span>
                       </div>
-                      <div className={cx("mt-2.5 items-end gap-3 text-[13px]", isDouble(b) ? "flex justify-between" : "grid grid-cols-[46px_46px_1fr_1fr_auto]")}>
+                      <FitRow className={cx("mt-2.5 whitespace-nowrap items-end gap-3 text-[13px]", isDouble(b) ? "flex justify-between" : "grid grid-cols-[46px_46px_1fr_1fr_auto]")}>
                         {([["Our %", `${(b.prob * 100).toFixed(1)}%`], ["CLV", pct(clv(b)), tone(clv(b))], ["Projection", projText(b)], ["Actual", actualText(b)]] as const).map(([l, v, cls]) => (
                           <span key={l}><span className="block text-[11.5px] text-dim">{l}</span><span className={cls ?? "text-fg"}>{v}</span></span>
                         ))}
                         <span className="text-right"><Result b={b} /></span>
-                      </div>
+                      </FitRow>
                     </li>
                   ))}
                 </ul>
