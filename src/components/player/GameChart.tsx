@@ -9,10 +9,10 @@ import { useWidth } from "@/lib/useWidth";
 export type Matchup = { favor: number; note: string } | null;
 
 /** One bar per game with the opponent's logo and date under it, which open the game on ESPN; long ranges scroll sideways, starting at the newest game. */
-export default function GameChart({ games, values, line, teams, side, unit, matchups, years, lineLabel = true, inner }: { games: GameLog[]; values: number[]; line: number; teams: Record<string, Team>; side: "over" | "under"; unit?: "min" | "snaps"; matchups: Matchup[]; years?: boolean; lineLabel?: boolean; inner?: { values: number[]; label: string; tops: string[] } /* a part of each bar drawn inside it, and a note above it */ }) {
+export default function GameChart({ games, values, line, teams, side, unit, matchups, years, lineLabel = true, inner }: { games: GameLog[]; values: number[]; line: number; teams: Record<string, Team>; side: "over" | "under"; unit?: "min" | "snaps"; matchups: Matchup[]; years?: boolean; lineLabel?: boolean; inner?: { values: number[]; label: string; notes: { text: string; heat: number | null }[] } /* a part of each bar drawn inside it, and a note under it, colored from red (heat 0) through yellow to green (1) */ }) {
   const [ref, cw, el] = useWidth<HTMLDivElement>();
   const n = values.length;
-  const H = 224, padB = 6, padT = inner ? 34 : 20;
+  const H = 224, padB = inner ? 28 : 6, padT = 20;
   const max = Math.max(line * 1.35, ...values, 1);
   const y = (v: number) => padT + (H - padT - padB) * (1 - v / max);
   const W = Math.max(cw, n * (inner ? 32 : 18));
@@ -47,13 +47,13 @@ export default function GameChart({ games, values, line, teams, side, unit, matc
             <g key={i}>
               {newSeason && <line x1={i * per} x2={i * per} y1={padT - 6} y2={H - padB} style={{ stroke: "var(--color-dim)" }} strokeDasharray="2 3" />}
               <rect x={cx - bw / 2} y={y(v)} width={bw} height={Math.max(2, y(0) - y(v))} rx={per >= 14 ? 3 : 1.5} className={hit && !inner ? "fill-pos" : "fill-dim"} fillOpacity={inner ? 0.35 : undefined}>
-                <title>{`${about(i)}: ${fmtLine(v)}${unit && g.minutes != null ? ` (${g.minutes} ${unit})` : ""}${inner ? ` · ${inner.values[i]} ${inner.label} · ${inner.tops[i]}` : ""}`}</title>
+                <title>{`${about(i)}: ${fmtLine(v)}${unit && g.minutes != null ? ` (${g.minutes} ${unit})` : ""}${inner ? ` · ${inner.values[i]} ${inner.label} · ${inner.notes[i].text}` : ""}`}</title>
               </rect>
               {inner && inner.values[i] > 0 && <g className="pointer-events-none">
                 <rect x={cx - bw / 2} y={y(inner.values[i])} width={bw} height={y(0) - y(inner.values[i])} rx={3} className="fill-pos" />
                 {y(0) - y(inner.values[i]) >= 10 && <text x={cx} y={y(inner.values[i]) + Math.min(13, y(0) - y(inner.values[i]) - 1.5)} textAnchor="middle" className="fill-black text-[11.5px] font-bold">{inner.values[i]}</text>}
               </g>}
-              {inner && <text x={cx} y={y(v) - 18} textAnchor="middle" className="fill-muted text-[11px] font-medium">{inner.tops[i]}</text>}
+              {inner && <Tag x={cx} y={H - 23} max={per - 2} {...inner.notes[i]} />}
               {showVals && <text x={cx} y={y(v) - 4} textAnchor="middle" className="fill-fg text-[12px] font-medium">{fmtLine(v)}</text>}
             </g>
           );
@@ -77,5 +77,20 @@ export default function GameChart({ games, values, line, teams, side, unit, matc
       </div>
       </div>
     </div>
+  );
+}
+
+const YELLOW = "#eab308"; // --color-warn is brown in Daylight
+
+/** A note under a bar, on a red, yellow or green background (none when heat is null). The text shrinks when the bars are close together. */
+function Tag({ x, y, max, text, heat }: { x: number; y: number; max: number; text: string; heat: number | null }) {
+  const w = Math.min(max, text.length * 9 + 11), size = Math.min(14, (w - 4) / (text.length * 0.71));
+  const [from, to, t] = (heat ?? 0) < 0.5 ? ["var(--color-neg)", YELLOW, (heat ?? 0) * 2] : [YELLOW, "var(--color-pos)", (heat ?? 0) * 2 - 1];
+  const fill = heat == null ? "var(--color-panel)" : `color-mix(in srgb, color-mix(in srgb, ${to} ${Math.round(t * 100)}%, ${from}) 55%, var(--color-panel))`;
+  return (
+    <g className="pointer-events-none">
+      <rect x={x - w / 2} y={y} width={w} height={20} rx={5} style={{ fill }} />
+      <text x={x} y={y + 10 + size * 0.36} textAnchor="middle" className="fill-fg font-bold tabular-nums" style={{ fontSize: size }}>{text}</text>
+    </g>
   );
 }
