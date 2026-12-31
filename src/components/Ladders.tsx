@@ -247,7 +247,7 @@ function LadderRungs({ l, fmt, showFair, altOpp, paper, picking, onPicking, sele
       <div className="flex min-h-10 items-start justify-between gap-2 px-2 pb-1.5 pt-1">
         <div className="min-w-0">
           <h3 className="text-[15px] font-semibold leading-snug text-fg">{e.market.label}</h3>
-          <div className="text-[12.5px] leading-snug text-muted">main {fmtLine(e.line)}{e.projection != null && <> · proj {e.projection.toFixed(1)}</>}</div>
+          <div className="text-[12.5px] leading-snug text-muted">main {fmtLine(e.line)}{e.projection != null && <> · proj {e.projection.toFixed(2)}</>}</div>
           {allUnverified && <Unverified e={l.rungs[0].e} line={l.rungs[0].line} className="text-[12px]" />}
         </div>
         {canAdd && !choosing && (

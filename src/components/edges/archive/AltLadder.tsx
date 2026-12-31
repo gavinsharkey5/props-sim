@@ -150,7 +150,7 @@ export default function AltLadder({ evals }: { evals: EvalProp[] }) {
                               {i === 0 ? <span className="font-medium text-strong">{l.e.market.label}</span> : <span className="pl-3 text-dim">↳</span>}
                               {!s.alt && <span className="ml-2 rounded bg-panel-2 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted">Main</span>}
                             </td>
-                            <td className="px-2 text-right tabular-nums text-fg">{i === 0 && l.e.projection != null ? (l.e.market.binary ? `${(l.e.projection * 100).toFixed(0)}%` : l.e.projection.toFixed(1)) : ""}</td>
+                            <td className="px-2 text-right tabular-nums text-fg">{i === 0 && l.e.projection != null ? (l.e.market.binary ? `${(l.e.projection * 100).toFixed(0)}%` : l.e.projection.toFixed(2)) : ""}</td>
                             <td className="px-2">
                               <span className={cx("whitespace-nowrap font-semibold", over ? "text-pos" : "text-neg")}>
                                 {s === top && <span className="mr-1 text-yellow-400">★</span>}

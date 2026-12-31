@@ -65,7 +65,7 @@ export default function PlayDetails({ pl, fmt, action, lines, link, firstTab = "
   const rows: [string, React.ReactNode, React.ReactNode?][] = [
     ...(e.fair == null && pl.edge === 0 ? [] : [["Edge", <span key="e" className={pl.edge > 0 ? "text-pos" : "text-muted"}>{formatPct(pl.edge)}</span>],
     ["Fair Odds", formatOdds(probToAmerican(pl.p), fmt)]] as [string, React.ReactNode][]), // no projections: neither is known
-    ...(e.projection != null && !e.market.binary ? [["Projection", e.projection.toFixed(1)] as [string, React.ReactNode]] : []),
+    ...(e.projection != null && !e.market.binary ? [["Projection", e.projection.toFixed(2)] as [string, React.ReactNode]] : []),
     ...(e.dvpRank != null ? [["dvp", `${ordinal(e.dvpRank)} toughest`, <span key="d" className="inline-flex items-center gap-1.5"><TeamMark team={e.opp} size={16} />vs {e.player.pos}</span>] as [string, React.ReactNode, React.ReactNode]] : []),
   ];
   return (

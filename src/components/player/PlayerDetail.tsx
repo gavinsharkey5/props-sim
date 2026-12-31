@@ -216,7 +216,7 @@ export default function PlayerDetail() {
         {e.model && !e.market.binary && (
           <form className="ml-auto flex items-center gap-2 text-[13px]" onSubmit={(ev) => { ev.preventDefault(); const v = parseFloat(overrideText); app.setOverride(e.watchKey, isFinite(v) ? v : null); }}>
             <label className="flex items-center gap-2 text-muted">Your Projection
-              <input inputMode="decimal" value={overrideText} onChange={(ev) => setOverrideText(ev.target.value)} placeholder={e.projection?.toFixed(1)} className="h-9 w-20 rounded-lg border border-line bg-bg px-2.5 text-fg outline-none placeholder:text-dim focus:border-muted" />
+              <input inputMode="decimal" value={overrideText} onChange={(ev) => setOverrideText(ev.target.value)} placeholder={e.projection?.toFixed(2)} className="h-9 w-20 rounded-lg border border-line bg-bg px-2.5 text-fg outline-none placeholder:text-dim focus:border-muted" />
             </label>
             <button className="h-9 rounded-lg border border-line px-3 font-medium text-fg hover:bg-panel-2">Set</button>
             {app.overrides[e.watchKey] != null && <button type="button" onClick={() => app.setOverride(e.watchKey, null)} className="h-9 px-1 font-medium text-muted hover:text-fg">Clear</button>}
@@ -280,7 +280,7 @@ export default function PlayerDetail() {
       </span>
     )}>{bestPrice}</Stat>
   );
-  const projTile = <Stat label="Projection">{e.projection != null ? showNum(e.projection) : "—"}</Stat>;
+  const projTile = <Stat label="Projection">{e.projection != null ? e.market.binary ? showNum(e.projection) : e.projection.toFixed(2) : "—"}</Stat>;
   const l10Tile = <Stat className="min-[106rem]:flex-1" label="Last 10"><span className={cx((l10.rate ?? 0) >= 0.6 && "text-pos")}>{l10.n ? `${l10.hits}/${l10.n}` : "—"}</span></Stat>;
   // same columns as the cards below (COLS), so each tile's edges line up with the card under it
   const bet = (

@@ -94,7 +94,7 @@ export default function PropTable({ rows, dvpTeams, sort: outer, onSort, status 
   const price = (o?: { book: string; odds: number }) => (o ? <span className="flex items-center justify-center gap-2"><b className="text-[15px] text-strong"><Odds v={o.odds} fmt={fmt} /></b><BookBadge book={o.book} size="sm" className="text-muted" iconOnly={plain && priced} /></span> : <span className="text-dim">—</span>);
   const counted = plain ? ". Counts games over the line" : "";
   const matchup = (e: EvalProp) => <PosMatchup e={e} size={16} />;
-  const proj = (e: EvalProp) => (e.projection == null ? "—" : e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(1));
+  const proj = (e: EvalProp) => (e.projection == null ? "—" : e.market.binary ? `${(e.projection * 100).toFixed(0)}%` : e.projection.toFixed(2));
   const defense = (e: EvalProp) => `Defense ranks ${e.dvpRank} of ${dvpTeams} against the position (1 = toughest, ${dvpTeams} = softest)`;
 
   if (!rows.length) return <div className="rounded-xl bg-panel p-10 text-center text-muted">No props match these filters.</div>;

@@ -356,7 +356,7 @@ function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected
       </div>
       <div className={cx("flex items-baseline gap-[7px] text-[20px] font-bold leading-[22px] tabular-nums tracking-[-0.02em] @[640px]:block @[640px]:text-center", showFair ? "text-strong" : edgeCls(pl.edge))} title={showFair ? `${formatPct(pl.edge)} edge` : `Fair ${fair}`}>
         {showFair ? fair : formatPct(pl.edge, 1)}
-        {e.projection != null && !e.market.binary && <div title="Your projection" className="whitespace-nowrap text-[12px] font-medium leading-snug tracking-normal text-muted">Proj {e.projection.toFixed(1)}</div>}
+        {e.projection != null && !e.market.binary && <div title="Your projection" className="whitespace-nowrap text-[12px] font-medium leading-snug tracking-normal text-muted">Proj {e.projection.toFixed(2)}</div>}
       </div>
       <div className="hidden min-w-0 @[640px]:block" title={allPrices}>
         <div className={cx("flex items-center gap-2", PRICE)}>
