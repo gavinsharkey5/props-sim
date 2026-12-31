@@ -46,7 +46,7 @@ function Line({ l, team }: { l: BriefLine; team?: Team }) {
   return (
     <div className="flex items-start gap-2">
       <TeamMark team={team} size={16} className="mt-px" />
-      <span className="w-11 shrink-0"><span aria-label={l.status} className={cx("inline-block rounded px-1.5 text-[10px] font-extrabold leading-[16px] tracking-wide", cls)}>{badge}</span></span>
+      <span className="w-[49px] shrink-0 text-center"><span aria-label={l.status} className={cx("inline-block rounded px-1.5 text-[10px] font-extrabold leading-[16px] tracking-wide", cls)}>{badge}</span></span>
       <span className="group-hover:underline max-sm:whitespace-nowrap sm:min-w-0">
         {rows.map((row, r) => (
           <span key={r} className="max-sm:block">
