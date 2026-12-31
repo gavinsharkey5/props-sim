@@ -202,7 +202,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               <nav ref={tabsRef} className="no-scrollbar order-1 -mx-1 sm:order-3 flex w-full gap-1.5 overflow-x-auto px-1 lg:order-4 lg:-ml-2.5 lg:h-11 lg:w-auto lg:min-w-0 lg:flex-[1_1_60%] lg:gap-0.5 lg:px-0" aria-label={`${cur.label} pages`}>
                 {cur.tabs.map((t) => (
                   <Link key={t.key} href={t.href} aria-current={t.active ? "page" : undefined}
-                    className={cx("sunset-tab flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg border px-3 text-[13px] font-semibold transition-colors lg:h-11 lg:gap-2 lg:rounded-none lg:border-0 lg:border-b-2 lg:px-2.5",
+                    className={cx("page-tab flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg border px-3 text-[13px] font-semibold transition-colors lg:h-11 lg:gap-2 lg:rounded-none lg:border-0 lg:border-b-2 lg:px-2.5",
                       t.active ? "text-strong lg:border-pos" : "text-muted hover:text-fg lg:border-transparent lg:font-medium")}>
                     <span className="hidden xl:flex [&>svg]:h-4 [&>svg]:w-4">{t.icon}</span>{t.label}
                   </Link>
