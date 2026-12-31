@@ -71,18 +71,30 @@ describe("No Anytime TD on NFL Player Cards", () => {
   });
 });
 
-// CFB prices on main before the NFL change
-const CFB_BEFORE: [string, Record<string, number>, number, string, number][] = [
-  ["rec_yds", { rec_yds: 73.3, rec: 5.2 }, 69.5, "WR", 0.4763360033241112],
-  ["rec_yds", { rec_yds: 43.2, rec: 5.2 }, 49.5, "TE", 0.3375442406969854],
-  ["anytime_td", { rush_td: 0, rec_td: 0.9 }, 0.5, "WR", 0.5575621430431801],
-  ["anytime_td", { rush_td: 0, rec_td: 0.37 }, 0.5, "TE", 0.3062853184238057],
-  ["anytime_td", { rush_td: 0.81, rec_td: 0 }, 0.5, "RB", 0.5163729595028403],
+// Unabated's college fair odds, Dec 31, 2026: [market, means, line, position, chance of the over]
+const CFB_UNABATED: [string, Record<string, number>, number, string, number][] = [
+  ["pass_yds", { pass_yds: 302, pass_cmp: 21.6 }, 260.5, "QB", 0.658],
+  ["pass_yds", { pass_yds: 217.9, pass_cmp: 20.3 }, 269.5, "QB", 0.237],
+  ["rush_yds", { rush_yds: 75.6 }, 59.5, "RB", 0.632],
+  ["rec_yds", { rec_yds: 31.8, rec: 2 }, 19.5, "WR", 0.571],
+  ["rec_yds", { rec_yds: 41.6, rec: 4.7 }, 35.5, "TE", 0.517],
+  ["anytime_td", { rush_td: 0.8, rec_td: 0 }, 0.5, "RB", 0.493],
+  ["anytime_td", { rush_td: 0, rec_td: 0.6 }, 0.5, "WR", 0.437],
 ];
 
 describe("pricing scope", () => {
-  it("leaves CFB receiving yards and touchdowns where they were", () => {
-    for (const [m, means, line, pos, was] of CFB_BEFORE) expect(price("CFB", m, means, line, pos)).toBeCloseTo(was, 8);
+  it("prices college within 1.5 points of Unabated", () => {
+    for (const [m, means, line, pos, theirs] of CFB_UNABATED) expect(Math.abs(price("CFB", m, means, line, pos) - theirs), `${m} ${line}`).toBeLessThan(0.015);
+  });
+  it("ignores completions for college passing yards, as Unabated does", () => {
+    const at = (pass_cmp: number) => price("CFB", "pass_yds", { pass_yds: 191, pass_cmp }, 199.5, "QB");
+    expect(at(19)).toBeCloseTo(at(18.3), 10);
+  });
+  it("never raises a college over as the line rises", () => {
+    for (const [m, means, pos] of [["pass_yds", { pass_yds: 210 }, "QB"], ["rush_yds", { rush_yds: 12 }, "RB"], ["rec_yds", { rec_yds: 9, rec: 0.8 }, "WR"]] as const) {
+      let last = 1;
+      for (let line = 0.5; line < 320; line++) { const p = price("CFB", m, means, line, pos); expect(p).toBeLessThanOrEqual(last + 1e-9); expect(p).toBeGreaterThanOrEqual(0); last = p; }
+    }
   });
   it("never lowers the touchdown chance as the projection rises", () => {
     for (const pos of ["RB", "WR", "TE", "QB"]) {
