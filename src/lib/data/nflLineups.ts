@@ -3,7 +3,7 @@
  * Everything is ESPN's (schedule, depth charts, injuries) except how much each player plays, which is nflverse's.
  */
 import { unstable_cache } from "next/cache";
-import { espnTeams, fixAbbr, getJson, pool } from "./espn";
+import { espnTeams, fixAbbr, getJson, pool, type EspnTeam } from "./espn";
 import { athleteId, backDate, fetchInjuries, shortInjury, type EspnInjury } from "./news";
 import { nflverseCsv, playerIds } from "./snaps";
 import { newestEntries } from "../paper/injuries";
@@ -148,10 +148,35 @@ interface Scoreboard {
   events?: { id: string; date: string; status: { type: { state: NflGame["state"] } }; weather?: EspnVenue["weather"]; competitions: { venue?: { indoor?: boolean }; neutralSite?: boolean; competitors: { homeAway: string; team: { abbreviation: string }; records?: { summary: string }[] }[]; odds?: ({ details?: string; overUnder?: number } | null)[] }[] }[];
 }
 
+const SITE = "https://site.api.espn.com/apis/site/v2/sports/football/nfl";
+/** A team whose depth chart doesn't load is left out. */
+async function buildTeams(teams: EspnTeam[], list: EspnInjury[], season: number, records: Record<string, string> = {}): Promise<NflBoard["teams"]> {
+  const [charts, use] = await Promise.all([
+    pool(teams, 10, (t) => getJson<NflDepth>(`${SITE}/teams/${t.id}/depthcharts`, 900)),
+    usage(season).catch((e) => { console.warn("NFL usage", e); return {} as Record<string, Usage>; }),
+  ]);
+  const hurt = new Map(newestEntries(list).flatMap((i) => { const id = athleteId(i.athlete ?? {}); return id ? [[id, i] as const] : []; }));
+  const out: NflBoard["teams"] = {};
+  teams.forEach((t, n) => {
+    const depth = charts[n];
+    if (depth?.depthchart?.length) out[t.abbr] = buildTeam({ id: `NFL-${t.abbr}`, sport: "NFL", abbr: t.abbr, name: t.name, color: t.color, record: records[t.abbr] ?? "", logo: t.logo }, depth, hurt, use);
+  });
+  return out;
+}
+
+/** ESPN ids of everyone with a purple S on Lineups. */
+export const starterIds = (teams: NflTeamLineup[]) => new Set(teams.flatMap((t) => [...[...t.offense, ...t.defense, ...(t.base ? [t.base] : [])].flatMap((s) => [s.player, ...s.missing]), ...t.injured]).flatMap((p) => (p?.string === 1 ? [p.id] : [])));
+
+/** The same for every team, teams off this week included, so the injury bar always agrees with Lineups. */
+export async function nflStarters(list: EspnInjury[], season: number): Promise<Set<string>> {
+  const ids = starterIds(Object.values(await buildTeams(await espnTeams("NFL"), list, season)));
+  if (!ids.size) throw new Error("no NFL depth charts"); // don't save an empty answer
+  return ids;
+}
+
 /** This week's board. Injuries are read fresh; depth charts are kept 15 minutes and usage 6 hours. Null when the schedule or every depth chart fails. */
 export async function fetchNflBoard(): Promise<NflBoard | null> {
-  const SITE = "https://site.api.espn.com/apis/site/v2/sports/football/nfl";
-  const [sb, teams, list] = await Promise.all([getJson<Scoreboard>(`${SITE}/scoreboard`, 300), espnTeams("NFL"), fetchInjuries("NFL").catch((e) => { console.warn("ESPN injuries", e); return [] as EspnInjury[]; })]);
+    const [sb, teams, list] = await Promise.all([getJson<Scoreboard>(`${SITE}/scoreboard`, 300), espnTeams("NFL"), fetchInjuries("NFL").catch((e) => { console.warn("ESPN injuries", e); return [] as EspnInjury[]; })]);
   if (!sb?.events || !teams.length) return null;
   const records: Record<string, string> = {};
   const games = await Promise.all(sb.events.map(async (e): Promise<NflGame> => {
@@ -167,16 +192,6 @@ export async function fetchNflBoard(): Promise<NflBoard | null> {
   }));
   games.sort((a, b) => a.start.localeCompare(b.start));
 
-  const playing = teams.filter((t) => t.abbr in records);
-  const [charts, use] = await Promise.all([
-    pool(playing, 10, (t) => getJson<NflDepth>(`${SITE}/teams/${t.id}/depthcharts`, 900)),
-    usage(sb.season?.year ?? new Date().getFullYear()).catch((e) => { console.warn("NFL usage", e); return {} as Record<string, Usage>; }),
-  ]);
-  const hurt = new Map(newestEntries(list).flatMap((i) => { const id = athleteId(i.athlete ?? {}); return id ? [[id, i] as const] : []; }));
-  const out: NflBoard["teams"] = {};
-  playing.forEach((t, n) => {
-    const depth = charts[n];
-    if (depth?.depthchart?.length) out[t.abbr] = buildTeam({ id: `NFL-${t.abbr}`, sport: "NFL", abbr: t.abbr, name: t.name, color: t.color, record: records[t.abbr], logo: t.logo }, depth, hurt, use);
-  });
+  const out = await buildTeams(teams.filter((t) => t.abbr in records), list, sb.season?.year ?? new Date().getFullYear(), records);
   return Object.keys(out).length ? { week: sb.season?.type === 3 ? "Playoffs" : `Week ${sb.week?.number ?? ""}`.trim(), games, teams: out } : null;
 }
