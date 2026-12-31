@@ -8,7 +8,7 @@ import { useApp } from "@/store/app";
 import { useEvaluated } from "@/lib/useEvaluated";
 import { dvpRankFor, marketSeries, hitRate, type Side } from "@/lib/evaluate";
 import { groupOf, marketOrder } from "@/lib/markets";
-import { SPORTS, type Sport } from "@/lib/types";
+import { SPORTS, type GameLog, type Sport } from "@/lib/types";
 import { ord } from "@/lib/model/lookup";
 import { americanToProb, formatOdds, formatPct } from "@/lib/odds";
 import GameChart, { type Matchup } from "./GameChart";
@@ -18,7 +18,10 @@ import SimHistogram from "./SimHistogram";
 import LineHistory from "./LineHistory";
 import PlayerLog from "./PlayerLog";
 import MinutesCard from "./MinutesCard";
+import UsageCard from "./UsageCard";
 import { MINUTES } from "@/lib/minutes";
+import { usageKind, usageTabs } from "@/lib/usage";
+import { useUsage } from "@/lib/useUsage";
 import TeammateFilter, { type Mates } from "./TeammateFilter";
 import { together, useMateGames } from "@/lib/teammates";
 import DefensePanel from "./DefensePanel";
@@ -66,6 +69,8 @@ export default function PlayerDetail() {
   const marketKey = search.get("market") && markets.some((m) => m.key === search.get("market")) ? search.get("market")! : markets[0]?.key;
   const floor = marketKey && groupOf(marketKey) === "defense" ? app.edgePrefs.defThreshold ?? 20 : app.edgePrefs.threshold;
   const onMinutes = sport === "NBA" && search.get("market") === MINUTES; // a tab with no bet: his minutes this season
+  const onUsage = sport === "NFL" ? usageKind(search.get("market")) : null; // the NFL ones: his snaps and targets
+  const usage = useUsage(id, sport === "NFL");
   const lines = mine.filter((e) => e.market.key === marketKey).sort((a, b) => a.line - b.line);
   const main = lines.find((e) => !e.prop.alt) ?? lines[0];
   const lineParam = search.get("line");
@@ -87,7 +92,7 @@ export default function PlayerDetail() {
   useEffect(() => {
     const box = tabs.current, on = box?.querySelector<HTMLElement>('[aria-selected="true"]');
     if (box && on) box.scrollLeft += on.getBoundingClientRect().left - box.getBoundingClientRect().left - 40;
-  }, [marketKey, onMinutes, ready]);
+  }, [marketKey, onMinutes, onUsage, ready]);
 
   useEffect(() => { setSideOverride(null); setOverrideText(""); setShowOther(false); setPickedBook(null); }, [id, marketKey, e?.line]);
 
@@ -95,7 +100,7 @@ export default function PlayerDetail() {
   const player = slate.players[id];
   const wanted = search.get("market");
   // no props today, or a paper bet's market isn't posted today: his games alone, on the bet that was clicked
-  if (!player || !e || (from === "paper" && wanted && wanted !== marketKey && !onMinutes)) return (
+  if (!player || !e || (from === "paper" && wanted && wanted !== marketKey && !onMinutes && !onUsage)) return (
     <PlayerLog key={id} sport={sport} id={id} back={back} market={wanted} line={lineParam} side={sideParam === "under" ? "under" : "over"}
       empty={player ? <>No props posted for {player.name}.</> : <>Player not found on today&apos;s {sport} slate. <Link className="text-pos" href="/props">Back to Props</Link></>} />
   );
@@ -111,13 +116,10 @@ export default function PlayerDetail() {
   const cs = slate.currentSeason;
 
   // filters apply to every range so the hit rates on the range bar match the chart
-  let base = logs.map((_, i) => i);
-  if (venue !== "all") base = base.filter((i) => logs[i].home === (venue === "home"));
   // a teammate whose games haven't loaded isn't filtered on; the note under the chart says so
-  for (const [mid, m] of Object.entries(mates)) {
-    const g = mateGames[mid];
-    if (g) base = base.filter((i) => together(logs[i], player.teamId, g, player.teamId, cs - 1, cs) === m.how);
-  }
+  const passes = (g: GameLog) => (venue === "all" || g.home === (venue === "home"))
+    && Object.entries(mates).every(([mid, m]) => { const mate = mateGames[mid]; return !mate || together(g, player.teamId, mate, player.teamId, cs - 1, cs) === m.how; });
+  let base = logs.flatMap((g, i) => (passes(g) ? [i] : []));
   const mateNote = Object.entries(mates).flatMap(([mid, m]) => (mateGames[mid] ? [] : [mateGames[mid] === null ? `${m.name}'s games couldn't be loaded, so they aren't filtered.` : `Loading ${m.name}'s games…`])).join(" ");
   const hasMin = logs.some((g) => g.minutes != null); // snaps aren't known for every sport
   if (minMin && hasMin && !onMinutes) base = base.filter((i) => (logs[i].minutes ?? -1) >= minMin);
@@ -162,7 +164,7 @@ export default function PlayerDetail() {
   const step = (by: number) => { const i = (at + by + sidePrices.length) % sidePrices.length; setPickedBook(i ? sidePrices[i].book : null); };
   const fair = e.fair ? (isOver ? e.fair.over : e.fair.under) : null;
   const watchOn = app.watchlist.includes(e.watchKey);
-  const tabKey = onMinutes ? MINUTES : marketKey;
+  const tabKey = onMinutes ? MINUTES : onUsage ?? marketKey;
   const setQuery = (m: string, l?: number) => router.replace(`/player/${id}?market=${m}${l != null ? `&line=${l}` : ""}${backTo ? `&from=${from}` : ""}`, { scroll: false });
   const bookSp = sortControl(bookSort, setBookSort, ["book"]);
   const sortedBooks = [...e.books].sort((a, b) => Math.abs(a.line - e.line) - Math.abs(b.line - e.line) || (isOver ? (b.over ?? -9999) - (a.over ?? -9999) : (b.under ?? -9999) - (a.under ?? -9999)));
@@ -420,14 +422,16 @@ export default function PlayerDetail() {
       </header>
 
       <div ref={tabs} role="tablist" aria-label="Market" className="no-scrollbar flex gap-x-1 overflow-x-auto border-t border-line px-2 sm:flex-wrap">
-        {[...markets, ...(sport === "NBA" ? [{ key: MINUTES, label: "Minutes" }] : [])].map((m) => (
+        {[...markets, ...(sport === "NBA" ? [{ key: MINUTES, label: "Minutes" }] : sport === "NFL" ? usageTabs(player.pos) : [])].map((m) => (
           <button key={m.key} role="tab" aria-selected={m.key === tabKey} onClick={() => setQuery(m.key)}
             className={cx("h-11 shrink-0 whitespace-nowrap border-b-2 px-3 text-[14px] font-semibold", m.key === tabKey ? "border-strong text-strong" : "border-transparent text-muted hover:text-fg")}>{m.label}</button>
         ))}
       </div>
 
       </div>
-      {onMinutes ? (
+      {onUsage ? (
+        <div className="mt-4"><UsageCard key={`${id} ${onUsage}`} kind={onUsage} games={usage?.filter(passes)} all={usage} season={cs} teams={slate.teams} opp={e.opp} filters={gameFilters} note={mateNote} /></div>
+      ) : onMinutes ? (
         <div className="mt-4"><MinutesCard key={id} games={recent.map((i) => logs[i])} allGames={slate.logs[id] ?? []} season={cs} teams={slate.teams} opp={e.opp} projected={projections[id]?.minutes} filters={gameFilters} note={mateNote} /></div>
       ) : <>
       {bet}
