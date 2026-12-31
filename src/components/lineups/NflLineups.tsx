@@ -10,13 +10,15 @@ import { GameMark, DepthBadge, Headshot, StarMark, TeamLogo, TeamMark, cx, fmtDa
 import type { NflBoard, NflGame, NflPlayer, NflTeamLineup } from "@/lib/data/nflLineups";
 import type { UnderdogPost } from "@/lib/data/underdog";
 import { injuryBadge, injuryText } from "@/lib/injury";
-import { fieldSpots, PHONE_H, PHONE_LOS, WIDE_H, WIDE_LOS, type Placed } from "@/lib/nflField";
+import { baseDefense, fieldSpots, PHONE_H, PHONE_LOS, WIDE_H, WIDE_LOS, twoTightEnds, type Placed } from "@/lib/nflField";
 import { shortName } from "@/lib/names";
 import { useApp } from "@/store/app";
 import { useSportData } from "@/store/data";
 import { useNflLineups } from "@/store/lineups";
 
 type View = "field" | "table";
+/** Who is on the field: three receivers or two tight ends, five defensive backs or four. */
+type Sets = { off: "11" | "12"; def: "nickel" | "base" };
 const VIEW_KEY = "propsim-nfl-lineups-view";
 const OUT = /^(Out|Injured Reserve|Suspension)$/;
 const pct = (n?: number) => (n == null ? "" : `${Math.round(n * 100)}%`);
@@ -37,6 +39,7 @@ export default function NflLineups() {
   const { slate } = useSportData("NFL"); // players with props link to their page
   const [view, setView] = useState<View>("field");
   const [picked, setPicked] = useState<string | null>(null);
+  const [sets, setSets] = useState<Sets>({ off: "11", def: "nickel" }); // kept from game to game
   useEffect(() => { try { if (localStorage.getItem(VIEW_KEY) === "table") setView("table"); } catch { /* storage blocked */ } }, []);
   const pickView = (v: View) => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* ignore */ } };
   const linked = useMemo(() => new Set(Object.keys(slate?.players ?? {})), [slate]);
@@ -63,7 +66,7 @@ export default function NflLineups() {
       {board && !games.length && <div className="rounded-xl bg-panel p-10 text-center text-muted">No NFL games this week.</div>}
       {board && game && <>
         <GamePicker board={board} all={view === "table"} on={view === "table" ? chosen?.id : game.id} onPick={setPicked} />
-        {view === "field" ? <Matchup key={game.id} board={board} game={game} posts={posts} linked={linked} /> : <InjuryTable board={board} games={chosen ? [chosen] : games} posts={posts} linked={linked} />}
+        {view === "field" ? <Matchup key={game.id} board={board} game={game} posts={posts} linked={linked} sets={sets} onSets={(s) => setSets({ ...sets, ...s })} /> : <InjuryTable board={board} games={chosen ? [chosen] : games} posts={posts} linked={linked} />}
       </>}
     </div>
   );
@@ -87,26 +90,40 @@ function GamePicker({ board, all, on, onPick }: { board: NflBoard; all: boolean;
   );
 }
 
-function Matchup({ board, game, posts, linked }: { board: NflBoard; game: NflGame; posts: UnderdogPost[]; linked: Set<string> }) {
+/** A two-line dropdown like PFF's. The phone's own picker opens on top of it. */
+function Pick({ label, value, options, onPick }: { label: string; value: string; options: { key: string; text: string; off?: boolean }[]; onPick: (key: string) => void }) {
+  return (
+    <label className="relative block min-w-0 cursor-pointer rounded-lg border border-line-2 bg-panel-2 py-1.5 pl-2 pr-4 focus-within:ring-2 focus-within:ring-accent hover:border-dim sm:min-w-[136px] sm:pl-2.5 sm:pr-6">
+      <span className="block whitespace-nowrap text-[min(10px,2.3vw)] font-bold uppercase leading-[13px] text-dim sm:tracking-wide">{label}</span>
+      <span aria-hidden className="block whitespace-nowrap text-[min(13px,3.2vw)] font-semibold leading-[18px] text-strong sm:text-[14px]">{options.find((o) => o.key === value)?.text}</span>
+      <svg aria-hidden viewBox="0 0 10 6" className="absolute right-1.5 top-1/2 h-1.5 w-2 sm:right-2 sm:w-2.5 -translate-y-1/2 fill-current text-muted"><path d="M0 0h10L5 6z" /></svg>
+      <select value={value} onChange={(e) => onPick(e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer text-[16px] opacity-0">
+        {options.map((o) => <option key={o.key} value={o.key} disabled={o.off} className="bg-panel text-fg">{o.text}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function Matchup({ board, game, posts, linked, sets, onSets }: { board: NflBoard; game: NflGame; posts: UnderdogPost[]; linked: Set<string>; sets: Sets; onSets: (s: Partial<Sets>) => void }) {
   const [ball, setBall] = useState<"away" | "home">("away");
   const teams = [board.teams[game.away], board.teams[game.home]];
   const [off, def] = ball === "away" ? teams : [teams[1], teams[0]];
   if (!off || !def) return <div className="rounded-xl bg-panel p-10 text-center text-muted">ESPN&apos;s depth chart for this game isn&apos;t loading. Trying again every minute.</div>;
+  const two = sets.off === "12" && !!off.te2, hasNickel = def.defense.some((s) => s.slot === "nb"), four = !hasNickel || (sets.def === "base" && !!def.base);
   return (
     <div className="space-y-4">
       <section aria-label={`${off.team.name} offense against ${def.team.name} defense`} className="overflow-hidden rounded-xl bg-panel">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2.5 sm:px-4">
-          <div role="tablist" aria-label="Team with the ball" className="flex gap-1 max-sm:w-full">
-            {(["away", "home"] as const).map((s, n) => (
-              <button key={s} role="tab" aria-selected={ball === s} onClick={() => setBall(s)} className={cx(tabCls(ball === s), "flex items-center justify-center gap-1.5 max-sm:flex-1")}>
-                <TeamLogo team={teams[n]?.team} size={20} />{teams[n]?.team.abbr} Offense
-              </button>
-            ))}
+          <div className="grid grid-cols-[5fr_6fr_6fr] gap-1.5 max-sm:w-full sm:flex">
+            <Pick label={`${teams[0].team.abbr} Unit`} value={ball === "away" ? "offense" : "defense"} options={[{ key: "offense", text: "Offense" }, { key: "defense", text: "Defense" }]} onPick={(k) => setBall(k === "offense" ? "away" : "home")} />
+            {teams.map((t) => (t === off
+              ? <Pick key={t.team.abbr} label={`${t.team.abbr} Personnel`} value={two ? "12" : "11"} options={[{ key: "11", text: "11 (3 WR)" }, { key: "12", text: "12 (2 TE)", off: !off.te2 }]} onPick={(k) => onSets({ off: k as Sets["off"] })} />
+              : <Pick key={t.team.abbr} label={`${t.team.abbr} Personnel`} value={four ? "base" : "nickel"} options={[{ key: "nickel", text: "Nickel (5 DB)", off: !hasNickel }, { key: "base", text: "Base (4 DB)", off: hasNickel && !def.base }]} onPick={(k) => onSets({ def: k as Sets["def"] })} />))}
           </div>
           <span className="flex gap-3 whitespace-nowrap text-[13px] text-muted">{game.line && <span>{game.line}</span>}{game.total && <span>O/U {game.total}</span>}</span>
         </div>
         <WeatherLine w={game.weather} />
-        <Field off={off} def={def} linked={linked} />
+        <Field off={two ? { ...off, offense: twoTightEnds(off) } : off} def={four ? { ...def, defense: baseDefense(def) } : def} linked={linked} />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-3 py-2 text-[12px] text-muted sm:px-4">
           <span><b className="text-fg">%</b> Snaps played, last 4 games</span>
           <span className="flex items-center gap-1.5"><span className="h-3.5 w-3.5 rounded-full border-2 border-neg sm:hidden" /><span className="h-3 w-5 rounded bg-neg/40 max-sm:hidden" />Out at that spot</span>
@@ -115,7 +132,7 @@ function Matchup({ board, game, posts, linked }: { board: NflBoard; game: NflGam
           <span className="flex items-center gap-1.5"><DepthBadge n={2} small />2nd string</span>
           <span className="flex items-center gap-1.5"><DepthBadge n={3} small />3rd string or lower</span>
           <span>WR and CB spots are estimates</span>
-          {def.base?.player && <span>With 4 DBs, {def.team.abbr} adds {def.base.player.name} ({def.base.pos}{def.base.player.status ? `, ${def.base.player.status}` : ""})</span>}
+          {two && <span>2 TE lineup is an estimate from snap counts</span>}
         </div>
       </section>
       <div className="overflow-hidden rounded-xl bg-panel empty:hidden [&>div]:border-t-0"><UnderdogPosts sport="NFL" days posts={about(posts, game).slice(0, 8)} /></div>

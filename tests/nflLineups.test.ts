@@ -3,7 +3,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ unstable_cache: (f: () => unknown) => f }));
 import type { EspnInjury } from "@/lib/data/news";
 import { buildTeam, parseUsage, starterIds, type NflDepth, type Usage } from "@/lib/data/nflLineups";
-import { fieldSpots } from "@/lib/nflField";
+import { baseDefense, fieldSpots, twoTightEnds } from "@/lib/nflField";
 import type { Team } from "@/lib/types";
 
 const team = { id: "NFL-DET", sport: "NFL", abbr: "DET", name: "Detroit Lions", color: "#000", record: "" } as Team;
@@ -96,11 +96,30 @@ describe("NFL lineups", () => {
     expect(got.snaps).toBeCloseTo(0.6);
     expect(got.usual).toBe(false);
   });
+  it("swaps the receiver who plays least for the busiest backup tight end", () => {
+    const t = buildTeam(team, chart({ wr1: ["A"], wr2: ["B"], wr3: ["C"], te: ["T1", "T2", "T3", ["T0", "Out"]] }), new Map(), { A: use(0.9), B: use(0.3), C: use(0.7), T1: use(0.8), T2: use(0.1), T3: use(0.4) });
+    const two = twoTightEnds(t);
+    expect(two.map((s) => [s.slot, s.player?.name])).toEqual([["wr1", "A"], ["te", "T1"], ["wr2", "C"], ["te2", "T3"]]);
+    expect(t.offense).toHaveLength(4); // the usual lineup is untouched
+    expect(buildTeam(team, chart({ wr1: ["A"], wr2: ["B"], wr3: ["C"], te: ["T1", ["T2", "Out"]] }), new Map(), {}).te2).toBeUndefined();
+  });
+  it("moves a hurt tight end under the one who takes his snaps", () => {
+    const log = { a: 0.6, b: 0.6, c: 0.6 };
+    const t = buildTeam(team, chart({ wr1: ["A"], wr2: ["B"], wr3: ["C"], te: ["Andrews", "Hibner", ["Smythe", "Out"]] }), new Map(), { Andrews: { ...use(0.6), log }, Smythe: { ...use(0.6), log } });
+    expect(spot(t, "te").missing.map((p) => p.name)).toEqual(["Smythe"]);
+    expect(twoTightEnds(t).filter((s) => s.missing.length).map((s) => [s.player?.name, s.missing[0].name])).toEqual([["Hibner", "Smythe"]]);
+  });
+  it("puts the front seven back together in base", () => {
+    const t = buildTeam(team, chart(DEF43), new Map(), { w: use(0.4), m: use(1), s: use(0.6) }), slots = baseDefense(t).map((s) => s.slot);
+    expect(slots).toHaveLength(11);
+    expect(slots).toContain("wlb");
+    expect(slots).not.toContain("nb");
+  });
   it("gives every player his own place on the field, six across at most on phones", () => {
     const o = Object.fromEntries(["wr1", "wr2", "wr3", "lt", "lg", "c", "rg", "rt", "te", "qb", "rb"].map((s) => [s, [s]]));
     const d34 = { lde: ["a"], nt: ["b"], rde: ["c1"], wlb: ["d"], lilb: ["e"], rilb: ["f"], slb: ["g"], lcb: ["h"], ss: ["i"], fs: ["j"], rcb: ["k"], nb: ["l"] };
-    for (const d of [DEF43, d34]) {
-      const t = buildTeam(team, chart({ ...o, ...d }), new Map(), {}), all = fieldSpots(t.offense, t.defense);
+    for (const d of [DEF43, d34]) for (const heavy of [false, true]) {
+      const t = buildTeam(team, chart({ ...o, te: ["te", "te2"], ...d }), new Map(), {}), all = heavy ? fieldSpots(twoTightEnds(t), baseDefense(t)) : fieldSpots(t.offense, t.defense);
       expect(all).toHaveLength(22);
       const at = (slot: string) => all.find((p) => p.spot.slot === slot)!.phone;
       expect([at("qb").x, at("rb").x]).toEqual([at("c").x, at("c").x]); // lined up behind the center

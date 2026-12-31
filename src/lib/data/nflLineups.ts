@@ -22,8 +22,9 @@ export interface Usage { snaps: number; usual: boolean; total: number; log?: Rec
 export interface NflPlayer { id: string; name: string; status?: string; injury?: string; back?: string; snaps?: number; usual?: boolean; string?: 1 | 2 | 3; star?: boolean }
 /** One position. `player` is the first one on the depth chart who can play; `missing` are regulars he fills in for; `next` is who comes in after him. */
 export interface NflSpot { slot: string; pos: string; player?: NflPlayer; missing: NflPlayer[]; next?: NflPlayer }
-/** `spots`: 11 on offense, 11 on defense (five defensive backs). `base`: the front seven player who sits for the fifth defensive back. */
-export interface NflTeamLineup { team: Team; offense: NflSpot[]; defense: NflSpot[]; base?: NflSpot; injured: (NflPlayer & { pos: string; fill?: string; fillString?: 1 | 2 | 3 })[] }
+/** `spots`: 11 on offense, 11 on defense (five defensive backs). `base`: the front seven player who sits for the fifth defensive back.
+ * `te2` and `sits`: our estimate for two tight ends, since ESPN only lists three receivers: who comes in, and the receiver slot that goes out. */
+export interface NflTeamLineup { team: Team; offense: NflSpot[]; defense: NflSpot[]; base?: NflSpot; te2?: NflSpot; sits?: string; injured: (NflPlayer & { pos: string; fill?: string; fillString?: 1 | 2 | 3 })[] }
 export interface NflGame { id: string; start: string; state: "pre" | "in" | "post"; line?: string; total?: number; away: string; home: string; weather?: GameWeather }
 /** `week`: "Week 17", or "Playoffs". */
 export interface NflBoard { week: string; games: NflGame[]; teams: Record<string, NflTeamLineup> }
@@ -126,6 +127,14 @@ export function buildTeam(team: Team, depth: NflDepth, hurt: Map<string, EspnInj
   // ESPN lists 12 on defense. Against three receivers the front seven gives one up: whoever plays the least there.
   const share = (s: NflSpot) => Math.max(s.player?.snaps ?? 0, ...s.missing.map((p) => p.snaps ?? 0));
   const base = all.length > 11 ? SITS.flatMap((k) => all.filter((s) => s.slot === k)).reduce<NflSpot | undefined>((a, b) => (a && share(a) <= share(b) ? a : b), undefined) : undefined;
+  // Two tight ends: the healthy backup who plays the most comes in for the receiver who plays the least.
+  const te = offense.find((s) => s.slot === "te"), onField = new Set(offense.map((s) => s.player?.id));
+  const second = (slots.te?.athletes ?? []).map(read).filter((p) => !isOut(p.status) && !onField.has(p.id)).reduce<NflPlayer | undefined>((a, b) => (a && (a.snaps ?? 0) >= (b.snaps ?? 0) ? a : b), undefined);
+  const wrs = ["wr3", "wr2", "wr1"].flatMap((k) => offense.filter((s) => s.slot === k));
+  const sits = wrs.length === 3 ? wrs.reduce((a, b) => (share(b) < share(a) ? b : a)).slot : undefined;
+  // a starter with his own job isn't filling in for the hurt tight end: the second one is
+  const covers = te?.player?.string === 1 ? te.missing : [];
+  const te2: NflSpot | undefined = te?.player && second && sits ? { slot: "te2", pos: "TE", player: { ...second, string: regular(second) ? 1 : 2 }, missing: covers } : undefined;
 
   const spots = [...offense, ...all], seen = new Set<string>(), injured: NflTeamLineup["injured"] = [];
   for (const [slot, { athletes }] of Object.entries(slots)) for (const a of athletes) {
@@ -140,7 +149,7 @@ export function buildTeam(team: Team, depth: NflDepth, hurt: Map<string, EspnInj
     const fillIn = spots.find((s) => s.missing.some((m) => m.id === p.id) || (slot === "qb" && s.slot === "qb" && isOut(p.status)))?.player ?? (own?.next && { ...own.next, string: nth(own.player?.string ?? 1) });
     injured.push({ ...p, pos: slot === "pk" ? "K" : label(slot), ...(fillIn && { fill: fillIn.name, ...(fillIn.string && { fillString: fillIn.string }) }) });
   }
-  return { team, offense, defense: all.filter((s) => s !== base), ...(base && { base }), injured };
+  return { team, offense, defense: all.filter((s) => s !== base), ...(base && { base }), ...(te2 && { te2, sits }), injured };
 }
 
 interface Scoreboard {
