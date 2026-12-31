@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, authRequired, readSession } from "@/lib/auth";
 
-const CRON_PATHS = ["/api/paper/run", "/api/lines/run"];
+const CRON_PATHS = ["/api/paper/run", "/api/lines/run", "/api/snaps/run"];
 
 /** Everything needs a signed-in user except the login page and its API. */
 export async function middleware(req: NextRequest) {
