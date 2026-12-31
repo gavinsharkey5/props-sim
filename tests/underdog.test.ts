@@ -35,6 +35,21 @@ describe("Underdog posts", () => {
     expect(asked[0].searchParams.get("query")).toMatch(/^from:UnderdogNFL .*practice/);
     expect(asked[0].searchParams.get("query")!.length).toBeLessThanOrEqual(512);
   });
+  it("gives a shared name to the right player's team", () => {
+    const team = (abbr: string, name: string, pos: Record<string, string>): RosterTeam => ({ abbr, name, players: Object.keys(pos), pos });
+    const nfl = [
+      team("CAR", "Carolina Panthers", { "DeVonta Smith": "DB" }), team("PHI", "Philadelphia Eagles", { "DeVonta Smith": "WR", "Michael Carter II": "DB" }),
+      team("TEN", "Tennessee Titans", { "Michael Carter": "RB", "Jaylon Jones": "DB" }), team("JAX", "Jacksonville Jaguars", { "Jaylon Jones": "DB" }),
+      team("MIN", "Minnesota Vikings", { "Byron Murphy Jr.": "DB" }), team("SEA", "Seattle Seahawks", { "Byron Murphy II": "DL" }),
+    ];
+    expect(teamsIn("DeVonta Smith (calf) doesn't practice Wednesday.", nfl)).toEqual(["PHI"]);
+    expect(teamsIn("Panthers CB DeVonta Smith (knee) limited in practice.", nfl)).toEqual(["CAR"]);
+    expect(teamsIn("Michael Carter (hip) limited in practice.", nfl)).toEqual(["TEN"]);
+    expect(teamsIn("Michael Carter II (hip) limited in practice.", nfl)).toEqual(["PHI"]);
+    expect(teamsIn("Byron Murphy II (ankle) doesn't practice.", nfl)).toEqual(["SEA"]);
+    expect(teamsIn("Jaylon Jones (ankle) doesn't practice.", nfl)).toEqual(["TEN", "JAX"]); // two CBs: can't tell
+    expect(teamsIn("DeVonta Smith (calf), Jaylon Jones (ankle) out; Titans next", nfl)).toEqual(["PHI", "TEN"]);
+  });
   it("does nothing without a key", async () => {
     vi.stubEnv("X_BEARER_TOKEN", "");
     const f = vi.fn(); vi.stubGlobal("fetch", f);
