@@ -7,6 +7,7 @@ import { auditPrompt } from "@/lib/auditPrompts";
 import { pricingPos, samePricing } from "@/lib/positions";
 import { normName, resolveSet } from "@/lib/projections";
 import type { Sport } from "@/lib/types";
+import { useLinkedSets } from "@/lib/useProjections";
 import { CHIP, TINTS, cx } from "@/components/ui";
 import { SortTh, oddsKey, useSort } from "@/components/sortable";
 import { PlayerPic } from "@/components/plays/common";
@@ -187,7 +188,7 @@ function Lines({ lines: raw, sport }: { lines: AuditLine[]; sport: Sport }) {
 /** NBA players the site prices at another position than the CSV shows. This page prices with the CSV's, so the misses alone would hide it. */
 function PositionCheck({ lines }: { lines: AuditLine[] }) {
   const { slate } = useSportData("NBA");
-  const sets = useApp((s) => s.projectionSets);
+  const sets = useLinkedSets("NBA");
   const active = useApp((s) => s.activeSet.NBA);
   const proj = useMemo(() => resolveSet(active, sets), [active, sets]);
   const { diff, checked, total } = useMemo(() => {

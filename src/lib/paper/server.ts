@@ -12,11 +12,12 @@ import { MARKET_BY_KEY, marketStats } from "../markets";
 import { collectPlays, ladderRungs } from "../plays";
 import { isStar } from "../stars";
 import { DEFAULT_SIM_SETTINGS } from "../sim";
-import type { ResolvedProj } from "../projections";
+import { relinkRows, type ResolvedProj } from "../projections";
 import type { GameLog, Sport } from "../types";
+import type { ProjectionRow } from "@/store/app";
 import { FINAL_WINDOW_MS, injuriesFinal, missingAhead, ruledOut, undecidedByTeam } from "./injuries";
 import { isMinor, noteUndecided, ruledInSince, usual, type Seen } from "./freshness";
-import { fetchLineups, surpriseStarters, type FileRow, type Lineups } from "./lineups";
+import { fetchLineups, surpriseStarters, type Lineups } from "./lineups";
 import { canPaper, canRemove, ladderBets, mergeLadders, type LadderInput } from "./ladders";
 import { shouldReadOdds } from "./schedule";
 import { ALT_MAX_ODDS, ATD_FLOOR, DEFENSE_FLOOR, PAPER_FLOOR, floorFor, STAKE, STAR_MAX_ODDS, ladderStakes, stakeFor, gradeAlt, gradeBet, kindOf, type PaperBet } from "./types";
@@ -43,22 +44,26 @@ const etDay = (d: Date | string) => new Date(d).toLocaleDateString("en-CA", { ti
 
 export const loadBets = async () => (await readJson<PaperBet[]>(FILE)) ?? [];
 
+const projOf = (rows: ProjectionRow[]) => {
+  const proj: Record<string, ResolvedProj> = {};
+  for (const r of rows) {
+    if (!r.playerId) continue;
+    const values = { ...r.values };
+    delete values.dd; delete values.td; // test the simulation, not the file's numbers
+    proj[r.playerId] = { values, sds: r.sds ?? {}, minutes: r.minutes, pos: r.pos };
+  }
+  return proj;
+};
+
 /** NBA: today's upload. NFL: the latest upload from the last 6 days (projections come out early in the week). */
-async function projections(sport: Sport, now: Date): Promise<{ proj: Record<string, ResolvedProj>; file: string; rows: FileRow[]; uploadedAt: string } | null> {
+async function projections(sport: Sport, now: Date): Promise<{ file: string; rows: ProjectionRow[]; uploadedAt: string } | null> {
   const today = etDay(now);
   const weekAgo = etDay(new Date(now.getTime() - 6 * 86400e3));
   const entry = (await listArchive()).find((e) => e.sport === sport && (sport === "NBA" ? etDay(e.uploadedAt) === today : etDay(e.uploadedAt) >= weekAgo));
   if (!entry) return null;
   const set = await getArchived(entry.id);
   if (!set) return null;
-  const proj: Record<string, ResolvedProj> = {};
-  for (const r of set.rows) {
-    if (!r.playerId) continue;
-    const values = { ...r.values };
-    delete values.dd; delete values.td; // test the simulation, not the file's numbers
-    proj[r.playerId] = { values, sds: r.sds ?? {}, minutes: r.minutes, pos: r.pos };
-  }
-  return { proj, file: entry.fileName ?? entry.name, rows: set.rows, uploadedAt: entry.uploadedAt };
+  return { file: entry.fileName ?? entry.name, rows: set.rows, uploadedAt: entry.uploadedAt };
 }
 
 /** Not started yet, and on the slate the projections are for: NBA today (ET); NFL within the next 6 days. */
@@ -231,12 +236,15 @@ export async function logBets(bets: PaperBet[], now = new Date()) {
   const nba = await nbaNow(now).catch((e): NbaNow => { console.warn("NBA status", e); return { list: [], lineups: new Map(), seen: {} }; });
   for (const sport of SPORTS) {
     try {
-      const p = await projections(sport, now);
-      if (!p) { out[sport] = { added: 0, updated: 0, note: "no recent projections uploaded" }; continue; }
+      const up = await projections(sport, now);
+      if (!up) { out[sport] = { added: 0, updated: 0, note: "no recent projections uploaded" }; continue; }
       const provider = getProvider();
       if (provider.held && !shouldReadOdds(await provider.held(sport), now.getTime())) { out[sport] = { added: 0, updated: 0, note: "waiting for a game to get close" }; continue; }
       const [slate, odds] = await Promise.all([provider.getSlate(sport), provider.getOdds(sport)]);
       if (!slate.games.some((g) => new Date(g.start) > now)) { out[sport] = { added: 0, updated: 0, note: "no upcoming games" }; continue; }
+      // players whose odds came after the upload are linked now, the same as on the site
+      const rows = relinkRows(up.rows, sport, Object.values(slate.players), slate.teams, {});
+      const p = { ...up, rows, proj: projOf(rows) };
       const evals = evaluateAll(slate, odds.props, { projections: p.proj, overrides: {}, sim: DEFAULT_SIM_SETTINGS, fairSource: "proj", projWeight: 1, sharpBooks: [], kellyFraction: 0.25 });
       // no injury list = nothing is known to be final, so log nothing new (closing prices still update)
       const { list, posts } = sport === "NBA" ? nba : await injuriesNow("NFL", now);

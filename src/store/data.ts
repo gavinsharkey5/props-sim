@@ -33,12 +33,13 @@ const askedAt: Partial<Record<Sport, number>> = {};
 /** Defense ranks can still be loading on the server right after a deploy: ask again a few times. */
 const DEFENSE_RETRIES = 4;
 
-async function loadSlate(sport: Sport, retry = 0) {
+/** `version` asks past the shared cache for a copy at least as new as those odds. */
+async function loadSlate(sport: Sport, retry = 0, version?: string) {
   if (inflight.has(`s:${sport}`) || (useData.getState().slates[sport] && !retry)) return;
   inflight.add(`s:${sport}`);
   if (!retry) useData.setState((s) => ({ loading: { ...s.loading, [sport]: true } }));
   try {
-    const r = await fetch(`/api/slate/${sport}`);
+    const r = await fetch(`/api/slate/${sport}${version ? `?v=${encodeURIComponent(version)}` : ""}`);
     if (!r.ok) throw new Error(`slate ${r.status}`);
     const slate: SlateBase = await r.json();
     const waiting = posGroupsFor(sport).length > 0 && !Object.keys(slate.dvp).length;
@@ -50,6 +51,17 @@ async function loadSlate(sport: Sport, retry = 0) {
     inflight.delete(`s:${sport}`);
     useData.setState((s) => ({ loading: { ...s.loading, [sport]: false } }));
   }
+}
+
+/** When each sport's players were last asked for again. */
+const playersAt: Partial<Record<Sport, number>> = {};
+
+/** Odds can add a player after the page opened. Without his details no page can show him, so get the players again. */
+function loadNewPlayers(sport: Sport, odds: { updatedAt: string; props: Prop[] }) {
+  const slate = useData.getState().slates[sport];
+  if (!slate || Date.now() - (playersAt[sport] ?? 0) < 60_000 || odds.props.every((p) => slate.players[p.playerId])) return;
+  playersAt[sport] = Date.now();
+  void loadSlate(sport, DEFENSE_RETRIES, odds.updatedAt);
 }
 
 async function loadOdds(sport: Sport, bust = false) {
@@ -78,6 +90,7 @@ async function loadOdds(sport: Sport, bust = false) {
       }
     }
     useData.setState((s) => ({ odds: { ...s.odds, [sport]: next }, changed: { ...s.changed, ...changed } }));
+    loadNewPlayers(sport, next);
   } catch (e) {
     useData.setState({ error: String(e) });
   } finally {
