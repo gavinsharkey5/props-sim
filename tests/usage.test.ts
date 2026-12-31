@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SnapRow, SnapSeason } from "@/lib/snapCounts";
 import type { TargetSeason } from "@/lib/targets";
 import type { RedZoneSeason } from "@/lib/redZone";
-import { inRedZone, usageAvg, usageGames, usageOf, usageTabs } from "@/lib/usage";
+import { inRedZone, usageAvg, usageGames, usageOf, usageTabs, withUsageTabs } from "@/lib/usage";
 
 const row = (game: string, week: number, o: Partial<SnapRow> = {}): SnapRow => ({ game, week, team: "LAR", opp: "SF", id: "A", pos: "WR", off: 40, offPct: 0.8, def: 0, defPct: 0, st: 0, stPct: 0, ...o });
 const season = (rows: SnapRow[]): SnapSeason => ({ season: 2026, updated: "", rows, players: { A: { name: "A", espn: "9" }, B: { name: "B", espn: "8" } }, schedule: {} });
@@ -41,5 +41,14 @@ describe("player snaps and targets", () => {
 
   it("gives a Targets tab only to players who are thrown to", () => {
     expect(["WR", "QB", "LB"].map((p) => usageTabs(p).map((x) => x.key))).toEqual([["snaps", "targets"], ["snaps"], ["snaps"]]);
+  });
+
+  it("puts Targets first for receivers and tight ends, and before receiving for backs", () => {
+    const order = (pos: string, ...keys: string[]) => withUsageTabs(keys.map((key) => ({ key, label: key })), pos).map((x) => x.key);
+    expect(order("WR", "rec_yds", "rec")).toEqual(["targets", "rec_yds", "rec", "snaps"]);
+    expect(order("TE", "rec")).toEqual(["targets", "rec", "snaps"]);
+    expect(order("RB", "rush_yds", "rec", "rec_yds", "anytime_td")).toEqual(["rush_yds", "targets", "rec", "rec_yds", "anytime_td", "snaps"]);
+    expect(order("RB", "rush_yds")).toEqual(["rush_yds", "targets", "snaps"]);
+    expect(order("QB", "pass_yds")).toEqual(["pass_yds", "snaps"]);
   });
 });

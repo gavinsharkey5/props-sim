@@ -19,6 +19,15 @@ const THROWN_TO = new Set(["RB", "FB", "WR", "TE"]);
 export const usageTabs = (pos: string): { key: UsageKind; label: string }[] =>
   [{ key: "snaps", label: "Snaps" }, ...(THROWN_TO.has(pos) ? [{ key: "targets", label: "Targets" } as const] : [])];
 
+/** His markets with the Snaps and Targets tabs added. Targets goes first for receivers and tight ends, and right before the receiving markets for backs. */
+export function withUsageTabs(markets: { key: string; label: string }[], pos: string): { key: string; label: string }[] {
+  const [snaps, targets] = usageTabs(pos);
+  if (!targets) return [...markets, snaps];
+  const rec = pos === "WR" || pos === "TE" ? 0 : markets.findIndex((m) => m.key === "rec" || m.key.startsWith("rec_"));
+  const at = rec < 0 ? markets.length : rec;
+  return [...markets.slice(0, at), targets, ...markets.slice(at), snaps];
+}
+
 /** One season of regular-season games he was active for, oldest first. `days`: each game's date by nflverse's game id. */
 export function usageGames(espnId: string, s: SnapSeason, t: TargetSeason | null, days: Record<string, string>, z: RedZoneSeason | null = null): UsageGame[] {
   const ids = new Set(Object.keys(s.players).filter((id) => s.players[id].espn === espnId));
