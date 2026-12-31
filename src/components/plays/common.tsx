@@ -412,14 +412,17 @@ export function BooksButton() {
 /** Added to the Min Edge tip where defense has its own box. */
 export const DEFENSE_TIP = " Defense is a separate minimum for markets like steals and blocks.";
 
-/** A percent typed on the toolbar. While it is being typed a blank box changes nothing, so clearing it doesn't list every bet; leaving it blank puts the old number back. */
+/** A percent typed on the toolbar. While it is being typed a blank box changes nothing, so clearing it doesn't list every bet; leaving it blank puts the old number back.
+ *  Phones: 20px text drawn at 60%, so it looks like 12px. iPhones zoom the page in (cutting off its right side) when a box with text under 16px is tapped; 20 leaves room for FitRow to shrink it. */
 function EdgeInput({ label, value, step, onChange }: { label: string; value: number; step: number; onChange: (v: number) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <span className="flex items-center gap-1 font-semibold text-fg sm:gap-1.5">
-      <input type="number" inputMode="decimal" min={0} step={step} aria-label={label} value={draft ?? value} style={{ width: `${Math.max(2, (draft ?? String(value)).length)}ch`, boxSizing: "content-box" }}
+      <span style={{ width: `${Math.max(2, (draft ?? String(value)).length)}ch` }} className="relative box-content h-6 shrink-0 rounded-md bg-line px-1 tabular-nums ring-inset ring-line-2 focus-within:ring-2 sm:px-1.5">
+      <input type="number" inputMode="decimal" min={0} step={step} aria-label={label} value={draft ?? value}
         onChange={(ev) => { setDraft(ev.target.value); if (ev.target.value !== "") onChange(Math.max(0, +ev.target.value)); }} onBlur={() => setDraft(null)}
-        className="h-6 rounded-md bg-line px-0.5 text-center tabular-nums outline-none ring-inset ring-line-2 focus:ring-2 sm:px-1.5" />%
+        className="absolute left-0 top-0 h-full w-full bg-transparent p-0 text-center tabular-nums outline-none max-sm:h-10 max-sm:w-[166.67%] max-sm:origin-top-left max-sm:scale-60 max-sm:text-[20px]" />
+      </span>%
     </span>
   );
 }
@@ -428,14 +431,14 @@ function EdgeInput({ label, value, step, onChange }: { label: string; value: num
 export function MinEdgeBox({ value, info, step = 0.5, defense, onChange }: { value: number; info: string; step?: number; defense?: { value: number; onChange: (v: number) => void }; onChange: (v: number) => void }) {
   const part = "flex h-full cursor-text items-center gap-1 sm:gap-1.5";
   return (
-    <div className="flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg bg-panel px-2 text-[13px] text-muted focus-within:bg-panel-2 hover:bg-panel-2 sm:px-3">
+    <div className="flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg bg-panel px-2 text-[12px] text-muted focus-within:bg-panel-2 hover:bg-panel-2 sm:px-3 sm:text-[13px]">
       <label className={part}>
         <span><span className="bar-min hidden sm:inline">Min </span>Edge</span>
         <InfoTip label="Min Edge" text={info} />
         <EdgeInput label="Minimum edge, percent" value={value} step={step} onChange={onChange} />
       </label>
       {defense && (
-        <label className={cx(part, "bar-def ml-2 border-l border-line-2 pl-2 sm:ml-2.5 sm:pl-2.5")}>
+        <label className={cx(part, "bar-def ml-1.5 border-l border-line-2 pl-1.5 sm:ml-2.5 sm:pl-2.5")}>
           Defense
           <EdgeInput label="Minimum edge for defense markets, percent" value={defense.value} step={step} onChange={defense.onChange} />
         </label>
