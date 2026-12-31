@@ -1,6 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import { usageAvg, usageOf, type UsageGame, type UsageKind } from "@/lib/usage";
+import { inRedZone, usageAvg, usageOf, type UsageGame, type UsageKind } from "@/lib/usage";
 import type { Team } from "@/lib/types";
 import GameChart from "./GameChart";
 import { TeamLogo, cx } from "../ui";
@@ -14,13 +14,15 @@ export default function UsageCard({ kind, games, all, season, teams, opp, filter
   const [range, setRange] = useState<Range>("l10");
   const [share, setShare] = useState(false);
   const [catches, setCatches] = useState(false); // draws his receptions inside each targets bar
+  const [red, setRed] = useState(false); // only targets from the 20-yard line in
+  const rz = kind === "targets" && red, src = (g: UsageGame[]) => usageOf(rz ? inRedZone(g) : g, kind);
   const copy = COPY[kind], i = share ? 1 : 0;
-  const played = usageOf(games ?? [], kind);
+  const played = src(games ?? []);
   const show = (v: number | null) => (v == null ? "—" : share ? `${Math.round(v * 100)}%` : v.toFixed(1));
-  const seasonAvg = usageAvg(usageOf(all ?? [], kind).filter((g) => g.season === season), kind, i);
+  const seasonAvg = usageAvg(src(all ?? []).filter((g) => g.season === season), kind, i);
   const pick = (r: Range) => (r === "season" ? played.filter((g) => g.season === season) : r === "last" ? played.filter((g) => g.season === season - 1) : r === "h2h" ? played.filter((g) => g.oppId === opp?.id) : played.slice(-COUNT[r]!));
   const shown = pick(range), avg = usageAvg(shown, kind, i), scale = share ? 100 : 1;
-  const inner = kind === "targets" && !share && catches ? { values: shown.map((g) => g.rec ?? 0), label: "Receptions", tops: shown.map((g) => `${Math.round(g.targets![1] * 100)}%`) } : undefined;
+  const inner = kind === "targets" && !share && catches ? { values: shown.map((g) => g.rec ?? 0), label: "Receptions", tops: shown.map((g) => (g.of === 0 ? "–" : `${Math.round(g.targets![1] * 100)}%`)) } : undefined;
   const RANGES: [Range, string][] = [["l5", "Last 5"], ["l10", "Last 10"], ["l20", "Last 20"], ["season", "Season"], ["last", "Last Yr"]];
   if (opp) RANGES.push(["h2h", `vs ${opp.abbr}`]);
   return (
@@ -28,7 +30,7 @@ export default function UsageCard({ kind, games, all, season, teams, opp, filter
       <div className="relative flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
         <div>
           <h2 className="text-[16px] font-semibold text-strong">{avg != null ? share ? `Avg ${show(avg)} of ${copy.of}` : `Avg ${show(avg)} ${copy.count}${inner ? ` · ${(inner.values.reduce((a, b) => a + b, 0) / shown.length).toFixed(1)} Receptions` : ""}` : copy.count}</h2>
-          <p className="mt-0.5 text-[13px] text-muted">Regular Season{seasonAvg != null && ` · Season Avg ${show(seasonAvg)}`}</p>
+          <p className="mt-0.5 text-[13px] text-muted">{rz && "Red Zone · "}Regular Season{seasonAvg != null && ` · Season Avg ${show(seasonAvg)}`}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
           <div role="radiogroup" aria-label="Show" className="flex rounded-lg max-sm:w-full bg-bg p-1">
@@ -36,10 +38,11 @@ export default function UsageCard({ kind, games, all, season, teams, opp, filter
               <button key={label} role="radio" aria-checked={share === !!k} onClick={() => setShare(!!k)} className={cx("h-9 whitespace-nowrap rounded-md px-4 max-sm:flex-1 text-[14px] font-semibold", share === !!k ? "bg-panel-2 text-strong ring-1 ring-inset ring-line-2" : "text-muted hover:text-fg")}>{label}</button>
             ))}
           </div>
-          {kind === "targets" && !share && (
-            <label className="flex h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg bg-panel-2 px-3 text-[13px] font-medium text-fg max-sm:w-full">
-              <input type="checkbox" checked={catches} onChange={(ev) => setCatches(ev.target.checked)} className="h-4 w-4 accent-[var(--color-pos)]" /> Receptions
-            </label>
+          {kind === "targets" && (
+            <div className="flex gap-2 max-sm:w-full">
+              <Check label="Red Zone" title="Only targets from the 20-yard line in" on={red} set={setRed} />
+              {!share && <Check label="Receptions" title="Show his catches inside each bar" on={catches} set={setCatches} />}
+            </div>
           )}
           {filters}
         </div>
@@ -65,5 +68,13 @@ export default function UsageCard({ kind, games, all, season, teams, opp, filter
         })}
       </div>
     </section>
+  );
+}
+
+function Check({ label, title, on, set }: { label: string; title: string; on: boolean; set: (on: boolean) => void }) {
+  return (
+    <label title={title} className="flex h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg bg-panel-2 px-3 text-[13px] font-medium text-fg max-sm:flex-1">
+      <input type="checkbox" checked={on} onChange={(ev) => set(ev.target.checked)} className="h-4 w-4 accent-[var(--color-pos)]" /> {label}
+    </label>
   );
 }

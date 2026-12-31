@@ -14,4 +14,4 @@ export const runRedZone = (now = new Date()) => runSeasons("redzone", "pbp", now
     await eachNflverseRow(`pbp/play_by_play_${season}.csv.gz`, PLAY_COLUMNS, c.play);
     return { season, updated, ...c.done() } satisfies RedZoneSeason;
   };
-});
+}, 2); // 2: added catches

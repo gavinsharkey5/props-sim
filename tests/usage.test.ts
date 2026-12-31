@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { SnapRow, SnapSeason } from "@/lib/snapCounts";
 import type { TargetSeason } from "@/lib/targets";
-import { usageAvg, usageGames, usageOf, usageTabs } from "@/lib/usage";
+import type { RedZoneSeason } from "@/lib/redZone";
+import { inRedZone, usageAvg, usageGames, usageOf, usageTabs } from "@/lib/usage";
 
 const row = (game: string, week: number, o: Partial<SnapRow> = {}): SnapRow => ({ game, week, team: "LAR", opp: "SF", id: "A", pos: "WR", off: 40, offPct: 0.8, def: 0, defPct: 0, st: 0, stPct: 0, ...o });
 const season = (rows: SnapRow[]): SnapSeason => ({ season: 2026, updated: "", rows, players: { A: { name: "A", espn: "9" }, B: { name: "B", espn: "8" } }, schedule: {} });
@@ -23,6 +24,14 @@ describe("player snaps and targets", () => {
     expect(usageOf(g, "targets")).toHaveLength(2);
     expect(usageAvg(usageOf(g, "targets"), "targets", 0)).toBe(3);
     expect(usageAvg([], "snaps", 0)).toBeNull();
+  });
+
+  it("filters to red zone targets, keeping games without one", () => {
+    const red = (game: string, week: number, id: string, tgt: number, rec: number) => ({ game, week, team: "LAR", opp: "SF", id, name: id, pos: "WR", pass: 0, rush: 0, tgt, rec });
+    const z: RedZoneSeason = { season: 2026, updated: "", rows: [red("2026_01_SF_LA", 1, "A", 3, 2), red("2026_01_SF_LA", 1, "B", 3, 1)], played: { LAR: [1, 2] } };
+    const g = inRedZone(usageGames("9", s, t, days, z)); // week 3 isn't in the red zone data
+    expect(g.map((x) => [x.targets, x.rec, x.of])).toEqual([[[3, 0.5], 2, 6], [[0, 0], 0, 0]]);
+    expect([usageAvg(g, "targets", 0), usageAvg(g, "targets", 1)]).toEqual([1.5, 0.5]); // the game with no team throws there doesn't lower his share
   });
 
   it("leaves out games he dressed for but didn't play, and uses defensive snaps for a defender", () => {

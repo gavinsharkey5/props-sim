@@ -7,7 +7,7 @@ import { nflverseCsv, nflverseUpdated } from "./snaps";
 const INDEX = "snaps/index.json";
 const file = (season: number) => `snaps/nfl-${season}.json`;
 
-export interface SnapIndex { seasons: Record<string, { updated: string; rows: number }> }
+export interface SnapIndex { seasons: Record<string, { updated: string; rows: number; version?: number }> }
 export const snapIndex = () => readJson<SnapIndex>(INDEX);
 export const snapSeason = (season: number) => readJson<SnapSeason>(file(season));
 
@@ -42,12 +42,13 @@ export interface SeasonRun { updated: string; loaded: Record<string, number>; er
 /**
  * Loads any season not saved yet, and the current one when the source has changed. A failed, empty or cut-short download
  * leaves the saved season alone and is tried again next time. `prepare` runs only when there is something to load.
+ * `version`: raise it when a saved season gains a field, so every season is loaded again.
  */
-export async function runSeasons(folder: string, release: string, now: Date, prepare: (updated: string) => Promise<(season: number) => Promise<{ rows: unknown[] }>>): Promise<SeasonRun> {
+export async function runSeasons(folder: string, release: string, now: Date, prepare: (updated: string) => Promise<(season: number) => Promise<{ rows: unknown[] }>>, version = 1): Promise<SeasonRun> {
   const index = `${folder}/index.json`, cur = currentSeason(now);
   const saved = (await readJson<SnapIndex>(index))?.seasons ?? {};
   const updated = await nflverseUpdated(release);
-  const want = Array.from({ length: cur - FIRST_SEASON + 1 }, (_, i) => cur - i).filter((y) => !saved[y] || (y === cur && saved[y].updated !== updated));
+  const want = Array.from({ length: cur - FIRST_SEASON + 1 }, (_, i) => cur - i).filter((y) => !saved[y] || (saved[y].version ?? 1) !== version || (y === cur && saved[y].updated !== updated));
   const loaded: SeasonRun["loaded"] = {}, errors: SeasonRun["errors"] = {};
   if (!want.length) return { updated, loaded, errors };
   const load = await prepare(updated);
@@ -57,7 +58,7 @@ export async function runSeasons(folder: string, release: string, now: Date, pre
       const bad = badDownload(s.rows.length, saved[y]?.rows);
       if (bad) throw new Error(bad);
       await writeJson(`${folder}/nfl-${y}.json`, s);
-      await updateJson<SnapIndex>(index, { seasons: {} }, (i) => ({ seasons: { ...i.seasons, [y]: { updated, rows: s.rows.length } } }));
+      await updateJson<SnapIndex>(index, { seasons: {} }, (i) => ({ seasons: { ...i.seasons, [y]: { updated, rows: s.rows.length, version } } }));
       loaded[y] = s.rows.length;
     } catch (e) {
       console.error(`${folder} ${y} not updated`, e);
