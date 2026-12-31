@@ -218,7 +218,7 @@ export function buildRows(
   const byFullName = new Map(Object.values(teams).map((t) => [normName(t.name), t]));
   const abbr = (t: string | undefined) => byFullName.get(normName(t ?? ""))?.abbr ?? t;
   const spelledOut = new Set(parsed.rows.map((r) => (mapping.team ? byFullName.get(normName(r[mapping.team] ?? ""))?.id : undefined)));
-  return parsed.rows
+  const rows = parsed.rows
     .map((r) => {
       const name = mapping.player ? r[mapping.player] : `${r[mapping.first_name] ?? ""} ${r[mapping.last_name] ?? ""}`;
       if (!name || !/[a-z]/i.test(name)) return null; // blank or junk rows (e.g. a trailing row of column numbers)
@@ -255,6 +255,25 @@ export function buildRows(
       } as ProjectionRow;
     })
     .filter((x): x is ProjectionRow => x != null);
+  if (sport === "CFB") matchFormalNames(rows, players, teams);
+  return rows;
+}
+
+/**
+ * College files can use a formal first name ("Hilton Alexander" for Deuce Alexander). A row still without a match takes the
+ * player with the same team, last name and position, if no other row has him and there is only one such row and player.
+ */
+function matchFormalNames(rows: ProjectionRow[], players: Player[], teams: Record<string, Team>) {
+  const key = (name: string, team: string | undefined, pos: string | undefined) =>
+    team && pos ? `${normName(name).split(" ").pop()}|${team.toUpperCase()}|${pos.toUpperCase()}` : null;
+  const taken = new Set(rows.map((r) => r.playerId));
+  const open = rows.filter((r) => !r.playerId);
+  for (const r of open) {
+    const k = key(r.name, r.team, r.pos);
+    if (!k || open.filter((x) => key(x.name, x.team, x.pos) === k).length > 1) continue;
+    const hits = players.filter((p) => !taken.has(p.id) && key(p.name, teams[p.teamId]?.abbr, p.pos) === k);
+    if (hits.length === 1) { r.playerId = hits[0].id; r.matchScore = 0.9; }
+  }
 }
 
 // ---------- resolution (incl. blends) ----------
