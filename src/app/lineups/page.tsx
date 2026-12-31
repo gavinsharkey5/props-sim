@@ -12,7 +12,7 @@ import { normName } from "@/lib/projections";
 import type { Game, Team } from "@/lib/types";
 import { useApp } from "@/store/app";
 import { useSportData } from "@/store/data";
-import { useLineupPolling, useLineupStore } from "@/store/lineups";
+import { useLineupPolling, useLineupStore, usePostPolling } from "@/store/lineups";
 
 const OUT = /^(Out|Injured Reserve|Suspension)$/;
 const etDay = (d: string | number) => new Date(d).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
@@ -27,6 +27,7 @@ export default function LineupsPage() {
 
 function Lineups() {
   useLineupPolling(true);
+  usePostPolling();
   const { games, source, at, failed } = useLineupStore();
   const { slate } = useSportData("NBA");
   const teams = games?.flatMap((g) => [g.away, g.home]) ?? [];
@@ -69,7 +70,35 @@ function GameCard({ g, slate }: { g: LineupGame; slate?: SlateBase }) {
         <TeamColumn t={g.away} team={away} slate={slate} />
         <TeamColumn t={g.home} team={home} slate={slate} />
       </div>
+      <GameNews g={g} />
     </section>
+  );
+}
+
+const MAX_POSTS = 3;
+
+/** @UnderdogNBA's newest posts about either team. Lineup posts drop off once that lineup is confirmed above. */
+function GameNews({ g }: { g: LineupGame }) {
+  const posts = useLineupStore((s) => s.posts);
+  const sides = [g.away, g.home];
+  const mine = posts.filter((p) => {
+    const about = sides.filter((t) => p.teams.includes(t.abbr));
+    return about.length > 0 && !(/^lineup alert/i.test(p.text) && about.every((t) => t.confirmed));
+  }).slice(0, MAX_POSTS);
+  if (!mine.length) return null;
+  return (
+    <div className="border-t border-line px-4 py-2.5">
+      <h3 className="text-[11px] font-bold uppercase tracking-wider text-dim">Underdog NBA on X</h3>
+      <ul>
+        {mine.map((p) => (
+          <li key={p.id}>
+            <a href={`https://x.com/UnderdogNBA/status/${p.id}`} target="_blank" rel="noopener noreferrer" className="flex gap-2.5 py-1 text-[13px] leading-snug text-fg hover:text-strong hover:underline">
+              <span className="w-14 shrink-0 whitespace-nowrap text-[12px] leading-[18px] text-dim">{fmtTime(p.at)}</span><span className="min-w-0">{p.text}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

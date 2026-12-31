@@ -1,0 +1,64 @@
+/**
+ * @UnderdogNBA's injury and lineup posts, from X's paid API. X charges for every post it returns, but only once per post per UTC day.
+ * So we ask only for alerts (not video highlights), and in one-hour pieces: a finished hour is asked for once and kept.
+ */
+import "server-only";
+import { unstable_cache } from "next/cache";
+import { normName } from "../projections";
+import { espnRoster, espnTeams, pool } from "./espn";
+
+/** `teams`: abbreviations of the teams the post is about. */
+export interface UnderdogPost { id: string; text: string; at: string; teams: string[] }
+type RawPost = Omit<UnderdogPost, "teams">;
+export interface RosterTeam { abbr: string; name: string; players: string[] }
+
+const HOUR = 3600_000;
+const HOURS_BACK = 6;
+export const QUERY = 'from:UnderdogNBA (alert OR questionable OR doubtful OR probable OR injury OR "ruled out" OR "will not return" OR "minutes restriction") -is:retweet -is:reply';
+
+/** The clock hours to ask for, oldest first. An hour is closed a minute after it ends, so late posts aren't missed. */
+export function hourPieces(now: number, back = HOURS_BACK): { start: number; closed: boolean }[] {
+  const first = Math.floor(now / HOUR) * HOUR - back * HOUR;
+  return Array.from({ length: back + 1 }, (_, i) => ({ start: first + i * HOUR, closed: now >= first + (i + 1) * HOUR + 60_000 }));
+}
+
+const stamp = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
+const clean = (s: string) => s.replace(/https:\/\/t\.co\/\w+/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
+
+async function askX(start: number, closed: boolean): Promise<RawPost[]> {
+  const q = new URLSearchParams({ query: QUERY, max_results: "100", "tweet.fields": "created_at", start_time: stamp(start), ...(closed && { end_time: stamp(start + HOUR) }) });
+  const r = await fetch(`https://api.x.com/2/tweets/search/recent?${q}`, { headers: { Authorization: `Bearer ${process.env.X_BEARER_TOKEN?.trim()}` }, cache: "no-store", signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(`X ${r.status} ${(await r.text()).slice(0, 200)}`); // thrown, so a failure is never saved
+  const d = (await r.json()) as { data?: { id: string; text: string; created_at: string }[] };
+  return (d.data ?? []).map((p) => ({ id: p.id, text: clean(p.text), at: p.created_at }));
+}
+
+const piece = (start: number, closed: boolean) =>
+  unstable_cache(() => askX(start, closed), ["underdog-nba-v1", String(start), closed ? "closed" : "open"], { revalidate: closed ? 12 * 3600 : 60 })();
+
+const has = (text: string, name: string) => !!name && new RegExp(`(^| )${name}s?( |$)`).test(text);
+
+/** "Status alert: Steven Adams active..." -> HOU, from the rosters. "Lineup alert: Rockets will start..." -> HOU, from the name. */
+export function teamsIn(text: string, teams: RosterTeam[]): string[] {
+  const t = normName(text.replace(/\s+/g, " "));
+  return teams.filter((x) => {
+    const nick = normName(x.name).split(" ").at(-1) ?? "";
+    return has(t, nick) || (x.abbr === "PHI" && has(t, "sixers")) || x.players.some((p) => has(t, normName(p)));
+  }).map((x) => x.abbr);
+}
+
+async function rosters(): Promise<RosterTeam[]> {
+  const teams = await espnTeams("NBA");
+  return pool(teams, 8, async (t) => ({ abbr: t.abbr, name: t.name, players: (await espnRoster("NBA", t.id)).map((a) => a.name) }));
+}
+
+/** The last few hours of posts, newest first. Null when there is no key, or X won't answer at all. */
+export async function underdogPosts(now = Date.now()): Promise<UnderdogPost[] | null> {
+  if (!process.env.X_BEARER_TOKEN) return null;
+  const got = await Promise.all(hourPieces(now).map((p) => piece(p.start, p.closed).catch((e) => { console.warn("Underdog posts", e); return null; })));
+  if (got.every((g) => !g)) return null;
+  const posts = [...new Map(got.flatMap((g) => g ?? []).map((p) => [p.id, p])).values()].sort((a, b) => b.at.localeCompare(a.at));
+  if (!posts.length) return [];
+  const teams = await rosters().catch(() => []);
+  return posts.map((p) => ({ ...p, teams: teamsIn(p.text, teams) }));
+}
