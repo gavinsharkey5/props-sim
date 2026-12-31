@@ -4,7 +4,7 @@ import { makeDist, makeHurdleGamma, makeShiftedGamma, rng, hashStr, normInv, typ
 /** Receiving-yards spread when a receptions projection is present (fitted to Unabated, Dec 2026). */
 // receiving yards shape, fitted to Unabated's fair odds (Dec 12-13 screenshots)
 export const REC_HURDLE = {
-  sdK: 2.8, sdPow: 0.6, // WR (CFB only; NFL WR and TE use REC_COMPOUND)
+  sdK: 2.8, sdPow: 0.6, // WR (college with custom shapes in Settings only; NFL WR and TE use REC_COMPOUND, college uses CFB_YARDS)
   te: { sdK: 2.05, sdPow: 0.675, nbR: 10 },
   rb: { sdK: 2.0, sdPow: 0.7, nbR: 4 }, // more no-catch games
 }; // refit to Unabated, Dec 13-17 (73 lines)
@@ -101,14 +101,37 @@ export const TD_INV_R: Record<"RB" | "WR" | "TE", [number, number][]> = {
   TE: [[0.22, 0.085], [0.31, 0]],
 };
 
-/** CFB touchdown spread (negative binomial r; 0 = plain Poisson): the earlier NFL fit, kept until there are CFB prices from Unabated to check. */
-function cfbTdR(g: "RB" | "WR" | "TE", lambda: number): number {
-  if (g === "RB") return lambda <= 0.6 ? 2 : Math.exp(Math.log(2) + (Math.log(4) * (Math.min(lambda, 1.15) - 0.6)) / 0.55);
-  if (g === "TE") return lambda <= 0.3 ? 12 : lambda >= 0.6 ? 0 : 12 / (1 - (lambda - 0.3) / 0.3);
-  return lambda <= 0.25 ? 7 : Math.max(4.2, 7 - 11.2 * (lambda - 0.25));
+/**
+ * College yards, fitted to Unabated's college prices on Dec 31, 2026 (351 lines, 11 games). They run wider than NFL ones.
+ * Passing and rushing use the yards projection alone: a random (Poisson) number of gains, each lognormal.
+ * Receiving is catches x yards per catch, where the spread per catch is k x sqrt(yards per catch).
+ */
+export const CFB_YARDS = {
+  pass: { perGain: 17.63, sd: 12.97 },
+  rush: { perGain: 5.25, sd: 7.66 },
+  rec: { countDispersion: 1.2, k: { WR: 3.1, TE: 2.51, RB: 3.0 } },
+};
+function cfbYardsDist(mean: number, count: number, sdPerGain: number, countDispersion = 1): Dist {
+  const y = yardsCdf("WR", "Receiving", count, mean, { count: countDispersion > 1 ? "negbin" : "poisson", countDispersion, ypeCV: sdPerGain / (mean / count) });
+  const inv = (u: number) => {
+    if (u <= y.cdf(0)) return 0;
+    let lo = 0, hi = Math.max(100, mean * 6);
+    for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (y.cdf(mid) < u) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  };
+  return { kind: "gamma", mean: y.mean, sd: y.sd, discrete: false, cdf: y.cdf, inv };
 }
 
 function statDist(sport: Sport, stat: string, mean: number, sd: number | undefined, settings: SimSettings, receptions?: number, completions?: number, pos = "", rushAtt?: number): Dist {
+  // QB rushing keeps the older curve: Unabated showed no college prices to check it against
+  if (sport === "CFB" && sd == null && mean > 0 && !settings.custom) {
+    if (stat === "pass_yds") return cfbYardsDist(mean, mean / CFB_YARDS.pass.perGain, CFB_YARDS.pass.sd);
+    if (stat === "rush_yds" && !/^QB/i.test(pos)) return cfbYardsDist(mean, mean / CFB_YARDS.rush.perGain, CFB_YARDS.rush.sd);
+    if (stat === "rec_yds" && receptions != null && receptions > 0) {
+      const k = CFB_YARDS.rec.k[/^TE/i.test(pos) ? "TE" : /^(RB|FB)/i.test(pos) ? "RB" : "WR"];
+      return cfbYardsDist(mean, receptions, k * Math.sqrt(mean / receptions), CFB_YARDS.rec.countDispersion);
+    }
+  }
   if (stat === "pass_yds" && sport !== "NBA" && sd == null && completions != null && completions > 0 && mean > 0) return passYdsDist(mean, completions);
   const st: StatSetting = settings.stats[`${sport}:${stat}`] ?? { dist: "normal", cv: 0.3, minSd: 1 };
   // receiving yards: no-catch chance from the receptions projection (matches Unabated)
@@ -321,7 +344,7 @@ export function buildModel(
   } else if (stats.some((k) => means[k] == null)) return null;
 
   const skew = m.type === "single" || m.type === "sum" ? settings.stats[`${sport}:${m.type === "single" ? m.stat : market.key}`]?.skew : undefined;
-  const key = JSON.stringify([sport, market.key, stats.map((k) => [means[k], sds[k]]), m.type === "single" || m.type === "atLeast" ? 0 : [settings.correlation, settings.mcRuns], stats.map((k) => settings.stats[`${sport}:${k}`]), m.type === "sum" ? settings.stats[`${sport}:${market.key}`] : 0, seedKey, m.type === "atLeast" || stats.includes("rec_yds") || skew || (stats.some((k) => settings.stats[`${sport}:${k}`]?.dispByPos) || settings.stats[`${sport}:${market.key}`]?.dispByPos) ? pos : "", stats.includes("rec_yds") ? means.rec : null, stats.includes("pass_yds") ? means.pass_cmp : null, stats.includes("rush_yds") ? means.rush_att : null]);
+  const key = JSON.stringify([sport, sport === "CFB" && !!settings.custom, market.key, stats.map((k) => [means[k], sds[k]]), m.type === "single" || m.type === "atLeast" ? 0 : [settings.correlation, settings.mcRuns], stats.map((k) => settings.stats[`${sport}:${k}`]), m.type === "sum" ? settings.stats[`${sport}:${market.key}`] : 0, seedKey, m.type === "atLeast" || stats.includes("rec_yds") || (sport === "CFB" && stats.includes("rush_yds")) || skew || (stats.some((k) => settings.stats[`${sport}:${k}`]?.dispByPos) || settings.stats[`${sport}:${market.key}`]?.dispByPos) ? pos : "", stats.includes("rec_yds") ? means.rec : null, stats.includes("pass_yds") ? means.pass_cmp : null, stats.includes("rush_yds") ? means.rush_att : null]);
   const hit = cache.get(key);
   if (hit) return hit;
 
@@ -342,10 +365,11 @@ export function buildModel(
   } else if (m.type === "atLeast") {
     const lambda = stats.reduce((a, k) => a + (means[k] ?? 0), 0);
     // RB, WR and TE touchdowns get extra spread (negative binomial: var = λ + λ²/r) from TD_INV_R; QBs are plain Poisson.
+    // College uses the same numbers: Unabated prices college touchdowns like NFL ones (211 lines, Dec 31, 2026).
     const P = sport !== "NBA" ? pos.toUpperCase() : "";
     const g = P.startsWith("RB") ? "RB" : P.startsWith("WR") ? "WR" : P.startsWith("TE") ? "TE" : null;
     const invR = g ? knots(lambda, TD_INV_R[g]) : 0;
-    const r = sport === "NFL" ? (invR > 1e-6 ? 1 / invR : 0) : g ? cfbTdR(g, lambda) : 0;
+    const r = invR > 1e-6 ? 1 / invR : 0;
     const d = r && lambda > 0 ? makeDist("negbin", lambda, Math.sqrt(lambda + (lambda * lambda) / r)) : makeDist("poisson", lambda);
     const k = m.k;
     model = {
