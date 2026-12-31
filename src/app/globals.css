@@ -121,18 +121,20 @@ html[data-theme="daylight"] { --gold: #e09a10; --gold-text: #7a4a00; }
   background: linear-gradient(160deg, color-mix(in srgb, var(--gold) 38%, var(--color-panel)), color-mix(in srgb, var(--gold) 14%, var(--color-panel)));
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gold) 45%, transparent);
 }
-/* Page tabs under the header on phones and tablets: every tab blends the look's own greens, drifting slowly; stronger on the open page. */
+/* Page tabs under the header on phones and tablets: every tab blends the look's green with lime, drifting slowly; stronger on the open page. */
+:root { --lime: #a3e635; }
+html[data-theme="daylight"] { --lime: #84cc16; }
 @media (width < 64rem) {
 .page-tab {
-  --edge: 45%; --tint: 14%;
+  --edge: 65%; --tint: 24%;
   border-color: transparent;
   background:
-    linear-gradient(100deg, color-mix(in srgb, var(--color-pos) var(--tint), var(--color-bg)), color-mix(in srgb, var(--color-up) var(--tint), var(--color-bg)), color-mix(in srgb, var(--color-pos) var(--tint), var(--color-bg))) 0 0 / 200% 100% padding-box,
-    linear-gradient(100deg, color-mix(in srgb, var(--color-pos) var(--edge), var(--color-bg)), color-mix(in srgb, var(--color-up) var(--edge), var(--color-bg)), color-mix(in srgb, var(--color-pos) var(--edge), var(--color-bg))) 0 0 / 200% 100% border-box;
+    linear-gradient(100deg, color-mix(in srgb, var(--color-pos) var(--tint), var(--color-bg)), color-mix(in srgb, var(--lime) var(--tint), var(--color-bg)), color-mix(in srgb, var(--color-pos) var(--tint), var(--color-bg))) 0 0 / 200% 100% padding-box,
+    linear-gradient(100deg, color-mix(in srgb, var(--color-pos) var(--edge), var(--color-bg)), color-mix(in srgb, var(--lime) var(--edge), var(--color-bg)), color-mix(in srgb, var(--color-pos) var(--edge), var(--color-bg))) 0 0 / 200% 100% border-box;
   animation: page-tab-drift 8s ease-in-out infinite alternate;
 }
 }
-.page-tab[aria-current="page"] { --edge: 100%; --tint: 40%; }
+.page-tab[aria-current="page"] { --edge: 100%; --tint: 48%; }
 @keyframes page-tab-drift { to { background-position: 100% 0; } }
 @media (prefers-reduced-motion: reduce) { .page-tab { animation: none; } }
 .gold-chest {
