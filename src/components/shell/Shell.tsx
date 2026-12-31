@@ -85,6 +85,43 @@ function GroupLink({ s }: { s: Section }) {
   );
 }
 
+/** Phones and tablets: the same page groups as computers, as green and lime tabs. Tap one to pick any of its pages. */
+function GroupTabs({ sections }: { sections: Section[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(null); };
+    const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(null); };
+    document.addEventListener("keydown", key);
+    document.addEventListener("pointerdown", away);
+    return () => { document.removeEventListener("keydown", key); document.removeEventListener("pointerdown", away); };
+  }, [open]);
+  return (
+    <nav ref={ref} className="order-1 flex w-full gap-1.5 sm:order-3 lg:hidden" aria-label="Page groups">
+      {sections.map((s, i) => (
+        <div key={s.key} className="relative flex-auto">
+          <button onClick={() => setOpen((o) => (o === s.key ? null : s.key))} aria-expanded={open === s.key} data-active={s.active || undefined}
+            className={cx("page-tab flex h-9 w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-1.5 text-[13px] font-semibold max-[359px]:gap-0.5 max-[359px]:px-1 max-[359px]:text-[12px]", s.active ? "text-strong" : "text-muted")}>
+            {s.label}<IChevronDown className={cx("h-3.5 w-3.5 shrink-0 opacity-70 transition-transform", open === s.key && "rotate-180")} />
+          </button>
+          {open === s.key && (
+            // the right half opens leftward, so the list stays on the screen
+            <div className={cx("absolute top-full z-50 mt-1.5 max-h-[calc(var(--view-h,100vh)-120px)] w-52 overflow-y-auto rounded-xl border border-line-2 bg-panel p-1.5 shadow-2xl", i < sections.length / 2 ? "left-0" : "right-0")}>
+              {s.tabs.map((t) => (
+                <Link key={t.key} href={t.href} onClick={() => setOpen(null)} aria-current={t.active ? "page" : undefined}
+                  className={cx("flex h-11 items-center gap-3 rounded-lg px-2.5 text-[14px] [&>svg]:h-[18px] [&>svg]:w-[18px]", t.active ? "bg-panel-2 font-semibold text-strong" : "font-medium text-muted hover:bg-panel-2 hover:text-fg")}>
+                  {t.icon}{t.label}
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+    </nav>
+  );
+}
+
 /** Phone header: what 1 unit is worth for this sport, in dollars. The same number as on Settings. */
 function UnitBox() {
   const sport = useApp((s) => s.sport);
@@ -161,7 +198,7 @@ function MobileMenu({ sections, onClose }: { sections: Section[]; onClose: () =>
   );
 }
 
-/** The site's one layout: page groups across the top on computers, with the group's pages under them; on smaller screens a menu, with the section's pages as tabs. */
+/** The site's one layout: page groups across the top on computers, with the group's pages under them; the same two rows on smaller screens, plus a menu. */
 export default function Shell({ children }: { children: React.ReactNode }) {
   const sections = useSections();
   const path = usePathname();
@@ -180,7 +217,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       {menu && <MobileMenu sections={sections} onClose={() => setMenu(false)} />}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-[var(--view-y,0px)] z-40 border-b border-line bg-bg/95 backdrop-blur">
-          {/* small screens: the page tabs get their own row; on phones search does too, under the tabs */}
+          {/* small screens: the page groups and the group's pages each get a row; on phones search does too, under them */}
           <div className="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:gap-x-3 sm:px-5 lg:gap-y-0 lg:pb-2 lg:pt-0">
             <FitRow className="w-full items-center gap-x-2 sm:contents">
             <button className="rounded-lg p-2 text-muted hover:bg-panel-2 max-sm:-ml-2 max-sm:shrink-0 lg:hidden" onClick={() => setMenu(true)} aria-label="Menu"><IMenu className="h-5 w-5" /></button>
@@ -198,12 +235,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             </div>
             </FitRow>
             <div aria-hidden className="order-3 -mx-5 hidden h-px w-[calc(100%+2.5rem)] bg-line lg:block" />
+            <GroupTabs sections={sections.filter((s) => s.tabs.length > 0)} />
             {cur && cur.tabs.length > 0 && (
-              <nav ref={tabsRef} className="no-scrollbar order-1 -mx-1 sm:order-3 flex w-full gap-1.5 overflow-x-auto px-1 lg:order-4 lg:-ml-2.5 lg:h-11 lg:w-auto lg:min-w-0 lg:flex-[1_1_60%] lg:gap-0.5 lg:px-0" aria-label={`${cur.label} pages`}>
+              <nav ref={tabsRef} className="no-scrollbar order-1 -mx-1 -my-1 flex w-full gap-0.5 overflow-x-auto sm:order-3 lg:order-4 lg:my-0 lg:-ml-2.5 lg:h-11 lg:w-auto lg:min-w-0 lg:flex-[1_1_60%]" aria-label={`${cur.label} pages`}>
                 {cur.tabs.map((t) => (
                   <Link key={t.key} href={t.href} aria-current={t.active ? "page" : undefined}
-                    className={cx("page-tab flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg border px-3 text-[13px] font-semibold transition-colors lg:h-11 lg:gap-2 lg:rounded-none lg:border-0 lg:border-b-2 lg:px-2.5",
-                      t.active ? "text-strong lg:border-pos" : "text-muted hover:text-fg lg:border-transparent lg:font-medium")}>
+                    className={cx("flex h-9 shrink-0 items-center whitespace-nowrap border-b-2 px-2.5 text-[13px] transition-colors lg:h-11 lg:gap-2",
+                      t.active ? "border-pos font-semibold text-strong" : "border-transparent font-medium text-muted hover:text-fg")}>
                     <span className="hidden xl:flex [&>svg]:h-4 [&>svg]:w-4">{t.icon}</span>{t.label}
                   </Link>
                 ))}
