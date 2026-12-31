@@ -61,6 +61,27 @@ describe("projection importer", () => {
       expect(got).toMatchObject({ "Test Wideout": "CFB-x-test-wideout", "Same Name": null });
     });
 
+    describe("formal first names", () => {
+      const file = (...names: string[]) => parseCsvText(CFB_WEEKLY.split("\n").slice(0, 2).concat(names.map((n) => `"1","${n}","WR","Texas Longhorns","Utah Utes","9","","","","","","","","","4","3","40","0.3","0","",""`)).join("\n"));
+      const ids = (players: Player[], ...names: string[]) => buildRows(file(...names), m, "CFB", players, teams, {}).map((r) => r.playerId);
+      const deuce = player("p5", "Deuce Alexander", "TEX");
+
+      it("matches on team, last name and position", () => {
+        expect(ids([deuce], "Hilton Alexander")).toEqual(["p5"]);
+      });
+      it("leaves it alone when the team or position differs", () => {
+        expect(ids([player("p5", "Deuce Alexander", "UTAH")], "Hilton Alexander")).toEqual([null]);
+        expect(ids([{ ...deuce, pos: "TE" }], "Hilton Alexander")).toEqual([null]);
+      });
+      it("leaves it alone when it could be two players, or two rows", () => {
+        expect(ids([deuce, player("p6", "Bo Alexander", "TEX")], "Hilton Alexander")).toEqual([null]);
+        expect(ids([deuce], "Hilton Alexander", "Quincy Alexander")).toEqual([null, null]);
+      });
+      it("never takes a player who has his own row", () => {
+        expect(ids([deuce], "Hilton Alexander", "Deuce Alexander")).toEqual([null, "p5"]);
+      });
+    });
+
     it("remembers a match picked by hand", () => {
       expect(buildRows(p, m, "CFB", [player("p9", "T. Backman", "UTAH")], teams, { "test back|UTAH": "p9" }).find((r) => r.name === "Test Back")?.playerId).toBe("p9");
     });

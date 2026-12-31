@@ -47,7 +47,7 @@ export interface EspnAthlete { id: string; name: string; pos: string; headshot?:
 export async function espnRoster(sport: Sport, teamId: string): Promise<EspnAthlete[]> {
   type A = { id: string; fullName: string; position?: { abbreviation?: string }; headshot?: { href?: string } };
   type R = { athletes?: (A | { items: A[] })[] };
-  const d = await getJson<R>(`https://site.api.espn.com/apis/site/v2/sports/${PATH[sport]}/teams/${teamId}/roster`, 43200);
+  const d = await getJson<R>(`https://site.api.espn.com/apis/site/v2/sports/${PATH[sport]}/teams/${teamId}/roster?limit=300`, 43200); // without a limit ESPN stops at 100, and college teams have more
   const flat: A[] = (d?.athletes ?? []).flatMap((x) => ("items" in x ? x.items : [x as A]));
   return flat.map((a) => ({ id: a.id, name: a.fullName, pos: normPos(sport, a.position?.abbreviation ?? ""), headshot: a.headshot?.href, teamId }));
 }
