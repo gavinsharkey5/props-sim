@@ -4,6 +4,8 @@ import { importArchiveFiles } from "@/lib/archive/client";
 import Link from "next/link";
 import type { ArchiveEntry } from "@/lib/archive/types";
 import { cx } from "../ui";
+import { AutoTag } from "../UploadStatusLine";
+import { isAutoFile } from "@/lib/autoUpload";
 
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -86,7 +88,7 @@ function GroupRows({ day, list }: { day: string; list: ArchiveEntry[] }) {
       <tr className="border-t border-line"><td colSpan={5} className="pb-1.5 pt-5 text-[14px] font-semibold text-strong">{day}</td></tr>
       {list.map((e) => (
         <tr key={e.id} className="border-t border-line hover:bg-panel/60">
-          <td className="whitespace-nowrap py-2.5 pr-3 tabular-nums text-muted">{fmtTime(e.uploadedAt)}</td>
+          <td className="whitespace-nowrap py-2.5 pr-3 tabular-nums text-muted">{fmtTime(e.uploadedAt)}{isAutoFile(e.sourceFile) && <AutoTag />}</td>
           <td className="px-3">{e.sport}</td>
           <td className="max-w-[180px] px-3 sm:max-w-[520px]">
             <Link href={`/projections/archive/${e.id}`} className="block truncate font-semibold text-strong hover:underline">{e.fileName ?? e.name}</Link>
