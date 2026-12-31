@@ -20,8 +20,8 @@ export interface Game {
   homeId: string;
   awayId: string;
   start: string; // ISO
-  spread: number; // home spread
-  total: number;
+  spread: number | null; // home spread; null: no book has posted one
+  total: number; // 0: no book has posted one
   status: "pregame" | "live" | "final";
 }
 

@@ -4,8 +4,23 @@ import { useAccess } from "@/store/access";
 import { useApp } from "@/store/app";
 import { refreshGame, useData } from "@/store/data";
 import type { SlateBase } from "@/lib/data/provider";
+import type { Team } from "@/lib/types";
+import { favorite } from "@/lib/gameLine";
 import { isLive, pulledTime } from "@/lib/oddsAge";
-import { GameMark, cx, fmtDay, fmtTime } from "./ui";
+import { TeamMark, cx, fmtDay, fmtTime } from "./ui";
+
+/** A team's logo. The favorite's has the spread in a small badge just under it. */
+function Side({ team, spread }: { team?: Team; spread?: string }) {
+  return (
+    <span className="relative flex">
+      <TeamMark team={team} size={32} />
+      {spread && <span title="Spread" className="absolute left-1/2 top-[30px] -translate-x-1/2 whitespace-nowrap rounded-full bg-fg px-1.5 text-[9.5px] font-bold leading-[13px] tabular-nums text-bg">{spread}</span>}
+    </span>
+  );
+}
+
+/** A soft glow in each team's color, away on the left. */
+const glow = (away?: Team, home?: Team) => [away, home].map((t, i) => `radial-gradient(circle at ${i * 100}% 20%, color-mix(in srgb, ${t?.color ?? "transparent"} 40%, transparent), transparent 55%)`).join(", ");
 
 /** `phoneStatus`: on phones, when the odds were pulled goes in the first day's box, in place of the live badge.
  * `toRail`: run past the page column to the side panel's edge, so games slide under it. Needs a gap-5 before the panel. */
@@ -74,15 +89,25 @@ export default function GameStrip({ slate, bare, toRail, phoneStatus }: { slate:
           {grp.games.map((g) => {
             const a = slate.teams[g.awayId], h = slate.teams[g.homeId];
             const on = selectedGames.includes(g.id);
+            const fav = favorite(g);
             return (
               <button
                 key={g.id}
                 onClick={() => toggleGame(g.id)}
-                className={cx("flex shrink-0 flex-col gap-1 rounded-xl border px-3 py-2 text-left text-xs transition", on ? "border-fg bg-panel-2" : "border-line bg-panel hover:border-line-2")}
+                style={{ backgroundImage: glow(a, h) }}
+                className={cx("flex shrink-0 flex-col gap-1 rounded-xl border px-3 py-2 text-left text-xs transition", on ? "border-fg bg-panel-2 ring-1 ring-inset ring-fg" : "border-line bg-panel hover:border-line-2")}
               >
-                <span className="self-center"><GameMark away={a} home={h} size={22} roomy /></span>
-                <span className="flex items-center justify-between gap-2 text-[10px] text-muted">
-                  <span>{fmtTime(g.start)}</span>
+                <span className="flex min-w-[124px] items-center justify-between self-stretch px-1 pb-3">
+                  <Side team={a} spread={fav?.side === "away" ? fav.text : undefined} />
+                  {g.total > 0 ? (
+                    <span title="Over/under: total points" className="flex flex-col items-center whitespace-nowrap leading-none">
+                      <span className="text-[15px] font-semibold tabular-nums">{g.total}</span>
+                      <span className="mt-1 text-[9.5px] text-muted">{fav && !fav.side && "PK · "}O/U</span>
+                    </span>
+                  ) : <span className="text-dim">@</span>}
+                  <Side team={h} spread={fav?.side === "home" ? fav.text : undefined} />
+                </span>
+                <span className="flex items-center justify-between gap-3 self-stretch whitespace-nowrap text-[10px] leading-[13px] text-muted">
                   {live && !canRefresh && <span className="tabular-nums" title="When this game's odds were pulled">{age(g.id) ?? ""}</span>}
                   {live && canRefresh && (
                     <span
@@ -91,12 +116,13 @@ export default function GameStrip({ slate, bare, toRail, phoneStatus }: { slate:
                       onClick={(ev) => { ev.stopPropagation(); void onRefresh(g.id); }}
                       onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ev.stopPropagation(); void onRefresh(g.id); } }}
                       title={msg[g.id] || `Odds pulled ${age(g.id) ?? "—"}. Click to re-pull this game now (uses credits; once per 2 min).`}
-                      className={cx("flex items-center gap-1 rounded px-1 tabular-nums hover:bg-panel-2 hover:text-fg", msg[g.id] && "text-neg")}
+                      className={cx("flex items-center gap-1 -ml-1 rounded px-1 tabular-nums hover:bg-panel-2 hover:text-fg", msg[g.id] && "text-neg")}
                     >
                       <span className={cx("inline-block", busy === g.id && "animate-spin")}>↻</span>
                       {busy === g.id ? "…" : msg[g.id] ? "wait" : age(g.id) ?? ""}
                     </span>
                   )}
+                  <span className="ml-auto">{fmtTime(g.start)}</span>
                 </span>
               </button>
             );
