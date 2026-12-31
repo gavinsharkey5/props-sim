@@ -7,6 +7,7 @@ import { espnTeams, fixAbbr, getJson, pool } from "./espn";
 import { athleteId, backDate, fetchInjuries, shortInjury, type EspnInjury } from "./news";
 import { nflverseCsv, playerIds } from "./snaps";
 import { newestEntries } from "../paper/injuries";
+import { kickoffWeather, type EspnVenue, type GameWeather } from "./weather";
 import type { Team } from "../types";
 
 /** `snaps`: average share of his side's snaps in his last few games. `usual`: he has played at least half in a typical game this season. */
@@ -17,7 +18,7 @@ export interface NflPlayer { id: string; name: string; status?: string; injury?:
 export interface NflSpot { slot: string; pos: string; player?: NflPlayer; missing: NflPlayer[]; next?: NflPlayer }
 /** `spots`: 11 on offense, 11 on defense (five defensive backs). `base`: the front seven player who sits for the fifth defensive back. */
 export interface NflTeamLineup { team: Team; offense: NflSpot[]; defense: NflSpot[]; base?: NflSpot; injured: (NflPlayer & { pos: string; fill?: string })[] }
-export interface NflGame { id: string; start: string; state: "pre" | "in" | "post"; line?: string; total?: number; away: string; home: string }
+export interface NflGame { id: string; start: string; state: "pre" | "in" | "post"; line?: string; total?: number; away: string; home: string; weather?: GameWeather }
 /** `week`: "Week 17", or "Playoffs". */
 export interface NflBoard { week: string; games: NflGame[]; teams: Record<string, NflTeamLineup> }
 
@@ -115,7 +116,7 @@ export function buildTeam(team: Team, depth: NflDepth, hurt: Map<string, EspnInj
 
 interface Scoreboard {
   week?: { number?: number }; season?: { year?: number; type?: number };
-  events?: { id: string; date: string; status: { type: { state: NflGame["state"] } }; competitions: { competitors: { homeAway: string; team: { abbreviation: string }; records?: { summary: string }[] }[]; odds?: ({ details?: string; overUnder?: number } | null)[] }[] }[];
+  events?: { id: string; date: string; status: { type: { state: NflGame["state"] } }; weather?: EspnVenue["weather"]; competitions: { venue?: { indoor?: boolean }; neutralSite?: boolean; competitors: { homeAway: string; team: { abbreviation: string }; records?: { summary: string }[] }[]; odds?: ({ details?: string; overUnder?: number } | null)[] }[] }[];
 }
 
 /** This week's board. Injuries are read fresh; depth charts are kept 15 minutes and usage 6 hours. Null when the schedule or every depth chart fails. */
@@ -124,15 +125,18 @@ export async function fetchNflBoard(): Promise<NflBoard | null> {
   const [sb, teams, list] = await Promise.all([getJson<Scoreboard>(`${SITE}/scoreboard`, 300), espnTeams("NFL"), fetchInjuries("NFL").catch((e) => { console.warn("ESPN injuries", e); return [] as EspnInjury[]; })]);
   if (!sb?.events || !teams.length) return null;
   const records: Record<string, string> = {};
-  const games = sb.events.map((e): NflGame => {
+  const games = await Promise.all(sb.events.map(async (e): Promise<NflGame> => {
     const c = e.competitions[0], odds = c.odds?.find((o) => o?.details);
     const side = (ha: string) => {
       const t = c.competitors.find((x) => x.homeAway === ha), abbr = fixAbbr("NFL", t?.team.abbreviation ?? "");
       records[abbr] = t?.records?.[0]?.summary ?? "";
       return abbr;
     };
-    return { id: e.id, start: e.date, state: e.status.type.state, away: side("away"), home: side("home"), ...(odds?.details && { line: odds.details }), ...(odds?.overUnder && { total: odds.overUnder }) };
-  }).sort((a, b) => a.start.localeCompare(b.start));
+    const away = side("away"), home = side("home"), state = e.status.type.state;
+    const weather = state === "post" ? undefined : await kickoffWeather(home, e.date, { indoor: c.venue?.indoor, neutral: c.neutralSite, weather: e.weather });
+    return { id: e.id, start: e.date, state, away, home, ...(weather && { weather }), ...(odds?.details && { line: odds.details }), ...(odds?.overUnder && { total: odds.overUnder }) };
+  }));
+  games.sort((a, b) => a.start.localeCompare(b.start));
 
   const playing = teams.filter((t) => t.abbr in records);
   const [charts, use] = await Promise.all([

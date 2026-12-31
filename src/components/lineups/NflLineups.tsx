@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import FitRow from "@/components/FitRow";
 import UnderdogPosts from "@/components/lineups/UnderdogPosts";
+import WeatherLine from "@/components/lineups/WeatherLine";
 import { TAB_BAR, tabCls } from "@/components/plays/common";
 import { SportTitleLogo } from "@/components/shell/nav";
 import { GameMark, Headshot, StarterBadge, TeamLogo, TeamMark, cx, fmtDay, fmtTime } from "@/components/ui";
@@ -97,11 +98,15 @@ function Matchup({ board, game, posts, linked }: { board: NflBoard; game: NflGam
           </div>
           <span className="flex gap-3 whitespace-nowrap text-[13px] text-muted">{game.line && <span>{game.line}</span>}{game.total && <span>O/U {game.total}</span>}</span>
         </div>
+        <WeatherLine w={game.weather} />
         <Field off={off} def={def} linked={linked} />
-        <p className="border-t border-line px-3 py-2 text-[12px] leading-snug text-muted sm:px-4">
-          Percent is how much of the time he plays (last 4 games). A red name below is the player he fills in for, and a purple S marks a starter. Where receivers and corners stand is a guess, so don&apos;t read it as who covers whom.
-          {def.base?.player && <> When {def.team.abbr} uses four defensive backs, {def.base.player.name} ({def.base.pos}{def.base.player.status ? `, ${def.base.player.status}` : ""}) comes in.</>}
-        </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-3 py-2 text-[12px] text-muted sm:px-4">
+          <span><b className="text-fg">%</b> Snaps played, last 4 games</span>
+          <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded bg-neg/40" />Out, replaced by the player above</span>
+          <span className="flex items-center gap-1.5"><StarterBadge small />Starter</span>
+          <span>WR and CB spots are estimates</span>
+          {def.base?.player && <span>With 4 DBs, {def.team.abbr} adds {def.base.player.name} ({def.base.pos}{def.base.player.status ? `, ${def.base.player.status}` : ""})</span>}
+        </div>
       </section>
       <div className="overflow-hidden rounded-xl bg-panel empty:hidden [&>div]:border-t-0"><UnderdogPosts sport="NFL" days posts={about(posts, game).slice(0, 8)} /></div>
       <section aria-label="Injuries" className="grid grid-cols-2 divide-x divide-line overflow-hidden rounded-xl bg-panel">
@@ -220,6 +225,7 @@ function InjuryTable({ board, games, posts, linked }: { board: NflBoard; games: 
               <GameMark away={a} home={h} size={24} roomy /><span className="font-semibold text-fg">{g.state === "post" ? "Final" : `${fmtDay(g.start)} ${fmtTime(g.start)}`}</span>
               {g.line && <span>{g.line}</span>}{g.total && <span>O/U {g.total}</span>}
             </FitRow>
+            <WeatherLine w={g.weather} />
             {!list.length ? <p className="border-t border-line px-4 py-3 text-[13px] text-muted">Nobody to show.</p> : (
               <table className="w-full table-fixed border-t border-line text-left text-[13.5px]">
                 <thead className="text-[12px] text-muted"><tr>
