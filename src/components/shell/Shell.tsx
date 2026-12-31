@@ -15,6 +15,7 @@ import FitRow from "../FitRow";
 import { PhoneNumber } from "../plays/common";
 import { cx } from "../ui";
 import { IChevronDown, IMenu, ISettings, IStar } from "../icons";
+import BankrollMenu from "./BankrollMenu";
 import OddsRefresh from "./OddsRefresh";
 import { AppearanceMenu, LookOptions, Logo, SignedIn, SportSwitch, useSections, type Section } from "./nav";
 
@@ -53,8 +54,8 @@ function SlipMenu() {
 function WatchCount() {
   const n = useApp((s) => s.watchlist.length);
   return (
-    <Link href="/watchlist" className="hidden h-8 items-center gap-1 rounded-lg px-2 text-xs text-muted hover:bg-panel-2 hover:text-fg sm:flex" title="Watchlist">
-      <IStar className="h-4 w-4 text-yellow-400" filled /> {n}
+    <Link href="/watchlist" className="hidden h-8 min-w-8 items-center justify-center gap-1 rounded-lg px-2 text-xs tabular-nums text-muted hover:bg-panel-2 hover:text-fg sm:flex sm:order-3" title="Watchlist" aria-label={`Watchlist, ${n}`}>
+      <IStar className={cx("h-4 w-4", n > 0 && "text-yellow-400")} filled={n > 0} />{n > 0 && n}
     </Link>
   );
 }
@@ -228,10 +229,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <UnitBox />
             <div className={cx("flex shrink-0 items-center gap-1.5 sm:order-2", ownSearch && "sm:ml-auto", "lg:ml-0")}>
               <OddsRefresh />
+              <BankrollMenu />
               <SlipMenu />
+              {/* tablets and computers: sizing and slip first, then the small tools as plain icons */}
+              <span aria-hidden className="mx-1 hidden h-5 w-px bg-line sm:order-1 sm:block" />
               <WatchCount />
-              <div className="max-sm:hidden"><AppearanceMenu /></div>
-              <Link href="/settings" aria-label="Settings" title="Settings" aria-current={path === "/settings" ? "page" : undefined} className={cx("hidden h-8 w-9 items-center justify-center rounded-lg border border-line lg:flex [&>svg]:h-4 [&>svg]:w-4", path === "/settings" ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}><ISettings /></Link>
+              <div className="max-sm:hidden sm:order-4"><AppearanceMenu /></div>
+              <Link href="/settings" aria-label="Settings" title="Settings" aria-current={path === "/settings" ? "page" : undefined} className={cx("hidden h-8 w-8 items-center justify-center rounded-lg lg:order-5 lg:flex [&>svg]:h-4 [&>svg]:w-4", path === "/settings" ? "bg-panel-2 text-strong" : "text-muted hover:bg-panel-2 hover:text-fg")}><ISettings /></Link>
             </div>
             </FitRow>
             <div aria-hidden className="order-3 -mx-5 hidden h-px w-[calc(100%+2.5rem)] bg-line lg:block" />

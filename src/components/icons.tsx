@@ -78,3 +78,4 @@ export const IFog = (p: P) => base(<path d="M5 8h14M3 12h18M6 16h12" />, p);
 export const IWind = (p: P) => base(<path d="M3 9h11a2.7 2.7 0 1 0-2.6-3.5M3 13h15.5a2.7 2.7 0 1 1-2.6 3.5M3 17h7.5" />, p);
 export const IDrop = (p: P) => base(<path d="M12 3.5s6 6.2 6 10.5a6 6 0 0 1-12 0c0-4.3 6-10.5 6-10.5z" />, p);
 export const IRoof = (p: P) => base(<path d="M3 12c2-5 5.5-7 9-7s7 2 9 7M4 12h16v7H4zM10 19v-4h4v4" />, p);
+export const IWallet = (p: P) => base(<><path d="M19 7V5.5A1.5 1.5 0 0 0 17.5 4H5.5a2.5 2.5 0 0 0 0 5H19a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5.5A2.5 2.5 0 0 1 3 17.5v-11" /><path d="M16.5 14.5h.1" /></>, p);
