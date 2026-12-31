@@ -3,7 +3,7 @@ import { getProvider } from "../data/provider";
 import { lastSeasonEspn } from "../data/oddsapi";
 import { espnPlayerLog, fixAbbr, pool } from "../data/espn";
 import { fetchInjuries, type EspnInjury } from "../data/news";
-import { nbaTipSoon, underdogPosts, type UnderdogPost } from "../data/underdog";
+import { gameSoon, underdogPosts, type PostSport, type UnderdogPost } from "../data/underdog";
 import { addPosts } from "../injuryPosts";
 import { createHash } from "node:crypto";
 import { listArchive, listPaths, getArchived, readJson, updateJson, writeJson } from "../archive/server";
@@ -30,7 +30,7 @@ import { ALT_MAX_ODDS, ATD_FLOOR, DEFENSE_FLOOR, PAPER_FLOOR, floorFor, STAKE, S
  * NBA defense markets (steals, blocks, steals + blocks, turnovers) use 20% in all three.
  * A bet is only logged once every injury in its game is final (NBA: except bench players the file doesn't project, and both
  * lineups are confirmed) and the projections
- * match who is playing (see injuries.ts). NBA injuries come from ESPN and Underdog's posts, whichever is newer.
+ * match who is playing (see injuries.ts). Injuries come from ESPN and Underdog's posts, whichever is newer.
  * - Ladder rungs people add themselves, kept in one file per person so they never mix with the bets above.
  * Each bet's best price is tracked until the start (closing line), then graded from the ESPN box score.
  */
@@ -185,18 +185,27 @@ function logStars(sport: Sport, bets: PaperBet[], byId: Map<string, PaperBet>, e
 }
 
 const SEEN_FILE = "paper/nba-questionable.json";
-interface NbaNow { list: EspnInjury[]; lineups: Lineups; seen: Seen; posts?: UnderdogPost[] | null }
+interface NbaNow { list: EspnInjury[]; lineups: Lineups; seen: Seen; posts?: UnderdogPost[] }
 
-/** Underdog's posts when a tip is close. Null when not needed, or X is slow or down: ESPN's list then stands alone. */
-async function closePosts(now: Date): Promise<UnderdogPost[] | null> {
-  const ask = async () => ((await nbaTipSoon(now.getTime())) ? underdogPosts("NBA", now.getTime(), true) : null);
-  return Promise.race([ask().catch((e) => { console.warn("Underdog posts", e); return null; }), new Promise<null>((r) => setTimeout(r, 10_000, null))]);
+const POST_HOURS: Record<PostSport, number> = { NBA: 6, NFL: 12 }; // ESPN has caught up on anything older
+
+/** ESPN's injuries plus Underdog's posts when a game is close. ESPN's stand alone when X is slow, down or not needed. */
+async function injuriesNow(sport: PostSport, now: Date): Promise<{ list: EspnInjury[]; posts?: UnderdogPost[] }> {
+  const ask = async () => {
+    const game = await gameSoon(sport, now.getTime());
+    const posts = game && (await underdogPosts(sport, now.getTime(), true, POST_HOURS[sport]));
+    return posts ? { posts, week: game.week } : null;
+  };
+  const [list, got] = await Promise.all([
+    fetchInjuries(sport).catch(() => []),
+    Promise.race([ask().catch((e) => { console.warn("Underdog posts", e); return null; }), new Promise<null>((r) => setTimeout(r, 10_000, null))]),
+  ]);
+  return got ? { list: addPosts(list, got.posts, now, got.week), posts: got.posts } : { list };
 }
 
 /** NBA injuries (ESPN and Underdog, newest wins) and lineups right now, remembering who is questionable. Runs with or without projections, so nobody is missed. */
 async function nbaNow(now: Date): Promise<NbaNow> {
-  const [espn, posts, lineups, had] = await Promise.all([fetchInjuries("NBA").catch(() => []), closePosts(now), fetchLineups(etDay(now)), readJson<Seen>(SEEN_FILE)]);
-  const list = addPosts(espn, posts ?? [], now);
+  const [{ list, posts }, lineups, had] = await Promise.all([injuriesNow("NBA", now), fetchLineups(etDay(now)), readJson<Seen>(SEEN_FILE)]);
   const seen = noteUndecided(had ?? {}, list, lineups, now);
   if (JSON.stringify(seen) !== JSON.stringify(had ?? {})) await writeJson(SEEN_FILE, seen);
   return { list, lineups, seen, posts };
@@ -214,6 +223,8 @@ async function missingLogs(ids: string[]): Promise<Record<string, GameLog[]>> {
   return out;
 }
 
+const countPosts = (posts: UnderdogPost[]) => { const s = posts.flatMap((p) => p.status ?? []); return `${s.filter((x) => x.out).length} out, ${s.filter((x) => !x.out).length} available`; };
+
 export async function logBets(bets: PaperBet[], now = new Date()) {
   const byId = new Map(bets.map((b) => [b.id, b]));
   const out: Record<string, { added: number; updated: number; note?: string; lineups?: string; underdog?: string; outdated?: Record<string, string[]> }> = {};
@@ -228,7 +239,7 @@ export async function logBets(bets: PaperBet[], now = new Date()) {
       if (!slate.games.some((g) => new Date(g.start) > now)) { out[sport] = { added: 0, updated: 0, note: "no upcoming games" }; continue; }
       const evals = evaluateAll(slate, odds.props, { projections: p.proj, overrides: {}, sim: DEFAULT_SIM_SETTINGS, fairSource: "proj", projWeight: 1, sharpBooks: [], kellyFraction: 0.25 });
       // no injury list = nothing is known to be final, so log nothing new (closing prices still update)
-      const list = sport === "NBA" ? nba.list : await fetchInjuries(sport).catch(() => []);
+      const { list, posts } = sport === "NBA" ? nba : await injuriesNow("NFL", now);
       const soon = slate.games.some((g) => { const t = Date.parse(g.start) - now.getTime(); return t > 0 && t <= FINAL_WINDOW_MS; });
       const lineups: Lineups = sport === "NBA" ? nba.lineups : new Map();
       const upcoming = new Set(slate.games.filter((g) => new Date(g.start) > now && etDay(g.start) === etDay(now)).flatMap((g) => [g.homeId, g.awayId]).map((id) => slate.teams[id]?.abbr));
@@ -251,13 +262,12 @@ export async function logBets(bets: PaperBet[], now = new Date()) {
       const m = logLines("main", sport, bets, byId, evals, p.file, now, final);
       const a = logLines("alt", sport, bets, byId, evals, p.file, now, final);
       const s = logStars(sport, bets, byId, evals, p.file, now, final);
-      out[sport] = { added: d.added + m.added + a.added + s.added, updated: d.updated + m.updated + a.updated + s.updated, ...(!undecided ? { note: "injury list unavailable, no new bets" } : sport === "NBA" && soon && !lineups.size ? { note: "lineups unavailable, no new bets" } : {}), outdated: Object.fromEntries([...outdated].filter(([t]) => upcoming.has(t))) };
+      out[sport] = { added: d.added + m.added + a.added + s.added, updated: d.updated + m.updated + a.updated + s.updated, ...(!undecided ? { note: "injury list unavailable, no new bets" } : sport === "NBA" && soon && !lineups.size ? { note: "lineups unavailable, no new bets" } : {}), outdated: Object.fromEntries([...outdated].filter(([t]) => upcoming.has(t))), ...(posts && { underdog: countPosts(posts) }) };
     } catch (e) {
       out[sport] = { added: 0, updated: 0, note: `log failed: ${String(e)}` };
     }
   }
   if (out.NBA) out.NBA.lineups = `${nba.lineups.size} teams, ${[...nba.lineups.values()].filter((l) => l.confirmed).length} confirmed`;
-  if (out.NBA && nba.posts) { const s = nba.posts.flatMap((p) => p.status ?? []); out.NBA.underdog = `${s.filter((x) => x.out).length} out, ${s.filter((x) => !x.out).length} available`; }
   return out;
 }
 

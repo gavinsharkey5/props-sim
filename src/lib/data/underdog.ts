@@ -9,8 +9,8 @@ import { readFive, saidIs, type AnnouncedFive } from "../lineupAlerts";
 import { readStatus, type PostStatus } from "../injuryPosts";
 import { espnRoster, espnTeams, getJson, pool } from "./espn";
 
-/** `teams`: abbreviations of the teams the post is about. `five`: the starters, when it announces them. `status`: when it clearly rules a player out or in for that day. */
-export interface UnderdogPost { id: string; text: string; at: string; teams: string[]; five?: AnnouncedFive; status?: PostStatus }
+/** `teams`: abbreviations of the teams the post is about. `five`: the starters, when it announces them. `status`: the players it clearly rules out or in. */
+export interface UnderdogPost { id: string; text: string; at: string; teams: string[]; five?: AnnouncedFive; status?: PostStatus[] }
 type RawPost = Omit<UnderdogPost, "teams" | "five" | "status">;
 /** `ids`: ESPN id by player name. */
 export interface RosterTeam { abbr: string; name: string; players: string[]; ids?: Record<string, string>; pos?: Record<string, string> }
@@ -54,12 +54,18 @@ export function fiveIn(text: string, teams: RosterTeam[]): AnnouncedFive | undef
   return team && { team: team.abbr, day: read.day, names: read.names.map((said) => ({ said, full: team.players.filter((p) => saidIs(said, p)) })) };
 }
 
-/** The player a post rules out or in. Undefined when it isn't clear, or the name isn't exactly one NBA player. */
-export function statusIn(text: string, at: string, teams: RosterTeam[]): PostStatus | undefined {
+/**
+ * The players a post rules out or in. A name has to be exactly one player: on two teams, the one who plays a position with
+ * props (DeVonta Smith the Eagles WR, not the Panthers CB), and nobody if that doesn't settle it.
+ */
+export function statusIn(text: string, at: string, teams: RosterTeam[]): PostStatus[] {
   const read = readStatus(text, at);
-  if (!read) return undefined;
-  const hits = teams.flatMap((t) => t.players.filter((p) => normName(p) === normName(read.name)).map((name) => ({ id: t.ids?.[name] ?? "", name, team: t.abbr, out: read.out })));
-  return hits.length === 1 && hits[0].id ? hits[0] : undefined;
+  return (read?.names ?? []).flatMap((said) => {
+    let hits = teams.flatMap((t) => t.players.filter((p) => normName(p) === normName(said)).map((name) => ({ name, team: t.abbr, id: t.ids?.[name] ?? "", pos: t.pos?.[name] ?? "" })));
+    if (hits.length > 1) hits = hits.filter((h) => PROP_POS.test(h.pos));
+    const [h] = hits;
+    return hits.length === 1 && h.id ? [{ id: h.id, name: h.name, team: h.team, out: read!.out, ...(read!.week && { week: read!.week }) }] : [];
+  });
 }
 
 const PROP_POS = /^(QB|RB|FB|WR|TE|K)$/;
@@ -95,27 +101,32 @@ async function rosters(sport: PostSport): Promise<RosterTeam[]> {
   });
 }
 
-/** True when an NBA game tips within 75 minutes. Paper Trades only bets in the last hour, so there's no reason to pay X earlier. */
-export async function nbaTipSoon(now: number): Promise<boolean> {
+/**
+ * Whether a game starts within 75 minutes, and its NFL week (regular season). Paper Trades only bets in the last hour, so
+ * there's no reason to pay X earlier.
+ */
+export async function gameSoon(sport: PostSport, now: number): Promise<{ week?: number } | null> {
   const date = new Date(now).toLocaleDateString("en-CA", { timeZone: "America/New_York" }).replace(/-/g, "");
-  const d = await getJson<{ events?: { date: string }[] }>(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=${date}`, 600);
-  return !!d?.events?.some((e) => { const t = Date.parse(e.date) - now; return t > 0 && t <= 75 * 60_000; });
+  type Ev = { date: string; week?: { number?: number }; season?: { type?: number } };
+  const d = await getJson<{ events?: Ev[] }>(`https://site.api.espn.com/apis/site/v2/sports/${sport === "NFL" ? "football/nfl" : "basketball/nba"}/scoreboard?dates=${date}`, 600);
+  const e = d?.events?.find((x) => { const t = Date.parse(x.date) - now; return t > 0 && t <= 75 * 60_000; });
+  return e ? { week: sport === "NFL" && e.season?.type === 2 ? e.week?.number : undefined } : null;
 }
 
 /**
  * The last few hours of posts, newest first. Null when there is no key, or X won't answer at all.
  * `fresh` asks X for the current hour now. The saved copy can be as old as the last visit, too old to bet on; posts already paid for today are free.
  */
-export async function underdogPosts(sport: PostSport = "NBA", now = Date.now(), fresh = false): Promise<UnderdogPost[] | null> {
+export async function underdogPosts(sport: PostSport = "NBA", now = Date.now(), fresh = false, back = FEED[sport].back): Promise<UnderdogPost[] | null> {
   if (!process.env.X_BEARER_TOKEN) return null;
-  const got = await Promise.all(hourPieces(now, FEED[sport].back).map((p) => (fresh && !p.closed ? askX(sport, p.start, false) : piece(sport, p.start, p.closed)).catch((e) => { console.warn("Underdog posts", e); return null; })));
+  const got = await Promise.all(hourPieces(now, back).map((p) => (fresh && !p.closed ? askX(sport, p.start, false) : piece(sport, p.start, p.closed)).catch((e) => { console.warn("Underdog posts", e); return null; })));
   if (got.every((g) => !g)) return null;
   const posts = [...new Map(got.flatMap((g) => g ?? []).map((p) => [p.id, p])).values()].sort((a, b) => b.at.localeCompare(a.at));
   if (!posts.length) return [];
   const teams = await rosters(sport).catch(() => []);
   return posts.map((p) => {
     const five = fiveIn(p.text, teams);
-    const status = sport === "NBA" ? statusIn(p.text, p.at, teams) : undefined;
-    return { ...p, teams: teamsIn(p.text, teams), ...(five && { five }), ...(status && { status }) };
+    const status = statusIn(p.text, p.at, teams);
+    return { ...p, teams: teamsIn(p.text, teams), ...(five && { five }), ...(status.length && { status }) };
   });
 }
