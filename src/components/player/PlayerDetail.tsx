@@ -20,7 +20,7 @@ import PlayerLog from "./PlayerLog";
 import MinutesCard from "./MinutesCard";
 import UsageCard from "./UsageCard";
 import { MINUTES } from "@/lib/minutes";
-import { usageKind, usageTabs } from "@/lib/usage";
+import { usageKind, withUsageTabs } from "@/lib/usage";
 import { useUsage } from "@/lib/useUsage";
 import TeammateFilter, { type Mates } from "./TeammateFilter";
 import { together, useMateGames } from "@/lib/teammates";
@@ -422,7 +422,7 @@ export default function PlayerDetail() {
       </header>
 
       <div ref={tabs} role="tablist" aria-label="Market" className="no-scrollbar flex gap-x-1 overflow-x-auto border-t border-line px-2 sm:flex-wrap">
-        {[...markets, ...(sport === "NBA" ? [{ key: MINUTES, label: "Minutes" }] : sport === "NFL" ? usageTabs(player.pos) : [])].map((m) => (
+        {(sport === "NFL" ? withUsageTabs(markets, player.pos) : sport === "NBA" ? [...markets, { key: MINUTES, label: "Minutes" }] : markets).map((m) => (
           <button key={m.key} role="tab" aria-selected={m.key === tabKey} onClick={() => setQuery(m.key)}
             className={cx("h-11 shrink-0 whitespace-nowrap border-b-2 px-3 text-[14px] font-semibold", m.key === tabKey ? "border-strong text-strong" : "border-transparent text-muted hover:text-fg")}>{m.label}</button>
         ))}

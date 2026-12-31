@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { redZoneCounter, redZoneCsv, redZoneView, type Play, type RedZoneSeason } from "@/lib/redZone";
 import type { SnapRow, SnapSeason } from "@/lib/snapCounts";
 
-const BLANK = { game_id: "G1", week: "1", season_type: "REG", home_team: "LA", away_team: "SF", posteam: "LA", defteam: "SF", yardline_100: "10", play_type: "pass", two_point_attempt: "0", sack: "0", pass_attempt: "1", passer_player_id: "q", passer_player_name: "Q", receiver_player_id: "w", receiver_player_name: "W", rusher_player_id: "", rusher_player_name: "" } satisfies Play;
+const BLANK = { game_id: "G1", week: "1", season_type: "REG", home_team: "LA", away_team: "SF", posteam: "LA", defteam: "SF", yardline_100: "10", play_type: "pass", two_point_attempt: "0", sack: "0", pass_attempt: "1", passer_player_id: "q", passer_player_name: "Q", receiver_player_id: "w", receiver_player_name: "W", complete_pass: "1", rusher_player_id: "", rusher_player_name: "" } satisfies Play;
 const pass = (o: Partial<Play> = {}): Play => ({ ...BLANK, ...o });
 const run = (o: Partial<Play> = {}): Play => ({ ...BLANK, play_type: "run", pass_attempt: "0", passer_player_id: "NA", receiver_player_id: "NA", rusher_player_id: "r", rusher_player_name: "R", ...o });
 const who = new Map([["q", { id: "Q1", name: "Quinn", pos: "QB" }], ["w", { id: "W1", name: "Will", pos: "WR" }], ["r", { id: "R1", name: "Rob", pos: "RB" }]]);
@@ -12,8 +12,8 @@ const snaps: SnapSeason = { season: 2026, updated: "", rows: [1, 2].flatMap((w) 
 
 describe("red zone", () => {
   it("counts passes, carries and targets from the 20 in", () => {
-    const z = count([pass(), pass({ yardline_100: "20" }), run(), pass({ yardline_100: "21" }), pass({ yardline_100: "NA" })]);
-    expect(z.rows.map((r) => [r.id, r.team, r.pass, r.rush, r.tgt])).toEqual([["Q1", "LAR", 2, 0, 0], ["W1", "LAR", 0, 0, 2], ["R1", "LAR", 0, 1, 0]]);
+    const z = count([pass(), pass({ yardline_100: "20", complete_pass: "0" }), run(), pass({ yardline_100: "21" }), pass({ yardline_100: "NA" })]);
+    expect(z.rows.map((r) => [r.id, r.team, r.pass, r.rush, r.tgt, r.rec])).toEqual([["Q1", "LAR", 2, 0, 0, 0], ["W1", "LAR", 0, 0, 2, 1], ["R1", "LAR", 0, 1, 0, 0]]);
   });
 
   it("leaves out sacks, two-point tries, wiped-out plays and the playoffs", () => {
@@ -36,6 +36,6 @@ describe("red zone", () => {
   });
 
   it("writes the CSV", () => {
-    expect(redZoneCsv(count([pass(), run()]), snaps).split("\n")[1]).toBe("2026,1,G1,Quinn,,,QB,LAR,SF,1,0,0,1,50");
+    expect(redZoneCsv(count([pass(), run()]), snaps).split("\n")[1]).toBe("2026,1,G1,Quinn,,,QB,LAR,SF,1,0,0,0,1,50");
   });
 });

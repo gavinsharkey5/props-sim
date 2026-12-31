@@ -8,7 +8,7 @@ import GameChart from "./GameChart";
 import MinutesCard from "./MinutesCard";
 import UsageCard from "./UsageCard";
 import { MINUTES, minutesGames } from "@/lib/minutes";
-import { usageKind, usageTabs } from "@/lib/usage";
+import { usageKind, usageTabs, withUsageTabs } from "@/lib/usage";
 import { useUsage } from "@/lib/useUsage";
 import { Headshot, TeamLogo, cx, fmtLine } from "../ui";
 
@@ -86,7 +86,7 @@ export default function PlayerLog({ sport, id, back, market, line: lineParam, si
       <div className="overflow-hidden rounded-xl bg-panel">
         {header}
         <div ref={tabs} role="tablist" aria-label="Market" className="no-scrollbar flex gap-x-1 overflow-x-auto border-y border-line px-2 sm:flex-wrap">
-          {[...markets, ...extra].map((x) => (
+          {(sport === "NFL" ? withUsageTabs(markets, player.pos) : [...markets, ...extra]).map((x) => (
             <button key={x.key} role="tab" aria-selected={x.key === tabKey} onClick={() => { setPicked(x.key); setLineText(x.key === market ? lineParam ?? "" : ""); }}
               className={cx("h-11 shrink-0 whitespace-nowrap border-b-2 px-3 text-[14px] font-semibold", x.key === tabKey ? "border-strong text-strong" : "border-transparent text-muted hover:text-fg")}>{x.label}</button>
           ))}
