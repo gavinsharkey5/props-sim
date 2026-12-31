@@ -15,7 +15,7 @@ import FitRow from "./FitRow";
 import GameStrip from "./GameStrip";
 import { UploadBarButton } from "./LoadProjections";
 import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
-import ParlayBuilder from "./ParlayBuilder";
+import ParlayBuilder, { buildView } from "./ParlayBuilder";
 import { NO_PARLAY, PARLAY_PREFS, parlayKind, parlayStake } from "./boardLegs";
 export { unpricedLegs } from "./boardLegs";
 import type { CardsChrome } from "./PlayerCards";
@@ -178,7 +178,8 @@ export const buildParlays = (evals: EvalProp[], books: string[], pr: ParlayPrefs
 /** A button inside More Filters that lifts the limit above it. */
 const MORE = "h-9 w-full rounded-lg border border-line text-[13px] font-semibold text-fg hover:bg-panel-2";
 
-export default function ParlayBoard({ kind, sources, chrome, pool: givenPool, books, fmt, stars: listStars, playsPool: givenPlays, playsHelp, buildFrom: givenBuild, priceFrom, findLegs, buildStars }: {
+export default function ParlayBoard({ kind, sources, chrome, pool: givenPool, books, fmt, stars: listStars, playsPool: givenPlays, playsHelp, buildFrom: givenBuild, priceFrom, findLegs, buildStars, boardEvals }: {
+  boardEvals?: EvalProp[] /* every line in the games you picked, for Build's Board view */;
   kind: ParlayKind; sources: [ParlayKind, string, string][] /* where legs come from: key, tab name, help */; chrome: CardsChrome; pool: Leg[]; books: string[]; fmt: OddsFormat; stars?: Set<string>;
   buildStars?: Set<string> /* star list for Build mode, on every tab */; playsPool?: Leg[]; playsHelp?: string; buildFrom?: Leg[] /* Build mode: main, alt and ATD legs together */; priceFrom?: Leg[] /* your picked legs at every book, whatever the filters */;
   findLegs?: (name: string) => Leg[] /* every line for the players a name matches, in any game */;
@@ -261,6 +262,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: givenPool, bo
   const capped = list.length - allowed.length; // held back by Max per player
   /** A built parlay of only Anytime TDs follows the ATD stake table; anything else is the set number of units. */
   const stakeFor = (book: string, odds: number, ev: number, legs?: Leg[]) => parlayStake(free ? false : legs ? legs.every((l) => l.e.market.key === "anytime_td") : kind === "atd", odds, ev, unit, stakeU, limits, sport, book);
+  const onBoard = build && !!boardEvals && buildView(grid) === "board"; // the board lists everyone, so the list's filters are put away
   const defaults = kind === "atd" ? DEFAULT_PARLAY : DEFAULT_LADDER_PARLAY;
   const reset = () => { setGrid({ pvMinOdds: null, pvMaxOdds: null, phase: "pregame", pvBet: {} }); set({ playsOnly: false, minLegHit: defaults.minLegHit, minHit: HIT_FLOOR[kind][pr.legs], minEv: defaults.minEv, maxPerPlayer: defaults.maxPerPlayer, sameGame: false }); };
   const minOdds = grid.pvMinOdds ?? null, maxOdds = grid.pvMaxOdds ?? null;
@@ -303,13 +305,18 @@ export default function ParlayBoard({ kind, sources, chrome, pool: givenPool, bo
         {!build && <ToolbarTop tools={chrome.tools}>{chrome.search}</ToolbarTop>}
         <PickRow>
           {build && <ToolbarTop tools={chrome.tools} />}
-          {chrome.phoneMarket}
+          {!onBoard && chrome.phoneMarket}
           <BooksButton />
           <UploadBarButton className="sm:hidden" short="hidden" />
         </PickRow>
         {!atdUi && <StakeBox value={stakeU} each={money(stakeEach)} info={stakeHelp} onChange={(v) => set({ stakeU: v })} />}
+        {onBoard && <label title={stakeHelp} className="flex h-9 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted max-sm:hidden">
+          Stake Each
+          <input type="number" aria-label="Stake each, units" step={0.25} min={0} value={stakeU} onChange={(ev) => set({ stakeU: Math.max(0, +ev.target.value || 0) })} className="w-12 bg-transparent text-right font-semibold text-fg outline-none" />u
+          <span className="font-semibold tabular-nums text-fg">{money(stakeEach)}</span>
+        </label>}
         <FilterRow>
-        <FiltersButton wide count={nFilters}>
+        {!onBoard && <><FiltersButton wide count={nFilters}>
           <FiltersHead count={nFilters} onReset={reset} />
           {!build && <SortRow value={pr.sort} options={SORTS} onChange={(k) => set({ sort: k })} />}
           <BetFilterRows sport={sport} ladders={overs} value={bet} onChange={(v) => setGrid({ pvBet: v })} />
@@ -330,7 +337,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: givenPool, bo
           <input type="checkbox" aria-label="Allow Legs without an Edge" checked={!!pr.anyEdge} onChange={(ev) => set({ anyEdge: ev.target.checked, ...(build && ev.target.checked ? { starsOnly: false } : {}) })} className="h-4 w-4 accent-[var(--color-fg)]" />
           <span className="bar-x2"><span className="bar-x1">Allow </span>Legs without an Edge</span><span className="bar-only2">No Edge</span>
         </label>}
-        {stars && <StarsCheck on={!!pr.starsOnly} onChange={(v) => (free ? setGrid({ freeStars: v }) : set({ starsOnly: v }))} />}
+        {stars && <StarsCheck on={!!pr.starsOnly} onChange={(v) => (free ? setGrid({ freeStars: v }) : set({ starsOnly: v }))} />}</>}
         <UploadBarButton className={cx("max-sm:hidden", build && "bar-up ml-auto")} short="@max-[1059px]:hidden" />
         </FilterRow>
       </div>
@@ -338,7 +345,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: givenPool, bo
       <div className="mt-2 sm:mt-4">
         {build ? (
           <ParlayBuilder tools={chrome.tools} free={free} pool={buildPool} findHidden={findHidden} priceFrom={priceFrom ?? buildFrom ?? pool} books={parlayBooks} picks={buildFrom ? buildPicks : pr.picks ?? []} setPicks={(ids) => (buildFrom ? setGrid({ pvBuildPicks: ids }) : set({ picks: ids }))} fmt={fmt} stakeOf={stakeFor} stars={stars}
-            legHitLabel={buildFrom ? "Hit" : kind === "atd" ? "Score" : "Leg hit"} mixed={!!buildFrom} pricedAt={pricedAt} />
+            legHitLabel={buildFrom ? "Hit" : kind === "atd" ? "Score" : "Leg hit"} mixed={!!buildFrom} pricedAt={pricedAt} board={buildFrom && boardEvals && { slate: chrome.slate, evals: boardEvals }} />
         ) : (<>
           {oneGame && (
             <p className="mb-3 rounded-xl bg-warn/10 px-4 py-3 text-[13px] text-muted">
