@@ -21,7 +21,7 @@ import AltLadder from "./plays/AltLadder";
 import BookLines, { BookChip, BookLinesToggle } from "./plays/BookLines";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import AllLines from "./plays/AllLines";
-import { BooksButton, CheckRow, DEFENSE_TIP, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ClearFilters, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, money, useRail, PRICE_GRID, TAB_BAR, tabCls } from "./plays/common";
+import { BooksButton, CheckRow, DEFENSE_TIP, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ClearFilters, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, MaxTag, money, stakeTip, type Stake, useRail, PRICE_GRID, TAB_BAR, tabCls } from "./plays/common";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
 import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
@@ -39,7 +39,7 @@ interface Props extends CardsChrome {
   fmt: OddsFormat;
   inEdge: (r: MarketRow) => boolean;
   floorOf: (r: MarketRow) => number; // minimum edge for this market, as a fraction
-  stakeOf: (r: MarketRow) => { amt: number; atd: boolean } | null;
+  stakeOf: (r: MarketRow) => Stake | null;
   toOpp: (r: MarketRow) => EdgeOpp | null;
   altOpp: (a: AltStep) => EdgeOpp;
   rungsFor: (e: EvalProp, side: Side, line: number) => Rung[];
@@ -324,7 +324,7 @@ function MarketLine({ r, priced, dvpTeams, star, fmt, showFair, linesOf, rungsFo
         {r.best ? <><b className="text-[16px] font-bold tabular-nums text-strong @[640px]:text-right">{formatOdds(r.best.odds, fmt)}</b><BookChip book={r.best.book} money={r.best.money} open={open === "books"} id={id} label={`${r.e.player.name} ${r.e.market.label}`} onToggle={lines.length > 0 ? () => setOpen(open === "books" ? null : "books") : undefined} /></> : <span className={cx("text-dim", !lines.length && "@[640px]:col-span-2 @[640px]:text-center")}>No price</span>}
         {!r.best && lines.length > 0 && <span className="flex justify-end"><BookLinesToggle open={open === "books"} id={id} label={`${r.e.player.name} ${r.e.market.label}`} onToggle={() => setOpen(open === "books" ? null : "books")} /></span>}
       </div>
-      {priced && <div className="hidden text-center text-[14px] font-semibold tabular-nums text-muted @[640px]:block" title={st ? (st.atd ? "From your Anytime TD stake table" : "1 unit") : "Below your minimum edge, so no stake is suggested"}>{st ? money(st.amt) : ""}</div>}
+      {priced && <div className="hidden text-center text-[14px] font-semibold tabular-nums text-muted @[640px]:block" title={st ? stakeTip(st) : "Below your minimum edge, so no stake is suggested"}>{st ? money(st.amt) : ""}{st?.max && <MaxTag />}</div>}
       <div className="flex items-center justify-end gap-1.5" onClick={(ev) => ev.stopPropagation()}>
         {o && key && <>{((r.edge ?? 0) > 0 || o.est || isPlaced(key)) && <PickButton o={o} compact />}<PlacedToggle k={key} /></>}
       </div>

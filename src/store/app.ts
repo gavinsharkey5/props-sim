@@ -2,6 +2,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { DEFAULT_SIM_SETTINGS, defaultStatSettings, type SimSettings } from "@/lib/sim";
+import type { BetLimits } from "@/lib/betLimits";
 import { isHiddenMarket } from "@/lib/markets";
 import type { OddsFormat } from "@/lib/odds";
 import type { Sport } from "@/lib/types";
@@ -83,6 +84,8 @@ export interface Settings {
   betState?: string; // two-letter state for BetMGM / BetRivers bet links, e.g. "nj"
   stakeMode: "flat" | "kelly";
   flatStakes: Record<Sport, number>;
+  /** the most each book lets you bet, by sport; follows the account (see lib/account/limits) */
+  betLimits?: BetLimits;
   /** site look: midnight (default), slate (trader screen), daylight (light) */
   theme?: Theme;
   hidePicks?: boolean; // owner only: the props table shows lines without the suggested side
@@ -183,6 +186,7 @@ export interface AppState {
   activeSet: Partial<Record<Sport, string | null>>;
   activeAt?: Partial<Record<Sport, string>>; // the account's newest choice of file applied here (see lib/account)
   syncedAs?: string; // the account these files follow (a code, not the email)
+  limitsSync?: { user?: string; unsaved?: boolean }; // whose bet limits these are (a code, not the email), and whether a change still has to be saved
   overrides: Record<string, number>; // `${playerId}:${market}` -> mean
   templates: MappingTemplate[];
   aliases: Record<string, string>; // normalized "name|team" -> playerId (manual fixes)
