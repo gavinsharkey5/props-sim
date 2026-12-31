@@ -369,7 +369,7 @@ export function OptRow({ label, unit, value, step, info, onChange }: { label: st
 
 const NONE: string[] = [];
 /** Which of your books count, per sport. Shared by Plays, Player Cards, Ladders and Parlays. */
-function useBooksFilter() {
+export function useBooksFilter() {
   const sport = useApp((s) => s.sport);
   const setGrid = useApp((s) => s.setGrid);
   const mine = useApp((s) => s.settings.myBooks);
@@ -398,7 +398,7 @@ function useBooksFilter() {
       {hidden.length > 0 && <button onClick={() => setHidden([])} className="px-1.5 py-1 text-left text-[12px] font-semibold text-fg hover:underline max-sm:h-9 max-sm:rounded-lg max-sm:border max-sm:border-line max-sm:text-center max-sm:text-[13px]">Show All Books</button>}
     </div>
   );
-  return { list, shown: mine.filter((b) => !hidden.includes(b)).length, total: mine.length };
+  return { list, mine, hidden, setHidden, shown: mine.filter((b) => !hidden.includes(b)).length, total: mine.length };
 }
 
 /** Books dropdown on the toolbar. On phones it opens across the full width, like Filters. */
@@ -460,6 +460,20 @@ export function PhoneNumber({ label, value, min, step, onChange, className, styl
     <input type="number" inputMode="decimal" min={min} step={step} aria-label={label} value={draft ?? value} style={style?.(draft ?? String(value))} onFocus={(ev) => ev.target.select()}
       onChange={(ev) => { setDraft(ev.target.value); if (ev.target.value !== "" && +ev.target.value >= min) onChange(+ev.target.value); }} onBlur={() => setDraft(null)}
       className={cx("bg-transparent text-[16px] font-semibold tabular-nums text-fg outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none", className)} />
+  );
+}
+
+/** Units to bet on each parlay, small enough to share a phone row. The number is 20px drawn at 70%, so iPhones don't zoom the page in when it is tapped. */
+export function StakeChip({ value, each, help, onChange }: { value: number; each: string; help: string; onChange: (v: number) => void }) {
+  return (
+    <label title={help} className="flex h-9 shrink-0 cursor-text items-center gap-1.5 whitespace-nowrap rounded-lg bg-panel px-2.5 text-[13px] text-muted">
+      <span className="flex items-center font-semibold text-fg">
+        <span style={{ width: `${Math.max(3, String(value).length)}ch` }} className="relative box-content h-6 rounded-md bg-line px-1 ring-inset ring-line-2 focus-within:ring-2">
+          <PhoneNumber label="Stake each, units" value={value} min={0} step={0.25} onChange={onChange} className="absolute left-0 top-0 h-[142.86%] w-[142.86%] origin-top-left scale-70 p-0 text-center text-[20px]!" />
+        </span><span className="ml-0.5">u</span>
+      </span>
+      <span className="font-semibold tabular-nums">{each}</span>
+    </label>
   );
 }
 

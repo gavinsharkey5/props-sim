@@ -1,14 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { legLabel } from "@/components/boardLegs";
+import { NO_PARLAY, legLabel } from "@/components/boardLegs";
 import { betHref } from "@/components/edges/common";
 import FitRow from "@/components/FitRow";
 import InjuryTag from "@/components/InjuryTag";
 import { IChevronDown } from "@/components/icons";
 import type { PlayerSpot } from "@/components/player/PlayerDetail";
 import PlayerPopup from "@/components/player/PlayerPopup";
-import { PlayerPic, TAB_BAR, tabCls } from "@/components/plays/common";
+import { PlayerPic, TAB_BAR, tabCls, useBooksFilter, usePopup } from "@/components/plays/common";
 import { BookBadge, cx, fmtDay, fmtTime } from "@/components/ui";
 import { shortMoney } from "@/lib/bookPrice";
 import type { SlateBase } from "@/lib/data/provider";
@@ -121,6 +121,37 @@ export function BookSelect({ books }: { books: string[] }) {
   );
 }
 
+/** Phones: which prices Build's board shows (the best, or one book's) and which books count toward the best, in one menu. */
+function PricesMenu({ books }: { books: string[] }) {
+  const { open, setOpen, ref } = usePopup();
+  const setGrid = useApp((s) => s.setGrid), { book } = useBoardBooks(books);
+  const { mine, hidden, setHidden } = useBooksFilter();
+  const all = mine.filter((k) => !NO_PARLAY.has(k)), some = all.some((k) => hidden.includes(k));
+  const show = (k: string) => { setGrid({ boardBook: k }); setOpen(false); };
+  return (
+    <div ref={ref} className="shrink-0">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`Prices: ${book ? BOOK_BY_KEY[book]?.name : `best of ${books.length} books`}`} className={cx("flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-semibold text-fg", open ? "bg-panel-2" : "bg-panel")}>
+        {book ? BOOK_BY_KEY[book]?.name : <span>Best of <span className={cx(some && "text-warn")}>{books.length}</span></span>}<IChevronDown className="h-3 w-3 text-dim" />
+      </button>
+      {open && (
+        <div className="absolute inset-x-3 z-30 mt-2 max-h-[70vh] overflow-y-auto rounded-xl border border-line-2 bg-panel p-3 text-[13.5px] shadow-2xl">
+          <button type="button" aria-pressed={!book} onClick={() => show("")} className={cx("flex h-10 w-full items-center justify-between rounded-lg px-2.5 font-semibold", book ? "text-fg" : "bg-line-2 text-strong")}>Best Price{!book && <span className="text-[12px] text-pos">Showing</span>}</button>
+          <p className="px-2.5 pb-1 pt-3 text-[12px] text-dim">Checked books count toward the best price.</p>
+          {all.map((k) => { const on = !hidden.includes(k), name = BOOK_BY_KEY[k]?.name ?? k; return (
+            <div key={k} className={cx("flex h-10 items-center justify-between gap-3 rounded-lg pl-2.5", book === k && "bg-line-2")}>
+              <label className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2.5">
+                <input type="checkbox" checked={on} onChange={() => setHidden(on ? [...hidden, k] : hidden.filter((x) => x !== k))} className="h-4 w-4 shrink-0 accent-[var(--color-fg)]" />
+                <BookBadge book={k} size="sm" className="text-fg max-sm:text-[13px]!" />
+              </label>
+              {on && <button type="button" aria-label={`Show only ${name}`} aria-pressed={book === k} onClick={() => show(k)} className="h-full shrink-0 px-2.5 text-[12px] font-semibold text-pos">{book === k ? "Showing" : "Only"}</button>}
+            </div>
+          ); })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export const anyEdges = (rows: Map<string, BoardRow[]>) => [...rows.values()].some((l) => l.some((r) => r.rungs.some((x) => x.edge != null)));
 /** What the box colors mean. */
 export const boxNote = (edges: boolean, floor: number, market: string) => [edges && `Green box: ${floor}%+ edge`, market !== "anytime_td" && "Outlined: main line"].filter(Boolean).join(" · ");
@@ -157,8 +188,10 @@ export function usePlayerPopup() {
 }
 
 /** Build a Parlay as a board: one market at a time, a card per game, every price a leg to tap. */
-export default function PlayerBoard({ slate, evals, books: takers, picks, onPick, lead, tools }: { tools?: ReactNode; // the page menu, up here on phones
-  slate: SlateBase; evals: EvalProp[]; books: string[] /* yours that take parlays */; picks: string[]; onPick: (id: string) => void; lead: ReactNode /* the Board / List switch */ }) {
+export default function PlayerBoard({ slate, evals, books: takers, picks, onPick, lead, stake }: {
+  slate: SlateBase; evals: EvalProp[]; books: string[] /* yours that take parlays */; picks: string[]; onPick: (id: string) => void;
+  lead: ReactNode /* the Board / List switch */; stake: ReactNode /* units per parlay, on phones */;
+}) {
   const markets = BOARD_MARKETS[slate.sport];
   const saved = useApp((s) => s.grid.boardTab), setGrid = useApp((s) => s.setGrid), prefs = useApp((s) => s.edgePrefs);
   const tab = markets.some(([k]) => k === saved) ? saved! : markets[0][0];
@@ -171,9 +204,12 @@ export default function PlayerBoard({ slate, evals, books: takers, picks, onPick
   return (
     <div className="min-w-0">
       <div className="flex flex-wrap items-center gap-2">
-        {lead}
-        <div className="sm:order-last"><BookSelect books={takers} /></div>
-        {tools && <div className="ml-auto sm:hidden">{tools}</div>}
+        <FitRow className="w-full items-center gap-1.5 sm:contents">
+          {lead}
+          <div className="shrink-0 sm:hidden"><PricesMenu books={takers} /></div>
+          <div className="ml-auto shrink-0 sm:hidden">{stake}</div>
+        </FitRow>
+        <div className="max-sm:hidden sm:order-last"><BookSelect books={takers} /></div>
         <MarketTabs tabs={markets} value={tab} onChange={(k) => setGrid({ boardTab: k })} />
       </div>
       {note && <p className="mt-2 whitespace-nowrap text-[12px] text-muted">{note}</p>}
