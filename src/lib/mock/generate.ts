@@ -213,7 +213,7 @@ export function generateSlate(sport: Sport, now = new Date()): Built {
   const props: Prop[] = [];
   for (const g of games) {
     for (const [tid, opp, isHome] of [[g.homeId, g.awayId, true], [g.awayId, g.homeId, false]] as const) {
-      const tSpread = isHome ? g.spread : -g.spread;
+      const tSpread = isHome ? g.spread ?? 0 : -(g.spread ?? 0);
       const env = (isNBA ? g.total / 226 : g.total / (sport === "NFL" ? 44 : 52)) * (1 - tSpread * 0.006);
       for (const id of teamPlayers[tid]) {
         const p = players[id];

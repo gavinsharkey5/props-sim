@@ -1,4 +1,5 @@
 "use client";
+import { favorite } from "@/lib/gameLine";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import NflLineups from "@/components/lineups/NflLineups";
@@ -20,7 +21,6 @@ import { useLineupPolling, useLineupStore, usePostPolling } from "@/store/lineup
 
 const OUT = /^(Out|Injured Reserve|Suspension)$/;
 const etDay = (d: string | number) => new Date(d).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-const signed = (n: number) => (n === 0 ? "PK" : n > 0 ? `+${n}` : `${n}`);
 
 /** Tonight's NBA starting fives and this week's NFL lineups, and who is questionable or out. */
 export default function LineupsPage() {
@@ -63,12 +63,13 @@ function GameCard({ g, slate }: { g: LineupGame; slate?: SlateBase }) {
   const away = teamOf(g.away.abbr), home = teamOf(g.home.abbr);
   // the lineups are today's, so tomorrow's game between the same teams doesn't count
   const game: Game | undefined = slate?.games.find((x) => x.awayId === away?.id && x.homeId === home?.id && etDay(x.start) === etDay(Date.now()));
+  const fav = game && favorite(game);
   return (
     <section aria-label={`${away?.name ?? g.away.abbr} at ${home?.name ?? g.home.abbr}`} className="flex flex-col overflow-hidden rounded-xl bg-panel">
       <FitRow className="mx-4 items-center justify-between gap-3 whitespace-nowrap py-2.5 text-[13px] text-muted">
         <span className="font-semibold text-fg">{game ? fmtTime(game.start) : g.time}</span>
         {game && <span className="flex items-center gap-3">
-          <span className="flex items-center gap-1.5"><TeamMark team={game.spread > 0 ? away : home} size={16} /> {signed(-Math.abs(game.spread))}</span>
+          {fav && <span className="flex items-center gap-1.5"><TeamMark team={fav.side === "away" ? away : home} size={16} /> {fav.text}</span>}
           {game.total > 0 && <span>O/U {game.total}</span>}
         </span>}
       </FitRow>

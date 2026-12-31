@@ -6,6 +6,7 @@
  * hourly (ODDS_TTL_MIN; NFL only on game days), then every 5 minutes from 4 hours out and every 2 in the last hour (oddsCache.ts).
  * The /events list and /sports calls are free.
  */
+import { linesFrom } from "../gameLine";
 import { last10Csv } from "./last10";
 import { revalidateTag } from "next/cache";
 import { archiveEnabled, readJson, versionOf, writeJson } from "../archive/server";
@@ -137,10 +138,7 @@ async function build(sport: Sport, only?: Set<string>, skip?: Set<string>): Prom
       teams[ourTeamId(sport, t)] ??= { id: ourTeamId(sport, t), sport, abbr: t.abbr, name: t.name, color: t.color, logo: t.logo, record: "" };
     }
     const l = lines.find((x) => x.id === e.id);
-    const bm = l?.bookmakers?.[0];
-    const spread = bm?.markets.find((m) => m.key === "spreads")?.outcomes.find((o) => o.name === e.home_team)?.point ?? 0;
-    const total = bm?.markets.find((m) => m.key === "totals")?.outcomes[0]?.point ?? 0;
-    games.push({ id: `${sport}-${e.id}`, sport, homeId: ourTeamId(sport, home), awayId: ourTeamId(sport, away), start: e.commence_time, spread, total, status: "pregame" });
+    games.push({ id: `${sport}-${e.id}`, sport, homeId: ourTeamId(sport, home), awayId: ourTeamId(sport, away), start: e.commence_time, ...linesFrom(l?.bookmakers, e.home_team), status: "pregame" });
   }
 
   // records from ESPN scoreboards for the slate's dates
