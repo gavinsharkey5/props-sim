@@ -10,7 +10,7 @@ export type UsageKind = "snaps" | "targets";
 export const usageKind = (key: string | null): UsageKind | null => (key === "snaps" || key === "targets" ? key : null);
 
 /** [count, share of the team's]. Targets and catches (rec) are left out when that game's aren't in yet. */
-export type UsageGame = GameLog & { snaps: [number, number]; targets?: [number, number]; rec?: number; rz?: RedZoneTargets; of?: number };
+export type UsageGame = GameLog & { snaps: [number, number]; targets?: [number, number]; rec?: number; rz?: RedZoneTargets; of?: number; passYds?: number /* his team's */ };
 /** The same, counting only throws from the 20-yard line in. `of`: how many the team had, which can be none. */
 interface RedZoneTargets { targets: [number, number]; rec: number; of: number }
 
@@ -34,9 +34,10 @@ export function usageGames(espnId: string, s: SnapSeason, t: TargetSeason | null
   const rows = s.rows.filter((r) => ids.has(r.id));
   const sum = (k: "off" | "def") => rows.reduce((n, r) => n + r[k], 0);
   const defense = sum("def") > sum("off"); // the side he mostly plays
-  const team = new Map<string, number>(), his = new Map<string, { tgt: number; rec: number }>();
+  const team = new Map<string, number>(), yds = new Map<string, number>(), his = new Map<string, { tgt: number; rec: number }>();
   for (const r of t?.rows ?? []) {
     team.set(`${r.game} ${r.team}`, (team.get(`${r.game} ${r.team}`) ?? 0) + r.tgt);
+    yds.set(`${r.game} ${r.team}`, (yds.get(`${r.game} ${r.team}`) ?? 0) + r.yds);
     if (ids.has(r.id)) his.set(r.game, r);
   }
   const redTeam = new Map<string, number>(), red = new Map<string, { tgt: number; rec: number }>();
@@ -52,12 +53,13 @@ export function usageGames(espnId: string, s: SnapSeason, t: TargetSeason | null
     return { rz: { targets: [tgt, of ? tgt / of : 0], rec, of } };
   };
   return rows.flatMap((r: SnapRow): UsageGame[] => {
-    const date = days[r.game], all = team.get(`${r.game} ${r.team}`), { tgt: n, rec } = his.get(r.game) ?? { tgt: 0, rec: 0 };
+    const date = days[r.game], all = team.get(`${r.game} ${r.team}`), pass = t?.pass?.[`${r.game} ${r.team}`] ?? yds.get(`${r.game} ${r.team}`), { tgt: n, rec } = his.get(r.game) ?? { tgt: 0, rec: 0 };
     if (!date) return [];
     return [{
       date, season: s.season, oppId: `NFL-${r.opp}`, teamId: `NFL-${r.team}`, home: teamKey(r.game.split("_")[3] ?? "") === r.team, stats: {},
       snaps: defense ? [r.def, r.defPct] : [r.off, r.offPct],
       ...(all && { targets: [n, n / all] as [number, number], rec }),
+      ...(pass != null && { passYds: pass }),
       ...redZone(r),
     }];
   }).sort((a, b) => a.date.localeCompare(b.date));
@@ -75,4 +77,22 @@ export function usageAvg(games: UsageGame[], kind: UsageKind, i: 0 | 1): number 
     return of ? games.reduce((n, g) => n + g[kind]![0], 0) / of : null;
   }
   return games.length ? games.reduce((n, g) => n + g[kind]![i], 0) / games.length : null;
+}
+
+export const FULL_SHARE = 0.2; // a share is full green from here up, red at 0 (Gavin's cutoffs)
+
+/** His receiving yards inside his team's passing yards, for the game chart. Games with no team total (playoffs, or not in yet) keep a plain bar. */
+export function passShare(games: GameLog[], yards: number[], usage: UsageGame[], hit: (yards: number) => boolean) {
+  const byDate = new Map(usage.map((g) => [g.date, g.passYds]));
+  const team = games.map((g) => byDate.get(g.date) || null);
+  const of = team.reduce<number>((n, t) => n + (t ?? 0), 0);
+  return {
+    values: yards.map((v, i) => team[i] ?? v),
+    /** his total out of the team's, over the games that have one */
+    share: of ? yards.reduce((n, v, i) => n + (team[i] ? v : 0), 0) / of : null,
+    inner: {
+      values: yards, label: "Receiving Yards", hits: yards.map(hit),
+      notes: yards.map((v, i) => { const t = team[i], s = t ? Math.max(0, v / t) : 0; return t ? { text: `${Math.round(s * 100)}%`, heat: Math.min(s / FULL_SHARE, 1) } : null; }),
+    },
+  };
 }

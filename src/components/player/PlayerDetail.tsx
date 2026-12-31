@@ -18,9 +18,9 @@ import SimHistogram from "./SimHistogram";
 import LineHistory from "./LineHistory";
 import PlayerLog from "./PlayerLog";
 import MinutesCard from "./MinutesCard";
-import UsageCard from "./UsageCard";
+import UsageCard, { Check } from "./UsageCard";
 import { MINUTES } from "@/lib/minutes";
-import { usageKind, withUsageTabs } from "@/lib/usage";
+import { passShare, usageKind, withUsageTabs } from "@/lib/usage";
 import { useUsage } from "@/lib/useUsage";
 import TeammateFilter, { type Mates } from "./TeammateFilter";
 import { together, useMateGames } from "@/lib/teammates";
@@ -60,6 +60,7 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
   const [venue, setVenue] = useState<"all" | "home" | "away">("all");
   const [mates, setMates] = useState<Mates>({}); // teammates the games are filtered by
   const [minMin, setMinMin] = useState(0);
+  const [behind, setBehind] = useState(false); // draws his team's passing yards behind his receiving yards
   const [sideOverride, setSideOverride] = useState<Side | null>(null);
   const [tile, setTile] = useState<"edge" | "fair">("edge"); // what the first tile shows
   const [pickedBook, setPickedBook] = useState<string | null>(null); // book shown in the price tile; null = the best price
@@ -143,6 +144,8 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
   const idx = pick(range);
   const chartGames = idx.map((i) => logs[i]);
   const chartVals = idx.map((i) => allVals[i]);
+  const canShare = sport === "NFL" && marketKey === "rec_yds" && !!usage?.some((g) => g.passYds);
+  const behindNow = canShare && behind ? passShare(chartGames, chartVals, usage!, (v) => (isOver ? v > e.line : v < e.line)) : null;
   // ranks are this season's, so last season's games get no color
   const chartMatchups = chartGames.map((g): Matchup => {
     const rank = g.season === cs ? dvpRankFor(slate, g.oppId, player.pos, e.market) : null;
@@ -317,9 +320,10 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
           <div className="relative flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
             <div>
               <h2 className="text-[16px] font-semibold text-strong">Hit {shownHit.hits} of {chartVals.length}</h2>
-              <p className="mt-0.5 text-[13px] text-muted">{e.market.binary ? `${side === "over" ? "" : "No "}${e.market.label}` : `${lean(side)} ${fmtLine(e.line)} ${e.market.label}`} · Avg {showNum(chartAvg)}</p>
+              <p className="mt-0.5 text-[13px] text-muted">{e.market.binary ? `${side === "over" ? "" : "No "}${e.market.label}` : `${lean(side)} ${fmtLine(e.line)} ${e.market.label}`} · Avg {showNum(chartAvg)}{behindNow?.share != null && ` · ${Math.round(behindNow.share * 100)}% Share`}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {canShare && <Check label="Team Pass Yds" title="Show his team's passing yards behind each bar" on={behind} set={setBehind} />}
               {gameFilters}
               {hasMin && <label className={cx(FIELD, "flex items-center gap-1.5 text-muted")}>
                 {sport === "NBA" ? "Min" : "Snaps"} ≥
@@ -328,7 +332,8 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
             </div>
           </div>
           <div className="px-3 pt-3">
-            <GameChart games={chartGames} values={chartVals} line={e.line} teams={slate.teams} side={side} unit={sport === "NBA" ? "min" : "snaps"} matchups={chartMatchups} years={range === "h2h"} />
+            <GameChart games={chartGames} values={behindNow?.values ?? chartVals} inner={behindNow?.inner} line={e.line} teams={slate.teams} side={side} unit={sport === "NBA" ? "min" : "snaps"} matchups={chartMatchups} years={range === "h2h"} />
+            {behindNow && <p className="mt-2 px-2 text-[12px] text-dim">Behind = Team Pass Yds · Green = {`${lean(side)} ${fmtLine(e.line)}`}</p>}
             {range === "h2h" && careerNote && <p role="status" className="mt-2 px-2 text-[12px] text-dim">{careerNote}</p>}
             {mateNote && <p role="status" className="mt-2 px-2 text-[12px] text-dim">{mateNote}</p>}
             {chartMatchups.some(Boolean) && (

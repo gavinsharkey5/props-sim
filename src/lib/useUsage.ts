@@ -8,7 +8,7 @@ export function useUsage(player: string, on: boolean): UsageGame[] | null | unde
     if (!on) return;
     let live = true;
     // v: raise it when the answer gains a field, so a browser's saved copy without it isn't used
-    fetch(`/api/usage?${new URLSearchParams({ player, v: "3" })}`)
+    fetch(`/api/usage?${new URLSearchParams({ player, v: "4" })}`)
       .then((r) => (r.ok ? (r.json() as Promise<{ games: UsageGame[] }>) : null)).catch(() => null)
       .then((d) => { if (live) setGot({ player, games: d?.games ?? null }); });
     return () => { live = false; };
