@@ -2,37 +2,47 @@
 import { useEffect, useMemo } from "react";
 import { create } from "zustand";
 import type { SlateBase } from "@/lib/data/provider";
+import type { UnderdogPost } from "@/lib/data/underdog";
 import type { LineupGame } from "@/lib/lineupBoard";
 import type { Lineup } from "@/lib/paper/lineups";
 import { lowStarters, type LowStarters } from "@/lib/lowStarters";
 import { useProjections } from "@/lib/useProjections";
 
 /** games: null until loaded. failed: the last try didn't work, so what's shown may be old. */
-interface LineupState { lineups: Record<string, Lineup>; games: LineupGame[] | null; source?: string; at?: string; failed: boolean; low: Record<string, LowStarters> }
-export const useLineupStore = create<LineupState>()(() => ({ lineups: {}, games: null, failed: false, low: {} }));
+interface LineupState { lineups: Record<string, Lineup>; games: LineupGame[] | null; source?: string; at?: string; failed: boolean; low: Record<string, LowStarters>; posts: UnderdogPost[] }
+export const useLineupStore = create<LineupState>()(() => ({ lineups: {}, games: null, failed: false, low: {}, posts: [] }));
 const NONE: Record<string, LowStarters> = {};
 
 /** The open page's warnings, worked out once by LowMinutesLine and read by every tag on it. */
 export const setLow = (low: Record<string, LowStarters>) => useLineupStore.setState({ low });
 export const useLow = (key: string): LowStarters | undefined => useLineupStore((s) => s.low[key]);
 
-/** Loads tonight's NBA lineups now and every minute while the page is in view. */
-export function useLineupPolling(nba: boolean) {
+/** Runs `load` now and every minute while the page is in view. */
+function useEveryMinute(load: () => void, on = true) {
   useEffect(() => {
-    if (!nba) return;
-    const load = () => {
-      if (document.hidden) return;
-      void fetch("/api/lineups").then((r) => r.json()).then((d) => {
-        if (!d.games) throw new Error("no lineups");
-        useLineupStore.setState({ games: d.games, source: d.source, at: d.at, failed: false, ...(Object.keys(d.lineups).length && { lineups: d.lineups }) });
-      }).catch(() => useLineupStore.setState({ failed: true })); // keep what we have
-    };
-    load();
-    const t = setInterval(load, 60_000);
-    document.addEventListener("visibilitychange", load);
-    return () => { clearInterval(t); document.removeEventListener("visibilitychange", load); };
-  }, [nba]);
+    if (!on) return;
+    const run = () => { if (!document.hidden) load(); };
+    run();
+    const t = setInterval(run, 60_000);
+    document.addEventListener("visibilitychange", run);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", run); };
+  }, [load, on]);
 }
+
+/** Loads tonight's NBA lineups. */
+function loadLineups() {
+  void fetch("/api/lineups").then((r) => r.json()).then((d) => {
+    if (!d.games) throw new Error("no lineups");
+    useLineupStore.setState({ games: d.games, source: d.source, at: d.at, failed: false, ...(Object.keys(d.lineups).length && { lineups: d.lineups }) });
+  }).catch(() => useLineupStore.setState({ failed: true })); // keep what we have
+}
+export const useLineupPolling = (nba: boolean) => useEveryMinute(loadLineups, nba);
+
+/** Loads @UnderdogNBA's posts. X charges for them, so only the Lineups page does this. */
+function loadPosts() {
+  void fetch("/api/lineups/news").then((r) => r.json()).then((d) => { if (d.posts) useLineupStore.setState({ posts: d.posts }); }).catch(() => {}); // keep what we have
+}
+export const usePostPolling = () => useEveryMinute(loadPosts);
 
 /** Game and team (lowKey) -> starters your uploaded projections treat like bench players. NBA only. */
 export function useLowStarters(slate: SlateBase): Record<string, LowStarters> {
