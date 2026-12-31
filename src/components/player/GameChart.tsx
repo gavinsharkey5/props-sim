@@ -9,13 +9,13 @@ import { useWidth } from "@/lib/useWidth";
 export type Matchup = { favor: number; note: string } | null;
 
 /** One bar per game with the opponent's logo and date under it, which open the game on ESPN; long ranges scroll sideways, starting at the newest game. */
-export default function GameChart({ games, values, line, teams, side, unit, matchups, years, lineLabel = true }: { games: GameLog[]; values: number[]; line: number; teams: Record<string, Team>; side: "over" | "under"; unit?: "min" | "snaps"; matchups: Matchup[]; years?: boolean; lineLabel?: boolean }) {
+export default function GameChart({ games, values, line, teams, side, unit, matchups, years, lineLabel = true, inner }: { games: GameLog[]; values: number[]; line: number; teams: Record<string, Team>; side: "over" | "under"; unit?: "min" | "snaps"; matchups: Matchup[]; years?: boolean; lineLabel?: boolean; inner?: { values: number[]; label: string; tops: string[] } /* a part of each bar drawn inside it, and a note above it */ }) {
   const [ref, cw, el] = useWidth<HTMLDivElement>();
   const n = values.length;
-  const H = 224, padB = 6, padT = 20;
+  const H = 224, padB = 6, padT = inner ? 34 : 20;
   const max = Math.max(line * 1.35, ...values, 1);
   const y = (v: number) => padT + (H - padT - padB) * (1 - v / max);
-  const W = Math.max(cw, n * 18);
+  const W = Math.max(cw, n * (inner ? 32 : 18));
   const per = W / Math.max(n, 1);
   const bw = Math.min(56, per * (n > 12 ? 0.7 : 0.55));
   const showVals = per >= 20;
@@ -46,14 +46,20 @@ export default function GameChart({ games, values, line, teams, side, unit, matc
           return (
             <g key={i}>
               {newSeason && <line x1={i * per} x2={i * per} y1={padT - 6} y2={H - padB} style={{ stroke: "var(--color-dim)" }} strokeDasharray="2 3" />}
-              <rect x={cx - bw / 2} y={y(v)} width={bw} height={Math.max(2, y(0) - y(v))} rx={per >= 14 ? 3 : 1.5} className={hit ? "fill-pos" : "fill-dim"}>
-                <title>{`${about(i)}: ${fmtLine(v)}${unit && g.minutes != null ? ` (${g.minutes} ${unit})` : ""}`}</title>
+              <rect x={cx - bw / 2} y={y(v)} width={bw} height={Math.max(2, y(0) - y(v))} rx={per >= 14 ? 3 : 1.5} className={hit && !inner ? "fill-pos" : "fill-dim"} fillOpacity={inner ? 0.35 : undefined}>
+                <title>{`${about(i)}: ${fmtLine(v)}${unit && g.minutes != null ? ` (${g.minutes} ${unit})` : ""}${inner ? ` · ${inner.values[i]} ${inner.label} · ${inner.tops[i]}` : ""}`}</title>
               </rect>
+              {inner && inner.values[i] > 0 && <g className="pointer-events-none">
+                <rect x={cx - bw / 2} y={y(inner.values[i])} width={bw} height={y(0) - y(inner.values[i])} rx={3} className="fill-pos" />
+                {y(0) - y(inner.values[i]) >= 10 && <text x={cx} y={y(inner.values[i]) + Math.min(13, y(0) - y(inner.values[i]) - 1.5)} textAnchor="middle" className="fill-black text-[11.5px] font-bold">{inner.values[i]}</text>}
+              </g>}
+              {inner && <text x={cx} y={y(v) - 18} textAnchor="middle" className="fill-muted text-[11px] font-medium">{inner.tops[i]}</text>}
               {showVals && <text x={cx} y={y(v) - 4} textAnchor="middle" className="fill-fg text-[12px] font-medium">{fmtLine(v)}</text>}
             </g>
           );
         })}
-        <line x1={0} x2={W} y1={y(line)} y2={y(line)} style={{ stroke: "var(--color-fg)" }} strokeDasharray="5 4" strokeOpacity={0.8} />
+        {/* left out with an inner bar: it would cut through the numbers */}
+        {!inner && <line x1={0} x2={W} y1={y(line)} y2={y(line)} style={{ stroke: "var(--color-fg)" }} strokeDasharray="5 4" strokeOpacity={0.8} />}
         {lineLabel && <text x={W - 4} y={y(line) - 4} textAnchor="end" className="fill-fg text-[11px] font-medium">{fmtLine(line)}</text>}
       </svg>
       <div className="relative flex h-[60px] text-center text-[11px] leading-4" style={{ width: W }}>

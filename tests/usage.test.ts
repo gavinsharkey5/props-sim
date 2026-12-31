@@ -5,7 +5,7 @@ import { usageAvg, usageGames, usageOf, usageTabs } from "@/lib/usage";
 
 const row = (game: string, week: number, o: Partial<SnapRow> = {}): SnapRow => ({ game, week, team: "LAR", opp: "SF", id: "A", pos: "WR", off: 40, offPct: 0.8, def: 0, defPct: 0, st: 0, stPct: 0, ...o });
 const season = (rows: SnapRow[]): SnapSeason => ({ season: 2026, updated: "", rows, players: { A: { name: "A", espn: "9" }, B: { name: "B", espn: "8" } }, schedule: {} });
-const tgt = (game: string, week: number, id: string, n: number) => ({ game, week, team: "LAR", opp: "SF", id, name: id, pos: "WR", tgt: n, rec: 0, yds: 0 });
+const tgt = (game: string, week: number, id: string, n: number) => ({ game, week, team: "LAR", opp: "SF", id, name: id, pos: "WR", tgt: n, rec: n - 2, yds: 0 });
 const days = { "2026_01_SF_LA": "2026-09-13", "2026_02_LA_SF": "2026-09-20", "2026_03_SF_LA": "2026-09-27" };
 
 describe("player snaps and targets", () => {
@@ -19,6 +19,7 @@ describe("player snaps and targets", () => {
       ["2026-09-20", false, "NFL-SF", [10, 0.2], [0, 0]],
       ["2026-09-27", true, "NFL-SF", [40, 0.8], undefined],
     ]);
+    expect(g.map((x) => x.rec)).toEqual([4, 0, undefined]);
     expect(usageOf(g, "targets")).toHaveLength(2);
     expect(usageAvg(usageOf(g, "targets"), "targets", 0)).toBe(3);
     expect(usageAvg([], "snaps", 0)).toBeNull();
