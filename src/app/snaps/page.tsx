@@ -6,5 +6,5 @@ import { useApp } from "@/store/app";
 export default function SnapsPage() {
   const sport = useApp((s) => s.sport);
   if (sport !== "NFL") return <div className="mx-auto max-w-[1100px] rounded-xl bg-panel p-10 text-center text-muted">Snap counts are for the NFL. Switch sport to see them.</div>;
-  return <Suspense fallback={<div className="p-8 text-muted">Loading…</div>}><SnapCounts /></Suspense>;
+  return <Suspense fallback={<div className="p-8 text-muted">Loading…</div>}><SnapCounts kind="snaps" /></Suspense>;
 }
