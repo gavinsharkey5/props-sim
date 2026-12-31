@@ -7,6 +7,7 @@ import { TeamMark, cx, fmtTime } from "@/components/ui";
 import type { SlateBase } from "@/lib/data/provider";
 import { injuryBadge, injuryText } from "@/lib/injury";
 import type { LineupGame, LineupPlayer, LineupTeam } from "@/lib/lineupBoard";
+import { confirmFromPosts } from "@/lib/lineupAlerts";
 import { shortName } from "@/lib/names";
 import { normName } from "@/lib/projections";
 import type { Game, Team } from "@/lib/types";
@@ -28,7 +29,8 @@ export default function LineupsPage() {
 function Lineups() {
   useLineupPolling(true);
   usePostPolling();
-  const { games, source, at, failed } = useLineupStore();
+  const { games: board, posts, source, at, failed } = useLineupStore();
+  const games = useMemo(() => board && confirmFromPosts(board, posts), [board, posts]);
   const { slate } = useSportData("NBA");
   const teams = games?.flatMap((g) => [g.away, g.home]) ?? [];
   const confirmed = teams.filter((t) => t.confirmed).length;
@@ -115,7 +117,7 @@ function TeamColumn({ t, team, slate }: { t: LineupTeam; team?: Team; slate?: Sl
         {team?.record && <span className="text-[12px] text-muted">{team.record}</span>}
       </FitRow>
       <div className={cx("flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-[12px] font-semibold sm:px-4", t.confirmed ? "bg-pos/15 text-up" : "bg-warn/15 text-warn")}>
-        <span className={cx("h-2 w-2 rounded-full", t.confirmed ? "bg-pos" : "bg-warn")} />{t.confirmed ? "Confirmed" : "Expected"}
+        <span className={cx("h-2 w-2 rounded-full", t.confirmed ? "bg-pos" : "bg-warn")} />{t.confirmed ? "Confirmed" : "Pending"}{t.confirmedBy && <span className="font-normal" title={`Confirmed by ${t.confirmedBy}'s post at ${fmtTime(t.confirmedAt!)}`}>· {t.confirmedBy}</span>}
       </div>
       <div className="px-3 pb-3 pt-2 sm:px-4">
         <ul>{t.starters.map((p) => row(p))}</ul>
