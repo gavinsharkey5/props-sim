@@ -276,6 +276,50 @@ function matchFormalNames(rows: ProjectionRow[], players: Player[], teams: Recor
   }
 }
 
+/** A match score the review step gives a row someone set by hand, including "no match". */
+export const BY_HAND = 0.5;
+
+/**
+ * Links rows that had no match when the file was uploaded. Only players with odds are on the slate, so someone whose odds
+ * came later (Tidjane Salaun, 12/31/2026) had nobody to match. Rows already linked, or left out by hand, never change, and
+ * a new link needs the same team, or the exact name. Returns the same list when there is nothing new.
+ */
+export function relinkRows(rows: ProjectionRow[], sport: Sport, players: Player[], teams: Record<string, Team>, aliases: Record<string, string>): ProjectionRow[] {
+  const taken = new Set(rows.map((r) => r.playerId));
+  const free = players.filter((p) => !taken.has(p.id));
+  if (!free.length) return rows;
+  const byId = new Map(free.map((p) => [p.id, p]));
+  const code = (t: string | undefined) => teamAlias((t ?? "").toUpperCase().trim());
+  const found = new Map<string, { i: number; score: number; fit: number }>(); // player -> the row that fits best
+  rows.forEach((r, i) => {
+    if (r.playerId || r.matchScore === BY_HAND) return;
+    const m = matchPlayer(r.name, r.team, free, teams, aliases);
+    const p = m.playerId ? byId.get(m.playerId) : undefined;
+    if (!p) return;
+    const theirs = code(teams[p.teamId]?.abbr), exact = normName(p.name) === normName(r.name);
+    // players missing from ESPN's roster (id "NBA-x-...") sit under the home team, which can be the opponent.
+    // College names repeat across schools, so there the exact name alone isn't enough.
+    const ok = !r.team || code(r.team) === theirs || (exact && (sport !== "CFB" || (p.id.startsWith(`${sport}-x-`) && code(r.opp) === theirs)));
+    const fit = m.score + (exact ? 1 : 0); // scores stop at 1, so a near name can tie with the exact one
+    if (ok && fit > (found.get(p.id)?.fit ?? 0)) found.set(p.id, { i, score: m.score, fit });
+  });
+  if (!found.size) return rows;
+  const out = [...rows];
+  for (const [playerId, { i, score }] of found) out[i] = { ...rows[i], playerId, matchScore: score };
+  return out;
+}
+
+/** One sport's files with late players linked (see relinkRows). The saved files don't change. */
+export function linkSets(sets: ProjectionSet[], sport: Sport, slate: { players: Record<string, Player>; teams: Record<string, Team> } | undefined, aliases: Record<string, string>): ProjectionSet[] {
+  if (!slate) return sets;
+  const players = Object.values(slate.players);
+  return sets.map((s) => {
+    if (s.sport !== sport || !s.rows.length) return s;
+    const rows = relinkRows(s.rows, sport, players, slate.teams, aliases);
+    return rows === s.rows ? s : { ...s, rows };
+  });
+}
+
 // ---------- resolution (incl. blends) ----------
 export interface ResolvedProj { values: Record<string, number>; sds: Record<string, number>; minutes?: number; pos?: string }
 

@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAccess } from "@/store/access";
 import { useApp, type ProjectionRow, type ProjectionSet } from "@/store/app";
 import { useSportData } from "@/store/data";
-import { autoMap, buildRows, parseFile, targetFields, type ParsedFile } from "@/lib/projections";
+import { autoMap, BY_HAND, buildRows, parseFile, targetFields, type ParsedFile } from "@/lib/projections";
+import { useLinkedSets } from "@/lib/useProjections";
 import type { Sport } from "@/lib/types";
 import { cx } from "../ui";
 import { TemplateButton } from "../LoadProjections";
@@ -24,7 +25,7 @@ const added = (iso: string) => new Date(iso).toLocaleString([], { month: "short"
 
 export default function ProjectionsPage() {
   const app = useApp();
-  const { sport, projectionSets, activeSet, templates, aliases } = app;
+  const { sport, activeSet, templates, aliases } = app;
   const { slate } = useSportData(sport);
   const [step, setStep] = useState<Step>("idle");
   const [parsed, setParsed] = useState<ParsedFile | null>(null);
@@ -39,7 +40,7 @@ export default function ProjectionsPage() {
 
   const players = useMemo(() => (slate ? Object.values(slate.players) : []), [slate]);
   const fields = targetFields(sport);
-  const sets = projectionSets.filter((s) => s.sport === sport && !s.sample);
+  const sets = useLinkedSets(sport).filter((s) => s.sport === sport && !s.sample);
   const showSample = useAccess((s) => s.defaultEdges); // the sample is the last-10 averages, which would show edges
 
   const start = (p: ParsedFile, name: string) => {
@@ -189,7 +190,7 @@ export default function ProjectionsPage() {
                   <span className="block truncate text-[14px] font-semibold text-strong">{r.name}</span>
                   <span className="block text-[12px] text-dim">{[r.team, `${Object.keys(r.values).length} stats`, Object.keys(r.sds).length ? `${Object.keys(r.sds).length} std dev` : ""].filter(Boolean).join(" · ")}</span>
                 </span>
-                <select aria-label={`Match for ${r.name}`} value={r.playerId ?? ""} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, playerId: e.target.value || null, matchScore: 0.5 } : x)))} className={cx(FIELD, "w-40 shrink-0 sm:w-64", !r.playerId && "border-warn/60 text-warn")}>
+                <select aria-label={`Match for ${r.name}`} value={r.playerId ?? ""} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, playerId: e.target.value || null, matchScore: BY_HAND } : x)))} className={cx(FIELD, "w-40 shrink-0 sm:w-64", !r.playerId && "border-warn/60 text-warn")}>
                   <option value="">Not on Slate</option>
                   {sorted.map((p) => <option key={p.id} value={p.id}>{p.name} ({slate?.teams[p.teamId].abbr})</option>)}
                 </select>
