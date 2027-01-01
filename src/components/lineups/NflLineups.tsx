@@ -4,10 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import FitRow from "@/components/FitRow";
 import UnderdogPosts from "@/components/lineups/UnderdogPosts";
 import WeatherLine from "@/components/lineups/WeatherLine";
-import { TAB_BAR, tabCls } from "@/components/plays/common";
+import { InfoTip, TAB_BAR, tabCls } from "@/components/plays/common";
 import { SportTitleLogo } from "@/components/shell/nav";
-import { GameMark, DepthBadge, Headshot, StarMark, TeamLogo, TeamMark, cx, fmtDay, fmtTime } from "@/components/ui";
+import { CHIP, GameMark, DepthBadge, TINTS, Headshot, StarMark, TeamLogo, TeamMark, cx, fmtDay, fmtTime } from "@/components/ui";
 import type { NflBoard, NflGame, NflPlayer, NflTeamLineup } from "@/lib/data/nflLineups";
+import type { UnitRank as Ranks } from "@/lib/data/unitRanks";
 import type { UnderdogPost } from "@/lib/data/underdog";
 import { injuryBadge, injuryText } from "@/lib/injury";
 import { baseDefense, fieldSpots, PHONE_H, PHONE_LOS, WIDE_H, WIDE_LOS, twoTightEnds, type Placed } from "@/lib/nflField";
@@ -19,6 +20,7 @@ import { useNflLineups } from "@/store/lineups";
 type View = "field" | "table";
 /** Who is on the field: three receivers or two tight ends, five defensive backs or four. */
 type Sets = { off: "11" | "12"; def: "nickel" | "base" };
+const LINE = "text-[15px] font-bold tabular-nums text-strong";
 const VIEW_KEY = "propsim-nfl-lineups-view";
 const OUT = /^(Out|Injured Reserve|Suspension)$/;
 const pct = (n?: number) => (n == null ? "" : `${Math.round(n * 100)}%`);
@@ -104,6 +106,34 @@ function Pick({ label, value, options, onPick }: { label: string; value: string;
   );
 }
 
+/** A big value with what it is in small text centered under it. */
+function Stat({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <span className="block shrink-0 text-center">
+      <span className="block text-[17px] font-bold leading-6 tabular-nums text-strong sm:text-[18px]">{children}</span>
+      <span className="block text-[12px] font-normal leading-4 text-muted sm:text-[13px]">{label}</span>
+    </span>
+  );
+}
+
+/** A rank of 32, green for the best and red for the worst. Same cutoffs as the Model page. */
+const RankOf32 = ({ n }: { n: number }) => <span className={cx(CHIP, "leading-5 tabular-nums", n <= 6 ? TINTS[0] : n <= 12 ? TINTS[1] : n <= 20 ? "bg-panel-2 text-fg" : n <= 26 ? TINTS[3] : TINTS[4])}>#{n}</span>;
+
+/** A unit's overall rank. Hover or tap shows how it ranks on passes and on runs. */
+function UnitRank({ t, unit, r }: { t: NflTeamLineup; unit: "Offense" | "Defense"; r?: Ranks }) {
+  if (!r) return null;
+  const rows: [string, number][] = [[unit === "Offense" ? "Passing" : "Against the Pass", r.pass], [unit === "Offense" ? "Running" : "Against the Run", r.run], ["Overall", r.all]];
+  return (
+    <InfoTip room={180} label={`${t.team.name} ${unit.toLowerCase()}, ranked ${r.all} of 32`}
+      icon={<Stat label={unit}><span className="flex items-center justify-center gap-1.5"><TeamMark team={t.team} size={20} /><RankOf32 n={r.all} /></span></Stat>}
+      text={<>
+        <span className="mb-1.5 flex items-center gap-1.5 text-[13.5px] font-bold text-strong"><TeamMark team={t.team} size={18} />{t.team.abbr} {unit}</span>
+        {rows.map(([name, n]) => <span key={name} className="flex items-center justify-between py-0.5 text-[13.5px]">{name}<RankOf32 n={n} /></span>)}
+        <span className="mt-1.5 block text-[11.5px] text-muted">1 = best of 32, by expected points per play this season</span>
+      </>} />
+  );
+}
+
 function Matchup({ board, game, posts, linked, sets, onSets }: { board: NflBoard; game: NflGame; posts: UnderdogPost[]; linked: Set<string>; sets: Sets; onSets: (s: Partial<Sets>) => void }) {
   const [ball, setBall] = useState<"away" | "home">("away");
   const teams = [board.teams[game.away], board.teams[game.home]];
@@ -120,7 +150,16 @@ function Matchup({ board, game, posts, linked, sets, onSets }: { board: NflBoard
               ? <Pick key={t.team.abbr} label={`${t.team.abbr} Personnel`} value={two ? "12" : "11"} options={[{ key: "11", text: "11 (3 WR)" }, { key: "12", text: "12 (2 TE)", off: !off.te2 }]} onPick={(k) => onSets({ off: k as Sets["off"] })} />
               : <Pick key={t.team.abbr} label={`${t.team.abbr} Personnel`} value={four ? "base" : "nickel"} options={[{ key: "nickel", text: "Nickel (5 DB)", off: !hasNickel }, { key: "base", text: "Base (4 DB)", off: hasNickel && !def.base }]} onPick={(k) => onSets({ def: k as Sets["def"] })} />))}
           </div>
-          <span className="flex gap-3 whitespace-nowrap text-[13px] text-muted">{game.line && <span>{game.line}</span>}{game.total && <span>O/U {game.total}</span>}</span>
+          <FitRow className="grow items-center justify-between gap-4 whitespace-nowrap max-sm:w-full sm:gap-6">
+            <div className="flex shrink-0 gap-4 empty:hidden sm:gap-8 lg:mx-auto">
+              <UnitRank t={off} unit="Offense" r={board.ranks?.[off.team.abbr]?.off} />
+              <UnitRank t={def} unit="Defense" r={board.ranks?.[def.team.abbr]?.def} />
+            </div>
+            <div className="flex shrink-0 gap-4 empty:hidden sm:gap-6">
+              {game.line && <Stat label="Spread">{game.line}</Stat>}
+              {game.total && <Stat label="Over/Under">{game.total}</Stat>}
+            </div>
+          </FitRow>
         </div>
         <WeatherLine w={game.weather} />
         <Field off={two ? { ...off, offense: twoTightEnds(off) } : off} def={four ? { ...def, defense: baseDefense(def) } : def} linked={linked} />
@@ -131,6 +170,7 @@ function Matchup({ board, game, posts, linked, sets, onSets }: { board: NflBoard
           <span className="flex items-center gap-1.5"><DepthBadge n={1} small />Starter</span>
           <span className="flex items-center gap-1.5"><DepthBadge n={2} small />2nd string</span>
           <span className="flex items-center gap-1.5"><DepthBadge n={3} small />3rd string or lower</span>
+          {board.ranks?.[off.team.abbr] && <span><b className="text-fg">#</b> Overall rank of 32, by expected points per play (nflverse)</span>}
           <span>WR and CB spots are estimates</span>
           {two && <span>2 TE lineup is an estimate from snap counts</span>}
         </div>
@@ -265,7 +305,7 @@ function InjuryTable({ board, games, posts, linked }: { board: NflBoard; games: 
           <section key={g.id} aria-label={`${a?.name ?? g.away} at ${h?.name ?? g.home}`} className="overflow-hidden rounded-xl bg-panel">
             <FitRow className="mx-3 items-center gap-3 whitespace-nowrap py-2.5 text-[13px] text-muted sm:mx-4">
               <GameMark away={a} home={h} size={24} roomy /><span className="font-semibold text-fg">{g.state === "post" ? "Final" : `${fmtDay(g.start)} ${fmtTime(g.start)}`}</span>
-              {g.line && <span>{g.line}</span>}{g.total && <span>O/U {g.total}</span>}
+              {g.line && <span className={LINE}>{g.line}</span>}{g.total && <span className={LINE}><span className="font-medium text-muted">O/U</span> {g.total}</span>}
             </FitRow>
             <WeatherLine w={g.weather} />
             {!list.length ? <p className="border-t border-line px-4 py-3 text-[13px] text-muted">Nobody to show.</p> : (

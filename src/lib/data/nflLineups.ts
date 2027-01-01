@@ -1,11 +1,12 @@
 /**
  * The NFL Lineups page: this week's games, and for each team who lines up at every spot on offense and defense and who is hurt.
- * Everything is ESPN's (schedule, depth charts, injuries) except how much each player plays, which is nflverse's.
+ * Everything is ESPN's (schedule, depth charts, injuries) except how much each player plays and the offense and defense ranks, which are nflverse's.
  */
 import { unstable_cache } from "next/cache";
 import { espnTeams, fixAbbr, getJson, pool, type EspnTeam } from "./espn";
 import { athleteId, backDate, fetchInjuries, shortInjury, type EspnInjury } from "./news";
 import { nflverseCsv, playerIds } from "./snaps";
+import { unitRanks, type UnitRanks } from "./unitRanks";
 import { newestEntries } from "../paper/injuries";
 import { kickoffWeather, type EspnVenue, type GameWeather } from "./weather";
 import { isStar } from "../stars";
@@ -26,8 +27,8 @@ export interface NflSpot { slot: string; pos: string; player?: NflPlayer; missin
  * `te2` and `sits`: our estimate for two tight ends, since ESPN only lists three receivers: who comes in, and the receiver slot that goes out. */
 export interface NflTeamLineup { team: Team; offense: NflSpot[]; defense: NflSpot[]; base?: NflSpot; te2?: NflSpot; sits?: string; injured: (NflPlayer & { pos: string; fill?: string; fillString?: 1 | 2 | 3 })[] }
 export interface NflGame { id: string; start: string; state: "pre" | "in" | "post"; line?: string; total?: number; away: string; home: string; weather?: GameWeather }
-/** `week`: "Week 17", or "Playoffs". */
-export interface NflBoard { week: string; games: NflGame[]; teams: Record<string, NflTeamLineup> }
+/** `week`: "Week 17", or "Playoffs". `ranks`: overall offense and defense, by team; empty when they don't load. */
+export interface NflBoard { week: string; games: NflGame[]; teams: Record<string, NflTeamLineup>; ranks?: Record<string, UnitRanks> }
 
 interface Athlete { id: string; displayName: string; injuries?: { status?: string; date?: string }[] }
 export interface NflDepth { depthchart?: { name?: string; positions?: Record<string, { position?: { abbreviation?: string }; athletes?: Athlete[] }> }[] }
@@ -201,6 +202,10 @@ export async function fetchNflBoard(): Promise<NflBoard | null> {
   }));
   games.sort((a, b) => a.start.localeCompare(b.start));
 
-  const out = await buildTeams(teams.filter((t) => t.abbr in records), list, sb.season?.year ?? new Date().getFullYear(), records);
-  return Object.keys(out).length ? { week: sb.season?.type === 3 ? "Playoffs" : `Week ${sb.week?.number ?? ""}`.trim(), games, teams: out } : null;
+  const season = sb.season?.year ?? new Date().getFullYear();
+  const [out, ranks] = await Promise.all([
+    buildTeams(teams.filter((t) => t.abbr in records), list, season, records),
+    unitRanks(season).catch((e) => { console.warn("NFL unit ranks", e); return {}; }),
+  ]);
+  return Object.keys(out).length ? { week: sb.season?.type === 3 ? "Playoffs" : `Week ${sb.week?.number ?? ""}`.trim(), games, teams: out, ranks } : null;
 }
