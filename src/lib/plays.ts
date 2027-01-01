@@ -24,17 +24,17 @@ export function rungOf(market: string, line: number, main: number): number {
 /**
  * Is this price a book's own main line, close to the one most books have (DraftKings 20.5 when the rest have 19.5)? Those compete with the
  * main line on edge, so the better number is what shows. Within one rung only: Novig 39.5 when everyone else has 24.5 stays an alt line.
- * A book posting several lines counts at its closest one, like the dropdown.
+ * A book posting several lines counts at its closest one with enough money to bet, like the dropdown (ProphetX 2.5 with $4 behind it gives way to its 3.5).
  */
-export function isOwnLine(e: Pick<EvalProp, "books" | "line"> & { prop?: EvalProp["prop"]; market?: EvalProp["market"] }, b: EvalProp["books"][number]): boolean {
+export function isOwnLine(e: Pick<EvalProp, "books" | "line"> & { prop?: EvalProp["prop"]; market?: EvalProp["market"] }, b: EvalProp["books"][number], minLiquidity?: number): boolean {
   if (!e.market || e.prop?.alt || e.market.binary || b.altFill || b.line === e.line || rungOf(e.market.key, b.line, e.line) > 1) return false;
   const gap = Math.abs(b.line - e.line);
-  return !e.books.some((x) => x.book === b.book && !x.altFill && Math.abs(x.line - e.line) < gap);
+  return !e.books.some((x) => x.book === b.book && !x.altFill && Math.abs(x.line - e.line) < gap && (["over", "under"] as const).some((s) => x[s] != null && !tooThin(x, s, minLiquidity)));
 }
 
 /** The best edge on one side among the books whose own main line is this number, or null. An alt price there is only worth listing when it beats this. */
 export function ownEdgeAt(e: EvalProp | undefined, side: Side, line: number, o: { myBooks: string[]; minLiquidity?: number }): number | null {
-  const edges = (e?.books ?? []).flatMap((b) => (b.line === line && o.myBooks.includes(b.book) && b[side] != null && !tooThin(b, side, o.minLiquidity) && isOwnLine(e!, b) ? [(side === "over" ? b.edgeOver : b.edgeUnder) ?? -9] : []));
+  const edges = (e?.books ?? []).flatMap((b) => (b.line === line && o.myBooks.includes(b.book) && b[side] != null && !tooThin(b, side, o.minLiquidity) && isOwnLine(e!, b, o.minLiquidity) ? [(side === "over" ? b.edgeOver : b.edgeUnder) ?? -9] : []));
   return edges.length ? Math.max(...edges) : null;
 }
 
@@ -72,7 +72,7 @@ export function collectPlays(
       for (const b of e.books) {
         if (!o.myBooks.includes(b.book)) continue;
         const isAlt = b.line !== ml;
-        const own = !!o.ownLines && isOwnLine(e, b);
+        const own = !!o.ownLines && isOwnLine(e, b, o.minLiquidity);
         if (o.altsOnly ? !isAlt || own : !o.alts && b.line !== e.line && !own) continue;
         if (o.maxRungs != null && isAlt && (ml == null || rungOf(e.market.key, b.line, ml) > o.maxRungs)) continue;
         if (tooThin(b, side, o.minLiquidity)) continue;
@@ -134,7 +134,7 @@ export function mainPrices(e: Parameters<typeof isOwnLine>[0], side: Side, o: { 
   const all = e.books.flatMap((b) => {
     const odds = side === "over" ? b.over : b.under;
     if (odds == null || !o.myBooks.includes(b.book) || tooThin(b, side, o.minLiquidity)) return [];
-    return [{ book: b.book, line: b.line, own: isOwnLine(e, b), odds, money: moneyOn(b, side) ?? undefined, edge: (side === "over" ? b.edgeOver : b.edgeUnder) ?? null, p: (side === "over" ? b.pOver : b.pUnder) ?? null }];
+    return [{ book: b.book, line: b.line, own: isOwnLine(e, b, o.minLiquidity), odds, money: moneyOn(b, side) ?? undefined, edge: (side === "over" ? b.edgeOver : b.edgeUnder) ?? null, p: (side === "over" ? b.pOver : b.pUnder) ?? null }];
   });
   const main = all.filter((b) => b.line === e.line || (b.own && b.edge != null));
   return (main.length ? main : all).sort((a, b) => (b.edge ?? -9) - (a.edge ?? -9) || b.odds - a.odds);

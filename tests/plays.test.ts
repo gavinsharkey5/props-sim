@@ -225,6 +225,18 @@ describe("a book's own line close to the main line", () => {
     expect(lines(0.26)).toEqual([]);
     expect(lines(0.35)).toEqual(["caesars"]);
   });
+  it("skips a book's closer line when nobody can really bet it", () => {
+    // Quentin Grimes, 12/31: ProphetX 2.5 had $4 behind it, its 3.5 had $35
+    const grimes = (money: number) => ({
+      ...hill(), prop: { id: "grimes-reb-2.5", alt: false }, market: MARKET_BY_KEY.reb, line: 2.5,
+      books: [["dk", 2.5, -111, 0.299, undefined], ["prophetx", 2.5, -123, 0.24, money], ["prophetx", 3.5, 178, 0.405, 35]]
+        .map(([book, line, over, edgeOver, m]) => ({ book, line, over, under: -110, edgeOver, edgeUnder: -0.3, pOver: 0.6, pUnder: 0.4, overMoney: m, underMoney: m })),
+    }) as unknown as EvalProp;
+    const x = { myBooks: ["dk", "prophetx"] }, q = { ...x, minLiquidity: 10 };
+    expect(at(grimes(4), x)).toEqual([[3.5, "prophetx", true]]);
+    expect(at(grimes(50), x)).toEqual([[2.5, "dk", undefined]]);
+    for (const m of [4, 50]) expect(mainPrices(grimes(m), "over", q)[0].book).toBe(bookLines(grimes(m), "over", q)[0].book);
+  });
   it("Player Cards and the dropdown lead with the same price", () => {
     const q = { myBooks: o.myBooks, minLiquidity: 10 };
     expect(mainPrices(hill(), "under", q)[0]).toMatchObject({ book: "dk", line: 20.5 });
