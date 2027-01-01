@@ -1,10 +1,11 @@
 /**
  * Every NFL game's starting quarterbacks, from nflverse's schedule (ESPN's game log doesn't say who started).
- * The schedule names the wrong man in about 2% of games. Snap counts find the doubtful ones (he sat out, or
- * someone played more), and ESPN's list of who started that game settles them.
+ * The schedule names the wrong man in about 2% of games. Snap counts find the doubtful ones (he sat out,
+ * someone played more or, in recent seasons, anyone else played at all), and ESPN's list of who started settles them.
  */
 import { unstable_cache } from "next/cache";
 import type { Starts } from "../starts";
+import { getJson } from "./espn";
 import { nflverseCsv } from "./snaps";
 
 type Row = Record<string, string>;
@@ -19,8 +20,9 @@ const SNAPS_FROM = 2012; // the first season with snap counts
 export type Official = Record<string, string[]>;
 export interface Doubt { key: string; event: string; home: boolean }
 
-/** One season's starts, and the games that need ESPN's word. `snaps` is null before snap counts began: then the schedule is taken as it is. */
-export function parseStarts(games: Row[], snaps: Row[] | null, qbs: Qbs, official: Official = {}): SeasonStarts & { doubts: Doubt[] } {
+/** One season's starts, and the games that need ESPN's word. `snaps` is null before snap counts began: then the schedule is taken as it is.
+ *  `closely` also asks about games he played most of but shared: the other man may have started and left after a snap. */
+export function parseStarts(games: Row[], snaps: Row[] | null, qbs: Qbs, official: Official = {}, closely = false): SeasonStarts & { doubts: Doubt[] } {
   const byPfr = new Map(Object.values(qbs).filter((q) => q.pfr).map((q) => [q.pfr, q]));
   const played = new Map<string, { pfr: string; n: number }[]>();
   for (const r of snaps ?? []) {
@@ -37,7 +39,7 @@ export function parseStarts(games: Row[], snaps: Row[] | null, qbs: Qbs, officia
       const on = played.get(key)?.sort((a, b) => b.n - a.n);
       if (snaps && !on) continue; // snap counts come a day or so after the game
       let who = named ? [named.espn] : [];
-      if (on && named?.pfr !== on[0].pfr && (!named || named.pfr)) {
+      if (on && (!named || named.pfr) && (named?.pfr !== on[0].pfr || (closely && on.length > 1))) {
         out.doubts.push({ key, event: g.espn, home });
         const ids = on.flatMap((p) => byPfr.get(p.pfr)?.espn ?? []), said = ids.filter((id) => official[key]?.includes(id));
         if (said.length) who = said; // two can start the same game
@@ -50,13 +52,14 @@ export function parseStarts(games: Row[], snaps: Row[] | null, qbs: Qbs, officia
   return out;
 }
 
-/** Who ESPN says started for one team in one game. */
+const MONTH = 30 * 86400;
+/** Who ESPN says started for one team in one game, kept for a month; empty when it didn't say. */
 async function espnStarters({ event, home }: Doubt): Promise<string[]> {
   const url = `https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events/${event}/competitions/${event}`;
-  const get = async <T,>(u: string) => { const r = await fetch(u, { cache: "no-store", signal: AbortSignal.timeout(8000) }); if (!r.ok) throw new Error(`ESPN ${r.status}`); return r.json() as Promise<T>; };
-  const team = (await get<{ competitors: { id: string; homeAway: string }[] }>(url)).competitors.find((c) => (c.homeAway === "home") === home);
-  const { entries } = await get<{ entries: { playerId: number | string; starter?: boolean }[] }>(`${url}/competitors/${team?.id}/roster`);
-  return entries.filter((e) => e.starter).map((e) => String(e.playerId));
+  const game = await getJson<{ competitors?: { id: string; homeAway: string }[] }>(url, MONTH);
+  const team = game?.competitors?.find((c) => (c.homeAway === "home") === home);
+  const list = team && await getJson<{ entries?: { playerId: number | string; starter?: boolean }[] }>(`${url}/competitors/${team.id}/roster`, MONTH);
+  return (list?.entries ?? []).filter((e) => e.starter).map((e) => String(e.playerId));
 }
 
 const schedule = unstable_cache(async () =>
@@ -68,22 +71,22 @@ const quarterbacks = unstable_cache(async (): Promise<Qbs> =>
   Object.fromEntries((await nflverseCsv("players/players.csv")).filter((p) => p.position === "QB" && p.gsis_id && p.espn_id).map((p) => [p.gsis_id, { espn: p.espn_id, pfr: p.pfr_id, from: Number(p.rookie_season) || 0 }])),
 ["nfl-qb-ids-v1"], { revalidate: 86400, tags: ["nflverse"] });
 
-const seasonStarts = (season: number, hours: number) => unstable_cache(async () => {
+const seasonStarts = (season: number, hours: number, closely: boolean) => unstable_cache(async () => {
   const [games, qbs, snaps] = await Promise.all([schedule(), quarterbacks(), season < SNAPS_FROM ? null : nflverseCsv(`snap_counts/snap_counts_${season}.csv`)]);
   const mine = games.filter((g) => g.season === String(season));
   const official: Official = {};
-  await Promise.all(parseStarts(mine, snaps, qbs).doubts.map(async (d) => {
-    official[d.key] = await espnStarters(d).catch((e) => { console.warn(`ESPN starters for ${d.key} failed`, e); return []; });
-  }));
-  const { dates, through } = parseStarts(mine, snaps, qbs, official);
+  const { doubts } = parseStarts(mine, snaps, qbs, {}, closely);
+  const next = async () => { for (let d = doubts.pop(); d; d = doubts.pop()) official[d.key] = await espnStarters(d); };
+  await Promise.all(Array.from({ length: 12 }, next)); // 12 at a time, to go easy on ESPN
+  const { dates, through } = parseStarts(mine, snaps, qbs, official, closely);
   return { dates, through };
-}, ["nfl-qb-starts-v2", String(season)], { revalidate: hours * 3600, tags: ["nflverse"] })();
+}, ["nfl-qb-starts-v3", String(season), String(closely)], { revalidate: hours * 3600, tags: ["nflverse"] })();
 
 /** The dates of every game he started, from his first season on. */
 export async function qbStarts(espnId: string): Promise<Starts> {
   const [games, qbs] = await Promise.all([schedule(), quarterbacks()]);
   const cur = Math.max(...games.map((g) => Number(g.season)));
   const from = Math.min(Object.values(qbs).find((q) => q.espn === espnId)?.from || cur - 1, cur - 1);
-  const all = await Promise.all(Array.from({ length: cur - from + 1 }, (_, i) => cur - i).map((y) => seasonStarts(y, y === cur ? 6 : 24 * 30)));
+  const all = await Promise.all(Array.from({ length: cur - from + 1 }, (_, i) => cur - i).map((y) => seasonStarts(y, y === cur ? 6 : 24 * 30, y >= cur - 1)));
   return { dates: all.flatMap((s) => s.dates[espnId] ?? []).sort(), through: all.reduce((d, s) => (s.through > d ? s.through : d), "") };
 }
