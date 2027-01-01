@@ -7,7 +7,7 @@ import { useApp } from "@/store/app";
 import { useData } from "@/store/data";
 import { activeFilterCount, applyFilters } from "@/lib/filter";
 import { withoutEdgeFilters } from "@/lib/recent";
-import { isBuildMarket, isCardMarket, marketsFor, MARKET_BY_KEY, MARKET_GROUPS } from "@/lib/markets";
+import { isParlayMarket, isCardMarket, marketsFor, MARKET_BY_KEY, MARKET_GROUPS } from "@/lib/markets";
 import { BOOKS, BOOK_BY_KEY } from "@/lib/types";
 import { formatOdds, formatPct, type OddsFormat } from "@/lib/odds";
 import type { EvalBook, EvalProp } from "@/lib/evaluate";
@@ -51,8 +51,10 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   const showEdge = grid.showEdge && priced;
   const filters = useMemo(() => (priced ? savedFilters : withoutEdgeFilters(savedFilters)), [priced, savedFilters]);
   const cardsOnly = page === "player" && !grid.pvUnverified; // Player Cards starts with the main NFL markets
-  const buildOnly = page === "parlays" && (!priced || parlayBuildOpen(grid, sport)); // so does the parlay builder
-  const allMarkets = useMemo(() => marketsFor(sport).filter((m) => (!cardsOnly || isCardMarket(sport, m.key)) && (!buildOnly || isBuildMarket(sport, m.key)) && evals.some((e) => e.market.key === m.key)), [sport, evals, cardsOnly, buildOnly]);
+  const onParlays = page === "parlays";
+  const buildOpen = onParlays && (!priced || parlayBuildOpen(grid, sport));
+  const tabsOnly = buildOpen && sport !== "NBA"; // football's Build has a tab for every market, so it needs no market menu
+  const allMarkets = useMemo(() => marketsFor(sport).filter((m) => (!cardsOnly || isCardMarket(sport, m.key)) && (!onParlays || isParlayMarket(sport, m.key)) && evals.some((e) => e.market.key === m.key)), [sport, evals, cardsOnly, onParlays]);
   // default: one market at a time (Points first), like Unabated's market sections
   const betTypes = useMemo(() => {
     const avail = new Set(allMarkets.map((m) => m.key));
@@ -78,9 +80,9 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   // Player / Ladders tabs keep their own bet types (default: every market)
   const pvTypes = useMemo(() => {
     const avail = new Set(allMarkets.map((m) => m.key));
-    const chosen = (grid.pvBetTypes ?? []).filter((k) => avail.has(k));
+    const chosen = tabsOnly ? [] : (grid.pvBetTypes ?? []).filter((k) => avail.has(k)); // a market picked on another page would hide tabs here
     return chosen.length ? chosen : allMarkets.map((m) => m.key);
-  }, [grid.pvBetTypes, allMarkets]);
+  }, [grid.pvBetTypes, allMarkets, tabsOnly]);
   const playerEvals = useMemo(() => {
     const keep = (e: EvalProp) => {
       if (grid.phase === "pregame" && e.game.status !== "pregame") return false;
@@ -98,7 +100,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   // the parlay builder prices your picked legs from here, so the market, game and search filters can't drop them
   const boardEvals = useMemo(() => evals.filter((e) => grid.phase !== "pregame" || e.game.status === "pregame"), [evals, grid.phase]);
   /** Who a name search in the parlay builder can find: every game, in the markets shown. */
-  const searchEvals = useMemo(() => (buildOnly ? boardEvals.filter((e) => pvTypes.includes(e.market.key)) : []), [buildOnly, boardEvals, pvTypes]);
+  const searchEvals = useMemo(() => (buildOpen ? boardEvals.filter((e) => pvTypes.includes(e.market.key)) : []), [buildOpen, boardEvals, pvTypes]);
   const rows: Row[] = useMemo(() => {
     const filtered = applyFilters(evals, filters, "all", selectedGames, { includeAlts: true }).filter((e) => {
       if (!betTypes.includes(e.market.key)) return false;
@@ -311,7 +313,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
       priced, slate, notice, search, searching: !!q.trim(), clearSearch: () => setQ(""),
       tools: <>{(!uploadShown || hasSets) && <span className={layout === "plays" && priced ? "inline-flex" : "hidden sm:inline-flex"}><ProjectionPicker toolbar bar={bar} prominent={layout === "plays" && priced} fileOnly={uploadShown} /></span>}{pageMenu}</>,
       filterCount: (grid.phase !== "pregame" ? 1 : 0),
-      phoneMarket: atdMode ? undefined : <MarketMenu groups={groups.map((g) => ({ label: g.label, markets: g.keys.map((k) => ({ key: k, label: MARKET_BY_KEY[k].label })) }))} picked={curTypes.length === allMarkets.length ? [] : curTypes} onChange={(list) => setTypes(list.length ? list : allMarkets.map((m) => m.key))} />,
+      phoneMarket: atdMode || tabsOnly ? undefined : <MarketMenu groups={groups.map((g) => ({ label: g.label, markets: g.keys.map((k) => ({ key: k, label: MARKET_BY_KEY[k].label })) }))} picked={curTypes.length === allMarkets.length ? [] : curTypes} onChange={(list) => setTypes(list.length ? list : allMarkets.map((m) => m.key))} />,
       filters: <div className="flex min-h-9 items-center justify-between gap-4 text-[13.5px] text-muted"><RowLabel label="Games" info="Games that haven't started, are live now, or both." /> {phase}</div>,
     };
     return layout === "plays" ? <PlaysList evals={playerEvals} fmt={fmt} {...chrome} /> : <PlayerView evals={playerEvals} boardEvals={boardEvals} searchEvals={searchEvals} fmt={fmt} mode={layout} chrome={chrome} />;

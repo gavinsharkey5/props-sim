@@ -177,9 +177,9 @@ const CARD_MARKETS = ["pass_cmp", "pass_yds", "rush_att", "rush_yds", "rec", "re
 /** Whether Player Cards lists a market without "Include Unverified Markets". Every CFB and NBA market is. */
 export const isCardMarket = (sport: Sport, key: string): boolean => sport !== "NFL" || CARD_MARKETS.includes(key);
 
-/** The only NFL markets the parlay builder lists for now. Other sports list everything. */
-const BUILD_MARKETS = ["pass_cmp", "pass_yds", "rush_yds", "rec", "rec_yds", "anytime_td"];
-export const isBuildMarket = (sport: Sport, key: string): boolean => sport !== "NFL" || BUILD_MARKETS.includes(key);
+/** The only football markets on the Parlays page. NBA lists everything. */
+const PARLAY_MARKETS = ["pass_yds", "rush_yds", "rec_yds", "rec", "anytime_td"];
+export const isParlayMarket = (sport: Sport, key: string): boolean => sport === "NBA" || PARLAY_MARKETS.includes(key);
 
 /** The site's market order, with receiving first for receivers. */
 export const marketOrder = (key: string, pos: string) => MARKETS.findIndex((m) => m.key === key) - ((pos === "WR" || pos === "TE") && key.startsWith("rec") ? 1000 : 0);

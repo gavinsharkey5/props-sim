@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { legTab } from "@/components/ParlayBuilder";
+import { BOARD_MARKETS } from "@/lib/gameBoard";
 import { builderLegs, DEFAULT_LADDER_PARLAY, type Leg } from "@/components/ParlayBoard";
 
 const leg = (sport: string, key: string, type: Leg["type"]) => ({ e: { player: { sport }, market: { key } }, type }) as unknown as Leg;
@@ -9,14 +10,18 @@ describe("parlay builder buttons", () => {
     for (const type of ["main", "alt"] as const) {
       expect(["pass_cmp", "pass_yds"].map((k) => legTab(leg("NFL", k, type)))).toEqual(["pass", "pass"]);
       expect(legTab(leg("NFL", "rush_yds", type))).toBe("rush");
-      expect(["rec", "rec_yds"].map((k) => legTab(leg("CFB", k, type)))).toEqual(["rec", "rec"]);
+      expect(["rec", "rec_yds"].map((k) => legTab(leg("CFB", k, type)))).toEqual(["recs", "rec"]);
     }
     expect(legTab(leg("NFL", "anytime_td", "atd"))).toBe("td");
     expect(legTab(leg("CFB", "first_td", "main"))).toBe("other");
   });
-  it("keeps main and alt for NBA", () => {
-    expect(legTab(leg("NBA", "pts", "main"))).toBe("main");
-    expect(legTab(leg("NBA", "reb", "alt"))).toBe("alt");
+  it("sorts NBA legs by stat too, with steals and blocks under Other", () => {
+    expect(legTab(leg("NBA", "pts", "main"))).toBe("pts");
+    expect(legTab(leg("NBA", "reb", "alt"))).toBe("reb");
+    expect(legTab(leg("NBA", "stl", "main"))).toBe("other");
+  });
+  it("opens the list on the same stat for every board market", () => {
+    for (const sport of ["NFL", "CFB", "NBA"] as const) for (const [key] of BOARD_MARKETS[sport]) expect(["pass", "rush", "rec", "recs", "td", "pts", "reb", "ast", "threes"]).toContain(legTab(leg(sport, key, "main")));
   });
 });
 

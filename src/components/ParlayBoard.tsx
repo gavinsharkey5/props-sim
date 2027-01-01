@@ -263,6 +263,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: givenPool, bo
   /** A built parlay of only Anytime TDs follows the ATD stake table; anything else is the set number of units. */
   const stakeFor = (book: string, odds: number, ev: number, legs?: Leg[]) => parlayStake(free ? false : legs ? legs.every((l) => l.e.market.key === "anytime_td") : kind === "atd", odds, ev, unit, stakeU, limits, sport, book);
   const onBoard = build && !!boardEvals && buildView(grid) === "board"; // the board lists everyone, so the list's filters are put away
+  const booksDown = build && !onBoard && !chrome.phoneMarket; // no market menu beside Books, so Books joins the filters
   const defaults = kind === "atd" ? DEFAULT_PARLAY : DEFAULT_LADDER_PARLAY;
   const reset = () => { setGrid({ pvMinOdds: null, pvMaxOdds: null, phase: "pregame", pvBet: {} }); set({ playsOnly: false, minLegHit: defaults.minLegHit, minHit: HIT_FLOOR[kind][pr.legs], minEv: defaults.minEv, maxPerPlayer: defaults.maxPerPlayer, sameGame: false }); };
   const minOdds = grid.pvMinOdds ?? null, maxOdds = grid.pvMaxOdds ?? null;
@@ -304,12 +305,12 @@ export default function ParlayBoard({ kind, sources, chrome, pool: givenPool, bo
 
       <div className={cx("bar-parlays bar-grow mt-2 flex flex-wrap items-center gap-1.5 sm:gap-2", free ? "sm:mt-5" : "sm:mt-3", onBoard && "max-sm:hidden" /* phones: the board has its own row */)}>
         {!build && <ToolbarTop tools={chrome.tools}>{chrome.search}</ToolbarTop>}
-        <PickRow>
+        {booksDown ? <div className="contents max-sm:hidden"><ToolbarTop tools={chrome.tools} /></div> : <PickRow>
           {build && <ToolbarTop tools={chrome.tools} />}
           {!onBoard && chrome.phoneMarket}
           {onBoard ? <div className="contents max-sm:hidden"><BooksButton /></div> : <BooksButton /> /* phones: the board's price menu has the books */}
           {!build && <UploadBarButton className="sm:hidden" short="hidden" />}
-        </PickRow>
+        </PickRow>}
         {!atdUi && !onBoard && <StakeBox value={stakeU} each={money(stakeEach)} info={stakeHelp} onChange={(v) => set({ stakeU: v })} />}
         {onBoard && <label title={stakeHelp} className="flex h-9 items-center gap-1.5 rounded-lg bg-panel px-3 text-[13px] text-muted max-sm:hidden">
           Stake Each
@@ -317,6 +318,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: givenPool, bo
           <span className="font-semibold tabular-nums text-fg">{money(stakeEach)}</span>
         </label>}
         <FilterRow>
+        {booksDown && <BooksButton />}
         {!onBoard && <><FiltersButton wide count={nFilters}>
           <FiltersHead count={nFilters} onReset={reset} />
           {!build && <SortRow value={pr.sort} options={SORTS} onChange={(k) => set({ sort: k })} />}

@@ -8,8 +8,9 @@ import { BookBadge, cx } from "./ui";
 import { ISearch, IX } from "./icons";
 import PhoneSearch from "./PhoneSearch";
 import { PlayerPhoto, TAB_BAR, money, tabCls } from "./plays/common";
+import FitRow from "./FitRow";
 import { LowMinutesTag } from "./LowMinutes";
-import PlayerBoard from "./board/PlayerBoard";
+import PlayerBoard, { MarketTabs } from "./board/PlayerBoard";
 import type { SlateBase } from "@/lib/data/provider";
 import type { EvalProp } from "@/lib/evaluate";
 import { MissingBooks } from "./ParlaySlipCard";
@@ -26,11 +27,14 @@ import { hitLabel, rankRate, recentHit } from "@/lib/recent";
 /** A leg without its market: "o16.5", "Yes". */
 const shortText = (l: Leg) => legText(l).replace(` ${l.e.market.label}`, "");
 /** The buttons above the list. Football splits by stat; NBA has none of those, so it splits by main and alt lines. */
-export type LegTab = PlayGroup | "main" | "alt";
-const FOOTBALL_TABS: [LegTab, string][] = [["all", "All"], ["pass", "Passing"], ["rush", "Rushing"], ["rec", "Receiving"], ["td", "ATD"], ["other", "Other"]];
-const NBA_TABS: [LegTab, string][] = [["all", "All"], ["main", "Main"], ["alt", "Alt"]];
+export type LegTab = PlayGroup | "recs";
+const FOOTBALL_TABS: [LegTab, string][] = [["all", "All"], ["pass", "Pass Yds"], ["rush", "Rush Yds"], ["rec", "Rec Yds"], ["recs", "Recs"], ["td", "ATD"]];
+const NBA_TABS: [LegTab, string][] = [["all", "All"], ["pts", "Points"], ["reb", "Rebounds"], ["ast", "Assists"], ["threes", "Threes"], ["combos", "Combos"], ["other", "Other"]];
+const tabOf = (key: string): Exclude<LegTab, "all"> => { const g = key === "rec" ? "recs" : groupOf(key); return g === "defense" ? "other" : g; };
+/** The board's market for a list tab, so both views stay on the same one. */
+const BOARD_TAB: Partial<Record<LegTab, string>> = { pass: "pass_yds", rush: "rush_yds", rec: "rec_yds", recs: "rec", td: "anytime_td", pts: "pts", reb: "reb", ast: "ast", threes: "fg3m" };
 /** The button a leg sits under. */
-export const legTab = (l: Leg): Exclude<LegTab, "all"> => (l.e.player.sport !== "NBA" ? groupOf(l.e.market.key) : l.type === "alt" ? "alt" : "main");
+export const legTab = (l: Leg): Exclude<LegTab, "all"> => tabOf(l.e.market.key);
 const PAGE = 40;
 /** Estimated legs (no projection) have no edge, so they show a dash. */
 const edgeText = (l: Leg) => (l.est ? "–" : formatPct(l.edge));
@@ -108,8 +112,8 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
   const est = chosen.some((g) => g.first.est); // a leg without a projection: the chance is a guess and EV is unknown
   const pAll = parlayProb(chosen.map((g) => g.first)); // same-game legs allow for how they move together
 
-  const typeCount = useMemo(() => { const c: Partial<Record<LegTab, number>> = { all: groups.length }; for (const g of groups) { const k = legTab(g.first); c[k] = (c[k] ?? 0) + 1; } return c; }, [groups]);
-  const tabs = (sport === "NBA" ? NBA_TABS : FOOTBALL_TABS).filter(([k]) => k !== "other" || typeCount.other); // NFL lists no "other" markets
+  const hasOther = useMemo(() => groups.some((g) => legTab(g.first) === "other"), [groups]);
+  const tabs = (sport === "NBA" ? NBA_TABS : FOOTBALL_TABS).filter(([k]) => k !== "other" || hasOther);
   const type = tabs.some(([k]) => k === pickedTab) ? pickedTab : "all"; // the sport changed under the picked button
   const filtered = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -177,11 +181,11 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
               <SortTh label="Player" {...famSort.props("player")} align="left" className="px-2 py-2 text-left @[640px]:px-4 font-semibold" />
               <SortTh label="Market" {...famSort.props("market")} className="hidden @[640px]:table-cell @[640px]:w-[12%] px-2 py-2 text-center font-semibold" />
               <SortTh label="Bet" {...famSort.props("bet")} className="hidden @[640px]:table-cell @[640px]:w-[9%] px-2 py-2 text-center font-semibold" title={free ? "The main line (or the one you picked)" : "The line with the best chance × edge (or the one you picked)"} />
-              <SortTh label="Best Price" {...famSort.props("price")} className="px-2 py-2 text-right font-semibold @[640px]:w-[13%] @[640px]:text-center" />
+              <SortTh label="Best Price" {...famSort.props("price")} className="px-1 py-2 text-right font-semibold @[640px]:w-[13%] @[640px]:px-2 @[640px]:text-center" />
               <SortTh label={free ? "Last 10" : "Edge"} {...famSort.props("edge")} className="hidden @[640px]:table-cell @[640px]:w-[11%] px-2 py-2 text-center font-semibold" />
               <SortTh title={hitHelp} label={hitHead} {...famSort.props("hit")} className="hidden @[640px]:table-cell @[640px]:w-[8%] px-2 py-2 text-center font-semibold" />
               <SortTh label="Lines" {...famSort.props("lines")} className="hidden px-2 @[640px]:table-cell @[640px]:w-[8%] py-2 text-center font-semibold" />
-              <SortTh label="Add" {...famSort.props("added")} className="w-12 px-2 py-2 text-right @[640px]:w-[8%] @[640px]:text-center font-semibold" />
+              <SortTh label="Add" {...famSort.props("added")} className="w-12 py-2 pl-1 pr-2 text-right @[640px]:w-[8%] @[640px]:px-2 @[640px]:text-center font-semibold" />
             </tr>
           </thead>
           {famSort.sorted.slice(0, limit).map((f) => {
@@ -196,27 +200,27 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
             return (
               <tbody key={f.id} className="border-t border-line/60">
                 <tr onClick={() => (single ? toggle(f.rows[0].id) : flip(f.id))} aria-expanded={single ? undefined : isOpen} className={cx("cursor-pointer", isOpen ? "bg-panel-2/70" : "hover:bg-panel-2/50", picked && "bg-pos/5")}>
-                  <td className="py-2.5 pl-2 @[640px]:px-4">
+                  <td className="w-full max-w-0 py-2.5 pl-2 @[640px]:w-auto @[640px]:max-w-none @[640px]:px-4" /* phones: takes only the room the price and Add leave */>
                     <span className="flex min-w-0 items-center gap-2" title={`${l.e.player.name} · ${l.e.player.pos ? `${l.e.player.pos} · ` : ""}${l.e.team.abbr} ${l.e.game.homeId === l.e.team.id ? "vs" : "@"} ${l.e.opp.abbr}`}>
                       <span className={cx("w-3 shrink-0 text-[11px] text-dim transition-transform", isOpen && "rotate-90")}>{single ? "" : "›"}</span>
                       {photo(show.first)}
-                      <span className="ml-0.5 min-w-0 @[640px]:ml-1.5">
+                      <span className="ml-0.5 min-w-0 flex-1 @[640px]:ml-1.5">
                         <span className="text-[13px] font-medium text-fg @[640px]:whitespace-nowrap @[640px]:text-[14px] @[640px]:font-semibold @[640px]:text-strong">{l.e.player.name}</span>
                         {stars?.has(l.e.player.id) && <span className="ml-1.5 text-[12px] text-warn" title="On your star list">★</span>}
                         <LowMinutesTag e={l.e} className="ml-1.5" />
-                        <span className="block whitespace-nowrap text-[16px] font-bold leading-snug tracking-[-0.02em] text-strong @[640px]:hidden">{phoneText(show.first)}</span>
+                        <FitRow className="@[640px]:hidden"><span className="whitespace-nowrap text-[16px] font-bold leading-snug tracking-[-0.02em] text-strong">{phoneText(show.first)}</span></FitRow>
                         <span className="block text-[12px] text-muted @[640px]:hidden">{free ? `${chance(show)} implied` : `${chance(show)} to hit`}</span>
                       </span>
                     </span>
                   </td>
                   <td className="hidden whitespace-nowrap px-2 py-2.5 text-center text-muted @[640px]:table-cell">{atd ? "ATD" : l.e.market.label}</td>
                   <td className="hidden whitespace-nowrap px-2 py-2.5 text-center text-[14px] font-semibold text-strong @[640px]:table-cell">{atd ? "Yes" : shortText(show.first)}</td>
-                  <td className="whitespace-nowrap px-2 py-2.5 text-right @[640px]:text-center"><span className="inline-flex items-center gap-1.5"><BookBadge book={show.best.book} size="xs" iconOnly /><b className="tabular-nums text-strong">{formatOdds(show.best.odds, fmt)}</b></span>
+                  <td className="whitespace-nowrap px-1 py-2.5 text-right @[640px]:px-2 @[640px]:text-center"><span className="inline-flex items-center gap-1.5"><BookBadge book={show.best.book} size="xs" iconOnly /><b className="tabular-nums text-strong">{formatOdds(show.best.odds, fmt)}</b></span>
                     <span className={cx("block text-[12px] tabular-nums @[640px]:hidden", edgeTone(show))}>{edgeCell(show)}{free ? " last 10" : !show.first.est && " edge"}</span></td>
                   <td className={cx("hidden whitespace-nowrap px-2 py-2.5 text-center tabular-nums @[640px]:table-cell", edgeTone(show))} title={edgeHelp(show)}>{edgeCell(show)}</td>
                   <td className="hidden px-2 py-2.5 text-center tabular-nums text-muted @[640px]:table-cell" title={hitHelp ?? (show.first.est ? EST_HELP : undefined)}>{chance(show)}</td>
                   <td className="hidden px-2 py-2.5 text-center @[640px]:table-cell"><span className="rounded-full border border-line px-2 py-0.5 text-[11px] tabular-nums text-muted">{f.rows.length}</span></td>
-                  <td className="px-2 py-2.5 text-right @[640px]:text-center">
+                  <td className="py-2.5 pl-1 pr-2 text-right @[640px]:px-2 @[640px]:text-center">
                     <button type="button" onClick={(ev) => { ev.stopPropagation(); toggle(show.id); }} aria-pressed={!!picked} aria-label={`${picked ? "Remove" : "Add"} ${l.e.player.name} ${legText(show.first)}`}
                       title={picked ? "In your parlay: click to remove" : clash ? "Add to your parlay (this player already has a leg in it)" : "Add this bet to your parlay"}
                       className={cx("relative inline-flex h-8 w-9 before:absolute before:-inset-2 before:content-[''] items-center justify-center rounded-md border text-[14px] font-semibold", picked ? "border-pos bg-pos text-on-accent" : clash ? "border-line text-dim hover:text-fg" : "border-pos/50 text-pos hover:bg-pos/10")}>{picked ? "✓" : "+"}</button>
@@ -293,35 +297,24 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
 
   return (
     <div className="@container min-w-0"><div className="grid gap-4 @[1040px]:grid-cols-[minmax(0,1fr)_408px]">
-      {board && view === "board" ? <PlayerBoard {...board} books={myBooks} picks={picks} onPick={(id) => setPicks(togglePick(picks, id))} lead={viewSwitch} /> : <div className="min-w-0">
-      {viewSwitch && <div className="mb-3 flex">{viewSwitch}</div>}
-      {/* the legs to pick from */}
-      <div ref={pageList} style={searching ? { minHeight: holdHeight } : undefined} className="rounded-xl bg-panel sm:overflow-hidden" /* phones: the page menu can hang below a short list */>
-        {/* stat buttons, then search: on one line only when all of it fits */}
-        <div className={cx("grid grid-cols-1 items-center gap-3 border-b border-line px-4 py-3", mixed && "@[1230px]:grid-cols-[max-content_minmax(180px,1fr)]")}>
-          {mixed && (
-            <div className="flex min-w-0">
-              <div className="flex h-10 w-full shrink-0 items-center rounded-md border border-line bg-bg/40 p-0.5 text-[12px] @[640px]:h-8 @[640px]:w-auto" role="tablist" aria-label="Stat">
-                {tabs.map(([k, l]) => (
-                  <button key={k} role="tab" aria-selected={type === k} onClick={() => { setType(k); setLimit(PAGE); }}
-                    className={cx("h-full flex-auto whitespace-nowrap rounded px-1 text-[11px] font-semibold @[340px]:px-1.5 @[340px]:text-[12px] @[640px]:flex-none @[640px]:px-2", type === k ? "bg-panel-2 text-strong" : "text-muted hover:text-fg")}>
-                    {l} <span className="hidden font-normal text-dim @[640px]:inline">{typeCount[k] ?? 0}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          <div className="flex items-center gap-2 sm:hidden">
-          <div className="relative min-w-0 flex-1">
-            <button type="button" onClick={openSearch} className="flex h-11 w-full items-center gap-2.5 rounded-lg border border-line-2 bg-bg pl-3 pr-11 text-left text-[15px]">
-              <ISearch className="h-[18px] w-[18px] shrink-0 text-muted" /><span className={cx("truncate", q ? "font-semibold text-strong" : "text-muted")}>{q || "Search players, teams…"}</span>
+      {board && view === "board" ? <PlayerBoard {...board} books={myBooks} picks={picks} onPick={(id) => setPicks(togglePick(picks, id))} lead={viewSwitch} onTab={(k) => { setType(tabOf(k)); setLimit(PAGE); }} /> : <div className="min-w-0">
+      {/* the same row as the board's: the view, the markets, then search (beside the view on phones) */}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="flex w-full items-center gap-1.5 sm:contents">
+          {viewSwitch}
+          <div className="relative min-w-0 flex-1 sm:hidden">
+            <button type="button" onClick={openSearch} className="flex h-[42px] w-full items-center gap-2 rounded-xl border border-line-2 bg-panel pl-3 pr-10 text-left text-[14px]">
+              <ISearch className="h-[18px] w-[18px] shrink-0 text-muted" /><span className={cx("truncate", q ? "font-semibold text-strong" : "text-muted")}>{q || "Search players…"}</span>
             </button>
-            {q && <button type="button" onClick={() => search("")} aria-label="Clear search" className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-muted"><IX className="h-[18px] w-[18px]" /></button>}
+            {q && <button type="button" onClick={() => search("")} aria-label="Clear search" className="absolute right-0 top-0 flex h-[42px] w-10 items-center justify-center text-muted"><IX className="h-[18px] w-[18px]" /></button>}
           </div>
-          </div>
-          <input value={q} onChange={(e) => { setOnPhone(false); search(e.target.value); }} placeholder="Search player, team or market…"
-            className="hidden h-8 w-full sm:block rounded-md border border-line bg-bg px-3 text-[13px] text-fg outline-none placeholder:text-dim focus:border-pos/60" />
         </div>
+        {mixed && <MarketTabs tight tabs={tabs} value={type} onChange={(k) => { setType(k as LegTab); setLimit(PAGE); if (BOARD_TAB[k as LegTab]) setGrid({ boardTab: BOARD_TAB[k as LegTab] }); }} />}
+        <input value={q} onChange={(e) => { setOnPhone(false); search(e.target.value); }} placeholder="Search player, team or market…"
+          className="hidden h-[42px] min-w-[200px] flex-1 rounded-xl border border-line-2 bg-panel px-3 text-[13px] text-fg outline-none placeholder:text-dim focus:border-pos/60 sm:block" />
+      </div>
+      {/* the legs to pick from */}
+      <div ref={pageList} style={searching ? { minHeight: holdHeight } : undefined} className="rounded-xl bg-panel sm:overflow-hidden">
         {!searching && list}
       </div>
       </div>}

@@ -9,7 +9,7 @@ import { IChevronDown } from "@/components/icons";
 import type { PlayerSpot } from "@/components/player/PlayerDetail";
 import PlayerPopup from "@/components/player/PlayerPopup";
 import { PlayerPic, TAB_BAR, tabCls, useBooksFilter, usePopup } from "@/components/plays/common";
-import { BookBadge, cx, fmtDay, fmtTime } from "@/components/ui";
+import { BookBadge, TeamLogo, cx, fmtDay, fmtTime } from "@/components/ui";
 import { shortMoney } from "@/lib/bookPrice";
 import type { SlateBase } from "@/lib/data/provider";
 import type { EvalProp } from "@/lib/evaluate";
@@ -21,7 +21,8 @@ import { useApp } from "@/store/app";
 
 const SHOWN = 3; // players per game until See All
 const NAMES = "sticky left-0 z-10 flex h-[46px] items-center gap-3 bg-[var(--color-panel)] pr-2"; // (not bg-panel: Daylight gives that a shadow) stays put while the prices slide under it
-const PHONE_TAB: Record<string, string> = { pass_yds: "Pass Yds", rec_yds: "Rec Yds", rush_yds: "Rush Yds" }; // so the tabs fit without shrinking much
+const TD_SHOWN = 4; // per team
+const PHONE_TAB: Record<string, string> = { Rebounds: "Reb", Assists: "Ast" }; // where Build's list has more tabs than fit
 
 /** One price: what the bet is on top, then the odds and the book. A player's price goes in your parlay (`onPick`); a game's opens the book. */
 export function PriceBox({ top, p, hot, main, what, picked, onPick }: { top?: string; p?: GamePrice; picked?: boolean; onPick?: () => void; hot?: number | null /* the edge, when it's worth pointing out */; main?: boolean; what: string }) {
@@ -83,21 +84,57 @@ export function PlayerLines({ rows, floor, picks, onPick, onPlayer }: { rows: Bo
         </div>
       </div>
       {rows.length > SHOWN && (
-        <button onClick={() => setAll(!all)} aria-expanded={all} className="mt-2 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold text-pos hover:bg-panel-2">
-          {all ? "Show Less" : `See All ${rows.length}`}<IChevronDown className={cx("h-3.5 w-3.5", all && "rotate-180")} />
-        </button>
+        <SeeAll all={all} n={rows.length} onClick={() => setAll(!all)} />
       )}
     </>
   );
 }
 
+/** Anytime touchdowns: one price per player, so the two teams sit side by side, likeliest scorers first. */
+export function TdLines({ rows, game, away, home, floor, picks, onPick, onPlayer }: { rows: BoardRow[]; game: Game; away?: Team; home?: Team; floor: number; picks: string[]; onPick: (id: string) => void; onPlayer: (s: PlayerSpot) => void }) {
+  const [all, setAll] = useState(false);
+  const sides = [away, home].map((team, i) => ({ team, list: rows.filter((r) => (r.e.team.id === game.awayId) === (i === 0)) }));
+  return (
+    <div className="@container">
+      <div className="grid grid-cols-2 gap-x-3 @[560px]:gap-x-8">
+        {sides.map(({ team, list }, i) => (
+          <div key={i} className="min-w-0">
+            <h3 className="flex items-center gap-2 border-b border-line pb-2 text-[13px] font-semibold text-muted"><TeamLogo team={team} size={20} /><span className="truncate">{nick(team)}</span></h3>
+            {list.length === 0 && <p className="py-3 text-[13px] text-dim">No prices yet.</p>}
+            {(all ? list : list.slice(0, TD_SHOWN)).map(({ e, rungs: [r] }) => { const id = `${e.player.id}|${legLabel(e.market, "over", r.line)}`; return (
+              <div key={e.player.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line/60 py-2 last:border-0 @[560px]:flex-nowrap">
+                <button type="button" aria-haspopup="dialog" onClick={() => onPlayer({ id: e.player.id, market: e.market.key, side: "over" })} title={`${e.player.name} game log`} className="flex w-full min-w-0 items-center gap-2 text-left @[560px]:w-auto @[560px]:flex-1 @[560px]:gap-3">
+                  <PlayerPic name={e.player.name} team={e.team} src={e.player.headshot} size={34} />
+                  <span className="min-w-0 text-[13.5px] font-medium leading-tight text-fg hover:text-pos"><span className="line-clamp-2">{e.player.name}</span><InjuryTag player={e.player} /></span>
+                </button>
+                <div className="w-full shrink-0 @[560px]:w-[112px]">
+                  <PriceBox top={r.p != null ? `${(r.p * 100).toFixed(0)}% to Score` : undefined} p={r} picked={picks.includes(id)} onPick={() => onPick(id)} hot={r.edge != null && r.edge > 0 && r.edge * 100 >= floor ? r.edge : null} what={`${e.player.name} anytime touchdown`} />
+                </div>
+              </div>
+            ); })}
+          </div>
+        ))}
+      </div>
+      {sides.some((s) => s.list.length > TD_SHOWN) && <SeeAll all={all} n={rows.length} onClick={() => setAll(!all)} />}
+    </div>
+  );
+}
+
+function SeeAll({ all, n, onClick }: { all: boolean; n: number; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-expanded={all} className="mt-2 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold text-pos hover:bg-panel-2">
+      {all ? "Show Less" : `See All ${n}`}<IChevronDown className={cx("h-3.5 w-3.5", all && "rotate-180")} />
+    </button>
+  );
+}
+
 /** The market buttons over a board. */
-export function MarketTabs({ tabs, value, onChange }: { tabs: [string, string][]; value: string; onChange: (k: string) => void }) {
+export function MarketTabs({ tabs, value, onChange, tight }: { tight?: boolean /* shorter names on phones */; tabs: [string, string][]; value: string; onChange: (k: string) => void }) {
   return (
     <FitRow className="w-full items-center sm:w-auto">
       <div role="tablist" aria-label="Market" className={cx("flex max-sm:w-full max-sm:shrink-0 max-sm:min-w-max", TAB_BAR)}>
         {tabs.map(([k, label]) => (
-          <button key={k} role="tab" aria-selected={value === k} onClick={() => onChange(k)} className={cx(tabCls(value === k), "max-sm:flex-1")}>{PHONE_TAB[k] ? <><span className="sm:hidden">{PHONE_TAB[k]}</span><span className="max-sm:hidden">{label}</span></> : label}</button>
+          <button key={k} role="tab" aria-selected={value === k} onClick={() => onChange(k)} className={cx(tabCls(value === k), "max-sm:flex-1")}>{tight && PHONE_TAB[label] ? <><span className="sm:hidden">{PHONE_TAB[label]}</span><span className="max-sm:hidden">{label}</span></> : label}</button>
         ))}
       </div>
     </FitRow>
@@ -188,7 +225,8 @@ export function usePlayerPopup() {
 }
 
 /** Build a Parlay as a board: one market at a time, a card per game, every price a leg to tap. */
-export default function PlayerBoard({ slate, evals, books: takers, picks, onPick, lead, stake }: {
+export default function PlayerBoard({ slate, evals, books: takers, picks, onPick, lead, stake, onTab }: {
+  onTab: (market: string) => void; // keeps the list on the same market
   slate: SlateBase; evals: EvalProp[]; books: string[] /* yours that take parlays */; picks: string[]; onPick: (id: string) => void;
   lead: ReactNode /* the Board / List switch */; stake: ReactNode /* units per parlay, on phones */;
 }) {
@@ -210,10 +248,10 @@ export default function PlayerBoard({ slate, evals, books: takers, picks, onPick
           <div className="ml-auto shrink-0 sm:hidden">{stake}</div>
         </FitRow>
         <div className="max-sm:hidden sm:order-last"><BookSelect books={takers} /></div>
-        <MarketTabs tabs={markets} value={tab} onChange={(k) => setGrid({ boardTab: k })} />
+        <MarketTabs tabs={markets} value={tab} onChange={(k) => { setGrid({ boardTab: k }); onTab(k); }} />
       </div>
       {note && <p className="mt-2 whitespace-nowrap text-[12px] text-muted">{note}</p>}
-      {games.length ? <GameCards single slate={slate} games={games}>{(g) => <PlayerLines key={tab} rows={rows.get(g.id)!} floor={floor} picks={picks} onPick={onPick} onPlayer={openPlayer} />}</GameCards>
+      {games.length ? <GameCards single slate={slate} games={games}>{(g, away, home) => tab === "anytime_td" ? <TdLines rows={rows.get(g.id)!} game={g} away={away} home={home} floor={floor} picks={picks} onPick={onPick} onPlayer={openPlayer} /> : <PlayerLines key={tab} rows={rows.get(g.id)!} floor={floor} picks={picks} onPick={onPick} onPlayer={openPlayer} />}</GameCards>
         : <p className="py-16 text-center text-[14px] text-muted">{book ? `No ${BOOK_BY_KEY[book]?.name} prices here yet. Try Best Price.` : "No prices posted yet."}</p>}
       {popup}
     </div>

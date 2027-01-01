@@ -5,10 +5,10 @@ import { placeholderOvers } from "./placeholder";
 import type { Sport } from "./types";
 import { unverified } from "./verified";
 
-/** The Game Board's tabs after "Games", in order. */
+/** The boards' market tabs, in order. Build's list uses the same names. */
 export const BOARD_MARKETS: Record<Sport, [market: string, label: string][]> = {
-  NFL: [["anytime_td", "TDs"], ["pass_yds", "Pass Yards"], ["rec_yds", "Receiving Yards"], ["rush_yds", "Rush Yards"]],
-  CFB: [["anytime_td", "TDs"], ["pass_yds", "Pass Yards"], ["rec_yds", "Receiving Yards"], ["rush_yds", "Rush Yards"]],
+  NFL: [["pass_yds", "Pass Yds"], ["rush_yds", "Rush Yds"], ["rec_yds", "Rec Yds"], ["rec", "Recs"], ["anytime_td", "ATD"]],
+  CFB: [["pass_yds", "Pass Yds"], ["rush_yds", "Rush Yds"], ["rec_yds", "Rec Yds"], ["rec", "Recs"], ["anytime_td", "ATD"]],
   NBA: [["pts", "Points"], ["reb", "Rebounds"], ["ast", "Assists"], ["fg3m", "Threes"]],
 };
 
@@ -20,6 +20,7 @@ export interface BoardRung {
   odds: number;
   money?: number;
   link?: string;
+  p?: number; // the chance it hits, when there is an edge to show
   edge: number | null; // null: no fair odds, or a bet whose fair odds were never checked
 }
 export interface BoardRow { e: EvalProp; rungs: BoardRung[] }
@@ -57,7 +58,7 @@ export function boardRows(evals: EvalProp[], market: string, books: string[], mi
       if (cur && cur.odds >= b.over) continue;
       by.set(b.line, {
         line: b.line, main: isMain, label: e.market.binary ? "Anytime" : isMain ? `o${b.line}` : `${b.line + 0.5}+`,
-        book: b.book, odds: b.over, money: moneyOn(b, "over") ?? undefined, link: b.overLink, edge: unverified(e, b.line) ? null : b.edgeOver ?? null,
+        book: b.book, odds: b.over, money: moneyOn(b, "over") ?? undefined, link: b.overLink, ...(unverified(e, b.line) || b.edgeOver == null ? { edge: null } : { edge: b.edgeOver, p: b.pOver }),
       });
     }
     if (by.size) out.set(own.game.id, [...(out.get(own.game.id) ?? []), { e: own, rungs: [...by.values()].sort((a, b) => a.line - b.line) }]);

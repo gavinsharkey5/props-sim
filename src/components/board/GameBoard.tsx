@@ -13,7 +13,7 @@ import { useNow } from "@/lib/useNow";
 import { BOOK_BY_KEY, type BookGameLine, type Team } from "@/lib/types";
 import { useApp } from "@/store/app";
 import { useData } from "@/store/data";
-import { BookSelect, GameCards, MarketTabs, PlayerLines, PriceBox, anyEdges, boxNote, useBoardBooks, usePlayerPopup } from "./PlayerBoard";
+import { BookSelect, GameCards, MarketTabs, PlayerLines, PriceBox, TdLines, anyEdges, boxNote, useBoardBooks, usePlayerPopup } from "./PlayerBoard";
 
 const signed = (n: number) => (n > 0 ? `+${n}` : n === 0 ? "PK" : String(n));
 
@@ -75,7 +75,7 @@ export default function GameBoard({ slate, evals }: { slate: SlateBase; evals: E
         <p className="py-16 text-center text-[14px] text-muted">{book ? `No ${BOOK_BY_KEY[book]?.name} prices here yet. Try Best Price.` : "No prices posted yet."}</p>
       ) : (
         <GameCards slate={slate} games={shown}>
-          {(g, away, home) => rows ? <PlayerLines key={tab} rows={rows.get(g.id)!} floor={floor} picks={picks} onPick={toggle} onPlayer={openPlayer} /> : <GameLines lines={gameLines![g.id]} books={books} minMoney={minMoney} away={away} home={home} />}
+          {(g, away, home) => rows && tab === "anytime_td" ? <TdLines rows={rows.get(g.id)!} game={g} away={away} home={home} floor={floor} picks={picks} onPick={toggle} onPlayer={openPlayer} /> : rows ? <PlayerLines key={tab} rows={rows.get(g.id)!} floor={floor} picks={picks} onPick={toggle} onPlayer={openPlayer} /> : <GameLines lines={gameLines![g.id]} books={books} minMoney={minMoney} away={away} home={home} />}
         </GameCards>
       )}
       {fees && shown.length > 0 && <p className="mt-3 text-[12px] text-dim">{fees}</p>}
