@@ -1,8 +1,8 @@
 import type { AppState, ProjectionRow } from "@/store/app";
 import type { SlateBase } from "./data/provider";
 import { countBetFilters, NO_BET, passesBet, type BetFilters } from "./betFilters";
-import { evaluateAll } from "./evaluate";
-import { ALT_RUNGS, collectPlays } from "./plays";
+import { evaluateAll, type EvalProp } from "./evaluate";
+import { ALT_RUNGS, collectPlays, type Play } from "./plays";
 import type { PlayerChange, ProjectionChanges } from "./projectionChanges";
 import type { ResolvedProj } from "./projections";
 import { hasStarList, isStar } from "./stars";
@@ -35,6 +35,16 @@ export function playsOptions(p: PlaysPrefs): { main: Options; alt: Options | nul
     main: { ...base, atdFloor: p.sport !== "NBA" ? p.atdPct / 100 : null },
     alt: p.alts ? { ...base, altsOnly: true, lineMax: p.altMax, maxRungs: ALT_RUNGS[p.sport], overStars: p.altStars ? (name, id) => isStar(p.sport, name) || p.myStars.includes(id) : undefined } : null,
   };
+}
+
+/**
+ * Anytime TD "Yes" bets under the Anytime TD minimum edge, negative ones included, best first: what "Show − Edges" adds to the Plays page.
+ * Same books, liquidity and filters as the list. Only for looking: they never count as plays, so nothing else uses them.
+ */
+export function atdBelowFloor(evals: EvalProp[], main: Options): Play[] {
+  const floor = main.atdFloor;
+  if (floor == null) return []; // no touchdowns in this sport
+  return collectPlays(evals.filter((e) => e.market.key === "anytime_td"), { ...main, atdFloor: -Infinity }).filter((pl) => pl.edge < floor);
 }
 
 /** Marks the changed players who had a bet on Plays with the old numbers, have one with the new, or both, and lists them first in their game. Both use today's current prices. */

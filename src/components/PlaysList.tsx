@@ -10,7 +10,7 @@ import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { capStake } from "@/lib/betLimits";
 import { BookBadge, Liquidity, cx } from "./ui";
-import { BooksButton, CheckRow, DEFENSE_TIP, Drawer, FairOddsCheck, FiltersButton, InfoTip, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, MaxTag, money, stakeTip, type Stake, useRail, PRICE_GRID, TAB_BAR, tabCls } from "./plays/common";
+import { BooksButton, CheckRow, DEFENSE_TIP, Drawer, FairOddsCheck, NegEdgesCheck, FiltersButton, InfoTip, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, MaxTag, money, stakeTip, type Stake, useRail, PRICE_GRID, TAB_BAR, tabCls } from "./plays/common";
 import { IAltLadder, IChevronDown, ICollapseAll, IExpandAll, IFootball, IGoal, IHand, ILadder, IMainHouse, IRun, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
 import FitRow from "./FitRow";
@@ -25,14 +25,14 @@ import InjuryTag from "./InjuryTag";
 import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
 import Unverified from "./Unverified";
 import { hasStarList } from "@/lib/stars";
-import { playsOptions } from "@/lib/playsPage";
+import { atdBelowFloor, playsOptions } from "@/lib/playsPage";
 
 const NONE: string[] = [];
 
 import { ALT_RUNGS, bookLines, collectPlays, ladderRungs, type BookLine, type Play, type Rung } from "@/lib/plays";
 export { collectPlays, type Play } from "@/lib/plays";
 
-const edgeCls = (x: number) => (x >= 0.5 ? "text-up" : "text-pos");
+const edgeCls = (x: number) => (x >= 0.5 ? "text-up" : x > 0 ? "text-pos" : "text-muted");
 
 import { groupOf, type PlayGroup } from "@/lib/markets";
 export { groupOf, type PlayGroup };
@@ -70,6 +70,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   const defPct = useApp((s) => s.edgePrefs.defThreshold ?? 20);
   const showFair = useApp((s) => !!s.grid.playsFair);
   const football = sport !== "NBA";
+  const negAtd = useApp((s) => !!s.grid.playsNegAtd) && football;
   const flatStakes = useApp((s) => s.settings.flatStakes);
   const setSettings = useApp((s) => s.setSettings);
   const unit = flatStakes?.[sport] ?? 20;
@@ -77,6 +78,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   /** Suggested stake: 1u on main and alt lines; Anytime TD Yes follows the ATD stake table. Never above your limit at the book. */
   const stakeOf = (pl: Play) => {
     const atd = isAtdYes(pl.e.market.key, pl.side);
+    if (atd && pl.edge < atdPct / 100) return { amt: 0, max: false, atd }; // listed by "Show − Edges", not a play
     return { ...capStake(atd ? atdStake(pl.books[0].odds, pl.edge) : unit, limits, sport, pl.books[0].book), atd };
   };
   const myBooks = useMemo(() => allMyBooks.filter((b) => !hidden.includes(b)), [allMyBooks, hidden]);
@@ -94,6 +96,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   );
   const plays = useMemo(() => collectPlays(evals, opts.main), [evals, opts]);
   const altPlays = useMemo(() => (opts.alt ? collectPlays(evals, opts.alt) : []), [evals, opts]);
+  const negPlays = useMemo(() => (negAtd ? atdBelowFloor(evals, opts.main) : []), [evals, opts, negAtd]);
   const groupPref = useApp((s) => (s.grid.playsGroup ?? "all") as PlayGroup);
   const counts = useMemo(() => {
     const c: Partial<Record<PlayGroup, number>> = {};
@@ -126,7 +129,8 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
     return groups.map(([g, label]) => ({ key: g, label, plays: l.filter((pl) => groupOf(pl.e.market.key) === g) })).filter((x) => x.plays.length);
   };
   const mainSections = split(shownPlays), altSections = split(shownAlts);
-  const every = [...mainSections, ...altSections].flatMap((x) => x.plays);
+  const shownNeg = group === "all" || group === "td" ? order(negPlays) : []; // not plays: left out of the counts and the total stake
+  const listed = [...mainSections, ...altSections].flatMap((x) => x.plays), every = [...listed, ...shownNeg];
   // sections start collapsed; the open ones are remembered, main and alt lines separately
   const opened = useApp((s) => s.grid.playsOpen) ?? NONE;
   const fold = (part: "main" | "alt", x: Section) => {
@@ -137,7 +141,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   const allOpen = foldKeys.length > 0 && foldKeys.every((k) => opened.includes(k));
   const toggleAll = () => setGrid({ playsOpen: allOpen ? opened.filter((k) => !foldKeys.includes(k)) : [...new Set([...opened, ...foldKeys])] });
   const firstOpen = [...mainSections.filter((x) => fold("main", x).open), ...altSections.filter((x) => fold("alt", x).open)][0]?.plays[0];
-  const mainPlays = mainSections.flatMap((x) => x.plays), nAlts = every.length - mainPlays.length; // alt lines are extra ways to bet the same players, so they stay out of the headline
+  const mainPlays = mainSections.flatMap((x) => x.plays), nAlts = listed.length - mainPlays.length; // alt lines are extra ways to bet the same players, so they stay out of the headline
   const total = mainPlays.reduce((t, pl) => t + stakeOf(pl).amt, 0);
 
   const { rail, wide } = useRail();
@@ -216,6 +220,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
             {alts && <NumberRow label="Longest Alt Odds" unit="+" before step={50} value={altMax} info="Hides an alt line when every book is above this. Listed lines always show the best price." onChange={(v) => setGrid({ playsAltMax: Math.max(100, v || 100) })} />}
           </FiltersButton>
           <FairOddsCheck on={showFair} onChange={(v) => setGrid({ playsFair: v })} />
+          {football && <NegEdgesCheck on={negAtd} onChange={(v) => setGrid({ playsNegAtd: v })} />}
           {priced && <UploadBarButton className="max-sm:hidden" short="@max-[979px]:hidden" />}
           </FilterRow>
         </div>
@@ -240,6 +245,15 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
                 </p>
               )}
             </section>
+            {negAtd && (group === "all" || group === "td") && (
+              <section aria-label="Anytime TDs under your minimum edge" className={CARD}>
+                <FitRow className={HEAD}>
+                  <h2 className="flex items-center gap-1 whitespace-nowrap text-[17px] font-bold tracking-[-0.015em] text-strong">{shownNeg.length} ATD Under {atdPct}% Edge <InfoTip label="ATD under your minimum edge" text="Anytime TDs the file projects that aren't worth a bet at today's prices. No stake, and not counted as plays." /></h2>
+                </FitRow>
+                {shownNeg.length > 0 ? <PlaySection s={{ key: "neg", label: null, plays: shownNeg }} open onToggle={() => {}} {...row} />
+                  : <p className="border-t border-line px-3 py-8 text-center text-sm text-muted">No Anytime TDs under {atdPct}% edge right now.</p>}
+              </section>
+            )}
             {alts && (altSections.length > 0 || altStars) && (
               <section aria-label="Alt lines" className={CARD}>
                 <FitRow className={HEAD}>
@@ -371,7 +385,7 @@ function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected
         </div>
         {next && <div className={cx(PRICE_GRID, "mt-1 text-[12px] text-dim")}><span title="Next best price" className="whitespace-nowrap text-right tabular-nums"><span className="sr-only">Next best </span>{formatOdds(next.odds, fmt)}</span><span className="flex min-w-0 items-center gap-1.5 pl-[7px] pr-[23px]"><BookBadge book={next.book} size="xs" className="text-[12px]!" /><Liquidity money={next.money} className="ml-auto text-[12px]!" /></span></div>}
       </div>
-      <div className="hidden text-center text-[14px] font-semibold tabular-nums text-muted @[640px]:block" title={stakeTip(st)}>{money(st.amt)}{st.max && <MaxTag />}</div>
+      <div className="hidden text-center text-[14px] font-semibold tabular-nums text-muted @[640px]:block" title={st.amt ? stakeTip(st) : "No stake: under your minimum edge"}>{st.amt ? money(st.amt) : "—"}{st.max && <MaxTag />}</div>
       <div className="flex items-center justify-end gap-1.5" onClick={(ev) => ev.stopPropagation()}>
         <PickButton o={toOpp(pl)} compact /><PlacedToggle k={placedKey(e.prop.id, pl.side, pl.line)} />
       </div>
