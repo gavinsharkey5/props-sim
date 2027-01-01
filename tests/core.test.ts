@@ -282,15 +282,22 @@ describe("FantasyPros team codes", () => {
 });
 
 describe("Anytime TD stake table", () => {
-  it("odds band x edge band", async () => {
+  it("v1: odds band x edge band", async () => {
     const { atdStake } = await import("@/lib/atd");
-    expect(atdStake(150, 0.05)).toBe(20);
-    expect(atdStake(275, 0.12)).toBe(25);
-    expect(atdStake(300, 0.16)).toBe(25);
-    expect(atdStake(500, 0.11)).toBe(15);
-    expect(atdStake(900, 0.08)).toBe(7.5);
-    expect(atdStake(900, 0.16)).toBe(12.5);
-    expect(atdStake(900, 0.25)).toBe(15);
+    expect(atdStake(150, 0.05, "v1")).toBe(20);
+    expect(atdStake(275, 0.12, "v1")).toBe(25);
+    expect(atdStake(300, 0.16, "v1")).toBe(25);
+    expect(atdStake(500, 0.11, "v1")).toBe(15);
+    expect(atdStake(900, 0.08, "v1")).toBe(7.5);
+    expect(atdStake(900, 0.16, "v1")).toBe(12.5);
+    expect(atdStake(900, 0.25, "v1")).toBe(15);
+  });
+  it("v2, the one in use: 20% edge is the cutoff", async () => {
+    const { atdStake, ATD_VERSION } = await import("@/lib/atd");
+    expect(ATD_VERSION).toBe("v2");
+    const at = (edge: number) => [-110, 200, 201, 450, 451, 800, 801, 2000, 2001].map((o) => atdStake(o, edge));
+    expect(at(0.199)).toEqual([25, 25, 10, 10, 10, 10, 7.5, 7.5, 5]);
+    expect(at(0.2)).toEqual([30, 30, 20, 20, 20, 20, 15, 15, 5]);
   });
 });
 

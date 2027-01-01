@@ -53,7 +53,7 @@ describe("Show − Edges", () => {
     expect(plays.every((pl) => pl.e.market.key !== "anytime_td" || pl.edge >= main.atdFloor!)).toBe(true); // the plays themselves don't change
   });
   it("stakes a negative edge from the first column of the Anytime TD table", () => {
-    expect([[600, -0.035], [335, -0.072], [770, -0.094], [650, -0.175], [200, -0.01], [900, -0.3]].map(([o, e]) => atdStake(o, e))).toEqual([10, 15, 10, 10, 20, 7.5]);
+    expect([[600, -0.035], [335, -0.072], [770, -0.094], [650, -0.175], [200, -0.01], [900, -0.3]].map(([o, e]) => atdStake(o, e))).toEqual([10, 10, 10, 10, 25, 7.5]);
   });
   it("adds nothing for NBA", async () => {
     const { evals, main } = await load("NBA");
