@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mockProvider } from "@/lib/data/mock";
 import { evaluateAll } from "@/lib/evaluate";
-import { markPlays, playsOptions, playsPrefs } from "@/lib/playsPage";
+import { atdBelowFloor, markPlays, playsOptions, playsPrefs } from "@/lib/playsPage";
 import { collectPlays } from "@/lib/plays";
 import { projectionChanges } from "@/lib/projectionChanges";
 import { autoMap, buildRows, parseCsvText } from "@/lib/projections";
@@ -30,5 +30,29 @@ describe("marks changed players who are on the Plays page", () => {
     // the Min Edge box decides: nobody clears a floor this high (Anytime TD and defense have their own)
     const high = markPlays(c, before, after, slate, props, { ...app, edgePrefs: { ...app.edgePrefs, threshold: 100000, atdThreshold: 100000, defThreshold: 100000 } });
     expect(high.games.flatMap((g) => g.players).some((p) => p.plays)).toBe(false);
+  });
+});
+
+describe("Show − Edges", () => {
+  const load = async (sport: "NFL" | "NBA") => {
+    const slate = await mockProvider.getSlate(sport), { props } = await mockProvider.getOdds(sport), app = useApp.getState(), s = app.settings;
+    const f = parseCsvText(await mockProvider.sampleProjectionsCsv!(sport));
+    const rows = buildRows(f, autoMap(f.columns, sport), sport, Object.values(slate.players), slate.teams, {});
+    const projections = Object.fromEntries(rows.filter((r) => r.playerId).map((r) => [r.playerId!, r]));
+    const evals = evaluateAll(slate, props, { projections, overrides: {}, sim: s.sim, fairSource: s.fairSource, projWeight: s.projWeight, sharpBooks: s.sharpBooks, forcedSide: "auto", kellyFraction: s.kellyFraction });
+    return { evals, main: playsOptions(playsPrefs(app, sport)).main };
+  };
+  it("adds only Anytime TD Yes under the minimum, and no one already listed", async () => {
+    const { evals, main } = await load("NFL");
+    const neg = atdBelowFloor(evals, main), plays = collectPlays(evals, main);
+    expect(neg.some((pl) => pl.edge < 0)).toBe(true);
+    for (const pl of neg) expect([pl.e.market.key, pl.side, pl.edge < main.atdFloor!]).toEqual(["anytime_td", "over", true]);
+    const on = new Set(plays.filter((pl) => pl.e.market.key === "anytime_td").map((pl) => pl.e.player.id));
+    expect(neg.some((pl) => on.has(pl.e.player.id))).toBe(false);
+    expect(plays.every((pl) => pl.e.market.key !== "anytime_td" || pl.edge >= main.atdFloor!)).toBe(true); // the plays themselves don't change
+  });
+  it("adds nothing for NBA", async () => {
+    const { evals, main } = await load("NBA");
+    expect(atdBelowFloor(evals, main)).toEqual([]);
   });
 });

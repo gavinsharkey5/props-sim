@@ -212,6 +212,17 @@ export function FairOddsCheck({ on, onChange }: { on: boolean; onChange: (v: boo
   );
 }
 
+/** "Show − Edges" checkbox beside Fair Odds, football only: also lists Anytime TDs under the minimum edge. */
+export function NegEdgesCheck({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  const help = "Also show Anytime TDs under your minimum edge, negative ones included";
+  return (
+    <label title={help} className="bar-neg flex h-9 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-1.5 text-[13px] font-semibold text-muted hover:text-fg sm:px-2.5">
+      <input type="checkbox" aria-label={help} checked={on} onChange={(ev) => onChange(ev.target.checked)} className="h-4 w-4 accent-[var(--color-fg)]" />
+      <span><span className="bar-show hidden sm:inline">Show </span>− Edges</span>
+    </label>
+  );
+}
+
 /** A one-click on/off button. `compact` hides the word until the page is wide enough for it. */
 export function ToggleButton({ icon, label, title, on, compact, onChange }: { icon: React.ReactNode; label: string; title: string; on: boolean; compact?: boolean; onChange: (v: boolean) => void }) {
   return (
