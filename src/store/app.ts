@@ -177,6 +177,7 @@ export interface GridPrefs {
   playsAltMax?: number; // Plays list: highest alt price shown (American, e.g. 400)
   /** Plays tab market group (football): all, pass, rush, rec, td, other */
   playsGroup?: string;
+  playsGroupBy?: "market" | "game" | "book" | "time"; // Plays list: what its sections are (markets unless picked)
   playsFair?: boolean; // Plays list: show fair odds instead of edge
   playsNegAtd?: boolean; // Plays list (football): also list Anytime TDs under the minimum edge, negative ones included
   freeStars?: boolean; // Parlays without projections: only your stars

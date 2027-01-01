@@ -9,8 +9,9 @@ import { PickButton, PlacedToggle, Slip, placedKey, usePlaced } from "./edges/co
 import { oddsKey, sortRows, type Getters } from "./sortable";
 import { atdStake, isAtdYes } from "@/lib/atd";
 import { capStake } from "@/lib/betLimits";
-import { BookBadge, Liquidity, cx } from "./ui";
-import { BooksButton, CheckRow, DEFENSE_TIP, Drawer, FairOddsCheck, NegEdgesCheck, FiltersButton, InfoTip, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, MaxTag, money, stakeTip, type Stake, useRail, PRICE_GRID, TAB_BAR, tabCls } from "./plays/common";
+import { BookBadge, GameMark, Liquidity, cx, fmtDay, fmtTime } from "./ui";
+import { BOOK_BY_KEY } from "@/lib/types";
+import { BooksButton, CheckRow, DEFENSE_TIP, Drawer, FairOddsCheck, NegEdgesCheck, FiltersButton, GroupPick, InfoTip, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, MaxTag, money, stakeTip, type Stake, useRail, PRICE_GRID, TAB_BAR, tabCls } from "./plays/common";
 import { IAltLadder, IChevronDown, ICollapseAll, IExpandAll, IFootball, IGoal, IHand, ILadder, IMainHouse, IRun, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
 import FitRow from "./FitRow";
@@ -25,7 +26,7 @@ import InjuryTag from "./InjuryTag";
 import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
 import Unverified from "./Unverified";
 import { hasStarList } from "@/lib/stars";
-import { atdBelowFloor, playsOptions } from "@/lib/playsPage";
+import { atdBelowFloor, playsOptions, splitPlays, type PlaysGroupBy } from "@/lib/playsPage";
 
 const NONE: string[] = [];
 
@@ -44,6 +45,7 @@ const GROUP_ICON: Partial<Record<PlayGroup, typeof IRun>> = { pass: IFootball, r
 
 const SORTS = [["edge", "Best Edge"], ["price", "Longest Odds"], ["stake", "Biggest Stake"], ["time", "Game Time"], ["player", "Player"], ["team", "Team"], ["market", "Market"], ["placed", "Not Placed First"]] as const;
 type SortKey = (typeof SORTS)[number][0];
+const GROUP_BY: [PlaysGroupBy, string][] = [["market", "Market"], ["game", "Game"], ["book", "Book"], ["time", "Game Time"]];
 const ASC: SortKey[] = ["time", "player", "team", "market", "placed"];
 
 const playKey = (pl: Play) => `${pl.e.prop.id}|${pl.side}|${pl.line}`;
@@ -97,6 +99,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   const altPlays = useMemo(() => (opts.alt ? collectPlays(evals, opts.alt) : []), [evals, opts]);
   const negPlays = useMemo(() => (negAtd ? atdBelowFloor(evals, opts.main) : []), [evals, opts, negAtd]);
   const groupPref = useApp((s) => (s.grid.playsGroup ?? "all") as PlayGroup);
+  const groupBy = useApp((s) => s.grid.playsGroupBy ?? "market");
   const counts = useMemo(() => {
     const c: Partial<Record<PlayGroup, number>> = {};
     for (const pl of [...plays, ...altPlays]) for (const g of ["all", groupOf(pl.e.market.key)] as const) c[g] = (c[g] ?? 0) + 1;
@@ -124,19 +127,21 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   // sections in the order they're drawn, so the first row on screen is the one the panel opens on
   const split = (list: Play[]): Section[] => {
     const l = order(list);
+    if (groupBy !== "market") return splitPlays(l, groupBy).map((x) => ({ ...x, ...sectionTitle(x.plays[0], groupBy, slate) }));
     if (group !== "all") return l.length ? [{ key: "all", label: null, plays: l }] : [];
     return groups.map(([g, label]) => ({ key: g, label, plays: l.filter((pl) => groupOf(pl.e.market.key) === g) })).filter((x) => x.plays.length);
   };
   const mainSections = split(shownPlays), altSections = split(shownAlts);
-  const shownNeg = group === "all" || group === "td" ? order(negPlays) : []; // not plays: left out of the counts and the total stake
+  const negSections: Section[] = group !== "all" && group !== "td" ? [] : groupBy === "market" ? (negPlays.length ? [{ key: "neg", label: null, plays: order(negPlays) }] : []) : split(negPlays);
+  const shownNeg = negSections.flatMap((x) => x.plays); // not plays: left out of the counts and the total stake
   const listed = [...mainSections, ...altSections].flatMap((x) => x.plays), every = [...listed, ...shownNeg];
-  // sections start collapsed; the open ones are remembered, main and alt lines separately
+  // sections start collapsed; the open ones are remembered, separately for main lines, alt lines and touchdowns under the minimum
   const opened = useApp((s) => s.grid.playsOpen) ?? NONE;
-  const fold = (part: "main" | "alt", x: Section) => {
+  const fold = (part: "main" | "alt" | "neg", x: Section) => {
     const k = `${part}:${x.key}`;
     return { open: !x.label || opened.includes(k), onToggle: () => setGrid({ playsOpen: opened.includes(k) ? opened.filter((o) => o !== k) : [...opened, k] }) };
   };
-  const foldKeys = [...mainSections.filter((x) => x.label).map((x) => `main:${x.key}`), ...altSections.filter((x) => x.label).map((x) => `alt:${x.key}`)];
+  const foldKeys = [...mainSections.filter((x) => x.label).map((x) => `main:${x.key}`), ...negSections.filter((x) => x.label).map((x) => `neg:${x.key}`), ...altSections.filter((x) => x.label).map((x) => `alt:${x.key}`)];
   const allOpen = foldKeys.length > 0 && foldKeys.every((k) => opened.includes(k));
   const toggleAll = () => setGrid({ playsOpen: allOpen ? opened.filter((k) => !foldKeys.includes(k)) : [...new Set([...opened, ...foldKeys])] });
   const firstOpen = [...mainSections.filter((x) => fold("main", x).open), ...altSections.filter((x) => fold("alt", x).open)][0]?.plays[0];
@@ -201,6 +206,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
           <PickRow>
             {phoneMarket}
             <BooksButton />
+            {priced && <GroupPick value={groupBy} options={GROUP_BY} onChange={(v) => setGrid({ playsGroupBy: v })} />}
             {priced && <UploadBarButton className="sm:hidden" short="hidden" />}
           </PickRow>
           <FilterRow>
@@ -208,6 +214,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
           <FiltersButton wide count={nFilters} phoneCount={nFilters + (agree ? 1 : 0) + (alts ? 0 : 1)}>
             <FiltersHead count={nFilters} onReset={resetFilters} />
             <SortRow value={sortBy} options={SORTS} onChange={setSortBy} />
+            {priced && <SortRow phone label="Group By" value={groupBy} options={GROUP_BY} onChange={(v) => setGrid({ playsGroupBy: v })} />}
             <BetFilterRows sport={sport} value={bet} onChange={(v) => setGrid({ pvBet: v })} />
             <OddsRangeRow min={minOdds} max={maxOdds} onChange={(a, b) => setGrid({ pvMinOdds: a, pvMaxOdds: b })} />
             {filters}
@@ -249,7 +256,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
                 <FitRow className={HEAD}>
                   <h2 className="flex items-center gap-1 whitespace-nowrap text-[17px] font-bold tracking-[-0.015em] text-strong">{shownNeg.length} ATD Under {atdPct}% Edge <InfoTip label="ATD under your minimum edge" text="Anytime TDs the file projects that are under your minimum edge at today's prices. Stakes come from your Anytime TD table; negative edges use its first column (1–10%). Not counted in Plays or Total Stake." /></h2>
                 </FitRow>
-                {shownNeg.length > 0 ? <PlaySection s={{ key: "neg", label: null, plays: shownNeg }} open onToggle={() => {}} {...row} />
+                {shownNeg.length > 0 ? negSections.map((x) => <PlaySection key={x.key} s={x} noun="ATD" {...fold("neg", x)} {...row} />)
                   : <p className="border-t border-line px-3 py-8 text-center text-sm text-muted">No Anytime TDs under {atdPct}% edge right now.</p>}
               </section>
             )}
@@ -281,18 +288,31 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   );
 }
 
-interface Section { key: string; label: string | null; plays: Play[] }
+/** `label` is the section's name in words; `title` is how it's drawn, when that isn't just the words. */
+interface Section { key: string; label: string | null; title?: React.ReactNode; plays: Play[] }
+/** A section's heading when the list is grouped by game, book or start time. Any of its plays will do. */
+function sectionTitle(pl: Play, by: Exclude<PlaysGroupBy, "market">, slate: SlateBase): Pick<Section, "label" | "title"> {
+  const g = pl.e.game, when = `${fmtDay(g.start)} ${fmtTime(g.start)}`;
+  if (by === "time") return { label: when, title: <span className="max-sm:text-[14px]">{when}</span> };
+  if (by === "book") return { label: BOOK_BY_KEY[pl.books[0].book]?.name ?? pl.books[0].book, title: <BookBadge book={pl.books[0].book} size="md" className="text-[15px]! font-semibold!" /> };
+  const away = slate.teams[g.awayId], home = slate.teams[g.homeId];
+  return {
+    label: `${away?.abbr ?? "?"} @ ${home?.abbr ?? "?"}`,
+    title: <><GameMark away={away} home={home} size={22} /><span className="ml-2.5 hidden @[640px]:inline">{away?.abbr} @ {home?.abbr}</span><span className="ml-2 text-[13px] font-normal text-muted @[640px]:hidden">{fmtTime(g.start)}</span><span className="ml-2.5 hidden text-[13px] font-normal text-muted @[640px]:inline">{when}</span></>,
+  };
+}
+
 interface RowProps { fmt: OddsFormat; showFair: boolean; booksOf: (pl: Play) => BookLine[]; rungsOf: (pl: Play) => Rung[]; stakeOf: (pl: Play) => Stake; toOpp: (pl: Play) => EdgeOpp; selected: string | null; onSelect: (pl: Play) => void }
 
 /** Photo, bet, edge, best price, stake, buttons. Phones stack these on two lines instead. Columns after the bet are centered and evenly spaced, same as Player Cards. */
 const COLS = "@[640px]:grid-cols-[56px_minmax(0,1fr)_72px_222px_44px_98px] @[760px]:grid-cols-[56px_minmax(0,1fr)_92px_222px_64px_108px] @[900px]:grid-cols-[56px_minmax(0,1fr)_120px_222px_84px_118px] @[1080px]:grid-cols-[56px_minmax(0,1fr)_160px_262px_124px_138px]";
 
-/** Main plays and alt lines each get one card: totals on top, then a row per market. */
+/** Main plays and alt lines each get one card: totals on top, then a row per market (or game, book or time). */
 const CARD = "mt-3 rounded-xl border border-line-2 bg-panel px-3 sm:px-4";
 const HEAD = "min-h-12 sm:flex-wrap items-center gap-x-2 sm:gap-x-3 gap-y-1 py-2";
 
-/** One market's plays: a row with its count and stake, which opens the list under it. */
-function PlaySection({ s, open, onToggle, ...row }: { s: Section; open: boolean; onToggle: () => void } & RowProps) {
+/** One section's plays: a row with its count and stake, which opens the list under it. */
+function PlaySection({ s, open, onToggle, noun = "play", ...row }: { s: Section; noun?: string; open: boolean; onToggle: () => void } & RowProps) {
   const id = useId();
   return (
     <section className="border-t border-line" aria-label={s.label ?? "Plays"}>
@@ -300,9 +320,9 @@ function PlaySection({ s, open, onToggle, ...row }: { s: Section; open: boolean;
         <h3>
           <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle} title={open ? `Collapse ${s.label}` : `Show ${s.label}`}
             className="group -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center rounded-lg px-2 text-left text-[13px] tabular-nums text-muted hover:bg-panel-2">
-            <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-strong">{s.label}</span>
-            <span className="w-20 text-right max-[359px]:w-16">{plural(s.plays.length, "play")}</span>
-            <span className="w-20 text-right font-semibold text-fg max-[359px]:w-[72px]">{money(s.plays.reduce((t, pl) => t + row.stakeOf(pl).amt, 0))}</span>
+            <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-strong">{s.title ?? s.label}</span>
+            <span className="w-20 text-right max-[429px]:w-16">{plural(s.plays.length, noun)}</span>
+            <span className="w-20 text-right font-semibold text-fg max-[429px]:w-16">{money(s.plays.reduce((t, pl) => t + row.stakeOf(pl).amt, 0))}</span>
             <IChevronDown className={cx("ml-3 h-4 w-4 shrink-0 text-muted transition-transform group-hover:text-fg", !open && "-rotate-90")} />
           </button>
         </h3>

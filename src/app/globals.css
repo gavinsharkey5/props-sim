@@ -101,6 +101,14 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 @container (min-width: 804px) and (max-width: 1019px) { .bar-cards:has(.bar-def, .bar-neg) .bar-odds { display: none; } }
 @container (min-width: 804px) and (max-width: 1119px) { .bar-cards:has(.bar-def, .bar-neg) { column-gap: 0.375rem; } .bar-cards:has(.bar-def, .bar-neg) :is(.bar-chevron, .bar-min) { display: none; } .bar-cards:has(.bar-def, .bar-neg) .bar-market { min-width: 6.5rem; } .bar-grow:has(.bar-def, .bar-neg) .bar-search { min-width: 5rem; } }
 @container (min-width: 804px) and (max-width: 924px) { .bar-cards:has(.bar-def, .bar-neg) { column-gap: 0.25rem; } .bar-cards:has(.bar-def, .bar-neg) :is(button, label, div):is(.bg-panel, .bg-panel-2, .sm\:px-2\.5) { padding-inline: 0.4rem; } .bar-cards .bar-def { margin-left: 0.4rem; padding-left: 0.4rem; } .bar-cards:has(.bar-def, .bar-neg) .bar-market { min-width: 5.6rem; } }
+/* Plays has one more dropdown, Group By (about 155px), so its bar tightens sooner still */
+@container (min-width: 804px) and (max-width: 1359px) { .bar-cards:has(.bar-group) { column-gap: 0.375rem; } .bar-cards:has(.bar-group) :is(.bar-chevron, .bar-min, .bar-show, .bar-x1) { display: none; } .bar-cards:has(.bar-group) .bar-market { min-width: 6.5rem; } .bar-cards:has(.bar-group) .bar-search { min-width: 5rem; } .bar-cards:has(.bar-group) .bar-shrink { width: 7rem; } }
+@container (max-width: 1019px) { .bar-cards:has(.bar-group) :is(.bar-by, .bar-odds) { display: none; } }
+@container (min-width: 600px) and (max-width: 1119px) { .bar-cards:has(.bar-group) { column-gap: 0.25rem; } .bar-cards:has(.bar-group) :is(button, label, div):is(.bg-panel, .bg-panel-2, .sm\:px-2\.5) { padding-inline: 0.4rem; } .bar-cards:has(.bar-group) .bar-market { min-width: 5.6rem; } }
+@container (min-width: 600px) and (max-width: 679px) { .bar-cards:has(.bar-group) :is(.bar-chevron, .bar-min) { display: none; } } /* small tablets: two rows, not three */
+/* NBA has Defense and Group By: two rows until one fits, and the projections menu moves into the page menu a little sooner */
+@container (min-width: 804px) and (max-width: 839px) { .bar-cards:has(.bar-def):has(.bar-group) { flex-wrap: wrap; } }
+@container (max-width: 959px) { .bar-cards:has(.bar-def):has(.bar-group) .bar-x2 { display: none; } .bar-cards:has(.bar-def):has(.bar-group) .bar-only2 { display: revert; } }
 @container (max-width: 1169px) { .bar-cards .bar-show { display: none; } }
 @container (max-width: 379px) { .bar-cards { column-gap: 0.375rem; } .bar-cards .bar-chevron { display: none; } } /* phones: Books, Edge, Filters and Fair share one row */
 @container (max-width: 1129px) { .bar-cards .bar-x1 { display: none; } .bar-cards .bar-shrink { width: 7rem; } }

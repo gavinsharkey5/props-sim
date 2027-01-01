@@ -251,12 +251,25 @@ export function SortPick<K extends string>({ value, options, title, className, o
   );
 }
 
-/** Sort as a row in the Filters menu, for toolbars where the market menu has its place. */
-export function SortRow<K extends string>({ value, options, onChange }: { value: K; options: readonly (readonly [K, string])[]; onChange: (k: K) => void }) {
+/** "Group By" dropdown on the Plays toolbar, after Books. Phones have it in the Filters menu instead. */
+export function GroupPick<K extends string>({ value, options, onChange }: { value: K; options: readonly (readonly [K, string])[]; onChange: (k: K) => void }) {
   return (
-    <label className={ROW}>
-      <RowLabel label="Sort By" />
-      <select aria-label="Sort By" value={value} onChange={(ev) => onChange(ev.target.value as K)} className="h-8 rounded-lg border border-line bg-bg px-2 font-semibold text-fg outline-none">
+    <label title="Group the list by market, game, book or game time" className={cx(PICK, "bar-group shrink-0 whitespace-nowrap hover:bg-panel-2 max-sm:hidden")}>
+      <span>Group<span className="bar-by"> By</span></span>
+      <select aria-label="Group By" value={value} onChange={(ev) => onChange(ev.target.value as K)} className="-mr-5 cursor-pointer appearance-none bg-transparent pr-5 font-semibold text-fg outline-none">
+        {options.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
+      </select>
+      <IChevronDown className="bar-chevron pointer-events-none h-3 w-3 shrink-0 text-dim" />
+    </label>
+  );
+}
+
+/** Sort as a row in the Filters menu, for toolbars where the market menu has its place. `phone`: only on phones, because wider screens show it on the page. */
+export function SortRow<K extends string>({ label = "Sort By", phone, value, options, onChange }: { label?: string; phone?: boolean; value: K; options: readonly (readonly [K, string])[]; onChange: (k: K) => void }) {
+  return (
+    <label className={cx(ROW, phone && "sm:hidden!")}>
+      <RowLabel label={label} />
+      <select aria-label={label} value={value} onChange={(ev) => onChange(ev.target.value as K)} className="h-8 rounded-lg border border-line bg-bg px-2 font-semibold text-fg outline-none">
         {options.map(([k, l]) => <option key={k} value={k} className="bg-panel">{l}</option>)}
       </select>
     </label>

@@ -47,6 +47,23 @@ export function atdBelowFloor(evals: EvalProp[], main: Options): Play[] {
   return collectPlays(evals.filter((e) => e.market.key === "anytime_td"), { ...main, atdFloor: -Infinity }).filter((pl) => pl.edge < floor);
 }
 
+export type PlaysGroupBy = NonNullable<AppState["grid"]["playsGroupBy"]>;
+/**
+ * The list split by game, by the book with the best price, or by start time. Plays keep their order inside each section.
+ * Games and times run earliest first; books run from the most plays to the fewest. (Markets have their own fixed order on the page.)
+ */
+export function splitPlays(list: Play[], by: Exclude<PlaysGroupBy, "market">): { key: string; plays: Play[] }[] {
+  const start = (pl: Play) => Date.parse(pl.e.game.start);
+  const m = new Map<string, Play[]>();
+  for (const pl of list) {
+    const k = `${by}:${by === "game" ? pl.e.game.id : by === "book" ? pl.books[0].book : start(pl)}`;
+    const l = m.get(k);
+    if (l) l.push(pl); else m.set(k, [pl]);
+  }
+  return [...m].map(([key, plays]) => ({ key, plays }))
+    .sort((a, b) => (by === "book" ? b.plays.length - a.plays.length : start(a.plays[0]) - start(b.plays[0])) || a.key.localeCompare(b.key));
+}
+
 /** Marks the changed players who had a bet on Plays with the old numbers, have one with the new, or both, and lists them first in their game. Both use today's current prices. */
 export function markPlays(c: ProjectionChanges, before: ProjectionRow[], after: ProjectionRow[], slate: SlateBase, props: Prop[], app: Pick<AppState, "grid" | "edgePrefs" | "settings" | "overrides" | "filters">): ProjectionChanges {
   const ids = new Set(c.games.flatMap((g) => g.players.flatMap((p) => p.playerId ?? [])));
