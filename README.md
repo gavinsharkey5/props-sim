@@ -36,6 +36,28 @@ All data is **mock** right now (`DATA_PROVIDER=mock`): fictional players on real
 
 User state (projection sets, watchlist, settings, overrides) is stored in the browser for now; the Supabase schema is ready for accounts.
 
+## Login
+
+Two ways, chosen by whether `SUPABASE_URL` is set:
+
+- **Supabase (`SUPABASE_URL` set):** invite-only. People set and reset their own password by email. Code: `src/lib/supabaseAuth.ts`, `src/lib/auth.ts`.
+- **List (not set):** `email:password` pairs in `AUTH_USERS`. Removing `SUPABASE_URL` goes back to this.
+
+`EDGE_USERS`, `REFRESH_USERS` and `OWNER_USERS` work the same with both.
+
+### Supabase setup
+
+1. Create a project in its own organization. No tables are needed.
+2. **Authentication > Sign In / Providers:** turn off "Allow new users to sign up". Keep Email on. Set the minimum password length to 10.
+3. **Authentication > URL Configuration:** set Site URL to the site's address (`https://www.betpropsright.com`).
+4. **Authentication > Emails:** connect an SMTP sender, then paste `supabase/templates/invite.html` into "Invite user" and `supabase/templates/recovery.html` into "Reset password". The links must be these, not Supabase's default ones.
+5. **Authentication > Rate Limits:** turn on IP address forwarding.
+6. In Vercel, add `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (an `sb_secret_...` key) and `AUTH_SECRET` (`openssl rand -hex 32`), then redeploy.
+
+**Move the current list over:** `scripts/invite-users.mjs` shows the emails in `AUTH_USERS`, and invites them with `--send`. Do this after step 4, once the site with these pages is live.
+
+**Add someone:** Authentication > Users > Invite user. **Remove someone:** delete or ban them there; they are signed out within 30 minutes. If Supabase is down, people already signed in stay in, but nobody new can sign in.
+
 ## Fair odds & edge
 
 - Fair odds from probability `p`: `p ≥ .5 → −100·p/(1−p)`, else `100·(1−p)/p`
