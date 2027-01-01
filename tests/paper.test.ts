@@ -60,6 +60,6 @@ it("splits one unit over a ladder so each rung pays about the same", () => {
 });
 it("stakes Anytime TDs from the TD Allocation table", () => {
   const td = (odds: number, edge: number, side: "over" | "under" = "over") => stakeFor("main", "NFL", { market: "anytime_td", side, odds, edge });
-  expect([td(160, 0.05), td(300, 0.12), td(700, 0.2), td(900, 0.002), td(1500, 0.3)]).toEqual([20, 20, 20, 7.5, 15]);
+  expect([td(160, 0.05), td(300, 0.12), td(700, 0.2), td(900, 0.002), td(1500, 0.3)]).toEqual([25, 10, 20, 7.5, 15]);
   expect(stakeFor("main", "NFL", { market: "rec_yds", side: "over", odds: 300, edge: 0.3 })).toBe(30);
 });

@@ -51,14 +51,14 @@ export default function AtdStakeTable({ bets }: { bets: Bet[] }) {
   return (
     <div className="overflow-x-auto rounded-xl bg-panel p-2 sm:p-3">
       <table className={cx("w-full table-fixed text-center text-[13px]", !bars && "border-separate border-spacing-1 sm:border-spacing-1.5")}>
-        <colgroup><col className="w-[84px] sm:w-[17%]" />{ATD_EDGE_BANDS.map((b) => <col key={b} />)}{totals && <col className="w-[60px] sm:w-[15%]" />}</colgroup>
+        <colgroup><col className="w-[92px] sm:w-[17%]" />{ATD_EDGE_BANDS.map((b) => <col key={b} />)}{totals && <col className="w-[60px] sm:w-[15%]" />}</colgroup>
         <thead className="text-[13px] text-strong">
           <tr>
             <th rowSpan={2} className="font-semibold">Odds</th>
             <th colSpan={ATD_EDGE_BANDS.length} className="pb-1 pt-0.5 font-semibold">Edge</th>
             {totals && <th rowSpan={2} className="font-semibold">Total</th>}
           </tr>
-          <tr>{ATD_EDGE_BANDS.map((b, j) => <th key={b} className="pb-1.5 text-[12px] font-semibold"><span className={cx("inline-block whitespace-nowrap rounded-md px-1 py-0.5 tabular-nums sm:px-1.5", TINTS[2 - j])}>{b}</span></th>)}</tr>
+          <tr>{ATD_EDGE_BANDS.map((b, j) => <th key={b} className="pb-1.5 text-[12px] font-semibold"><span className={cx("inline-block whitespace-nowrap rounded-md px-1 py-0.5 tabular-nums sm:px-1.5", TINTS[j === ATD_EDGE_BANDS.length - 1 ? 0 : 2 - j])}>{b}</span></th>)}</tr>
         </thead>
         <tbody>
           {ATD_TABLE.map((row, i) => {
