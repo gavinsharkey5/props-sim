@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { atdStake } from "@/lib/atd";
 import { mockProvider } from "@/lib/data/mock";
 import { evaluateAll } from "@/lib/evaluate";
-import { atdBelowFloor, markPlays, playsOptions, playsPrefs } from "@/lib/playsPage";
+import { atdBelowFloor, markPlays, playsOptions, playsPrefs, splitPlays } from "@/lib/playsPage";
 import { collectPlays } from "@/lib/plays";
 import { projectionChanges } from "@/lib/projectionChanges";
 import { autoMap, buildRows, parseCsvText } from "@/lib/projections";
@@ -58,5 +58,23 @@ describe("Show − Edges", () => {
   it("adds nothing for NBA", async () => {
     const { evals, main } = await load("NBA");
     expect(atdBelowFloor(evals, main)).toEqual([]);
+  });
+});
+
+describe("Group By", () => {
+  it.each(["game", "book", "time"] as const)("%s: every play lands in one section, in the same order", async (by) => {
+    const slate = await mockProvider.getSlate("NFL"), { props } = await mockProvider.getOdds("NFL"), app = useApp.getState(), s = app.settings;
+    const f = parseCsvText(await mockProvider.sampleProjectionsCsv!("NFL"));
+    const rows = buildRows(f, autoMap(f.columns, "NFL"), "NFL", Object.values(slate.players), slate.teams, {});
+    const projections = Object.fromEntries(rows.filter((r) => r.playerId).map((r) => [r.playerId!, r]));
+    const evals = evaluateAll(slate, props, { projections, overrides: {}, sim: s.sim, fairSource: s.fairSource, projWeight: s.projWeight, sharpBooks: s.sharpBooks, forcedSide: "auto", kellyFraction: s.kellyFraction });
+    const plays = collectPlays(evals, playsOptions(playsPrefs(app, "NFL")).main), sections = splitPlays(plays, by);
+    const of = (pl: (typeof plays)[number]) => (by === "game" ? pl.e.game.id : by === "book" ? pl.books[0].book : pl.e.game.start);
+    expect(sections.length).toBe(new Set(plays.map(of)).size);
+    expect(sections.length).toBeGreaterThan(1);
+    for (const x of sections) expect(x.plays).toEqual(plays.filter((pl) => of(pl) === of(x.plays[0])));
+    expect(sections.reduce((n, x) => n + x.plays.length, 0)).toBe(plays.length);
+    const rank = sections.map((x) => (by === "book" ? -x.plays.length : Date.parse(x.plays[0].e.game.start)));
+    expect(rank).toEqual([...rank].sort((a, b) => a - b));
   });
 });
