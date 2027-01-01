@@ -8,7 +8,7 @@ import { useNow } from "@/lib/useNow";
 import { useAccess } from "@/store/access";
 import { useApp } from "@/store/app";
 import FitRow from "./FitRow";
-import { IChevronDown } from "./icons";
+import { IChevron, IChevronDown, IUpload } from "./icons";
 import { Changes, changeText, useUploadChanges } from "./UploadChanges";
 import { cx } from "./ui";
 
@@ -39,30 +39,38 @@ export default function UploadStatusLine() {
   const open = !!activeId && openFor === activeId && !!changes?.count;
   if (!(PAGES.includes(path) || path.startsWith("/player/")) || (!using && !auto.length && !expected)) return null;
   const good = !!using?.auto;
+  const ago = using && <span className={cx("text-muted", changes && "max-sm:hidden")}>{agoText(using.at, now)}</span>;
   const line = (
-    <FitRow className="items-center gap-x-2 whitespace-nowrap">
-      <span aria-hidden className={cx("h-2 w-2 shrink-0 rounded-full", good ? "bg-pos" : using ? "bg-muted" : "bg-warn")} />
+    <FitRow className="items-center gap-x-2.5 whitespace-nowrap">
+      <IUpload className={cx("h-4 w-4 shrink-0", using ? "text-pos" : "text-warn")} />
+      <span className="font-semibold text-strong">{sport}<span className={cx(using && "max-sm:hidden")}> Projections</span></span>
+      <span aria-hidden className="h-4 w-px shrink-0 bg-line-2" />
       {using ? (
         <>
-          <span className="text-fg">{sport}<span className="max-sm:hidden"> projections</span> {good ? "updated automatically" : using.blend ? "blended" : "uploaded"} at <b className="font-semibold text-strong">{clock(using.at)}</b></span>
-          <span className={cx("text-muted", changes && "max-sm:hidden")}>{agoText(using.at, now)}</span>
-          {!good && auto[0] && <span className="text-muted max-sm:hidden">· Last automatic {clock(auto[0])}</span>}
-          {changes?.found && <span className="ml-auto flex shrink-0 items-center gap-1 pl-2 font-semibold text-strong">{changeText(changes.count)}{changes.count > 0 && <IChevronDown className={cx("h-3.5 w-3.5 transition-transform", open && "rotate-180")} />}</span>}
+          <span className="text-muted">{good ? <>Updated<span className="max-sm:hidden"> Automatically</span></> : using.blend ? "Blended" : "Uploaded"} <b className="font-semibold tabular-nums text-fg">{clock(using.at)}</b></span>
+          {good && <span className="sm:hidden"><AutoTag flush /></span>}
+          {ago}
+          {!good && auto[0] && <span className="text-muted max-sm:hidden">Last Automatic <b className="font-semibold tabular-nums text-fg">{clock(auto[0])}</b></span>}
         </>
       ) : auto[0] ? (
-        <span className="text-fg">Automatic {sport} file from <b className="font-semibold text-strong">{clock(auto[0])}</b> is not in use</span>
+        <span className="text-muted">Automatic File from <b className="font-semibold tabular-nums text-fg">{clock(auto[0])}</b> Not in Use</span>
       ) : (
-        <span className="text-fg">No automatic {sport} update yet today</span>
+        <span className="text-muted">No Automatic Update Yet Today</span>
       )}
+      <span className="ml-auto flex shrink-0 items-center gap-1 pl-2 font-semibold text-muted transition-colors group-hover:text-fg">
+        {using && changes?.found ? changeText(changes.count) : <span className="max-sm:sr-only">View Files</span>}
+        {changes?.count ? <IChevronDown className={cx("h-3.5 w-3.5 transition-transform", open && "rotate-180")} /> : <IChevron className="h-3.5 w-3.5" />}
+      </span>
     </FitRow>
   );
-  const row = "block w-full px-3 py-2 text-left text-[13px] hover:brightness-110";
+  const row = "proj-glow group flex h-9 w-full items-center px-3 text-left text-[13px] transition-colors hover:bg-panel-2 [&>*]:min-w-0 [&>*]:flex-1";
   return (
-    <div className={cx("mb-3 overflow-hidden rounded-lg", good ? "bg-pos/15" : "bg-panel")}>
+    // z-[1]: the side panel's divider starts a little above the games row and would show through the bar
+    <div className={cx("relative z-[1] mb-3 overflow-hidden rounded-xl border bg-panel", using ? "border-pos/30" : "proj-warn border-warn/30")}>
       {changes?.count ? <button onClick={() => setOpenFor(open ? null : activeId!)} aria-expanded={open} className={row}>{line}</button>
         : <Link href="/projections" title="See today's projection files" className={row}>{line}</Link>}
       {open && changes?.found && (
-        <div className="max-h-[65vh] overflow-y-auto overscroll-contain bg-panel">
+        <div className="max-h-[65vh] overflow-y-auto overscroll-contain">
           <Changes sport={sport} found={changes.found} compared={changes.compared} cards link={<Link href="/projections" className="shrink-0 text-[13px] font-semibold text-muted hover:text-fg">Every Upload Today</Link>} />
         </div>
       )}
@@ -87,6 +95,6 @@ export function AutoUploads() {
   );
 }
 
-export function AutoTag() {
-  return <span className="ml-2 inline-block shrink-0 rounded bg-pos/15 px-1.5 text-[11px] font-semibold leading-[18px] text-pos">Automatic</span>;
+export function AutoTag({ flush }: { flush?: boolean }) {
+  return <span className={cx("inline-block shrink-0 rounded bg-pos/15 px-1.5 text-[11px] font-semibold leading-[18px] text-pos", !flush && "ml-2")}>Automatic</span>;
 }
