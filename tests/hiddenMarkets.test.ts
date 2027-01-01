@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { MARKET_BY_KEY, isBuildMarket, isCardMarket, isHiddenMarket, marketsFor } from "@/lib/markets";
+import { MARKET_BY_KEY, isParlayMarket, isCardMarket, isHiddenMarket, marketsFor } from "@/lib/markets";
 
 describe("hidden markets", () => {
   const nfl = marketsFor("NFL");
@@ -28,10 +28,10 @@ describe("hidden markets", () => {
 });
 
 describe("parlay builder markets", () => {
-  it("lists six NFL markets and everything in other sports", () => {
-    expect(marketsFor("NFL").map((m) => m.key).filter((k) => isBuildMarket("NFL", k)).sort()).toEqual(["anytime_td", "pass_cmp", "pass_yds", "rec", "rec_yds", "rush_yds"]);
-    expect(isBuildMarket("NFL", "rec_long")).toBe(false);
-    for (const sp of ["CFB", "NBA"] as const) expect(marketsFor(sp).every((m) => isBuildMarket(sp, m.key))).toBe(true);
+  it("lists five football markets and everything for NBA", () => {
+    for (const sp of ["NFL", "CFB"] as const) expect(marketsFor(sp).map((m) => m.key).filter((k) => isParlayMarket(sp, k)).sort()).toEqual(["anytime_td", "pass_yds", "rec", "rec_yds", "rush_yds"]);
+    expect(isParlayMarket("NFL", "rec_long")).toBe(false);
+    expect(marketsFor("NBA").every((m) => isParlayMarket("NBA", m.key))).toBe(true);
   });
   it("knows when Build is open", async () => {
     const { parlayBuildOpen } = await import("@/components/ParlayBoard");
