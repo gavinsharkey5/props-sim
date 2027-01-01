@@ -199,6 +199,7 @@ html[data-theme="daylight"] .wx { --wx-sun: #f59e0b; --wx-cloud: #a9b8cb; --wx-c
 .wx-rain { stroke: var(--wx-rain); }
 .wx-drop { fill: var(--wx-rain); }
 .wx-snow { fill: var(--wx-snow); }
+.wx-flake { stroke: var(--wx-rain); }
 .wx-fog { stroke: var(--wx-cloud-dark); }
 .wx-moon { fill: var(--wx-moon); }
 .wx-spin { transform-origin: 16px 16px; animation: wx-spin 24s linear infinite; }
