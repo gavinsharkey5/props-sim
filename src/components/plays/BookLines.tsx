@@ -58,7 +58,7 @@ export default function BookLines({ id, e, side, lines, fmt, showFair }: { id: s
         <tbody>
           {lines.map((b) => (
             <tr key={b.book} className={cx("border-t border-line", isOldPrice(b.updated, e.game.start, now) && "opacity-50")}>
-              <td className="py-1"><span className="flex items-center gap-2 max-sm:gap-1"><BookBadge book={b.book} size="sm" className="text-[13px]! text-fg max-sm:gap-1! max-sm:text-[11.5px]!" /><BookMoney e={e} book={b.book} line={b.line} side={side} odds={b[side]} money={side === "over" ? b.overMoney : b.underMoney} className="text-[12px]! max-sm:text-[11px]!" /></span></td>
+              <td className="py-1"><span className="flex items-center gap-2 max-sm:gap-0.5"><BookBadge book={b.book} size="sm" className="text-[13px]! text-fg max-sm:gap-0.5! max-sm:text-[11px]!" /><BookMoney e={e} book={b.book} line={b.line} side={side} odds={b[side]} money={side === "over" ? b.overMoney : b.underMoney} className="text-[12px]! max-sm:text-[10px]!" /></span></td>
               {!yesNo && <td className={cx("py-1 text-right font-semibold", b.line === e.line ? "text-fg" : "text-warn")} title={b.line === e.line ? undefined : `Most books have ${fmtLine(e.line)}`}>{fmtLine(b.line)}</td>}
               {price("over", b.over)}
               {price("under", b.under)}
