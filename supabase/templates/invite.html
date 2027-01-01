@@ -1,4 +1,13 @@
-<h2>You're invited to BetPropsRight</h2>
-<p>Pick a password to get in:</p>
-<p><a href="{{ .SiteURL }}/login/password?token_hash={{ .TokenHash }}&type=invite">Set my password</a></p>
-<p>Not expecting this? Ignore this email.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6;font-family:Arial,Helvetica,sans-serif">
+  <tr><td align="center" style="padding:32px 16px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:420px;background:#ffffff;border:1px solid #e5e7eb;border-radius:16px">
+      <tr><td align="center" style="padding:32px 24px 0;font-size:22px;font-weight:bold;color:#111827">BetProps<span style="color:#15803d">Right</span></td></tr>
+      <tr><td align="center" style="padding:24px 24px 0;font-size:20px;font-weight:bold;color:#111827">You're invited</td></tr>
+      <tr><td align="center" style="padding:8px 24px 0;font-size:15px;line-height:22px;color:#4b5563">Pick a password to get in.</td></tr>
+      <tr><td align="center" style="padding:24px 24px 0">
+        <a href="{{ .SiteURL }}/login/password?token_hash={{ .TokenHash }}&type=invite" style="display:inline-block;background:#15803d;color:#ffffff;font-size:16px;font-weight:bold;text-decoration:none;padding:14px 32px;border-radius:10px">Set my password</a>
+      </td></tr>
+      <tr><td align="center" style="padding:24px 24px 32px;font-size:13px;line-height:19px;color:#6b7280">Not expecting this? Ignore this email.</td></tr>
+    </table>
+  </td></tr>
+</table>
