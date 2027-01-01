@@ -137,15 +137,7 @@ function UnitBox() {
   );
 }
 
-/** Phone menu groups. Any page not listed here lands in Model, so a new page can't go missing. */
-const MENU_GROUPS: { label: string; keys: string[] | null }[] = [
-  { label: "Today's Bets", keys: ["plays", "player", "ladders", "board", "td", "parlays", "compare", "watchlist", "calculator"] },
-  { label: "Research", keys: ["lineups", "props", "odds", "simulator"] },
-  { label: "Model", keys: null },
-];
-const MENU_LISTED = MENU_GROUPS.flatMap((g) => g.keys ?? []);
-
-/** Phone menu: every page from the shared list, grouped by what you're doing, plus today's games. */
+/** Phone menu: every page from the shared list, in the same groups as the tabs, plus today's games. */
 function MobileMenu({ sections, onClose }: { sections: Section[]; onClose: () => void }) {
   const sport = useApp((s) => s.sport);
   const active = useApp((s) => s.projectionSets.find((x) => x.id === s.activeSet[sport] && !x.sample));
@@ -154,7 +146,6 @@ function MobileMenu({ sections, onClose }: { sections: Section[]; onClose: () =>
   const [gamesOpen, setGamesOpen] = useState(false);
   const gamesRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (gamesOpen) gamesRef.current?.scrollIntoView({ block: "start" }); }, [gamesOpen]);
-  const pages = sections.flatMap((s): { key: string; label: string; icon: React.ReactNode; href: string; active: boolean }[] => (s.tabs.length ? s.tabs : [s]));
   const hint: Record<string, React.ReactNode> = {
     plays: nSlip ? <span className="text-pos">{nSlip} in slip</span> : null,
     projections: active ? <span className="text-pos">{active.name}</span> : <span className="text-muted">Last 10 Avg</span>,
@@ -166,10 +157,10 @@ function MobileMenu({ sections, onClose }: { sections: Section[]; onClose: () =>
         <Link href="/" onClick={onClose} className="flex h-14 shrink-0 items-center border-b border-line px-4"><Logo /></Link>
         <div className="min-h-0 flex-1 overflow-y-auto pt-4">
           <nav className="space-y-4 px-2" aria-label="All pages">
-            {MENU_GROUPS.map((g) => (
-              <div key={g.label}>
-                <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-dim">{g.label}</div>
-                {(g.keys ? g.keys.flatMap((k) => pages.filter((t) => t.key === k)) : pages.filter((t) => !MENU_LISTED.includes(t.key))).map((t) => (
+            {sections.map((g) => (
+              <div key={g.key}>
+                {g.tabs.length > 0 && <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-dim">{g.label}</div>}
+                {(g.tabs.length ? g.tabs : [g]).map((t) => (
                   <Link key={t.key} href={t.href} onClick={onClose} aria-current={t.active ? "page" : undefined}
                     className={cx("flex items-center gap-3 rounded-lg px-3 py-2 text-sm", t.active ? "bg-panel-2 font-semibold text-fg" : "text-muted hover:bg-panel-2 hover:text-fg")}>
                     <span className={cx("flex [&>svg]:h-4 [&>svg]:w-4", t.active && "text-pos")}>{t.icon}</span>
