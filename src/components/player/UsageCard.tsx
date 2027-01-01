@@ -1,6 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import { inRedZone, usageAvg, usageOf, type UsageGame, type UsageKind } from "@/lib/usage";
+import { FULL_SHARE, inRedZone, usageAvg, usageOf, type UsageGame, type UsageKind } from "@/lib/usage";
 import type { Team } from "@/lib/types";
 import GameChart from "./GameChart";
 import { TeamLogo, cx } from "../ui";
@@ -8,7 +8,6 @@ import { TeamLogo, cx } from "../ui";
 type Range = "l5" | "l10" | "l20" | "season" | "last" | "h2h";
 const COUNT: Partial<Record<Range, number>> = { l5: 5, l10: 10, l20: 20 };
 const COPY = { snaps: { count: "Snaps", share: "Snap %", of: "Team Snaps" }, targets: { count: "Targets", share: "Target %", of: "Team Targets" } };
-const FULL_SHARE = 0.2; // full green from here up, red at 0 (Gavin's cutoffs)
 
 /** An NFL player's snaps or targets by game, this season and last. `games` is already filtered; `all` sets the season average line. */
 export default function UsageCard({ kind, games, all, season, teams, opp, filters, note }: { kind: UsageKind; games: UsageGame[] | null | undefined; all: UsageGame[] | null | undefined; season: number; teams: Record<string, Team>; opp?: Team; filters?: ReactNode; note?: string }) {
@@ -72,7 +71,7 @@ export default function UsageCard({ kind, games, all, season, teams, opp, filter
   );
 }
 
-function Check({ label, title, on, set }: { label: string; title: string; on: boolean; set: (on: boolean) => void }) {
+export function Check({ label, title, on, set }: { label: string; title: string; on: boolean; set: (on: boolean) => void }) {
   return (
     <label title={title} className="flex h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg bg-panel-2 px-3 text-[13px] font-medium text-fg max-sm:flex-1">
       <input type="checkbox" checked={on} onChange={(ev) => set(ev.target.checked)} className="h-4 w-4 accent-[var(--color-pos)]" /> {label}
