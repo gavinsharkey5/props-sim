@@ -10,6 +10,7 @@ import UsageCard, { Check } from "./UsageCard";
 import { MINUTES, minutesGames } from "@/lib/minutes";
 import { passShare, usageKind, usageTabs, withUsageTabs } from "@/lib/usage";
 import { useUsage } from "@/lib/useUsage";
+import { STARTS_WAITING, onlyStarts, useStarts } from "@/lib/starts";
 import { Headshot, TeamLogo, cx, fmtLine } from "../ui";
 
 type Log = EspnLog & { season: number };
@@ -24,6 +25,7 @@ export default function PlayerLog({ sport, id, back, market, line: lineParam, si
   const [side, setSide] = useState<Side>(startSide);
   const [range, setRange] = useState<Range>("l10");
   const [behind, setBehind] = useState(false); // draws his team's passing yards behind his receiving yards
+  const [startsOnly, setStartsOnly] = useState(false); // quarterbacks: only games he started
   const [lineText, setLineText] = useState(lineParam ?? "");
   useEffect(() => {
     let on = true;
@@ -34,6 +36,7 @@ export default function PlayerLog({ sport, id, back, market, line: lineParam, si
     return () => { on = false; };
   }, [sport, id]);
   const usage = useUsage(id, sport === "NFL");
+  const starts = useStarts(id, sport === "NFL" && log?.player.pos === "QB");
   // phones: the market tabs scroll sideways, so bring the chosen one into view
   const tabs = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -75,7 +78,10 @@ export default function PlayerLog({ sport, id, back, market, line: lineParam, si
   const mean = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0);
   const typed = parseFloat(lineText);
   const line = m?.binary ? 0.5 : isFinite(typed) ? typed : Math.floor(mean(vals.slice(-10))) + 0.5; // no line yet: near his last 10 average
-  const all = logs.map((_, i) => i);
+  const started = starts && startsOnly ? onlyStarts(logs, starts) : null;
+  const all = logs.flatMap((g, i) => (!started || started.games.includes(g) ? [i] : []));
+  const startsCheck = starts && <Check label="Games Started" title="Only games he started at quarterback" on={startsOnly} set={setStartsOnly} />;
+  const startsNote = started?.waiting ? STARTS_WAITING : undefined;
   const pick = (r: Range) => (r === "season" || r === "last" ? all.filter((i) => logs[i].season === (r === "season" ? cur : cur - 1)) : all.slice(-COUNT[r]!));
   const idx = pick(range), shown = idx.map((i) => vals[i]), hit = hitRate(shown, line, side);
   const canShare = sport === "NFL" && m?.key === "rec_yds" && !!usage?.some((g) => g.passYds);
@@ -94,7 +100,7 @@ export default function PlayerLog({ sport, id, back, market, line: lineParam, si
               className={cx("h-11 shrink-0 whitespace-nowrap border-b-2 px-3 text-[14px] font-semibold", x.key === tabKey ? "border-strong text-strong" : "border-transparent text-muted hover:text-fg")}>{x.label}</button>
           ))}
         </div>
-        {onUsage ? <UsageCard key={onUsage} kind={onUsage} games={usage} all={usage} season={cur} teams={teams} /> : onMinutes ? <MinutesCard games={logs} allGames={logs} season={cur} teams={teams} note={log.missing ? "One season couldn't be loaded. Reload to try again." : undefined} /> : <>
+        {onUsage ? <UsageCard key={onUsage} kind={onUsage} games={usage && starts && startsOnly ? onlyStarts(usage, starts).games : usage} all={usage} season={cur} teams={teams} filters={startsCheck} note={startsNote} /> : onMinutes ? <MinutesCard games={logs} allGames={logs} season={cur} teams={teams} note={log.missing ? "One season couldn't be loaded. Reload to try again." : undefined} /> : <>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 pt-4">
           <div role="radiogroup" aria-label="Side" className="flex rounded-lg bg-bg p-1">
             {(["over", "under"] as Side[]).map((s) => (
@@ -111,10 +117,12 @@ export default function PlayerLog({ sport, id, back, market, line: lineParam, si
             <p className="mt-0.5 text-[13px] text-muted">{m.binary ? `${side === "over" ? "" : "No "}${m.label}` : `${lean(side)} ${fmtLine(line)} ${m.label}`}{shown.length > 0 && ` · Avg ${m.binary ? `${Math.round(mean(shown) * 100)}%` : mean(shown).toFixed(1)}`}{behindNow?.share != null && ` · ${Math.round(behindNow.share * 100)}% Share`}</p>
           </div>
           {canShare && <Check label="Team Pass Yds" title="Show his team's passing yards behind each bar" on={behind} set={setBehind} />}
+          {startsCheck}
         </div>
         <div className="px-3 pt-3">
           <GameChart games={idx.map((i) => logs[i])} values={behindNow?.values ?? shown} inner={behindNow?.inner} line={line} teams={teams} side={side} unit={sport === "NBA" ? "min" : "snaps"} matchups={idx.map(() => null)} />
           {behindNow && <p className="mt-2 px-2 text-[12px] text-dim">Behind = Team Pass Yds · Green = {`${lean(side)} ${fmtLine(line)}`}</p>}
+          {startsNote && <p role="status" className="mt-2 px-2 text-[12px] text-dim">{startsNote}</p>}
           {log.missing && <p role="status" className="mt-2 px-2 text-[12px] text-dim">One season couldn&apos;t be loaded. Reload to try again.</p>}
         </div>
         <div role="radiogroup" aria-label="Games" className="grid grid-cols-5 gap-1 p-3">
