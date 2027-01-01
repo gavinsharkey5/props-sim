@@ -179,7 +179,6 @@ export interface GridPrefs {
   playsGroup?: string;
   playsGroupBy?: "market" | "game" | "book" | "time"; // Plays list: what its sections are (markets unless picked)
   playsFair?: boolean; // Plays list: show fair odds instead of edge
-  playsNegAtd?: boolean; // Plays list (football): also list Anytime TDs under the minimum edge, negative ones included
   freeStars?: boolean; // Parlays without projections: only your stars
   railClosed?: boolean; // Plays, Player Cards, Ladders: right-hand panel (player details, bet slip) hidden
   pvBetTypes?: string[]; // Player / Ladders tabs: markets shown (empty = all)

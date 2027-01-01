@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { atdStake } from "@/lib/atd";
 import { mockProvider } from "@/lib/data/mock";
 import { evaluateAll } from "@/lib/evaluate";
-import { atdBelowFloor, markPlays, playsOptions, playsPrefs, splitPlays } from "@/lib/playsPage";
+import { atdBelowFloor, isTdFile, markPlays, playsOptions, playsPrefs, splitPlays } from "@/lib/playsPage";
 import { collectPlays } from "@/lib/plays";
 import { projectionChanges } from "@/lib/projectionChanges";
 import { autoMap, buildRows, parseCsvText } from "@/lib/projections";
@@ -34,7 +34,7 @@ describe("marks changed players who are on the Plays page", () => {
   });
 });
 
-describe("Show − Edges", () => {
+describe("negative edges for a touchdown file", () => {
   const load = async (sport: "NFL" | "NBA") => {
     const slate = await mockProvider.getSlate(sport), { props } = await mockProvider.getOdds(sport), app = useApp.getState(), s = app.settings;
     const f = parseCsvText(await mockProvider.sampleProjectionsCsv!(sport));
@@ -76,5 +76,18 @@ describe("Group By", () => {
     expect(sections.reduce((n, x) => n + x.plays.length, 0)).toBe(plays.length);
     const rank = sections.map((x) => (by === "book" ? -x.plays.length : Date.parse(x.plays[0].e.game.start)));
     expect(rank).toEqual([...rank].sort((a, b) => a - b));
+  });
+});
+
+describe("spotting Chris Wecht's touchdown file", () => {
+  const file = (name: string, ...values: Record<string, number>[]) => ({ name, rows: values.map((v, i) => ({ playerId: null, name: `P${i}`, team: "", values: v, sds: {} })) });
+  it("knows it by name, or because it only has touchdowns", () => {
+    expect(isTdFile(file("christ wecht week 18", { rush_td: 0.3, rec_yds: 40 }))).toBe(true);
+    expect(isTdFile(file("projections-nfl_unabated_ATD", { rush_td: 0.29, rec_td: 0 }, { rush_td: 0.14, rec_td: 0 }))).toBe(true);
+  });
+  it("leaves every other file alone", () => {
+    expect(isTdFile(file("projections_betting", { rush_td: 0.3 }, { rec_yds: 40, rec_td: 0.2 }))).toBe(false);
+    expect(isTdFile(file("empty"))).toBe(false);
+    expect(isTdFile(undefined)).toBe(false);
   });
 });
