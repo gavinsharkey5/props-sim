@@ -89,7 +89,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
           if (tooThin(b, side, minLiquidity)) continue;
           const odds = side === "over" ? b.over : b.under, edge = side === "over" ? b.edgeOver : b.edgeUnder, p = side === "over" ? b.pOver : b.pUnder;
           if (odds == null || edge == null || p == null) continue;
-          if (isOwnLine(e, b) || edge <= (ownEdgeAt(mainProp.get(pm), side, b.line, { myBooks, minLiquidity }) ?? -Infinity)) continue; // the main row already counts this number
+          if (isOwnLine(e, b, minLiquidity) || edge <= (ownEdgeAt(mainProp.get(pm), side, b.line, { myBooks, minLiquidity }) ?? -Infinity)) continue; // the main row already counts this number
           if (edge * 100 < ap.threshold || p * 100 < ap.minProb || odds < altMin || odds > altMax) continue;
           if (ap.requireAgree && e.projection != null && (side === "over" ? e.projection <= b.line : e.projection >= b.line)) continue;
           const k = `${pm}|${side}|${b.line}`;
