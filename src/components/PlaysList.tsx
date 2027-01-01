@@ -11,7 +11,7 @@ import { atdStake, isAtdYes } from "@/lib/atd";
 import { capStake } from "@/lib/betLimits";
 import { BookBadge, GameMark, Liquidity, cx, fmtDay, fmtTime } from "./ui";
 import { BOOK_BY_KEY } from "@/lib/types";
-import { BooksButton, CheckRow, DEFENSE_TIP, Drawer, FairOddsCheck, NegEdgesCheck, FiltersButton, GroupPick, InfoTip, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, MaxTag, money, stakeTip, type Stake, useRail, PRICE_GRID, TAB_BAR, tabCls } from "./plays/common";
+import { BooksButton, CheckRow, DEFENSE_TIP, Drawer, FairOddsCheck, FiltersButton, GroupPick, InfoTip, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, MaxTag, money, stakeTip, type Stake, useRail, PRICE_GRID, TAB_BAR, tabCls } from "./plays/common";
 import { IAltLadder, IChevronDown, ICollapseAll, IExpandAll, IFootball, IGoal, IHand, ILadder, IMainHouse, IRun, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
 import FitRow from "./FitRow";
@@ -26,7 +26,7 @@ import InjuryTag from "./InjuryTag";
 import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
 import Unverified from "./Unverified";
 import { hasStarList } from "@/lib/stars";
-import { atdBelowFloor, playsOptions, splitPlays, type PlaysGroupBy } from "@/lib/playsPage";
+import { atdBelowFloor, isTdFile, playsOptions, splitPlays, type PlaysGroupBy } from "@/lib/playsPage";
 
 const NONE: string[] = [];
 
@@ -72,7 +72,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   const defPct = useApp((s) => s.edgePrefs.defThreshold ?? 20);
   const showFair = useApp((s) => !!s.grid.playsFair);
   const football = sport !== "NBA";
-  const negAtd = useApp((s) => !!s.grid.playsNegAtd) && football;
+  const negAtd = useApp((s) => isTdFile(s.projectionSets.find((x) => x.id === s.activeSet[sport]))) && football; // Chris Wecht's file: every player in it shows, negative edges too
   const flatStakes = useApp((s) => s.settings.flatStakes);
   const setSettings = useApp((s) => s.setSettings);
   const unit = flatStakes?.[sport] ?? 20;
@@ -226,7 +226,6 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
             {alts && <NumberRow label="Longest Alt Odds" unit="+" before step={50} value={altMax} info="Hides an alt line when every book is above this. Listed lines always show the best price." onChange={(v) => setGrid({ playsAltMax: Math.max(100, v || 100) })} />}
           </FiltersButton>
           <FairOddsCheck on={showFair} onChange={(v) => setGrid({ playsFair: v })} />
-          {football && <NegEdgesCheck on={negAtd} onChange={(v) => setGrid({ playsNegAtd: v })} />}
           {priced && <UploadBarButton className="max-sm:hidden" short="@max-[979px]:hidden" />}
           </FilterRow>
         </div>

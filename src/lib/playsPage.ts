@@ -1,4 +1,4 @@
-import type { AppState, ProjectionRow } from "@/store/app";
+import type { AppState, ProjectionRow, ProjectionSet } from "@/store/app";
 import type { SlateBase } from "./data/provider";
 import { countBetFilters, NO_BET, passesBet, type BetFilters } from "./betFilters";
 import { evaluateAll, type EvalProp } from "./evaluate";
@@ -37,8 +37,16 @@ export function playsOptions(p: PlaysPrefs): { main: Options; alt: Options | nul
   };
 }
 
+/** Is this Chris Wecht's touchdown file? Either the name says so, or touchdowns are all it projects (his sheet has nothing else). */
+export function isTdFile(set: Pick<ProjectionSet, "name" | "fileName" | "rows" | "blend"> | undefined): boolean {
+  if (!set || set.blend?.length) return false;
+  if (/wecht/i.test(`${set.name} ${set.fileName ?? ""}`)) return true;
+  const stats = new Set(set.rows.flatMap((r) => Object.keys(r.values).filter((k) => r.values[k] > 0)));
+  return stats.size > 0 && [...stats].every((k) => k === "rush_td" || k === "rec_td");
+}
+
 /**
- * Anytime TD "Yes" bets under the Anytime TD minimum edge, negative ones included, best first: what "Show − Edges" adds to the Plays page.
+ * Anytime TD "Yes" bets under the Anytime TD minimum edge, negative ones included, best first: what the Plays page adds while a touchdown file is in use (see isTdFile).
  * Same books, liquidity and filters as the list. Only for looking: they never count as plays, so nothing else uses them.
  */
 export function atdBelowFloor(evals: EvalProp[], main: Options): Play[] {
