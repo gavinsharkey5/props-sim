@@ -27,15 +27,14 @@ export function useSections(): Section[] {
       tab("board", "Game Board", <IBoard />, "/board"),
       ...(sport === "NBA" ? [] : [tab("td", "TD Allocation", <ICoins />, "/td")]),
       tab("parlays", "Parlays", <ILink />, "/parlays"),
-      ...(sport === "NFL" ? [tab("compare", "Compare", <ICompare />, "/compare")] : []),
+      tab("watchlist", "Watchlist", <IBookmark />, "/watchlist"),
       tab("calculator", "Calculator", <IScale />, "/calculator"),
     ], path.startsWith("/player/")),
     section("research", "Research", <IGrid />, [
       tab("odds", "Odds Grid", <IGrid />, "/odds"),
       tab("props", "Props", <IProps />, "/props"),
-      ...(sport === "NFL" ? [tab("snaps", "Snap Counts", <IMarkets />, "/snaps"), tab("targets", "Targets", <IFootball />, "/targets"), tab("redzone", "Red Zone", <IGoal />, "/redzone")] : []),
+      ...(sport === "NFL" ? [tab("snaps", "Snap Counts", <IMarkets />, "/snaps"), tab("targets", "Targets", <IFootball />, "/targets"), tab("redzone", "Red Zone", <IGoal />, "/redzone"), tab("compare", "Compare", <ICompare />, "/compare")] : []),
       ...(sport !== "CFB" ? [tab("lineups", "Lineups", <IUser />, "/lineups")] : []),
-      tab("watchlist", "Watchlist", <IBookmark />, "/watchlist"),
     ]),
     section("model", "Model", <IFlask />, [
       tab("projections", "Projections", <IChart />, "/projections", true),
