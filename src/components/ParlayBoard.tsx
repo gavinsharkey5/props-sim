@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useMemo, useState } from "react";
 import { useApp } from "@/store/app";
+import HideChecks from "./HideChecks";
 import { useData } from "@/store/data";
 import type { EvalProp } from "@/lib/evaluate";
 import { americanToDecimal, decimalToAmerican, formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/odds";
@@ -341,6 +342,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: givenPool, bo
           <span className="bar-x2"><span className="bar-x1">Allow </span>Legs without an Edge</span><span className="bar-only2">No Edge</span>
         </label>}
         {stars && <StarsCheck on={!!pr.starsOnly} onChange={(v) => (free ? setGrid({ freeStars: v }) : set({ starsOnly: v }))} />}</>}
+        {build && !onBoard && <HideChecks free={free} />}
         <UploadBarButton className={cx("max-sm:hidden", build && "bar-up ml-auto")} short="@max-[1059px]:hidden" />
         </FilterRow>
       </div>
