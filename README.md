@@ -49,7 +49,7 @@ Two ways, chosen by whether `SUPABASE_URL` is set:
 
 1. Create a project in its own organization. No tables are needed.
 2. **Authentication > Sign In / Providers:** turn off "Allow new users to sign up". Keep Email on. Set the minimum password length to 10.
-3. **Authentication > URL Configuration:** set Site URL to the site's address (`https://www.betpropsright.com`).
+3. **Authentication > URL Configuration:** set Site URL to the site's address (`https://www.buildmybetslip.com`).
 4. **Authentication > Emails:** connect an SMTP sender, then paste `supabase/templates/invite.html` into "Invite user" and `supabase/templates/recovery.html` into "Reset password". The links must be these, not Supabase's default ones.
 5. **Authentication > Rate Limits:** turn on IP address forwarding.
 6. In Vercel, add `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (an `sb_secret_...` key) and `AUTH_SECRET` (`openssl rand -hex 32`), then redeploy.
