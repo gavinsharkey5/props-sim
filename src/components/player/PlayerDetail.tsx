@@ -220,7 +220,6 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
   const edge = shown?.edge ?? null;
   const l10Vals = pick("l10").map((i) => allVals[i]), l10 = hitRate(l10Vals, e.line, side);
   const noEdge = !e.fair && e.projection == null;
-  const slim = noEdge && !hasProjections; // no projections uploaded: on phones everything above the chart is compact, so the bars show without scrolling
   const bestPrice = shown ? <span className={cx("flex min-w-0 max-w-full items-center justify-center gap-x-2 max-sm:gap-x-1", noEdge ? "text-[20px]" : "text-[20px] sm:text-[28px]")}>{formatOdds(shown.odds, fmt)}<BookBadge book={shown.book} size="sm" className="text-[13px]! font-medium text-muted max-sm:gap-1! max-sm:text-[11.5px]!" /></span> : "—";
   const simArgs = { name: player.name, pos: player.pos, values: projections[player.id]?.values, market: e.market.key, line: e.line, over: e.best.over?.odds, under: e.best.under?.odds };
   const simHref = sport === "NBA" ? simulatorHref(simArgs) : nflSimulatorHref(simArgs);
@@ -251,7 +250,7 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
 
   // ---------- the bet ----------
   const picker = (
-        <div className={cx("flex items-center gap-2 rounded-xl bg-panel p-4 max-sm:col-span-2", slim && "max-sm:p-2")}>
+        <div className="flex items-center gap-2 rounded-xl bg-panel p-4 max-sm:p-2">
           <div role="radiogroup" aria-label="Side" className="flex rounded-lg bg-bg p-1 max-sm:flex-1">
             {(["over", "under"] as Side[]).map((s) => (
               <button key={s} role="radio" aria-checked={side === s} onClick={() => { setSideOverride(s); setPickedBook(null); }} className={cx("h-9 rounded-md px-4 text-[14px] font-semibold max-sm:flex-1", side === s ? "bg-panel-2 text-strong ring-1 ring-inset ring-line-2" : "text-muted hover:text-fg")}>{lean(s)}</button>
@@ -274,18 +273,22 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
   );
   const grade = (cls: string) => <a href="#matchup" onClick={popup && ((ev) => { ev.preventDefault(); document.getElementById("matchup")?.scrollIntoView({ block: "start" }); })} title="Defense, recent form and history combined, A to F" className={cx(CHIP, cls, gradeTint(e.grade))}>{e.grade}</a>;
   const matchTile = <Stat label={side === e.side ? "Matchup" : `${lean(e.side)} Matchup`}>{grade("text-[16px]")}</Stat>;
-  const edgeTile = (
-    <Stat big className="min-[106rem]:flex-1" label={<>
+  const edgeToggle = (fairWord: string) => (
       <span role="radiogroup" aria-label="Show Edge or Fair Odds" className="inline-flex rounded bg-bg p-px text-[10.5px] font-semibold leading-none">
-        {([["edge", "Edge"], ["fair", "Fair Odds"]] as const).map(([k, l]) => (
+        {([["edge", "Edge"], ["fair", fairWord]] as const).map(([k, l]) => (
           <button key={k} type="button" role="radio" aria-checked={tile === k} onClick={() => setTile(k)} className={cx("relative h-4 rounded-[3px] px-1.5 after:absolute after:-inset-y-2 after:inset-x-0", tile === k ? "bg-panel-2 text-strong ring-1 ring-inset ring-line-2" : "text-muted hover:text-fg")}>{l}</button>
         ))}
       </span>
+  );
+  const edgeText = tile === "fair" ? (fair != null ? formatOdds(fair, fmt) : "—") : edge != null ? formatPct(edge) : "—";
+  const edgeTile = (
+    <Stat big className="min-[106rem]:flex-1" label={<>
+      {edgeToggle("Fair Odds")}
       {/* under the number, so the toggle stays centered */}
       {tile === "edge" && <Unverified e={e} className="absolute inset-x-0 bottom-1 text-[10.5px] leading-none" />}
     </>}>
       {/* both are colored by the edge: green when the best price beats the fair odds by enough */}
-      <span className={cx("inline-block rounded-lg text-[26px] font-bold leading-9 tracking-[-0.02em] sm:text-[30px] sm:leading-10", edge != null && "px-2", edgeTint(edge, floor))}>{tile === "fair" ? (fair != null ? formatOdds(fair, fmt) : "—") : edge != null ? formatPct(edge) : "—"}</span>
+      <span className={cx("inline-block rounded-lg text-[26px] font-bold leading-9 tracking-[-0.02em] sm:text-[30px] sm:leading-10", edge != null && "px-2", edgeTint(edge, floor))}>{edgeText}</span>
     </Stat>
   );
   // the middle keeps its width so the arrows stay put while you click through
@@ -298,11 +301,12 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
       </span>
   );
   const priceTile = <Stat big={!noEdge} label={priceLabel("gap-1.5")}>{bestPrice}</Stat>;
-  const projTile = <Stat label="Projection">{e.projection != null ? e.market.binary ? showNum(e.projection) : e.projection.toFixed(2) : "—"}</Stat>;
+  const projText = e.projection != null ? e.market.binary ? showNum(e.projection) : e.projection.toFixed(2) : "—";
+  const projTile = <Stat label="Projection">{projText}</Stat>;
   const l10Tile = <Stat className="min-[106rem]:flex-1" label="Last 10"><span className={cx((l10.rate ?? 0) >= 0.6 && "text-pos")}>{l10.n ? `${l10.hits}/${l10.n}` : "—"}</span></Stat>;
   // same columns as the cards below (COLS), so each tile's edges line up with the card under it
   const bet = (
-    <section aria-label="This Bet" className={cx("mt-4 grid gap-4", COLS, slim && "max-sm:hidden")}>
+    <section aria-label="This Bet" className={cx("mt-4 grid gap-4 max-sm:hidden", COLS)}>
       <div className="grid min-w-0 grid-cols-2 gap-4 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] min-[106rem]:contents">
         <div className="contents min-[106rem]:flex min-[106rem]:min-w-0 min-[106rem]:gap-4">{picker}{noEdge ? l10Tile : edgeTile}</div>
         {priceTile}
@@ -316,14 +320,20 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
       </div>
     </section>
   );
-  // phones without projections: the picker and the same numbers in one short card
-  const slimBet = slim && (
+  // phones: the picker and the same numbers in one short card, so the bars show without scrolling
+  const slimBet = (
     <section aria-label="This Bet" className="mt-2 rounded-xl bg-panel sm:hidden">
       {picker}
-      <div className="grid grid-cols-[1.45fr_1fr_1fr_1fr] divide-x divide-line pb-2.5">
+      <div className={cx("grid divide-x divide-line pb-2.5 has-[.unverified]:pb-4", noEdge ? "grid-cols-[1.45fr_1fr_1fr_1fr]" : "grid-cols-[1.3fr_1.4fr_1fr_1fr]")}>
+        {!noEdge && <SlimStat label={edgeToggle("Fair")}>
+          <span className={cx("rounded-md text-[15px] leading-6 tracking-[-0.03em]", edge != null && "px-1", edgeTint(edge, floor))}>{edgeText}</span>
+          {tile === "edge" && <Unverified e={e} className="unverified absolute inset-x-0 top-full mt-0.5 text-[9px] leading-none" />}
+        </SlimStat>}
         <SlimStat label={priceLabel("justify-between gap-1 w-full px-1.5")}>{shown ? <span className="flex items-center gap-1.5">{formatOdds(shown.odds, fmt)}<BookBadge book={shown.book} iconOnly /><span className="sr-only">{shown.book}</span></span> : "—"}</SlimStat>
+        {noEdge ? <>
         <SlimStat label={<span title="The chance this price implies, with the book's cut included">Implied</span>}>{shown ? `${Math.round(americanToProb(shown.odds) * 100)}%` : "—"}</SlimStat>
         <SlimStat label="Last 10 Avg">{showNum(avg(l10Vals))}</SlimStat>
+        </> : <SlimStat label="Projection">{projText}</SlimStat>}
         <SlimStat label={side === e.side ? "Matchup" : <span className="text-[10px] tracking-tight">{lean(e.side)} Matchup</span>}>{grade("text-[14px] leading-5")}</SlimStat>
       </div>
     </section>
@@ -347,13 +357,13 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
   </>;
   const games = (
         <section className="min-w-0 rounded-xl bg-panel">
-          {slim && <div className="px-4 pt-3 sm:hidden"><FitRow className="items-baseline justify-between gap-3 [&>p]:whitespace-nowrap">{hitTitle}{hitNote}</FitRow></div>}
-          <div className={cx("relative flex flex-wrap items-start justify-between gap-3 px-5 pt-5", slim && "max-sm:hidden")}>
+          <div className="px-4 pt-3 sm:hidden"><FitRow className="items-baseline justify-between gap-3 [&>p]:whitespace-nowrap">{hitTitle}{hitNote}</FitRow></div>
+          <div className="relative flex flex-wrap items-start justify-between gap-3 px-5 pt-5 max-sm:hidden">
             <div>{hitTitle}{hitNote}</div>
             <div className="flex flex-wrap items-center gap-2">{filterBar}</div>
           </div>
-          <div className={cx("px-3 pt-3", slim && "max-sm:pt-1")}>
-            <GameChart games={chartGames} values={behindNow?.values ?? chartVals} inner={behindNow?.inner} line={e.line} teams={slate.teams} side={side} unit={sport === "NBA" ? "min" : "snaps"} matchups={chartMatchups} years={range === "h2h"} short={slim} />
+          <div className="px-3 pt-3 max-sm:pt-1">
+            <GameChart games={chartGames} values={behindNow?.values ?? chartVals} inner={behindNow?.inner} line={e.line} teams={slate.teams} side={side} unit={sport === "NBA" ? "min" : "snaps"} matchups={chartMatchups} years={range === "h2h"} short />
             {behindNow && <p className="mt-2 px-2 text-[12px] text-dim">Behind = Team Pass Yds · Green = {`${lean(side)} ${fmtLine(e.line)}`}</p>}
             {range === "h2h" && careerNote && <p role="status" className="mt-2 px-2 text-[12px] text-dim">{careerNote}</p>}
             {filterNote && <p role="status" className="mt-2 px-2 text-[12px] text-dim">{filterNote}</p>}
@@ -378,7 +388,7 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
               );
             })}
           </div>
-          {slim && <div className="relative px-3 pb-3 sm:hidden"><FitRow className="items-center gap-2 *:shrink-0">{filterBar}</FitRow></div>}
+          <div className="relative px-3 pb-3 sm:hidden"><FitRow className="items-center gap-2 *:shrink-0">{filterBar}</FitRow></div>
         </section>
   );
   const books = (
@@ -422,24 +432,22 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
       {back}
       {/* ---------- who and which market: one card ---------- */}
       <div className="overflow-hidden rounded-xl bg-panel">
-      {slim && (
-        <header className="flex items-center gap-3.5 px-3 py-2.5 sm:hidden">
-          <div className="relative shrink-0 rounded-full p-0.5" style={{ boxShadow: `0 0 0 2px ${team.color}` }}>
-            <Headshot name={player.name} color={team.color} size={48} src={player.headshot} />
-            <span className="absolute -bottom-1 -right-1.5 flex rounded-full bg-bg p-0.5"><TeamLogo team={team} size={20} /></span>
-          </div>
-          <div className="min-w-0 flex-1">
-            <FitRow className="items-center"><h1 className="whitespace-nowrap text-[20px] font-bold leading-7 tracking-[-0.02em] text-strong">{player.name}</h1></FitRow>
-            <FitRow className="items-center gap-1.5 whitespace-nowrap text-[13px] leading-5 text-muted">
-              <span>{player.pos} · {e.game.homeId === team.id ? "vs" : "at"}</span>
-              <TeamLogo team={e.opp} size={18} />
-              <a href={espnGameHref(sport, e.game.start, e.opp.id)} target="_blank" rel="noopener noreferrer" aria-label={`${e.opp.name}, ${fmtGameTime(e.game.start)}, open on ESPN`}>{fmtGameTime(e.game.start)}</a>
-            </FitRow>
-          </div>
-          <div className="flex shrink-0 items-center">{watchButton}{shareButton}</div>
-        </header>
-      )}
-      <header className={cx("flex flex-wrap items-center gap-x-5 gap-y-4 px-5 py-4", slim && "max-sm:hidden")}>
+      <header className="flex items-center gap-3.5 px-3 py-2.5 sm:hidden">
+        <div className="relative shrink-0 rounded-full p-0.5" style={{ boxShadow: `0 0 0 2px ${team.color}` }}>
+          <Headshot name={player.name} color={team.color} size={48} src={player.headshot} />
+          <span className="absolute -bottom-1 -right-1.5 flex rounded-full bg-bg p-0.5"><TeamLogo team={team} size={20} /></span>
+        </div>
+        <div className="min-w-0 flex-1">
+          <FitRow className="items-center"><h1 className="whitespace-nowrap text-[20px] font-bold leading-7 tracking-[-0.02em] text-strong">{player.name}</h1></FitRow>
+          <FitRow className="items-center gap-1.5 whitespace-nowrap text-[13px] leading-5 text-muted">
+            <span>{player.pos} · {e.game.homeId === team.id ? "vs" : "at"}</span>
+            <TeamLogo team={e.opp} size={18} />
+            <a href={espnGameHref(sport, e.game.start, e.opp.id)} target="_blank" rel="noopener noreferrer" aria-label={`${e.opp.name}, ${fmtGameTime(e.game.start)}, open on ESPN`}>{fmtGameTime(e.game.start)}</a>
+          </FitRow>
+        </div>
+        <div className="flex shrink-0 items-center">{watchButton}{shareButton}</div>
+      </header>
+      <header className="flex flex-wrap items-center gap-x-5 gap-y-4 px-5 py-4 max-sm:hidden">
         <div className="flex min-w-0 items-center gap-5 max-sm:w-full max-sm:gap-4">
         <div className="relative shrink-0 rounded-full p-0.5" style={{ boxShadow: `0 0 0 2px ${team.color}` }}>
           <Headshot name={player.name} color={team.color} size={72} src={player.headshot} />
@@ -489,7 +497,7 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
       {slimBet}{bet}
 
       {/* laptop: games and odds beside the matchup and simulation. Large monitor: odds get their own column. */}
-      <div className={cx(slim && "max-sm:mt-2", "mt-4 grid items-start gap-4 xl:grid-rows-[auto_1fr] min-[106rem]:grid-rows-1", COLS)}>
+      <div className={cx("mt-4 grid items-start gap-4 max-sm:mt-2 xl:grid-rows-[auto_1fr] min-[106rem]:grid-rows-1", COLS)}>
         <div className="grid min-w-0 gap-4">{games}{simulation("hidden min-[106rem]:block")}</div>
         {books}
         <aside id="matchup" className="min-w-0 scroll-mt-40 grid gap-4 lg:scroll-mt-20 xl:col-start-2 xl:row-span-2 xl:row-start-1 min-[106rem]:col-start-3 min-[106rem]:row-span-1">{mastersheet}{defense}{simulation("min-[106rem]:hidden")}</aside>
@@ -516,7 +524,7 @@ function Stat({ label, big, className, children }: { label: React.ReactNode; big
 /** One number in the phone card: a small label over it. */
 function SlimStat({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="min-w-0 text-center">
+    <div className="relative min-w-0 text-center">
       <div className="flex h-4 items-center justify-center whitespace-nowrap text-[11px] text-muted">{label}</div>
       <div className="mt-0.5 flex h-6 items-center justify-center text-[16px] font-bold tabular-nums text-strong">{children}</div>
     </div>
