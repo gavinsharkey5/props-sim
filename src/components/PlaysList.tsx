@@ -16,6 +16,7 @@ import { IAltLadder, IChevronDown, ICollapseAll, IExpandAll, IFootball, IGoal, I
 import DataStatus from "./DataStatus";
 import FitRow from "./FitRow";
 import GameStrip from "./GameStrip";
+import { usePlayerPopup } from "./board/PlayerBoard";
 import AltLadder from "./plays/AltLadder";
 import BookLines, { BookChip, BookLinesToggle } from "./plays/BookLines";
 import PlayDetails, { betText } from "./plays/PlayDetails";
@@ -161,7 +162,9 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   /** What a row's arrow opens: each book's main line, or every rung for an alt line. */
   const booksOf = (pl: Play) => bookLines(pl.e, pl.side, { myBooks, minLiquidity, thin: true });
   const rungsOf = (pl: Play) => ladderRungs(byMarket.get(`${pl.e.player.id}|${pl.e.market.key}`) ?? [], pl.side, pl.line, { myBooks, minLiquidity, thin: true });
-  const row = { fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected: sel ? playKey(sel) : null, onSelect: (pl: Play) => setSelKey(playKey(pl)) };
+  const { openPlayer, popup } = usePlayerPopup();
+  const row = { fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected: sel ? playKey(sel) : null, onSelect: (pl: Play) => setSelKey(playKey(pl)),
+    onPlayer: (pl: Play) => openPlayer({ id: pl.e.player.id, market: pl.e.market.key, line: pl.line, side: pl.side }) };
   const details = sel && <PlayDetails key={playKey(sel)} short pl={sel} fmt={fmt} action={<PickButton o={toOpp(sel)} />} />;
 
   const resetFilters = () => setGrid({ pvMinOdds: null, pvMaxOdds: null, phase: "pregame", pvBet: {} });
@@ -284,6 +287,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
         </SideRail>
       )}
       {!wide && sel && <Drawer onClose={() => setSelKey(null)}>{details}</Drawer>}
+      {popup}
     </div>
   );
 }
@@ -302,7 +306,7 @@ function sectionTitle(pl: Play, by: Exclude<PlaysGroupBy, "market">, slate: Slat
   };
 }
 
-interface RowProps { fmt: OddsFormat; showFair: boolean; booksOf: (pl: Play) => BookLine[]; rungsOf: (pl: Play) => Rung[]; stakeOf: (pl: Play) => Stake; toOpp: (pl: Play) => EdgeOpp; selected: string | null; onSelect: (pl: Play) => void }
+interface RowProps { fmt: OddsFormat; showFair: boolean; booksOf: (pl: Play) => BookLine[]; rungsOf: (pl: Play) => Rung[]; stakeOf: (pl: Play) => Stake; toOpp: (pl: Play) => EdgeOpp; selected: string | null; onSelect: (pl: Play) => void; onPlayer: (pl: Play) => void }
 
 /** Photo, bet, edge, best price, stake, buttons. Phones stack these on two lines instead. Columns after the bet are centered and evenly spaced, same as Player Cards. */
 const COLS = "@[640px]:grid-cols-[56px_minmax(0,1fr)_72px_222px_44px_98px] @[760px]:grid-cols-[56px_minmax(0,1fr)_92px_222px_64px_108px] @[900px]:grid-cols-[56px_minmax(0,1fr)_120px_222px_84px_118px] @[1080px]:grid-cols-[56px_minmax(0,1fr)_160px_262px_124px_138px]";
@@ -359,8 +363,8 @@ function BetLine({ pl, alt }: { pl: Play; alt: boolean }) {
   );
 }
 
-/** One play, player name on top. Phones: bet + price on one line, then edge + Pick. Wider: bet, edge, best price, stake and Pick in columns. Clicking the row shows the player's details. */
-function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected, onSelect }: { pl: Play } & RowProps) {
+/** One play, player name on top. Phones: bet + price on one line, then edge + Pick. Wider: bet, edge, best price, stake and Pick in columns. Clicking the name opens his game log; the rest of the row shows the play's details. */
+function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected, onSelect, onPlayer }: { pl: Play } & RowProps) {
   const { e } = pl;
   const [top, next] = pl.books;
   const [open, setOpen] = useState(false);
@@ -379,7 +383,7 @@ function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected
       <div className="row-span-2 @[640px]:row-span-1"><PlayerPhoto e={e} /></div>
       <div className="col-span-2 min-w-0 @[640px]:col-span-1">
         <div className="flex items-center gap-x-[5px] whitespace-nowrap text-[13px] leading-snug text-muted @[640px]:flex-wrap">
-          <span title={e.player.name} className="min-w-0 truncate text-[16px] font-bold tracking-[-0.01em] text-strong @[640px]:text-[15px]">{e.player.name}</span>
+          <button type="button" aria-haspopup="dialog" title={`${e.player.name} game log`} onClick={(ev) => { ev.stopPropagation(); onPlayer(pl); }} className="min-w-0 truncate text-left text-[16px] font-bold tracking-[-0.01em] text-strong hover:underline @[640px]:text-[15px]">{e.player.name}</button>
           <InjuryTag player={e.player} /> <PosMatchup e={e} /><LowMinutesTag e={e} />
         </div>
         <div className="mt-[3px] flex items-center gap-2">
