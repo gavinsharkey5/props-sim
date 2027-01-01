@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestOver, byFantasyPoints, comparablePlayers, compareFantasy, comparePlayers, compareType, fantasyPoints, fantasyType, higher, mainProps, searchPlayers } from "@/lib/compare";
+import { bestOver, byFantasyPoints, comparablePlayers, compareFantasy, compareGroups, comparePlayers, compareType, fantasyPoints, fantasyType, higher, mainProps, readSides, searchPlayers } from "@/lib/compare";
 import type { Player, Prop, Team } from "@/lib/types";
 
 const pl = (id: string, pos: string): Player => ({ id, sport: "NFL", name: id, teamId: "t", pos });
@@ -132,5 +132,41 @@ describe("compare: fantasy mode", () => {
   it("lists the most points first, partial totals last", () => {
     const main = mainProps([...rb, ...wr, two("part", "rec_yds", 200.5, -110, -110)]);
     expect(byFantasyPoints([pl("part", "WR"), pl("rb", "RB"), pl("wr", "WR")], main).map((p) => p.id)).toEqual(["wr", "rb", "part"]);
+  });
+});
+
+describe("compare: several players on a side", () => {
+  const P = Object.fromEntries([["w1", "WR"], ["w2", "WR"], ["w3", "TE"], ["w4", "WR"], ["r1", "RB"]].map(([id, pos]) => [id, pl(id, pos)]));
+  const pool = Object.values(P);
+  const lines = (id: string, rec: number, yds: number, td: number) => [prop(id, "rec", rec, [["fanduel", rec, -110]]), prop(id, "rec_yds", yds, [["fanduel", yds, -110]]), prop(id, "anytime_td", 0.5, [["fanduel", 0.5, td]])];
+  const all = [...lines("w1", 6.5, 80.5, 100), ...lines("w2", 3.5, 40.5, 300), ...lines("w3", 4.5, 50.5, 150), ...lines("w4", 5.5, 60.5, 150)];
+
+  it("reads both sides from the address, and old one-player links still work", () => {
+    const ids = (a: string | null, b: string | null, typeOf: typeof compareType | typeof fantasyType = compareType) => { const s = readSides(a, b, pool, typeOf); return [s.a.map((p) => p.id), s.b.map((p) => p.id), s.left]; };
+    expect(ids("w1", "w2")).toEqual([["w1"], ["w2"], 0]);
+    expect(ids("w1,w2,gone,w1", "w2,w3")).toEqual([["w1", "w2"], ["w3"], 0]); // nobody twice
+    expect(ids("w1,r1", "w3")).toEqual([["w1"], ["w3"], 1]);
+    expect(ids("w1,r1", "w3", fantasyType)).toEqual([["w1", "r1"], ["w3"], 0]);
+    expect(ids(null, "w1")).toEqual([[], ["w1"], 0]);
+  });
+  it("adds up lines, and expected touchdowns for yes/no odds", () => {
+    const g = compareGroups(mainProps(all), [P.w1, P.w2], [P.w3, P.w4]);
+    expect(g.rows.map((r) => [r.market.key, r.higher])).toEqual([["rec", null], ["rec_yds", "a"], ["anytime_td", "b"]]);
+    expect([g.rows[0].a.total, g.rows[0].b.total, g.rows[1].a.total, g.rows[1].b.total]).toEqual([10, 10, 121, 111]);
+    expect(g.rows[2].a.total).toBeCloseTo(-Math.log(0.5) - Math.log(0.75), 3);
+    expect(g.totals).toBeNull();
+  });
+  it("calls no winner with uneven sides or a missing line", () => {
+    const winners = (props: Prop[], a: Player[], b: Player[], scoring?: "full") => { const g = compareGroups(mainProps(props), a, b, scoring); return [g.higher, ...g.rows.map((r) => r.higher)]; };
+    expect(winners(all, [P.w1, P.w2], [P.w3])).toEqual([null, null, null, null]);
+    expect(winners(all, [P.w1, P.w2], [P.w3], "full")).toEqual([null, null, null, null]);
+    const g = compareGroups(mainProps(all.slice(1)), [P.w1, P.w2], [P.w3, P.w4], "full");
+    expect([g.higher, g.rows.find((r) => r.market.key === "rec")!.a.partial, g.totals!.a.missing]).toEqual([null, true, ["w1 Recs"]]);
+  });
+  it("fantasy totals are the one-against-one totals added up", () => {
+    const main = mainProps(all), one = (p: Player) => compareFantasy(main, p, undefined, "half").a!.points;
+    const g = compareGroups(main, [P.w1, P.w2], [P.w3, P.w4], "half");
+    expect(g.totals!.a.points).toBeCloseTo(one(P.w1) + one(P.w2), 6);
+    expect(g.totals!.b.points).toBeCloseTo(one(P.w3) + one(P.w4), 6);
   });
 });

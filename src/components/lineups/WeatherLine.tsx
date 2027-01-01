@@ -23,20 +23,18 @@ function Part({ icon, warn, warnBig = warn, label, big, small }: { icon?: React.
 export default function WeatherLine({ w }: { w?: GameWeather }) {
   if (!w) return null;
   const row = "items-center gap-2.5 whitespace-nowrap py-2.5 sm:gap-7", box = "border-t border-line px-3 sm:px-4";
-  const dome = <DomeIcon className="h-9 w-9 sm:h-10 sm:w-10" />;
-  if (w.place === "indoor") return <div className={box}><FitRow className={row}><Part label="Weather" icon={dome} small={w.canOpen ? "Indoors, roof can open" : "Indoors"} /></FitRow></div>;
+  if (w.place === "dome") return <div className={box}><FitRow className={row}><Part label="Stadium" icon={<DomeIcon className="h-9 w-9 sm:h-10 sm:w-10" />} small="Dome" /></FitRow></div>;
   const list = w.forecasts ?? [];
   if (!list.length) return <div className={box}><FitRow className={row}><span className="text-[15px] text-muted">No forecast yet</span></FitRow></div>;
-  const v = summarize(list), covered = w.place === "roof";
+  const v = summarize(list);
   const [, wind, from] = v.wind?.match(/^(\S+) mph ?(.*)$/) ?? [];
   return (
     <details className={cx(box, "group")}>
       <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
         <FitRow className={row}>
-          {covered && <span title="Covered stadium" className="flex items-center gap-2 text-[16px] font-semibold"><DomeIcon className="h-6 w-6 sm:h-10 sm:w-10" /><span className="max-sm:sr-only">Covered</span></span>}
-          {(v.label || v.temp) && <Part label="Sky and temperature" warn={v.wet && !covered} warnBig={v.cold && !covered} icon={<SkyIcon sky={v.sky ?? "cloudy"} night={v.night} className="h-10 w-10 sm:h-12 sm:w-12" />} big={v.temp} small={v.label} />}
-          {wind && <Part label="Wind" warn={v.windy && !covered} icon={<WindIcon className="h-6 w-6 sm:h-8 sm:w-8" />} big={wind} small={`mph${from ? ` ${from}` : ""}`} />}
-          {v.rain && <Part label="Chance of rain or snow" warn={v.wet && !covered} icon={<DropIcon className="h-5 w-5 sm:h-7 sm:w-7" />} big={v.rain} small={list.some((f) => f.snow) ? "snow" : "rain"} />}
+          {(v.label || v.temp) && <Part label="Sky and temperature" warn={v.wet} warnBig={v.cold} icon={<SkyIcon sky={v.sky ?? "cloudy"} night={v.night} className="h-10 w-10 sm:h-12 sm:w-12" />} big={v.temp} small={v.label} />}
+          {wind && <Part label="Wind" warn={v.windy} icon={<WindIcon className="h-6 w-6 sm:h-8 sm:w-8" />} big={wind} small={`mph${from ? ` ${from}` : ""}`} />}
+          {v.rain && <Part label="Chance of rain or snow" warn={v.wet} icon={<DropIcon className="h-5 w-5 sm:h-7 sm:w-7" />} big={v.rain} small={list.some((f) => f.snow) ? "snow" : "rain"} />}
           <span title={v.differ ? "The forecasts are far apart. Open to compare them." : list.length > 1 ? "The forecasts agree. Open to compare them." : undefined} className={cx("ml-auto flex items-center gap-1 text-[12px] leading-tight sm:text-[13px]", v.differ ? "text-warn" : "text-muted")}>
             {v.differ ? <span>Sources <span className="max-sm:block">differ</span></span> : list.length > 1 ? <><ICheck className="h-4 w-4 text-up max-sm:hidden" /><span>{list.length} <span className="max-sm:block">sources</span></span></> : "1 source"}
             <IChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />

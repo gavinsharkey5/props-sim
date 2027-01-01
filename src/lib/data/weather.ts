@@ -8,16 +8,15 @@
 export type Sky = "clear" | "partly" | "cloudy" | "fog" | "rain" | "snow" | "storm";
 /** One source's forecast. Temperature and sky are at kickoff; `wind` (mph) and `rain` (%) are the highest from kickoff through the next 3 hours. */
 export interface Forecast { source: "NWS" | "Open-Meteo" | "ESPN"; temp?: number; sky?: Sky; night?: boolean; wind?: number; windFrom?: string; rain?: number; snow?: boolean }
-/** `indoor`: roof closed or fixed. `canOpen`: the roof opens. `roof`: covered but open on the sides (SoFi). Otherwise open air. */
-export interface GameWeather { place: "indoor" | "roof" | "open"; canOpen?: boolean; forecasts?: Forecast[] }
+/** `dome`: under a roof, so there is no forecast. Counts SoFi, which is covered but open on the sides. */
+export interface GameWeather { place: "dome" | "open"; forecasts?: Forecast[] }
 
 const STADIUM: Record<string, [number, number]> = {
   BAL: [39.278, -76.6227], BUF: [42.7738, -78.787], CAR: [35.2258, -80.8528], CHI: [41.8623, -87.6167], CIN: [39.0955, -84.5161], CLE: [41.5061, -81.6995],
   DEN: [39.7439, -105.0201], GB: [44.5013, -88.0622], JAX: [30.3239, -81.6373], KC: [39.0489, -94.4839], MIA: [25.958, -80.2389], NE: [42.0909, -71.2643],
   NYG: [40.8135, -74.0745], NYJ: [40.8135, -74.0745], PHI: [39.9008, -75.1675], PIT: [40.4468, -80.0158], SEA: [47.5952, -122.3316], SF: [37.403, -121.97],
-  TB: [27.9759, -82.5033], TEN: [36.1665, -86.7713], WAS: [38.9076, -76.8645], LAC: [33.9535, -118.3392], LAR: [33.9535, -118.3392],
+  TB: [27.9759, -82.5033], TEN: [36.1665, -86.7713], WAS: [38.9076, -76.8645],
 };
-const ROOF_OPENS = new Set(["ARI", "ATL", "DAL", "HOU", "IND"]);
 const SOFI = new Set(["LAC", "LAR"]);
 
 export interface NwsHour { startTime: string; endTime: string; isDaytime?: boolean; temperature: number; windSpeed?: string; windDirection?: string; shortForecast?: string; probabilityOfPrecipitation?: { value?: number | null } }
@@ -81,12 +80,12 @@ const fromOpenMeteo = async (spot: string[], start: string) => readOpenMeteo(awa
 
 /** Forecasts are kept 30 minutes. Never throws: a source that fails is left out. */
 export async function kickoffWeather(home: string, start: string, v: EspnVenue): Promise<GameWeather> {
-  if (v.indoor) return { place: "indoor", ...(!v.neutral && ROOF_OPENS.has(home) && { canOpen: true }) };
+  if (v.indoor || (!v.neutral && SOFI.has(home))) return { place: "dome" };
   const spot = v.neutral ? undefined : STADIUM[home]?.map(String); // a neutral site isn't the home team's stadium
   const safe = (f: Promise<Forecast | null>) => f.catch((e) => { console.warn(`weather ${home}`, e); return null; });
   const got = spot ? await Promise.all([safe(fromNws(spot, start)), safe(fromOpenMeteo(spot, start))]) : [];
   const espn: Forecast | null = v.weather ? { source: "ESPN", temp: v.weather.temperature, sky: skyOf(v.weather.displayValue) } : null;
-  return { place: !v.neutral && SOFI.has(home) ? "roof" : "open", forecasts: [...got, espn].filter((f): f is Forecast => !!f) };
+  return { place: "open", forecasts: [...got, espn].filter((f): f is Forecast => !!f) };
 }
 
 const SKY_LABEL: Record<Sky, string> = { clear: "Clear", partly: "Partly cloudy", cloudy: "Cloudy", fog: "Fog", rain: "Rain", snow: "Snow", storm: "Storms" };
