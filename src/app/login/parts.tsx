@@ -6,7 +6,7 @@ export function LoginCard({ title, note, onSubmit, children }: { title: string; 
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-bg p-4">
       <form onSubmit={onSubmit} className="w-full max-w-sm rounded-2xl border border-line bg-panel p-6 shadow-xl">
         <div className="mb-6 flex items-center gap-2">
-          <LogoMark className="h-9 w-9" />
+          <LogoMark letters className="h-12 w-12" />
           <span className="text-xl font-bold tracking-tight">BuildMy<span className="text-pos">Betslip</span></span>
         </div>
         <h1 className="mb-1 text-lg font-semibold text-strong">{title}</h1>
