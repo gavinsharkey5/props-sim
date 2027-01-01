@@ -1,6 +1,8 @@
+import { getAccount, missingSettings, supabaseOn, type Account } from "@/lib/supabaseAuth";
+
 /**
- * Basic login: an allowlist of email:password pairs in the AUTH_USERS environment variable
- * (e.g. "me@example.com:pass1,friend@example.com:pass2"), and a signed session cookie.
+ * Login, and a signed session cookie. Who can sign in comes from Supabase when SUPABASE_URL is set; otherwise
+ * from an allowlist of email:password pairs in AUTH_USERS (e.g. "me@example.com:pass1,friend@example.com:pass2").
  * Uses Web Crypto only, so it runs in middleware (edge) and route handlers.
  */
 export const SESSION_COOKIE = "ps_session";
@@ -19,7 +21,7 @@ export function parseUsers(raw: string | undefined): AuthUser[] {
 
 /** login is required when users are configured, and always on Vercel deployments (fails closed) */
 export function authRequired(): boolean {
-  return parseUsers(process.env.AUTH_USERS).length > 0 || !!process.env.VERCEL_ENV;
+  return supabaseOn() || parseUsers(process.env.AUTH_USERS).length > 0 || !!process.env.VERCEL_ENV;
 }
 
 const enc = new TextEncoder();
@@ -49,8 +51,57 @@ export async function makeSession(email: string, now = Date.now()): Promise<stri
   return `${payload}|${await sign(payload)}`;
 }
 
+/** How long a Supabase session runs before asking Supabase if the login still exists. */
+export const RECHECK_MS = 30 * 60e3;
+const RETRY_MS = 60e3;
+let retryAt = 0; // Supabase didn't answer: leave it alone until then
+
+interface SupaSession { email: string; exp: number; id: string; issued: number; checked: number }
+
+async function packSupa(s: SupaSession): Promise<string> {
+  const payload = ["sb", encodeURIComponent(s.email), s.exp, encodeURIComponent(s.id), s.issued, s.checked].join("|");
+  return `${payload}|${await sign(payload)}`;
+}
+
+export const makeSupaSession = (a: Pick<Account, "id" | "email">, now = Date.now()) =>
+  packSupa({ email: a.email, id: a.id, exp: now + SESSION_DAYS * 864e5, issued: now, checked: now });
+
+async function readSupa(token: string | undefined, now: number): Promise<SupaSession | null> {
+  if (!token || missingSettings().length) return null;
+  const parts = token.split("|");
+  if (parts.length !== 7 || parts[0] !== "sb") return null;
+  if (!safeEqual(parts[6], await sign(parts.slice(0, 6).join("|")))) return null;
+  const [, em, exp, id, issued, checked] = parts;
+  return +exp > now ? { email: decodeURIComponent(em), exp: +exp, id: decodeURIComponent(id), issued: +issued, checked: +checked } : null;
+}
+
+/**
+ * For middleware: who is signed in, asking Supabase again every RECHECK_MS so removed people lose access.
+ * `renew` is a fresh cookie to send. If Supabase is down, people already signed in stay signed in.
+ */
+export async function checkSession(token: string | undefined, now = Date.now()): Promise<{ email: string | null; renew?: string }> {
+  if (!supabaseOn()) return { email: await readSession(token, now) };
+  const s = await readSupa(token, now);
+  if (!s) return { email: null };
+  if (now - s.checked < RECHECK_MS || now < retryAt) return { email: s.email };
+  const r = await getAccount(s.id);
+  if (!r.ok) {
+    console.error("couldn't recheck a login with Supabase", r.status, r.code);
+    retryAt = now + RETRY_MS;
+    return { email: s.email };
+  }
+  const a = r.value;
+  if (!a || a.banned || s.issued < a.validFrom) return { email: null };
+  return { email: a.email, renew: await packSupa({ ...s, email: a.email, checked: now }) };
+}
+
+export const sessionCookie = {
+  httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, path: "/", maxAge: SESSION_DAYS * 86400,
+};
+
 /** returns the signed-in email, or null */
 export async function readSession(token: string | undefined, now = Date.now()): Promise<string | null> {
+  if (supabaseOn()) return (await readSupa(token, now))?.email ?? null;
   if (!token) return null;
   const parts = token.split("|");
   if (parts.length !== 3) return null;

@@ -10,13 +10,18 @@ import { useLoadAccess } from "@/store/access";
 import { useAccountSets } from "@/lib/account/client";
 import { useAccountLimits } from "@/lib/account/limits";
 import { useDailyRollover, usePaperPing } from "@/lib/archive/client";
+import { firstVisit } from "@/lib/siteMove";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const theme = useApp((s) => s.settings.theme ?? "midnight");
-  useEffect(() => setReady(true), []);
+  useEffect(() => {
+    const old = firstVisit(window.location, () => localStorage);
+    if (old) window.location.replace(old); // comes straight back, with the settings saved at the old address
+    else setReady(true);
+  }, []);
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
-  const onLogin = usePathname() === "/login";
+  const onLogin = /^\/(login|move)(\/|$)/.test(usePathname()); // no menus, no saved settings needed
   // signed out (session expired or password changed): any API call answering 401 sends you to the sign-in page
   useEffect(() => {
     const w = window as Window & { __psFetch?: boolean };
