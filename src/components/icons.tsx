@@ -67,16 +67,4 @@ export const IWarn = ({ className }: { className?: string }) => (
     <path d="M12 9.4v5" stroke="var(--color-bg)" strokeWidth="2.4" strokeLinecap="round" /><circle cx="12" cy="18.2" r="1.4" fill="var(--color-bg)" />
   </svg>
 );
-const CLOUD = "M7 15.5a4 4 0 0 1 .4-8 5.5 5.5 0 0 1 10.5 1.6 3.3 3.3 0 0 1-.4 6.4z";
-export const ISun = (p: P) => base(<><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" /></>, p);
-export const IMoon = (p: P) => base(<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />, p);
-export const ICloud = (p: P) => base(<path d={CLOUD} transform="translate(0 1.5)" />, p);
-export const ICloudSun = (p: P) => base(<><path d="M8 3v1.5M3.5 5 4.6 6M2.5 10H4M12.5 5l-1 1M5.3 12A3.6 3.6 0 1 1 11 7.6" /><path d={CLOUD} transform="translate(3.6 5.6) scale(.85)" /></>, p);
-export const IRain = (p: P) => base(<><path d={CLOUD} transform="translate(0 -1.5)" /><path d="m8 17.5-1 3M12.5 17.5l-1 3M17 17.5l-1 3" /></>, p);
-export const ISnow = (p: P) => base(<><path d={CLOUD} transform="translate(0 -1.5)" /><path d="M8 18v.1M12 18v.1M16 18v.1M10 21v.1M14 21v.1" strokeWidth={2.6} /></>, p);
-export const IStorm = (p: P) => base(<><path d={CLOUD} transform="translate(0 -1.5)" /><path d="m13 15-3 3.5h3.5L11 22" /></>, p);
-export const IFog = (p: P) => base(<path d="M5 8h14M3 12h18M6 16h12" />, p);
-export const IWind = (p: P) => base(<path d="M3 9h11a2.7 2.7 0 1 0-2.6-3.5M3 13h15.5a2.7 2.7 0 1 1-2.6 3.5M3 17h7.5" />, p);
-export const IDrop = (p: P) => base(<path d="M12 3.5s6 6.2 6 10.5a6 6 0 0 1-12 0c0-4.3 6-10.5 6-10.5z" />, p);
-export const IRoof = (p: P) => base(<path d="M3 12c2-5 5.5-7 9-7s7 2 9 7M4 12h16v7H4zM10 19v-4h4v4" />, p);
 export const IWallet = (p: P) => base(<><path d="M19 7V5.5A1.5 1.5 0 0 0 17.5 4H5.5a2.5 2.5 0 0 0 0 5H19a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5.5A2.5 2.5 0 0 1 3 17.5v-11" /><path d="M16.5 14.5h.1" /></>, p);

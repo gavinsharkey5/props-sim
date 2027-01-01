@@ -164,3 +164,35 @@ html[data-theme="daylight"] { --lime: #84cc16; }
 .upload-glow { box-shadow: 0 0 22px 2px color-mix(in srgb, var(--color-pos) 50%, transparent); }
 .upload-glow:hover { box-shadow: 0 0 28px 5px color-mix(in srgb, var(--color-pos) 65%, transparent); }
 @media (max-width: 639px) { .upload-glow { box-shadow: 0 0 14px 1px color-mix(in srgb, var(--color-pos) 45%, transparent); } }
+/* the Lineups weather icons: colors, then slow, small movements */
+.wx { overflow: visible; --wx-sun: #fbbf24; --wx-cloud: #e2e8f0; --wx-cloud-dark: #94a3b8; --wx-rain: #38bdf8; --wx-snow: #e0f2fe; --wx-moon: #fde68a; }
+html[data-theme="daylight"] .wx { --wx-sun: #f59e0b; --wx-cloud: #a9b8cb; --wx-cloud-dark: #71829a; --wx-rain: #0284c7; --wx-snow: #60a5fa; --wx-moon: #d9a514; }
+.wx-sun { fill: var(--wx-sun); }
+.wx-sun-line { stroke: var(--wx-sun); }
+.wx-cloud { fill: var(--wx-cloud); }
+.wx-cloud-dark { fill: var(--wx-cloud-dark); }
+.wx-rain { stroke: var(--wx-rain); }
+.wx-drop { fill: var(--wx-rain); }
+.wx-snow { fill: var(--wx-snow); }
+.wx-fog { stroke: var(--wx-cloud-dark); }
+.wx-moon { fill: var(--wx-moon); }
+.wx-spin { transform-origin: 16px 16px; animation: wx-spin 24s linear infinite; }
+.wx-drift { animation: wx-drift 4s ease-in-out infinite alternate; }
+.wx-drift-back { animation: wx-drift 5s ease-in-out infinite alternate-reverse; }
+.wx-fall { animation: wx-fall 1.5s linear infinite; }
+.wx-slow { animation-duration: 3.3s; }
+.wx-flash { animation: wx-flash 4s linear infinite; }
+.wx-rock { transform-origin: 16px 16px; animation: wx-rock 5s ease-in-out infinite alternate; }
+.wx-twinkle { animation: wx-twinkle 3s ease-in-out infinite; }
+.wx-glow { animation: wx-twinkle 5s ease-in-out infinite; }
+.wx-bob { animation: wx-bob 2s ease-in-out infinite alternate; }
+.wx-gust { stroke-dasharray: 100; animation: wx-gust 3.5s ease-in-out infinite; }
+@keyframes wx-spin { to { transform: rotate(360deg); } }
+@keyframes wx-drift { from { transform: translateX(-1.2px); } to { transform: translateX(1.2px); } }
+@keyframes wx-fall { from { transform: translate(1px, -3px); opacity: 0; } 25%, 65% { opacity: 1; } to { transform: translate(-1.5px, 6px); opacity: 0; } }
+@keyframes wx-flash { 0%, 84%, 92%, 100% { opacity: 1; } 88%, 96% { opacity: 0.25; } }
+@keyframes wx-rock { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+@keyframes wx-twinkle { 50% { opacity: 0.45; } }
+@keyframes wx-bob { from { transform: translateY(-1px); } to { transform: translateY(1.5px); } }
+@keyframes wx-gust { 0%, 100% { stroke-dashoffset: 22; } 50% { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .wx * { animation: none; } }
