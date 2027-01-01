@@ -7,7 +7,6 @@ import { useApp } from "@/store/app";
 import { usePinchFit } from "@/lib/usePinchFit";
 import NewsTicker from "../NewsTicker";
 import UploadStatusLine from "../UploadStatusLine";
-import GamesList from "../GamesList";
 import SearchBox from "../SearchBox";
 import { Slip } from "../edges/common";
 import Shine from "../Shine";
@@ -15,10 +14,11 @@ import ParlaySlipCard, { useParlay } from "../ParlaySlipCard";
 import FitRow from "../FitRow";
 import { PhoneNumber } from "../plays/common";
 import { cx } from "../ui";
-import { IChevronDown, IMenu, ISettings, IStar } from "../icons";
+import { IChevronDown, ISettings, IStar } from "../icons";
 import BankrollMenu from "./BankrollMenu";
 import OddsRefresh from "./OddsRefresh";
-import { AppearanceMenu, LookOptions, Logo, SignedIn, SportSwitch, useSections, type Section } from "./nav";
+import PhoneBar from "./PhoneBar";
+import { AppearanceMenu, Logo, SportSwitch, useSections, type Section } from "./nav";
 
 /** Pages whose toolbar already has a search that filters the list in place. */
 const OWN_SEARCH = ["/", "/cards", "/ladders", "/td", "/parlays", "/odds"];
@@ -87,43 +87,6 @@ function GroupLink({ s }: { s: Section }) {
   );
 }
 
-/** Phones and tablets: the same page groups as computers, as green and lime tabs. Tap one to pick any of its pages. */
-function GroupTabs({ sections }: { sections: Section[] }) {
-  const [open, setOpen] = useState<string | null>(null);
-  const ref = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(null); };
-    const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(null); };
-    document.addEventListener("keydown", key);
-    document.addEventListener("pointerdown", away);
-    return () => { document.removeEventListener("keydown", key); document.removeEventListener("pointerdown", away); };
-  }, [open]);
-  return (
-    <nav ref={ref} className="order-1 flex w-full gap-1.5 sm:order-3 lg:hidden" aria-label="Page groups">
-      {sections.map((s, i) => (
-        <div key={s.key} className="relative flex-auto">
-          <button onClick={() => setOpen((o) => (o === s.key ? null : s.key))} aria-expanded={open === s.key} data-active={s.active || undefined}
-            className={cx("page-tab flex h-9 w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-1.5 text-[13px] font-semibold max-[359px]:gap-0.5 max-[359px]:px-1 max-[359px]:text-[12px]", s.active ? "text-strong" : "text-muted")}>
-            {s.label}<IChevronDown className={cx("h-3.5 w-3.5 shrink-0 opacity-70 transition-transform", open === s.key && "rotate-180")} />
-          </button>
-          {open === s.key && (
-            // the right half opens leftward, so the list stays on the screen
-            <div className={cx("absolute top-full z-50 mt-1.5 max-h-[calc(var(--view-h,100vh)-120px)] w-52 overflow-y-auto rounded-xl border border-line-2 bg-panel p-1.5 shadow-2xl", i < sections.length / 2 ? "left-0" : "right-0")}>
-              {s.tabs.map((t) => (
-                <Link key={t.key} href={t.href} onClick={() => setOpen(null)} aria-current={t.active ? "page" : undefined}
-                  className={cx("flex h-11 items-center gap-3 rounded-lg px-2.5 text-[14px] [&>svg]:h-[18px] [&>svg]:w-[18px]", t.active ? "bg-panel-2 font-semibold text-strong" : "font-medium text-muted hover:bg-panel-2 hover:text-fg")}>
-                  {t.icon}{t.label}
-                </Link>
-              ))}
-            </div>
-          )}
-        </div>
-      ))}
-    </nav>
-  );
-}
-
 /** Phone header: what 1 unit is worth for this sport, in dollars. The same number as on Settings. */
 function UnitBox() {
   const sport = useApp((s) => s.sport);
@@ -137,66 +100,11 @@ function UnitBox() {
   );
 }
 
-/** Phone menu: every page from the shared list, in the same groups as the tabs, plus today's games. */
-function MobileMenu({ sections, onClose }: { sections: Section[]; onClose: () => void }) {
-  const sport = useApp((s) => s.sport);
-  const active = useApp((s) => s.projectionSets.find((x) => x.id === s.activeSet[sport] && !x.sample));
-  const nSlip = useApp((s) => Object.keys(s.slip).length);
-  const nWatch = useApp((s) => s.watchlist.length);
-  const [gamesOpen, setGamesOpen] = useState(false);
-  const gamesRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (gamesOpen) gamesRef.current?.scrollIntoView({ block: "start" }); }, [gamesOpen]);
-  const hint: Record<string, React.ReactNode> = {
-    plays: nSlip ? <span className="text-pos">{nSlip} in slip</span> : null,
-    projections: active ? <span className="text-pos">{active.name}</span> : <span className="text-muted">Last 10 Avg</span>,
-  };
-  return (
-    <div className="fixed inset-0 z-50 lg:hidden" onClick={onClose}>
-      <div className="absolute inset-0 bg-black/60" />
-      <aside className="absolute left-0 top-0 flex h-full w-72 flex-col border-r border-line bg-panel" onClick={(e) => e.stopPropagation()}>
-        <Link href="/" onClick={onClose} className="flex h-14 shrink-0 items-center border-b border-line px-4"><Logo /></Link>
-        <div className="min-h-0 flex-1 overflow-y-auto pt-4">
-          <nav className="space-y-4 px-2" aria-label="All pages">
-            {sections.map((g) => (
-              <div key={g.key}>
-                {g.tabs.length > 0 && <div className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-dim">{g.label}</div>}
-                {(g.tabs.length ? g.tabs : [g]).map((t) => (
-                  <Link key={t.key} href={t.href} onClick={onClose} aria-current={t.active ? "page" : undefined}
-                    className={cx("flex items-center gap-3 rounded-lg px-3 py-2 text-sm", t.active ? "bg-panel-2 font-semibold text-fg" : "text-muted hover:bg-panel-2 hover:text-fg")}>
-                    <span className={cx("flex [&>svg]:h-4 [&>svg]:w-4", t.active && "text-pos")}>{t.icon}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block">{t.label}</span>
-                      {hint[t.key] && <span className="block truncate text-[11px] font-normal">{hint[t.key]}</span>}
-                    </span>
-                    {t.key === "watchlist" && nWatch > 0 && <span className="rounded bg-line px-1.5 text-[10px]">{nWatch}</span>}
-                  </Link>
-                ))}
-              </div>
-            ))}
-          </nav>
-          <div className="mt-4 border-t border-line px-4 py-3 sm:hidden">
-            <div className="px-1 pb-2 text-[10px] font-semibold uppercase tracking-wider text-dim">Look</div>
-            <LookOptions />
-            <div className="mt-3"><SignedIn /></div>
-          </div>
-          <div ref={gamesRef} className="border-t border-line sm:mt-4">
-            <button onClick={() => setGamesOpen((o) => !o)} aria-expanded={gamesOpen} className="flex w-full items-center justify-between px-5 py-3 text-[10px] font-semibold uppercase tracking-wider text-dim hover:text-fg">
-              Today&apos;s games <IChevronDown className={cx("h-3.5 w-3.5", gamesOpen && "rotate-180")} />
-            </button>
-            {gamesOpen && <GamesList />}
-          </div>
-        </div>
-      </aside>
-    </div>
-  );
-}
-
-/** The site's one layout: page groups across the top on computers, with the group's pages under them; on smaller screens just the groups, whose dropdowns list the pages, plus a menu. */
+/** The site's one layout: page groups across the top on computers, with the group's pages under them; on smaller screens the groups are a bar along the bottom (PhoneBar). */
 export default function Shell({ children }: { children: React.ReactNode }) {
   const sections = useSections();
   const path = usePathname();
   usePinchFit();
-  const [menu, setMenu] = useState(false);
   const cur = sections.find((s) => s.active);
   const ownSearch = OWN_SEARCH.includes(path);
   // small laptops: bring the current page's tab into view when the row is wider than the screen
@@ -207,13 +115,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   }, [path]);
   return (
     <div className="ml-[var(--view-x,0px)] flex min-h-screen w-[var(--view-w,auto)] lg:[--head:110px]">
-      {menu && <MobileMenu sections={sections} onClose={() => setMenu(false)} />}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-[var(--view-y,0px)] z-40 border-b border-line bg-bg/95 backdrop-blur">
-          {/* small screens: the page groups get their own row; on phones search does too, under it */}
+          {/* phones: search gets its own row, under this one */}
           <div className="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:gap-x-3 sm:px-5 lg:gap-y-0 lg:pb-2 lg:pt-0">
             <FitRow className="w-full items-center gap-x-2 sm:contents">
-            <button className="rounded-lg p-2 text-muted hover:bg-panel-2 max-sm:-ml-2 max-sm:shrink-0 lg:hidden" onClick={() => setMenu(true)} aria-label="Menu"><IMenu className="h-5 w-5" /></button>
+            <Link href="/" className="flex shrink-0 lg:hidden" aria-label="BuildMyBetslip home"><Logo small mark /></Link>
             {/* computers: logo and page groups up here, the group's pages and search in the row below */}
             <Link href="/" className="hidden h-14 shrink-0 items-center lg:flex" aria-label="BuildMyBetslip home"><span className="xl:hidden"><Logo small mark /></span><span className="hidden xl:block"><Logo small /></span></Link>
             <nav className="hidden shrink-0 items-center gap-1 lg:ml-3 lg:flex" aria-label="Page groups">{sections.filter((s) => s.tabs.length > 0).map((s) => <GroupLink key={s.key} s={s} />)}</nav>
@@ -231,7 +138,6 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             </div>
             </FitRow>
             <div aria-hidden className="order-3 -mx-5 hidden h-px w-[calc(100%+2.5rem)] bg-line lg:block" />
-            <GroupTabs sections={sections.filter((s) => s.tabs.length > 0)} />
             {cur && cur.tabs.length > 0 && (
               <nav ref={tabsRef} className="no-scrollbar order-4 -ml-2.5 -mr-1 hidden h-11 min-w-0 flex-[1_1_60%] gap-0.5 overflow-x-auto lg:flex" aria-label={`${cur.label} pages`}>
                 {cur.tabs.map((t) => (
@@ -246,8 +152,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             {!ownSearch && <SearchBox className="order-2 w-full max-w-none flex-none sm:order-1 sm:mx-auto sm:w-auto sm:max-w-[360px] sm:flex-1 lg:order-5 lg:mx-0 lg:ml-auto lg:w-60 lg:flex-none" />}
           </div>
         </header>
-        <main className="min-w-0 flex-1 px-3 pb-6 pt-4 sm:px-5"><NewsTicker /><UploadStatusLine />{children}</main>
+        <main className="min-w-0 flex-1 px-3 pb-[calc(var(--bar-h)+24px)] pt-4 sm:px-5 lg:pb-6"><NewsTicker /><UploadStatusLine />{children}</main>
       </div>
+      <PhoneBar sections={sections} />
     </div>
   );
 }

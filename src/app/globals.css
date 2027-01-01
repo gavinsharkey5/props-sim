@@ -121,22 +121,30 @@ html[data-theme="daylight"] { --gold: #e09a10; --gold-text: #7a4a00; }
   background: linear-gradient(160deg, color-mix(in srgb, var(--gold) 38%, var(--color-panel)), color-mix(in srgb, var(--gold) 14%, var(--color-panel)));
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gold) 45%, transparent);
 }
-/* Page group tabs (Bet, Research...) on phones and tablets: every tab blends the look's green with lime, drifting slowly; stronger on the open group. */
-:root { --lime: #a3e635; }
+/* The floating oval bar on phones and tablets (Bet, Research...; --bar-h is the room it takes at the bottom): the look's green blended with lime, drifting slowly. .page-tab is the page or group you're on, .page-sheet the list that opens above the bar. */
+:root { --lime: #a3e635; --bar-h: calc(70px + env(safe-area-inset-bottom, 0px)); }
 html[data-theme="daylight"] { --lime: #84cc16; }
 @media (width < 64rem) {
-.page-tab {
-  --edge: 65%; --tint: 24%;
+:is(.page-tab, .page-bar, .page-sheet) {
+  --edge: 65%; --tint: 16%;
   border-color: transparent;
   background:
     linear-gradient(100deg, color-mix(in srgb, var(--color-pos) var(--tint), var(--color-bg)), color-mix(in srgb, var(--lime) var(--tint), var(--color-bg)), color-mix(in srgb, var(--color-pos) var(--tint), var(--color-bg))) 0 0 / 200% 100% padding-box,
     linear-gradient(100deg, color-mix(in srgb, var(--color-pos) var(--edge), var(--color-bg)), color-mix(in srgb, var(--lime) var(--edge), var(--color-bg)), color-mix(in srgb, var(--color-pos) var(--edge), var(--color-bg))) 0 0 / 200% 100% border-box;
   animation: page-tab-drift 8s ease-in-out infinite alternate;
 }
+.page-sheet { --tint: 7%; }
+/* see-through like glass, so its edge is one color: a blended edge would show through */
+.page-bar {
+  border-color: color-mix(in srgb, color-mix(in srgb, var(--color-pos), var(--lime)) 50%, transparent);
+  background: linear-gradient(100deg, color-mix(in srgb, color-mix(in srgb, var(--color-pos) 22%, var(--color-bg)) 86%, transparent), color-mix(in srgb, color-mix(in srgb, var(--lime) 20%, var(--color-bg)) 86%, transparent), color-mix(in srgb, color-mix(in srgb, var(--color-pos) 22%, var(--color-bg)) 86%, transparent)) 0 0 / 200% 100%;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.45);
+}
+html[data-theme="daylight"] .page-bar { box-shadow: 0 8px 24px rgb(15 23 42 / 0.2); }
 }
 .page-tab[data-active] { --edge: 100%; --tint: 48%; }
 @keyframes page-tab-drift { to { background-position: 100% 0; } }
-@media (prefers-reduced-motion: reduce) { .page-tab { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :is(.page-tab, .page-bar, .page-sheet) { animation: none; } }
 .gold-chest {
   border-color: color-mix(in srgb, var(--gold) 50%, transparent);
   background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 20%, var(--color-panel)), var(--color-panel) 180px);
