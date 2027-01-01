@@ -254,7 +254,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
             {negAtd && (group === "all" || group === "td") && (
               <section aria-label="Anytime TDs under your minimum edge" className={CARD}>
                 <FitRow className={HEAD}>
-                  <h2 className="flex items-center gap-1 whitespace-nowrap text-[17px] font-bold tracking-[-0.015em] text-strong">{shownNeg.length} ATD Under {atdPct}% Edge <InfoTip label="ATD under your minimum edge" text="Anytime TDs the file projects that are under your minimum edge at today's prices. Stakes come from your Anytime TD table; negative edges use its first column (1–10%). Not counted in Plays or Total Stake." /></h2>
+                  <h2 className="flex items-center gap-1 whitespace-nowrap text-[17px] font-bold tracking-[-0.015em] text-strong">{shownNeg.length} ATD Under {atdPct}% Edge <InfoTip label="ATD under your minimum edge" text="Anytime TDs the file projects that are under your minimum edge at today's prices. Stakes come from your Anytime TD table; negative edges use its first column (under 20%). Not counted in Plays or Total Stake." /></h2>
                 </FitRow>
                 {shownNeg.length > 0 ? negSections.map((x) => <PlaySection key={x.key} s={x} noun="ATD" {...fold("neg", x)} {...row} />)
                   : <p className="border-t border-line px-3 py-8 text-center text-sm text-muted">No Anytime TDs under {atdPct}% edge right now.</p>}
