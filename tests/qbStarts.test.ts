@@ -22,6 +22,12 @@ describe("quarterback starts", () => {
     expect(parseStarts(games, snaps, qbs, { "2026-12-20 H": ["3", "77"] }).dates).toEqual({ 2: ["2026-12-20"], 3: ["2026-12-20"] });
     expect(parseStarts(games, snaps, qbs, { "2026-12-20 H": ["1", "3"] }).dates).toEqual({ 1: ["2026-12-20"], 2: ["2026-12-20"], 3: ["2026-12-20"] });
   });
+  it("finds a starter who left after one snap, when asked to look closely", () => {
+    const games = [row("2026-01-04", "C", "B")], snaps = [snap("2026-01-04", "H", "a", 1), snap("2026-01-04", "H", "c", 74), snap("2026-01-04", "W", "b", 65)];
+    expect(parseStarts(games, snaps, qbs).doubts).toEqual([]);
+    expect(parseStarts(games, snaps, qbs, {}, true).doubts.map((d) => d.key)).toEqual(["2026-01-04 H"]);
+    expect(parseStarts(games, snaps, qbs, { "2026-01-04 H": ["1"] }, true).dates).toEqual({ 1: ["2026-01-04"], 2: ["2026-01-04"] });
+  });
   it("skips games still to be played and games with no snap counts yet", () => {
     expect(parseStarts([row("2026-12-27", "A", "B"), row("2027-01-03", "A", "B", "")], [], qbs)).toEqual({ dates: {}, through: "", doubts: [] });
   });
