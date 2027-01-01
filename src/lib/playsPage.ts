@@ -28,7 +28,7 @@ type Options = Parameters<typeof collectPlays>[1];
 /** What the Plays page lists: its main lines, and its alt lines (null when they're switched off). */
 export function playsOptions(p: PlaysPrefs): { main: Options; alt: Options | null } {
   const base = {
-    myBooks: p.myBooks, floor: p.floorPct / 100, defFloor: p.defPct / 100, alts: false, minOdds: p.minOdds, maxOdds: p.maxOdds, minLiquidity: p.minLiquidity, requireAgree: p.agree,
+    myBooks: p.myBooks, floor: p.floorPct / 100, defFloor: p.defPct / 100, alts: false, ownLines: true, minOdds: p.minOdds, maxOdds: p.maxOdds, minLiquidity: p.minLiquidity, requireAgree: p.agree,
     keep: countBetFilters(p.bet, p.sport) ? ((e, side, line) => passesBet(e, side, line, p.bet)) as Options["keep"] : undefined,
   };
   return {

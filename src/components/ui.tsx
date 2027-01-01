@@ -205,7 +205,7 @@ export function BookBadge({ book, size = "sm", className, iconOnly }: { book: st
   );
 }
 
-/** Dollars available at a prediction market's price. Shows nothing for books that don't say (sportsbooks). */
+/** Dollars available at a prediction market's price. Shows nothing for books that don't say (sportsbooks). In an opened prop use BookMoney, which also has Polymarket. */
 export function Liquidity({ money, word, className }: { money?: number | null; word?: boolean /* "$1.2k available" */; className?: string }) {
   if (money == null) return null;
   return <span className={cx("whitespace-nowrap text-[11.5px] font-normal tabular-nums tracking-normal text-dim", className)} title={`${fullMoney(money)} available to bet at this price`}>{shortMoney(money)}{word ? " available" : <span className="sr-only"> available</span>}</span>;

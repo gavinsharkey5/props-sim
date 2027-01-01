@@ -9,9 +9,10 @@ import { useNow } from "@/lib/useNow";
 import type { AltStep, LadderRow } from "../PlayerView";
 import { PickButton } from "../edges/common";
 import { hitLabel, recentHit } from "@/lib/recent";
+import BookMoney from "../BookMoney";
 import FeeNote from "../FeeNote";
 import Unverified from "../Unverified";
-import { BookBadge, Liquidity, cx, fmtLine } from "../ui";
+import { BookBadge, cx, fmtLine } from "../ui";
 import { IArrowDown, IArrowUp } from "../icons";
 
 const GRID = "grid grid-cols-[52px_42px_72px_56px_62px] items-center justify-between gap-x-1";
@@ -48,7 +49,7 @@ export default function AllLines({ rows, main, side0, fmt, showFair, altOpp }: {
               </div>
               {on && (
                 <ul className="mb-2 space-y-1 rounded-lg bg-panel-2 px-3 py-2 text-[13px]">
-                  {books.map((b) => { const x = b[side]!; return <li key={b.book} className={cx("flex items-center gap-3", isOldPrice(x.updated, x.e.game.start, now) && "opacity-50")}><BookBadge book={b.book} size="sm" className="flex-1 text-muted" /><Liquidity money={x.money} className="text-[12px]!" /><span className="whitespace-nowrap text-[12px] text-dim">{priceAge(x.updated, now)}</span><b className="w-11 text-right text-strong">{formatOdds(x.odds, fmt)}</b><span className={cx("w-14 text-right", cls(x))}>{value(x)}</span></li>; })}
+                  {books.map((b) => { const x = b[side]!; return <li key={b.book} className={cx("flex items-center gap-3", isOldPrice(x.updated, x.e.game.start, now) && "opacity-50")}><BookBadge book={b.book} size="sm" className="flex-1 text-muted" /><BookMoney e={x.e} book={b.book} line={l.line} side={side} odds={x.odds} money={x.money} className="text-[12px]!" /><span className="whitespace-nowrap text-[12px] text-dim">{priceAge(x.updated, now)}</span><b className="w-11 text-right text-strong">{formatOdds(x.odds, fmt)}</b><span className={cx("w-14 text-right", cls(x))}>{value(x)}</span></li>; })}
                 </ul>
               )}
             </li>

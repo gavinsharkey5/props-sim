@@ -210,7 +210,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
             {filters}
             {football && <NumberRow label="Minimum Anytime TD Edge" info="Same as Min Edge, but only for Anytime TD." unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}
             <NumberRow label={`1 Unit for ${sport}`} info={`Your normal bet size.${football ? " Anytime TD stakes are set separately." : ""}`} unit="$" before step={5} value={unit} onChange={(v) => setSettings({ flatStakes: { ...flatStakes, [sport]: Math.max(1, v || 1) } })} />
-            <NumberRow label="Minimum Liquidity" unit="$" before step={10} value={minLiquidity} info="Exchange prices with less money than this are never picked as the best price. Lists still show them. Polymarket is not affected." onChange={(v) => setEdgePrefs({ minLiquidity: Math.max(0, v) })} />
+            <NumberRow label="Minimum Liquidity" unit="$" before step={10} value={minLiquidity} info="Exchange prices with less money than this are never picked as the best price. Opened lists still show them." onChange={(v) => setEdgePrefs({ minLiquidity: Math.max(0, v) })} />
             <CheckRow phone label="Projection Agrees" info="Only bets that win if your projection is right." on={agree} onChange={(v) => setGrid({ playsAgree: v })} />
             <CheckRow phone label="Show Alt Lines" info="Also lists bets at lines other than the main one." on={alts} onChange={(v) => setGrid({ playsAlts: v })} />
             {alts && <NumberRow label="Longest Alt Odds" unit="+" before step={50} value={altMax} info="Hides an alt line when every book is above this. Listed lines always show the best price." onChange={(v) => setGrid({ playsAltMax: Math.max(100, v || 100) })} />}
@@ -333,7 +333,7 @@ function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected
   const [open, setOpen] = useState(false);
   const id = useId();
   const st = stakeOf(pl);
-  const alt = e.prop.alt || pl.line !== e.line;
+  const alt = e.prop.alt || (pl.line !== e.line && !pl.own);
   const books = alt ? [] : booksOf(pl);
   const fair = formatOdds(probToAmerican(pl.p), fmt);
   const allPrices = pl.books.map((b) => `${b.book} ${formatOdds(b.odds, fmt)}`).join(", ");

@@ -18,7 +18,7 @@ export function feeNote(books: string[]): string {
 /** Exchange prices with less than this behind them can't really be bet, so they never count as a best price. */
 export const MIN_MONEY = 10;
 
-/** Dollars available on one side. Null when the book doesn't say (sportsbooks). */
+/** Dollars available on one side. Null when the book doesn't say (sportsbooks, and Polymarket props: see polymarket.ts). */
 export const moneyOn = (b: Pick<BookPrice, "liquidity" | "overMoney" | "underMoney">, side: Side): number | null => (side === "over" ? b.overMoney : b.underMoney) ?? b.liquidity ?? null;
 
 /** Dollars available, short enough to sit beside a price: "$0.08", "$85", "$1.2k", "$48k". Rounds down, so it never promises more than is there. */
@@ -31,12 +31,8 @@ export function shortMoney(m: number): string {
 /** The same without shortening: "$0.08", "$1,290". */
 export const fullMoney = (m: number): string => (m < 1 ? shortMoney(m) : `$${Math.floor(m).toLocaleString("en-US")}`);
 
-/**
- * Is there too little money on this side to bet it? Never for Polymarket: its amounts are added after the prices load (see polymarket.ts)
- * and are only shown, so they don't change which price is best.
- */
-export function tooThin(b: Pick<BookPrice, "liquidity" | "overMoney" | "underMoney"> & { book?: string }, side: Side, min = MIN_MONEY): boolean {
-  if (b.book === "polymarket") return false;
+/** Is there too little money on this side to bet it? */
+export function tooThin(b: Pick<BookPrice, "liquidity" | "overMoney" | "underMoney">, side: Side, min = MIN_MONEY): boolean {
   const m = moneyOn(b, side);
   return m != null && m < min;
 }

@@ -4,6 +4,7 @@ import { formatOdds, formatPct, probToAmerican, type OddsFormat } from "@/lib/od
 import type { BookLine } from "@/lib/plays";
 import { isOldPrice, priceAge } from "@/lib/bookPrice";
 import { useNow } from "@/lib/useNow";
+import BookMoney from "../BookMoney";
 import FeeNote from "../FeeNote";
 import { IChevronDown } from "../icons";
 import { BookBadge, Liquidity, cx, fmtLine } from "../ui";
@@ -39,7 +40,6 @@ export default function BookLines({ id, e, side, lines, fmt, showFair }: { id: s
   const now = useNow();
   const aged = lines.some((b) => b.updated); // sample data has no times
   const priced = lines.some((b) => b.edge != null); // no projections: no edge column
-  const moneyOf = (b: BookLine) => (side === "over" ? b.over != null && b.overMoney : b.under != null && b.underMoney) || undefined;
   const price = (s: Side, x: number | null) => <td className={cx("py-1 text-right", s === side ? "font-bold text-strong" : "text-muted")}>{x != null ? formatOdds(x, fmt) : "—"}</td>;
   return (
     <div id={id} onClick={(ev) => ev.stopPropagation()} className="col-span-full mt-1 cursor-default rounded-lg border border-line bg-bg px-3 py-2 max-sm:px-2">
@@ -58,7 +58,7 @@ export default function BookLines({ id, e, side, lines, fmt, showFair }: { id: s
         <tbody>
           {lines.map((b) => (
             <tr key={b.book} className={cx("border-t border-line", isOldPrice(b.updated, e.game.start, now) && "opacity-50")}>
-              <td className="py-1"><span className="flex items-center gap-2 max-sm:gap-1"><BookBadge book={b.book} size="sm" className="text-[13px]! text-fg max-sm:gap-1! max-sm:text-[11.5px]!" /><Liquidity money={moneyOf(b)} className="text-[12px]! max-sm:text-[11px]!" /></span></td>
+              <td className="py-1"><span className="flex items-center gap-2 max-sm:gap-1"><BookBadge book={b.book} size="sm" className="text-[13px]! text-fg max-sm:gap-1! max-sm:text-[11.5px]!" /><BookMoney e={e} book={b.book} line={b.line} side={side} odds={b[side]} money={side === "over" ? b.overMoney : b.underMoney} className="text-[12px]! max-sm:text-[11px]!" /></span></td>
               {!yesNo && <td className={cx("py-1 text-right font-semibold", b.line === e.line ? "text-fg" : "text-warn")} title={b.line === e.line ? undefined : `Most books have ${fmtLine(e.line)}`}>{fmtLine(b.line)}</td>}
               {price("over", b.over)}
               {price("under", b.under)}

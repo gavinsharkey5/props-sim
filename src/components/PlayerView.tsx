@@ -10,7 +10,7 @@ import ParlayBoard, { atdLegs, mainLegs, type Leg, type ParlayKind } from "./Par
 import { boardLegs, ladderRows, parlayKind, type AltStep, type LadderRow } from "./boardLegs";
 export type { AltStep, LadderRow };
 import { NO_BET, passesBet } from "@/lib/betFilters";
-import { cardSide, collectPlays, ladderRungs, mainPrices } from "@/lib/plays";
+import { cardSide, collectPlays, isOwnLine, ladderRungs, mainPrices, ownEdgeAt } from "@/lib/plays";
 import { hasStarList, isStar } from "@/lib/stars";
 import type { EvalProp, Side } from "@/lib/evaluate";
 import { capStake } from "@/lib/betLimits";
@@ -76,8 +76,8 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
 
   // alt lines per player|market: every line other than the main one, at the user's books, clearing the alt filters
   const altsBy = useMemo(() => {
-    const mainLine = new Map<string, number>();
-    for (const e of evals) if (!e.prop.alt) mainLine.set(`${e.player.id}|${e.market.key}`, e.line);
+    const mainLine = new Map<string, number>(), mainProp = new Map<string, EvalProp>();
+    for (const e of evals) if (!e.prop.alt) { mainLine.set(`${e.player.id}|${e.market.key}`, e.line); mainProp.set(`${e.player.id}|${e.market.key}`, e); }
     const best = new Map<string, AltStep>();
     const altMin = minOdds ?? ap.minOdds, altMax = maxOdds ?? ap.maxOdds;
     for (const e of evals) {
@@ -89,6 +89,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
           if (tooThin(b, side, minLiquidity)) continue;
           const odds = side === "over" ? b.over : b.under, edge = side === "over" ? b.edgeOver : b.edgeUnder, p = side === "over" ? b.pOver : b.pUnder;
           if (odds == null || edge == null || p == null) continue;
+          if (isOwnLine(e, b, minLiquidity) || edge <= (ownEdgeAt(mainProp.get(pm), side, b.line, { myBooks, minLiquidity }) ?? -Infinity)) continue; // the main row already counts this number
           if (edge * 100 < ap.threshold || p * 100 < ap.minProb || odds < altMin || odds > altMax) continue;
           if (ap.requireAgree && e.projection != null && (side === "over" ? e.projection <= b.line : e.projection >= b.line)) continue;
           const k = `${pm}|${side}|${b.line}`;
@@ -123,7 +124,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
         fair: bks[0] && bks[0].line !== e.line && bks[0].p != null ? probToAmerican(bks[0].p) : e.fair ? (over ? e.fair.over : e.fair.under) : null,
         best: bks[0] ? { book: bks[0].book, odds: bks[0].odds, line: bks[0].line, money: bks[0].money } : undefined,
         bookCount: bks.length,
-        offLine: !!bks[0] && bks[0].line !== e.line,
+        offLine: !!bks[0] && bks[0].line !== e.line && !bks[0].own,
         alts: altsBy.get(`${e.player.id}|${e.market.key}`) ?? [],
       };
       const list = by.get(e.player.id) ?? [];
@@ -305,7 +306,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
                 <SortTh label="Hit %" {...atdSp("hit")} className="px-3 py-2.5 text-center font-semibold" />
                 <SortTh label="Fair" {...atdSp("fair")} className="px-3 py-2.5 text-center font-semibold" />
                 <SortTh label="Best Price" {...atdSp("price")} className="px-3 py-2.5 text-center font-semibold" />
-                <SortTh label="Liquidity" {...atdSp("money")} className="px-3 py-2.5 text-center font-semibold" title="Dollars available to bet at that price. Blank for sportsbooks" />
+                <SortTh label="Liquidity" {...atdSp("money")} className="px-3 py-2.5 text-center font-semibold" title="Dollars available to bet at that price. Blank for sportsbooks and Polymarket: open a player to see Polymarket's" />
                 <SortTh label="Edge" {...atdSp("edge")} className="px-3 py-2.5 text-center font-semibold" />
                 <SortTh label="Table Cell" {...atdSp("cell")} className="px-3 py-2.5 text-center font-semibold" />
                 <SortTh label="Stake" {...atdSp("stake")} className="px-3 py-2.5 text-center font-semibold" />
@@ -360,7 +361,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
   const parlaySrc = useApp((st) => st.grid.parlaySource);
   const src = parlayKind(parlaySrc, sport);
   const bet = useApp((st) => st.grid.pvBet) ?? NO_BET;
-  const playsPool = useMemo(() => collectPlays(evals, { myBooks, floor, defFloor, alts: false, minOdds, maxOdds, atdFloor: sport === "NBA" ? null : atdFloor, keep: (e, side, line) => passesBet(e, side, line, bet) })
+  const playsPool = useMemo(() => collectPlays(evals, { myBooks, floor, defFloor, alts: false, ownLines: true, minOdds, maxOdds, atdFloor: sport === "NBA" ? null : atdFloor, keep: (e, side, line) => passesBet(e, side, line, bet) })
     .flatMap((pl): Leg[] => pl.books.map((b) => ({
       e: pl.e, book: b.book, odds: b.odds, p: pl.p, edge: b.edge,
       label: pl.e.market.binary ? `${pl.e.market.label} ${pl.side === "over" ? "Yes" : "No"}` : `${pl.side === "over" ? "o" : "u"}${fmtLine(pl.line)} ${pl.e.market.short}`,

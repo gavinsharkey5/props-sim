@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { collectPlays, groupOf } from "@/components/PlaysList";
 import { MARKET_BY_KEY } from "@/lib/markets";
-import { ALT_RUNGS, bookLines, ladderRungs, rungOf } from "@/lib/plays";
+import { ALT_RUNGS, bookLines, ladderRungs, mainPrices, rungOf } from "@/lib/plays";
 import type { EvalBook, EvalProp } from "@/lib/evaluate";
 
 const ev = (player: string, market: string, line: number, books: [string, number, number][], alt = false) =>
@@ -193,5 +193,54 @@ describe("ladderRungs", () => {
   it("lists a book once per rung, at its better price", () => {
     const r = ladderRungs([...evals, ev("a", "rush_yds", 39.5, [["dk", 280, 1.2]], true)], "over", 39.5, o);
     expect(r[1].prices.map((x) => [x.book, x.odds])).toEqual([["dk", 280], ["fd", 260]]);
+  });
+});
+
+describe("a book's own line close to the main line", () => {
+  // Justice Hill, 12/31: most books 19.5, DraftKings 20.5 with the bigger edge on the under
+  const hill = (dkLine = 20.5, dkEdge = 0.276) => ({
+    prop: { id: "hill-rec_yds-19.5", alt: false }, player: { id: "hill", name: "Justice Hill" }, team: { id: "t" }, opp: { id: "o" }, game: { id: "g" },
+    market: MARKET_BY_KEY.rec_yds, side: "under", line: 19.5,
+    books: ([["novig", 19.5, -104, 0.265], ["caesars", 19.5, -110, 0.231], ["dk", dkLine, -109, dkEdge]] as const)
+      .map(([book, line, under, edgeUnder]) => ({ book, line, over: -115, under, edgeOver: -0.3, edgeUnder, pOver: 0.35, pUnder: 0.65 })),
+  }) as unknown as EvalProp;
+  const o = { myBooks: ["novig", "caesars", "dk"], floor: 0.25, alts: false, ownLines: true };
+  const at = (e: EvalProp, x = {}) => collectPlays([e], { ...o, ...x }).map((p) => [p.line, p.books[0].book, p.own]);
+  it("shows the higher edge, and doesn't repeat it as an alt line", () => {
+    expect(at(hill())).toEqual([[20.5, "dk", true]]);
+    expect(at(hill(), { altsOnly: true })).toEqual([]);
+  });
+  it("keeps the main line when its edge is higher", () => expect(at(hill(20.5, 0.26))).toEqual([[19.5, "novig", undefined]]));
+  it("leaves a line far from the others as an alt", () => {
+    expect(at(hill(34.5, 0.6))).toEqual([[19.5, "novig", undefined]]);
+    expect(at(hill(34.5, 0.6), { altsOnly: true })).toEqual([[34.5, "dk", undefined]]);
+  });
+  it("changes nothing for Paper Trades, which leaves the option off", () => {
+    expect(at(hill(), { ownLines: false })).toEqual([[19.5, "novig", undefined]]);
+    expect(at(hill(), { ownLines: false, altsOnly: true })).toEqual([[20.5, "dk", undefined]]);
+  });
+  it("lists an alt price at that number only when it beats the book's own", () => {
+    const alt = (edge: number) => ({ ...hill(), prop: { id: "x", alt: true }, line: 20.5, books: [{ book: "caesars", line: 20.5, over: -120, under: 100, edgeOver: -0.3, edgeUnder: edge, pOver: 0.35, pUnder: 0.65 }] }) as unknown as EvalProp;
+    const lines = (edge: number) => collectPlays([hill(), alt(edge)], { ...o, altsOnly: true }).map((p) => p.books[0].book);
+    expect(lines(0.26)).toEqual([]);
+    expect(lines(0.35)).toEqual(["caesars"]);
+  });
+  it("skips a book's closer line when nobody can really bet it", () => {
+    // Quentin Grimes, 12/31: ProphetX 2.5 had $4 behind it, its 3.5 had $35
+    const grimes = (money: number) => ({
+      ...hill(), prop: { id: "grimes-reb-2.5", alt: false }, market: MARKET_BY_KEY.reb, line: 2.5,
+      books: [["dk", 2.5, -111, 0.299, undefined], ["prophetx", 2.5, -123, 0.24, money], ["prophetx", 3.5, 178, 0.405, 35]]
+        .map(([book, line, over, edgeOver, m]) => ({ book, line, over, under: -110, edgeOver, edgeUnder: -0.3, pOver: 0.6, pUnder: 0.4, overMoney: m, underMoney: m })),
+    }) as unknown as EvalProp;
+    const x = { myBooks: ["dk", "prophetx"] }, q = { ...x, minLiquidity: 10 };
+    expect(at(grimes(4), x)).toEqual([[3.5, "prophetx", true]]);
+    expect(at(grimes(50), x)).toEqual([[2.5, "dk", undefined]]);
+    for (const m of [4, 50]) expect(mainPrices(grimes(m), "over", q)[0].book).toBe(bookLines(grimes(m), "over", q)[0].book);
+  });
+  it("Player Cards and the dropdown lead with the same price", () => {
+    const q = { myBooks: o.myBooks, minLiquidity: 10 };
+    expect(mainPrices(hill(), "under", q)[0]).toMatchObject({ book: "dk", line: 20.5 });
+    expect(bookLines(hill(), "under", q).map((b) => b.book)).toEqual(["dk", "novig", "caesars"]);
+    expect(bookLines(hill(34.5, 0.6), "under", q).map((b) => b.book)).toEqual(["novig", "caesars", "dk"]);
   });
 });

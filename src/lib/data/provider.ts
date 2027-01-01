@@ -1,7 +1,6 @@
 import type { BookGameLine, Prop, Slate, Sport } from "../types";
 import { mockProvider } from "./mock";
 import { oddsApiProvider } from "./oddsapi";
-import type { GameDepth } from "../polymarket";
 import type { HeldOdds } from "../paper/schedule";
 
 export interface OddsMeta { provider?: string; lineHistory?: boolean /* getLineHistory has data */; creditsRemaining?: number; creditsUsed?: number; error?: string }
@@ -27,8 +26,8 @@ export interface DataProvider {
   refreshGame?(sport: Sport, gameId: string): Promise<{ at: number; meta: OddsMeta }>;
   /** When a game's odds were last pulled (ms). */
   gameAt?(sport: Sport, gameId: string): Promise<number | null>;
-  /** Money available at Polymarket for one game, and how many seconds that answer lasts (live providers only). */
-  getDepth?(sport: Sport, gameId: string): Promise<{ depth: GameDepth; seconds: number }>;
+  /** The Polymarket market behind each of a game's Polymarket prices, by betKey (live providers only). */
+  getPolymarkets?(sport: Sport, gameId: string): Promise<Record<string, string>>;
   getLineHistory(sport: Sport, propId: string, book: string): Promise<{ t: string; over: number | null; under?: number | null }[]>;
   /** Optional: a sample projections CSV for demos. */
   sampleProjectionsCsv?(sport: Sport): Promise<string>;
