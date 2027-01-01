@@ -32,6 +32,7 @@ import { nflSimulatorHref } from "@/lib/nflSim/link";
 import BookMoney from "../BookMoney";
 import { POLY } from "@/lib/polymarket";
 import Unverified from "../Unverified";
+import FitRow from "../FitRow";
 import { BookBadge, CHIP, Headshot, TeamLogo, cx, edgeTint, fmtGameTime, fmtLine, gradeTint } from "../ui";
 import { IAltLadder, IChart, IChevron, IChevronDown, IMainHouse, IShare, IStar } from "../icons";
 import { SortTh, oddsKey, sortControl, sortRows, type SortState } from "../sortable";
@@ -219,6 +220,7 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
   const edge = shown?.edge ?? null;
   const l10Vals = pick("l10").map((i) => allVals[i]), l10 = hitRate(l10Vals, e.line, side);
   const noEdge = !e.fair && e.projection == null;
+  const slim = noEdge && !hasProjections; // no projections uploaded: on phones everything above the chart is compact, so the bars show without scrolling
   const bestPrice = shown ? <span className={cx("flex min-w-0 max-w-full items-center justify-center gap-x-2 max-sm:gap-x-1", noEdge ? "text-[20px]" : "text-[20px] sm:text-[28px]")}>{formatOdds(shown.odds, fmt)}<BookBadge book={shown.book} size="sm" className="text-[13px]! font-medium text-muted max-sm:gap-1! max-sm:text-[11.5px]!" /></span> : "—";
   const simArgs = { name: player.name, pos: player.pos, values: projections[player.id]?.values, market: e.market.key, line: e.line, over: e.best.over?.odds, under: e.best.under?.odds };
   const simHref = sport === "NBA" ? simulatorHref(simArgs) : nflSimulatorHref(simArgs);
@@ -249,7 +251,7 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
 
   // ---------- the bet ----------
   const picker = (
-        <div className="flex items-center gap-2 rounded-xl bg-panel p-4 max-sm:col-span-2">
+        <div className={cx("flex items-center gap-2 rounded-xl bg-panel p-4 max-sm:col-span-2", slim && "max-sm:p-2")}>
           <div role="radiogroup" aria-label="Side" className="flex rounded-lg bg-bg p-1 max-sm:flex-1">
             {(["over", "under"] as Side[]).map((s) => (
               <button key={s} role="radio" aria-checked={side === s} onClick={() => { setSideOverride(s); setPickedBook(null); }} className={cx("h-9 rounded-md px-4 text-[14px] font-semibold max-sm:flex-1", side === s ? "bg-panel-2 text-strong ring-1 ring-inset ring-line-2" : "text-muted hover:text-fg")}>{lean(s)}</button>
@@ -270,7 +272,8 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
           )}
         </div>
   );
-  const matchTile = <Stat label={side === e.side ? "Matchup" : `${lean(e.side)} Matchup`}><a href="#matchup" onClick={popup && ((ev) => { ev.preventDefault(); document.getElementById("matchup")?.scrollIntoView({ block: "start" }); })} title="Defense, recent form and history combined, A to F" className={cx(CHIP, "text-[16px]", gradeTint(e.grade))}>{e.grade}</a></Stat>;
+  const grade = (cls: string) => <a href="#matchup" onClick={popup && ((ev) => { ev.preventDefault(); document.getElementById("matchup")?.scrollIntoView({ block: "start" }); })} title="Defense, recent form and history combined, A to F" className={cx(CHIP, cls, gradeTint(e.grade))}>{e.grade}</a>;
+  const matchTile = <Stat label={side === e.side ? "Matchup" : `${lean(e.side)} Matchup`}>{grade("text-[16px]")}</Stat>;
   const edgeTile = (
     <Stat big className="min-[106rem]:flex-1" label={<>
       <span role="radiogroup" aria-label="Show Edge or Fair Odds" className="inline-flex rounded bg-bg p-px text-[10.5px] font-semibold leading-none">
@@ -287,20 +290,19 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
   );
   // the middle keeps its width so the arrows stay put while you click through
   const arrow = "relative flex h-4 w-4 items-center justify-center rounded-[3px] bg-bg text-muted after:absolute after:-inset-2 hover:text-fg";
-  const priceTile = (
-    <Stat big={!noEdge} label={sidePrices.length < 2 ? "Best Price" : (
-      <span role="group" aria-label="Book" className="inline-flex items-center gap-1.5">
+  const priceLabel = (cls: string) => sidePrices.length < 2 ? "Best Price" : (
+      <span role="group" aria-label="Book" className={cx("inline-flex items-center", cls)}>
         <button type="button" onClick={() => step(-1)} className={arrow} aria-label="Better price" title="Better Price"><IChevron className="h-3 w-3 rotate-180" /></button>
-        <span aria-live="polite" className="min-w-[72px] tabular-nums">{at ? `${ord(at + 1)} of ${sidePrices.length}` : "Best Price"}</span>
+        <span aria-live="polite" className={cx("tabular-nums", cls.includes("gap-1.5") && "min-w-[72px]")}>{at ? `${ord(at + 1)} of ${sidePrices.length}` : "Best Price"}</span>
         <button type="button" onClick={() => step(1)} className={arrow} aria-label="Next best price" title="Next Best Price"><IChevron className="h-3 w-3" /></button>
       </span>
-    )}>{bestPrice}</Stat>
   );
+  const priceTile = <Stat big={!noEdge} label={priceLabel("gap-1.5")}>{bestPrice}</Stat>;
   const projTile = <Stat label="Projection">{e.projection != null ? e.market.binary ? showNum(e.projection) : e.projection.toFixed(2) : "—"}</Stat>;
   const l10Tile = <Stat className="min-[106rem]:flex-1" label="Last 10"><span className={cx((l10.rate ?? 0) >= 0.6 && "text-pos")}>{l10.n ? `${l10.hits}/${l10.n}` : "—"}</span></Stat>;
   // same columns as the cards below (COLS), so each tile's edges line up with the card under it
   const bet = (
-    <section aria-label="This Bet" className={cx("mt-4 grid gap-4", COLS)}>
+    <section aria-label="This Bet" className={cx("mt-4 grid gap-4", COLS, slim && "max-sm:hidden")}>
       <div className="grid min-w-0 grid-cols-2 gap-4 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] min-[106rem]:contents">
         <div className="contents min-[106rem]:flex min-[106rem]:min-w-0 min-[106rem]:gap-4">{picker}{noEdge ? l10Tile : edgeTile}</div>
         {priceTile}
@@ -314,6 +316,18 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
       </div>
     </section>
   );
+  // phones without projections: the picker and the same numbers in one short card
+  const slimBet = slim && (
+    <section aria-label="This Bet" className="mt-2 rounded-xl bg-panel sm:hidden">
+      {picker}
+      <div className="grid grid-cols-[1.45fr_1fr_1fr_1fr] divide-x divide-line pb-2.5">
+        <SlimStat label={priceLabel("justify-between gap-1 w-full px-1.5")}>{shown ? <span className="flex items-center gap-1.5">{formatOdds(shown.odds, fmt)}<BookBadge book={shown.book} iconOnly /><span className="sr-only">{shown.book}</span></span> : "—"}</SlimStat>
+        <SlimStat label={<span title="The chance this price implies, with the book's cut included">Implied</span>}>{shown ? `${Math.round(americanToProb(shown.odds) * 100)}%` : "—"}</SlimStat>
+        <SlimStat label="Last 10 Avg">{showNum(avg(l10Vals))}</SlimStat>
+        <SlimStat label={side === e.side ? "Matchup" : <span className="text-[10px] tracking-tight">{lean(e.side)} Matchup</span>}>{grade("text-[14px] leading-5")}</SlimStat>
+      </div>
+    </section>
+  );
   const gameFilters = <>
     {starts && <Check label="Games Started" title="Only games he started at quarterback" on={startsOnly} set={setStartsOnly} />}
     <select aria-label="Home or away" value={venue} onChange={(ev) => setVenue(ev.target.value as typeof venue)} className={FIELD}>
@@ -321,24 +335,25 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
     </select>
     {sport !== "CFB" && <TeammateFilter sport={sport} player={player} today={teammates} value={mates} onChange={setMates} className={FIELD} />}
   </>;
-  const games = (
-        <section className="min-w-0 rounded-xl bg-panel">
-          <div className="relative flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
-            <div>
-              <h2 className="text-[16px] font-semibold text-strong">Hit {shownHit.hits} of {chartVals.length}</h2>
-              <p className="mt-0.5 text-[13px] text-muted">{e.market.binary ? `${side === "over" ? "" : "No "}${e.market.label}` : `${lean(side)} ${fmtLine(e.line)} ${e.market.label}`} · Avg {showNum(chartAvg)}{behindNow?.share != null && ` · ${Math.round(behindNow.share * 100)}% Share`}</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+  const hitTitle = <h2 className="whitespace-nowrap text-[16px] font-semibold text-strong">Hit {shownHit.hits} of {chartVals.length}</h2>;
+  const hitNote = <p className="mt-0.5 text-[13px] text-muted">{e.market.binary ? `${side === "over" ? "" : "No "}${e.market.label}` : `${lean(side)} ${fmtLine(e.line)} ${e.market.label}`} · Avg {showNum(chartAvg)}{behindNow?.share != null && ` · ${Math.round(behindNow.share * 100)}% Share`}</p>;
+  const filterBar = <>
               {canShare && <Check label="Team Pass Yds" title="Show his team's passing yards behind each bar" on={behind} set={setBehind} />}
               {gameFilters}
-              {hasMin && <label className={cx(FIELD, "flex items-center gap-1.5 text-muted")}>
+              {hasMin && <label className={cx(FIELD, "flex items-center gap-1.5 whitespace-nowrap text-muted")}>
                 {sport === "NBA" ? "Min" : "Snaps"} ≥
                 <input type="number" value={minMin || ""} placeholder="0" onChange={(ev) => setMinMin(+ev.target.value || 0)} className="w-10 bg-transparent text-fg outline-none placeholder:text-dim" />
               </label>}
-            </div>
+  </>;
+  const games = (
+        <section className="min-w-0 rounded-xl bg-panel">
+          {slim && <div className="px-4 pt-3 sm:hidden"><FitRow className="items-baseline justify-between gap-3 [&>p]:whitespace-nowrap">{hitTitle}{hitNote}</FitRow></div>}
+          <div className={cx("relative flex flex-wrap items-start justify-between gap-3 px-5 pt-5", slim && "max-sm:hidden")}>
+            <div>{hitTitle}{hitNote}</div>
+            <div className="flex flex-wrap items-center gap-2">{filterBar}</div>
           </div>
-          <div className="px-3 pt-3">
-            <GameChart games={chartGames} values={behindNow?.values ?? chartVals} inner={behindNow?.inner} line={e.line} teams={slate.teams} side={side} unit={sport === "NBA" ? "min" : "snaps"} matchups={chartMatchups} years={range === "h2h"} />
+          <div className={cx("px-3 pt-3", slim && "max-sm:pt-1")}>
+            <GameChart games={chartGames} values={behindNow?.values ?? chartVals} inner={behindNow?.inner} line={e.line} teams={slate.teams} side={side} unit={sport === "NBA" ? "min" : "snaps"} matchups={chartMatchups} years={range === "h2h"} short={slim} />
             {behindNow && <p className="mt-2 px-2 text-[12px] text-dim">Behind = Team Pass Yds · Green = {`${lean(side)} ${fmtLine(e.line)}`}</p>}
             {range === "h2h" && careerNote && <p role="status" className="mt-2 px-2 text-[12px] text-dim">{careerNote}</p>}
             {filterNote && <p role="status" className="mt-2 px-2 text-[12px] text-dim">{filterNote}</p>}
@@ -363,6 +378,7 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
               );
             })}
           </div>
+          {slim && <div className="relative px-3 pb-3 sm:hidden"><FitRow className="items-center gap-2 *:shrink-0">{filterBar}</FitRow></div>}
         </section>
   );
   const books = (
@@ -398,12 +414,32 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
   const mastersheet = sport === "NFL" && <ModelPanel name={player.name} team={team.abbr} pos={player.pos} opp={e.opp.abbr} teams={[team, e.opp]} />;
   const defense = <DefensePanel sport={sport} slate={slate} opp={e.opp} pos={player.pos} market={e.market} line={e.line} side={side} fmt={fmt} />;
 
+  const watchButton = <button onClick={() => app.toggleWatch(e.watchKey)} aria-pressed={watchOn} className="shrink-0 rounded-md p-1.5 hover:bg-panel-2" aria-label="Watch" title="Watchlist"><IStar className={cx("h-[18px] w-[18px]", watchOn ? "text-warn" : "text-dim")} filled={watchOn} /></button>;
+  const shareButton = <button onClick={() => navigator.clipboard?.writeText(popup ? `${window.location.origin}/player/${id}?${search}` : window.location.href)} className="shrink-0 rounded-md p-1.5 text-dim hover:bg-panel-2 hover:text-fg" aria-label="Copy link" title="Copy link"><IShare className="h-[18px] w-[18px]" /></button>;
+
   return (
     <div className="pb-6 pt-2">
       {back}
       {/* ---------- who and which market: one card ---------- */}
       <div className="overflow-hidden rounded-xl bg-panel">
-      <header className="flex flex-wrap items-center gap-x-5 gap-y-4 px-5 py-4">
+      {slim && (
+        <header className="flex items-center gap-3.5 px-3 py-2.5 sm:hidden">
+          <div className="relative shrink-0 rounded-full p-0.5" style={{ boxShadow: `0 0 0 2px ${team.color}` }}>
+            <Headshot name={player.name} color={team.color} size={48} src={player.headshot} />
+            <span className="absolute -bottom-1 -right-1.5 flex rounded-full bg-bg p-0.5"><TeamLogo team={team} size={20} /></span>
+          </div>
+          <div className="min-w-0 flex-1">
+            <FitRow className="items-center"><h1 className="whitespace-nowrap text-[20px] font-bold leading-7 tracking-[-0.02em] text-strong">{player.name}</h1></FitRow>
+            <FitRow className="items-center gap-1.5 whitespace-nowrap text-[13px] leading-5 text-muted">
+              <span>{player.pos} · {e.game.homeId === team.id ? "vs" : "at"}</span>
+              <TeamLogo team={e.opp} size={18} />
+              <a href={espnGameHref(sport, e.game.start, e.opp.id)} target="_blank" rel="noopener noreferrer" aria-label={`${e.opp.name}, ${fmtGameTime(e.game.start)}, open on ESPN`}>{fmtGameTime(e.game.start)}</a>
+            </FitRow>
+          </div>
+          <div className="flex shrink-0 items-center">{watchButton}{shareButton}</div>
+        </header>
+      )}
+      <header className={cx("flex flex-wrap items-center gap-x-5 gap-y-4 px-5 py-4", slim && "max-sm:hidden")}>
         <div className="flex min-w-0 items-center gap-5 max-sm:w-full max-sm:gap-4">
         <div className="relative shrink-0 rounded-full p-0.5" style={{ boxShadow: `0 0 0 2px ${team.color}` }}>
           <Headshot name={player.name} color={team.color} size={72} src={player.headshot} />
@@ -412,8 +448,7 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
         <div className="min-w-0">
           <div className="flex items-center gap-1">
             <h1 className="mr-1.5 min-w-0 text-[26px] font-bold leading-tight tracking-[-0.03em] text-strong sm:text-[32px]">{player.name}</h1>
-            <button onClick={() => app.toggleWatch(e.watchKey)} aria-pressed={watchOn} className="shrink-0 rounded-md p-1.5 hover:bg-panel-2" aria-label="Watch" title="Watchlist"><IStar className={cx("h-[18px] w-[18px]", watchOn ? "text-warn" : "text-dim")} filled={watchOn} /></button>
-            <button onClick={() => navigator.clipboard?.writeText(popup ? `${window.location.origin}/player/${id}?${search}` : window.location.href)} className="shrink-0 rounded-md p-1.5 text-dim hover:bg-panel-2 hover:text-fg" aria-label="Copy link" title="Copy link"><IShare className="h-[18px] w-[18px]" /></button>
+            {watchButton}{shareButton}
           </div>
           <p className="mt-1 text-[14px] text-muted">
             {[player.pos, team.name].filter(Boolean).join(" · ")}
@@ -451,10 +486,10 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
       ) : onMinutes ? (
         <div className="mt-4"><MinutesCard key={id} games={recent.map((i) => logs[i])} allGames={slate.logs[id] ?? []} season={cs} teams={slate.teams} opp={e.opp} projected={projections[id]?.minutes} filters={gameFilters} note={filterNote} /></div>
       ) : <>
-      {bet}
+      {slimBet}{bet}
 
       {/* laptop: games and odds beside the matchup and simulation. Large monitor: odds get their own column. */}
-      <div className={cx("mt-4 grid items-start gap-4 xl:grid-rows-[auto_1fr] min-[106rem]:grid-rows-1", COLS)}>
+      <div className={cx(slim && "max-sm:mt-2", "mt-4 grid items-start gap-4 xl:grid-rows-[auto_1fr] min-[106rem]:grid-rows-1", COLS)}>
         <div className="grid min-w-0 gap-4">{games}{simulation("hidden min-[106rem]:block")}</div>
         {books}
         <aside id="matchup" className="min-w-0 scroll-mt-40 grid gap-4 lg:scroll-mt-20 xl:col-start-2 xl:row-span-2 xl:row-start-1 min-[106rem]:col-start-3 min-[106rem]:row-span-1">{mastersheet}{defense}{simulation("min-[106rem]:hidden")}</aside>
@@ -474,6 +509,16 @@ function Stat({ label, big, className, children }: { label: React.ReactNode; big
     <div className={cx("relative min-w-0 rounded-xl bg-panel px-1 pb-4 pt-2.5 text-center sm:px-2", className)}>
       <div className="flex h-5 items-center justify-center whitespace-nowrap text-[13px] text-muted">{label}</div>
       <div className={cx("mt-2.5 flex items-center justify-center font-bold tabular-nums text-strong", big ? "h-10 text-[28px]" : "h-10 text-[20px]")}>{children}</div>
+    </div>
+  );
+}
+
+/** One number in the phone card: a small label over it. */
+function SlimStat({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0 text-center">
+      <div className="flex h-4 items-center justify-center whitespace-nowrap text-[11px] text-muted">{label}</div>
+      <div className="mt-0.5 flex h-6 items-center justify-center text-[16px] font-bold tabular-nums text-strong">{children}</div>
     </div>
   );
 }
