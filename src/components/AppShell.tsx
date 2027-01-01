@@ -16,7 +16,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const theme = useApp((s) => s.settings.theme ?? "midnight");
   useEffect(() => setReady(true), []);
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
-  const onLogin = usePathname() === "/login";
+  const onLogin = ["/login", "/move"].includes(usePathname()); // no menus, no saved settings needed
   // signed out (session expired or password changed): any API call answering 401 sends you to the sign-in page
   useEffect(() => {
     const w = window as Window & { __psFetch?: boolean };
