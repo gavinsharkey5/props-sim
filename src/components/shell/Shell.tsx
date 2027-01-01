@@ -224,7 +224,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <FitRow className="w-full items-center gap-x-2 sm:contents">
             <button className="rounded-lg p-2 text-muted hover:bg-panel-2 max-sm:-ml-2 max-sm:shrink-0 lg:hidden" onClick={() => setMenu(true)} aria-label="Menu"><IMenu className="h-5 w-5" /></button>
             {/* computers: logo and page groups up here, the group's pages and search in the row below */}
-            <Link href="/" className="hidden h-14 shrink-0 items-center lg:flex" aria-label="BetPropsRight home"><span className="xl:hidden"><Logo small mark /></span><span className="hidden xl:block"><Logo small /></span></Link>
+            <Link href="/" className="hidden h-14 shrink-0 items-center lg:flex" aria-label="BuildMyBetslip home"><span className="xl:hidden"><Logo small mark /></span><span className="hidden xl:block"><Logo small /></span></Link>
             <nav className="hidden shrink-0 items-center gap-1 lg:ml-3 lg:flex" aria-label="Page groups">{sections.filter((s) => s.tabs.length > 0).map((s) => <GroupLink key={s.key} s={s} />)}</nav>
             <div className="flex shrink-0 lg:order-2 lg:ml-auto"><SportSwitch /></div>
             <UnitBox />
