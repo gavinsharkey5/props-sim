@@ -43,11 +43,16 @@ export const WindIcon = ({ className }: P) => svg(className, (
   </g>
 ));
 export const DropIcon = ({ className }: P) => svg(className, <path className="wx-bob wx-drop" d="M16 4s8.5 8.6 8.5 14.8a8.5 8.5 0 0 1-17 0C7.5 12.6 16 4 16 4z" />);
-/** A dome with its lights on. */
+/** Takes the drop's place when it's snow. */
+export const FlakeIcon = ({ className }: P) => svg(className, (
+  <g className="wx-spin wx-flake" strokeWidth={2.2}>{[0, 60, 120, 180, 240, 300].map((a) => <path key={a} d="M16 16V4M12.5 6l3.5 3.5L19.5 6" transform={`rotate(${a} 16 16)`} />)}</g>
+));
+/** A domed stadium: the roof, then lights that glow between the columns under its curved edge. */
 export const DomeIcon = ({ className }: P) => svg(className, (
   <>
-    <path className="wx-cloud" d="M3.5 15C6 8.5 11 6 16 6s10 2.5 12.5 9z" />
-    <path className="wx-cloud-dark" d="M5 17h22v9H5z" />
-    <path className="wx-glow wx-sun" d="M8.5 20h4v3h-4zM19.5 20h4v3h-4zM14 20h4v6h-4z" />
+    <path className="wx-glow wx-sun" d="M4 20.5q12-3.5 24 0V25H4z" />
+    <path stroke="var(--wx-cloud-dark)" strokeWidth={1.8} d="M4 20v5M8.6 19v6M13.5 18.5V25M18.5 18.5V25M23.4 19v6M28 20v5" />
+    <path className="wx-cloud-dark" d="M2 24.5h28V27H2z" />
+    <path className="wx-cloud" d="M1.8 20C1.8 11.5 8 5.5 16 5.5S30.2 11.5 30.2 20q-14.2-4-28.4 0z" />
   </>
 ));
