@@ -21,7 +21,7 @@ import AltLadder from "./plays/AltLadder";
 import BookLines, { BookChip, BookLinesToggle } from "./plays/BookLines";
 import PlayDetails, { betText } from "./plays/PlayDetails";
 import AllLines from "./plays/AllLines";
-import { BooksButton, CheckRow, DEFENSE_TIP, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ClearFilters, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, MaxTag, money, stakeTip, type Stake, useRail, PRICE_GRID, TAB_BAR, tabCls } from "./plays/common";
+import { EmptyNote, BooksButton, CheckRow, DEFENSE_TIP, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ClearFilters, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, MaxTag, money, stakeTip, type Stake, useRail, PRICE_GRID, TAB_BAR, tabCls } from "./plays/common";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
 import { LowMinutesLine, LowMinutesTag } from "./LowMinutes";
@@ -190,7 +190,7 @@ export default function PlayerCards({ players: given, fmt, inEdge, floorOf, stak
           })}
           {!list.length && (
             <div className="rounded-xl bg-panel px-6 py-10 text-center text-sm text-muted">
-              {players.length ? <>No {tab === "stars" ? "stars" : "players with plays"} match right now. <button onClick={() => setGrid({ pvCardTab: "all" })} className="font-semibold text-fg underline">Show all {players.length}</button></> : <>No players match your search and filters.{nFilters > 0 && <> <button onClick={resetFilters} className="font-semibold text-fg underline">Reset Filters</button></>}</>}
+              <EmptyNote>{players.length ? <>No {tab === "stars" ? "stars" : "players with plays"} match right now. <button onClick={() => setGrid({ pvCardTab: "all" })} className="font-semibold text-fg underline">Show all {players.length}</button></> : <>No players match your search and filters.{nFilters > 0 && <> <button onClick={resetFilters} className="font-semibold text-fg underline">Reset Filters</button></>}</>}</EmptyNote>
             </div>
           )}
         </div>

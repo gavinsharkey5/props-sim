@@ -392,6 +392,18 @@ export function OptRow({ label, unit, value, step, info, onChange }: { label: st
 }
 
 const NONE: string[] = [];
+/** Turns every book in a list on or off at once. Books outside the list keep their setting. */
+export function AllBooksButtons({ books, hidden, onChange, className }: { books: string[]; hidden: string[]; onChange: (hidden: string[]) => void; className?: string }) {
+  const off = books.filter((k) => hidden.includes(k)).length, rest = hidden.filter((k) => !books.includes(k));
+  const btn = "h-9 flex-1 whitespace-nowrap rounded-lg border border-line px-1.5 text-[13px] font-semibold text-fg hover:bg-panel-2 disabled:pointer-events-none disabled:text-dim sm:h-7 sm:border-0 sm:text-[12px]";
+  return (
+    <div className={cx("flex gap-2 sm:gap-1", className)}>
+      <button type="button" disabled={off === 0} onClick={() => onChange(rest)} className={btn}>Select All</button>
+      <button type="button" disabled={off === books.length} onClick={() => onChange([...rest, ...books])} className={btn}>Deselect All</button>
+    </div>
+  );
+}
+
 /** Which of your books count, per sport. Shared by Plays, Player Cards, Ladders and Parlays. */
 export function useBooksFilter() {
   const sport = useApp((s) => s.sport);
@@ -417,12 +429,19 @@ export function useBooksFilter() {
   );
   const list = (
     <div className="flex flex-col gap-3 sm:gap-0">
+      <AllBooksButtons books={mine} hidden={hidden} onChange={setHidden} className="sm:order-first sm:mb-1 sm:border-b sm:border-line sm:pb-1" />
       {group("Sportsbooks", mine.filter((k) => !isExchange(k)))}
       {group("Exchanges", mine.filter(isExchange), "sm:order-first")}
-      {hidden.length > 0 && <button onClick={() => setHidden([])} className="px-1.5 py-1 text-left text-[12px] font-semibold text-fg hover:underline max-sm:h-9 max-sm:rounded-lg max-sm:border max-sm:border-line max-sm:text-center max-sm:text-[13px]">Show All Books</button>}
     </div>
   );
   return { list, mine, hidden, setHidden, shown: mine.filter((b) => !hidden.includes(b)).length, total: mine.length };
+}
+
+/** An empty list's message. Says so when it's empty because every book is off; `on` is how many count here (parlays leave out exchanges). */
+export function EmptyNote({ on, children }: { on?: number; children: React.ReactNode }) {
+  const { shown, hidden, setHidden } = useBooksFilter();
+  if ((on ?? shown) > 0 || hidden.length === 0) return <>{children}</>;
+  return <>No books are selected. <button type="button" onClick={() => setHidden([])} className="font-semibold text-fg underline">Select All</button></>;
 }
 
 /** Books dropdown on the toolbar. On phones it opens across the full width, like Filters. */

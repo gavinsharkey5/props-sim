@@ -8,7 +8,7 @@ import InjuryTag from "@/components/InjuryTag";
 import { IChevronDown } from "@/components/icons";
 import type { PlayerSpot } from "@/components/player/PlayerDetail";
 import PlayerPopup from "@/components/player/PlayerPopup";
-import { PlayerPic, TAB_BAR, tabCls, useBooksFilter, usePopup } from "@/components/plays/common";
+import { EmptyNote, AllBooksButtons, PlayerPic, TAB_BAR, tabCls, useBooksFilter, usePopup } from "@/components/plays/common";
 import { BookBadge, TeamLogo, cx, fmtDay, fmtTime } from "@/components/ui";
 import { shortMoney } from "@/lib/bookPrice";
 import type { SlateBase } from "@/lib/data/provider";
@@ -174,6 +174,7 @@ function PricesMenu({ books }: { books: string[] }) {
         <div className="absolute inset-x-3 z-30 mt-2 max-h-[70vh] overflow-y-auto rounded-xl border border-line-2 bg-panel p-3 text-[13.5px] shadow-2xl">
           <button type="button" aria-pressed={!book} onClick={() => show("")} className={cx("flex h-10 w-full items-center justify-between rounded-lg px-2.5 font-semibold", book ? "text-fg" : "bg-line-2 text-strong")}>Best Price{!book && <span className="text-[12px] text-pos">Showing</span>}</button>
           <p className="px-2.5 pb-1 pt-3 text-[12px] text-dim">Checked books count toward the best price.</p>
+          <AllBooksButtons books={all} hidden={hidden} onChange={setHidden} className="my-1.5" />
           {all.map((k) => { const on = !hidden.includes(k), name = BOOK_BY_KEY[k]?.name ?? k; return (
             <div key={k} className={cx("flex h-10 items-center justify-between gap-3 rounded-lg pl-2.5", book === k && "bg-line-2")}>
               <label className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2.5">
@@ -269,7 +270,7 @@ export default function PlayerBoard({ slate, evals, books: takers, picks, onPick
           )}
         </GameCards>
       )
-        : <p className="py-16 text-center text-[14px] text-muted">{book ? `No ${BOOK_BY_KEY[book]?.name} prices here yet. Try Best Price.` : "No prices posted yet."}</p>}
+        : <p className="py-16 text-center text-[14px] text-muted"><EmptyNote on={takers.length}>{book ? `No ${BOOK_BY_KEY[book]?.name} prices here yet. Try Best Price.` : "No prices posted yet."}</EmptyNote></p>}
       {popup}
     </div>
   );
