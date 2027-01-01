@@ -9,6 +9,7 @@ import { ISearch, IX } from "./icons";
 import PhoneSearch from "./PhoneSearch";
 import { PlayerPhoto, TAB_BAR, money, tabCls } from "./plays/common";
 import FitRow from "./FitRow";
+import { useBuildHides } from "./HideChecks";
 import { LowMinutesTag } from "./LowMinutes";
 import PlayerBoard, { MarketTabs } from "./board/PlayerBoard";
 import type { SlateBase } from "@/lib/data/provider";
@@ -26,13 +27,15 @@ import { hitLabel, rankRate, recentHit } from "@/lib/recent";
 
 /** A leg without its market: "o16.5", "Yes". */
 const shortText = (l: Leg) => legText(l).replace(` ${l.e.market.label}`, "");
+/** "o16.5 Pass Yds" without the side. */
+const noSide = (text: string) => text.replace(/^[ou](?=[\d.])/, "");
 /** The buttons above the list. Football splits by stat; NBA has none of those, so it splits by main and alt lines. */
 export type LegTab = PlayGroup | "recs";
 const FOOTBALL_TABS: [LegTab, string][] = [["all", "All"], ["pass", "Pass Yds"], ["rush", "Rush Yds"], ["rec", "Rec Yds"], ["recs", "Recs"], ["td", "ATD"]];
 const NBA_TABS: [LegTab, string][] = [["all", "All"], ["pts", "Points"], ["reb", "Rebounds"], ["ast", "Assists"], ["threes", "Threes"], ["combos", "Combos"], ["other", "Other"]];
 const tabOf = (key: string): Exclude<LegTab, "all"> => { const g = key === "rec" ? "recs" : groupOf(key); return g === "defense" ? "other" : g; };
 /** The board's market for a list tab, so both views stay on the same one. */
-const BOARD_TAB: Partial<Record<LegTab, string>> = { pass: "pass_yds", rush: "rush_yds", rec: "rec_yds", recs: "rec", td: "anytime_td", pts: "pts", reb: "reb", ast: "ast", threes: "fg3m" };
+const BOARD_TAB: Partial<Record<LegTab, string>> = { all: "all", pass: "pass_yds", rush: "rush_yds", rec: "rec_yds", recs: "rec", td: "anytime_td", pts: "pts", reb: "reb", ast: "ast", threes: "fg3m" };
 /** The button a leg sits under. */
 export const legTab = (l: Leg): Exclude<LegTab, "all"> => tabOf(l.e.market.key);
 const PAGE = 40;
@@ -127,6 +130,7 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
   // keep the Slip button's copy of this parlay up to date
   useSaveSlip(picks, chosen.length, copy);
 
+  const hides = useBuildHides(), noEdge = hides.edge && !free;
   const isPlaced = usePlaced();
   const offerKey = (book: string) => `parlay|${book}|${[...picks].sort().join("+")}`;
   // group the legs by player + market; the first group seen is the family's best (groups come sorted by chance x edge)
@@ -182,7 +186,7 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
               <SortTh label="Market" {...famSort.props("market")} className="hidden @[640px]:table-cell @[640px]:w-[12%] px-2 py-2 text-center font-semibold" />
               <SortTh label="Bet" {...famSort.props("bet")} className="hidden @[640px]:table-cell @[640px]:w-[9%] px-2 py-2 text-center font-semibold" title={free ? "The main line (or the one you picked)" : "The line with the best chance × edge (or the one you picked)"} />
               <SortTh label="Best Price" {...famSort.props("price")} className="px-1 py-2 text-right font-semibold @[640px]:w-[13%] @[640px]:px-2 @[640px]:text-center" />
-              <SortTh label={free ? "Last 10" : "Edge"} {...famSort.props("edge")} className="hidden @[640px]:table-cell @[640px]:w-[11%] px-2 py-2 text-center font-semibold" />
+              {!noEdge && <SortTh label={free ? "Last 10" : "Edge"} {...famSort.props("edge")} className="hidden @[640px]:table-cell @[640px]:w-[11%] px-2 py-2 text-center font-semibold" />}
               <SortTh title={hitHelp} label={hitHead} {...famSort.props("hit")} className="hidden @[640px]:table-cell @[640px]:w-[8%] px-2 py-2 text-center font-semibold" />
               <SortTh label="Lines" {...famSort.props("lines")} className="hidden px-2 @[640px]:table-cell @[640px]:w-[8%] py-2 text-center font-semibold" />
               <SortTh label="Add" {...famSort.props("added")} className="w-12 py-2 pl-1 pr-2 text-right @[640px]:w-[8%] @[640px]:px-2 @[640px]:text-center font-semibold" />
@@ -196,6 +200,7 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
             const sides = new Set(f.rows.map((g) => sideOf(g.first)));
             const side = sideBy[f.id] ?? (sides.has("over") ? "over" : "under"); // always opens on Overs
             const rungs = f.rows.filter((g) => atd || sideOf(g.first) === side).sort((a, b) => lineOf(a.first) - lineOf(b.first));
+            const masked = hides.ou && !picked && !binary; // the side stays hidden until you pick one, so + opens the lines instead of adding a bet you can't see
             const clash = !picked && players.has(l.e.player.id);
             return (
               <tbody key={f.id} className="border-t border-line/60">
@@ -208,27 +213,27 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
                         <span className="text-[13px] font-medium text-fg @[640px]:whitespace-nowrap @[640px]:text-[14px] @[640px]:font-semibold @[640px]:text-strong">{l.e.player.name}</span>
                         {stars?.has(l.e.player.id) && <span className="ml-1.5 text-[12px] text-warn" title="On your star list">★</span>}
                         <LowMinutesTag e={l.e} className="ml-1.5" />
-                        <FitRow className="@[640px]:hidden"><span className="whitespace-nowrap text-[16px] font-bold leading-snug tracking-[-0.02em] text-strong">{phoneText(show.first)}</span></FitRow>
+                        <FitRow className="@[640px]:hidden"><span className="whitespace-nowrap text-[16px] font-bold leading-snug tracking-[-0.02em] text-strong">{masked ? noSide(phoneText(show.first)) : phoneText(show.first)}</span></FitRow>
                         <span className="block text-[12px] text-muted @[640px]:hidden">{free ? `${chance(show)} implied` : `${chance(show)} to hit`}</span>
                       </span>
                     </span>
                   </td>
                   <td className="hidden whitespace-nowrap px-2 py-2.5 text-center text-muted @[640px]:table-cell">{atd ? "ATD" : l.e.market.label}</td>
-                  <td className="hidden whitespace-nowrap px-2 py-2.5 text-center text-[14px] font-semibold text-strong @[640px]:table-cell">{atd ? "Yes" : shortText(show.first)}</td>
+                  <td className="hidden whitespace-nowrap px-2 py-2.5 text-center text-[14px] font-semibold text-strong @[640px]:table-cell">{atd ? "Yes" : masked ? noSide(shortText(show.first)) : shortText(show.first)}</td>
                   <td className="whitespace-nowrap px-1 py-2.5 text-right @[640px]:px-2 @[640px]:text-center"><span className="inline-flex items-center gap-1.5"><BookBadge book={show.best.book} size="xs" iconOnly /><b className="tabular-nums text-strong">{formatOdds(show.best.odds, fmt)}</b></span>
-                    <span className={cx("block text-[12px] tabular-nums @[640px]:hidden", edgeTone(show))}>{edgeCell(show)}{free ? " last 10" : !show.first.est && " edge"}</span></td>
-                  <td className={cx("hidden whitespace-nowrap px-2 py-2.5 text-center tabular-nums @[640px]:table-cell", edgeTone(show))} title={edgeHelp(show)}>{edgeCell(show)}</td>
+                    {!noEdge && <span className={cx("block text-[12px] tabular-nums @[640px]:hidden", edgeTone(show))}>{edgeCell(show)}{free ? " last 10" : !show.first.est && " edge"}</span>}</td>
+                  {!noEdge && <td className={cx("hidden whitespace-nowrap px-2 py-2.5 text-center tabular-nums @[640px]:table-cell", edgeTone(show))} title={edgeHelp(show)}>{edgeCell(show)}</td>}
                   <td className="hidden px-2 py-2.5 text-center tabular-nums text-muted @[640px]:table-cell" title={hitHelp ?? (show.first.est ? EST_HELP : undefined)}>{chance(show)}</td>
                   <td className="hidden px-2 py-2.5 text-center @[640px]:table-cell"><span className="rounded-full border border-line px-2 py-0.5 text-[11px] tabular-nums text-muted">{f.rows.length}</span></td>
                   <td className="py-2.5 pl-1 pr-2 text-right @[640px]:px-2 @[640px]:text-center">
-                    <button type="button" onClick={(ev) => { ev.stopPropagation(); toggle(show.id); }} aria-pressed={!!picked} aria-label={`${picked ? "Remove" : "Add"} ${l.e.player.name} ${legText(show.first)}`}
-                      title={picked ? "In your parlay: click to remove" : clash ? "Add to your parlay (this player already has a leg in it)" : "Add this bet to your parlay"}
+                    <button type="button" onClick={(ev) => { ev.stopPropagation(); if (masked) setOpen((o) => new Set(o).add(f.id)); else toggle(show.id); }} aria-pressed={!!picked} aria-label={masked ? `Pick a ${l.e.player.name} ${l.e.market.label} line` : `${picked ? "Remove" : "Add"} ${l.e.player.name} ${legText(show.first)}`}
+                      title={masked ? "Pick over or under" : picked ? "In your parlay: click to remove" : clash ? "Add to your parlay (this player already has a leg in it)" : "Add this bet to your parlay"}
                       className={cx("relative inline-flex h-8 w-9 before:absolute before:-inset-2 before:content-[''] items-center justify-center rounded-md border text-[14px] font-semibold", picked ? "border-pos bg-pos text-on-accent" : clash ? "border-line text-dim hover:text-fg" : "border-pos/50 text-pos hover:bg-pos/10")}>{picked ? "✓" : "+"}</button>
                   </td>
                 </tr>
                 {isOpen && (
                   <tr className="bg-panel-2/40">
-                    <td colSpan={8} className="px-2 pb-3 pt-1 @[640px]:px-4">
+                    <td colSpan={noEdge ? 7 : 8} className="px-2 pb-3 pt-1 @[640px]:px-4">
                       <div className="flex flex-col gap-2 @[640px]:ml-5">
                         {!atd && sides.size > 1 && (
                           <div className="flex gap-1.5" role="tablist" aria-label={`${l.e.player.name} ${l.e.market.label} side`}>
@@ -242,7 +247,7 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
                         )}
                         <table className="w-full text-[13px]">
                           <thead className="text-[10px] text-dim">
-                            <tr><th className="py-1 text-left font-semibold">Line</th><th title={hitHelp} className="py-1 text-center @[640px]:w-[20%] font-semibold">{hitHead}</th><th className="py-1 text-center font-semibold @[640px]:w-[20%]">Best Price</th><th className="hidden py-1 text-center font-semibold @[640px]:table-cell @[640px]:w-[14%]">Books</th><th className="py-1 text-center font-semibold @[640px]:w-[18%]">{free ? "Last 10" : "Edge"}</th><th className="w-12 py-1" /></tr>
+                            <tr><th className="py-1 text-left font-semibold">Line</th><th title={hitHelp} className="py-1 text-center @[640px]:w-[20%] font-semibold">{hitHead}</th><th className="py-1 text-center font-semibold @[640px]:w-[20%]">Best Price</th><th className="hidden py-1 text-center font-semibold @[640px]:table-cell @[640px]:w-[14%]">Books</th>{!noEdge && <th className="py-1 text-center font-semibold @[640px]:w-[18%]">{free ? "Last 10" : "Edge"}</th>}<th className="w-12 py-1" /></tr>
                           </thead>
                           <tbody>
                             {rungs.map((g) => {
@@ -259,7 +264,7 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
                                   </td>
                                   <td className="whitespace-nowrap py-1.5 text-center"><span className="inline-flex items-center gap-1.5"><BookBadge book={g.best.book} size="xs" iconOnly /><b className="tabular-nums text-strong">{formatOdds(g.best.odds, fmt)}</b></span></td>
                                   <td className="hidden py-1.5 text-center tabular-nums text-dim @[640px]:table-cell">{g.byBook.size}</td>
-                                  <td className={cx("py-1.5 text-center tabular-nums", edgeTone(g))} title={edgeHelp(g)}>{edgeCell(g)}</td>
+                                  {!noEdge && <td className={cx("py-1.5 text-center tabular-nums", edgeTone(g))} title={edgeHelp(g)}>{edgeCell(g)}</td>}
                                   <td className="py-1.5 text-right">
                                     <span className={cx("inline-flex h-7 w-8 items-center justify-center rounded-md border text-[12px] font-semibold", on ? "border-pos bg-pos text-on-accent" : "border-pos/50 text-pos")}
                                       title={on ? "Remove from your parlay" : picked ? "Swap to this rung" : "Add to your parlay"}>{on ? "✓" : "+"}</span>
@@ -276,7 +281,7 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
               </tbody>
             );
           })}
-          {families.length === 0 && <tbody><tr><td colSpan={8} className="px-4 py-8 text-center text-muted">{searching ? "No bets match. Your games or filters may be hiding them." : "No legs match."}</td></tr></tbody>}
+          {families.length === 0 && <tbody><tr><td colSpan={noEdge ? 7 : 8} className="px-4 py-8 text-center text-muted">{searching ? "No bets match. Your games or filters may be hiding them." : "No legs match."}</td></tr></tbody>}
         </table></div>
         {families.length > limit && (
           <div className="border-t border-line px-4 py-3 text-center">
@@ -297,7 +302,7 @@ export default function ParlayBuilder({ free, pool: listed, findHidden, priceFro
 
   return (
     <div className="@container min-w-0"><div className="grid gap-4 @[1040px]:grid-cols-[minmax(0,1fr)_408px]">
-      {board && view === "board" ? <PlayerBoard {...board} books={myBooks} picks={picks} onPick={(id) => setPicks(togglePick(picks, id))} lead={viewSwitch} onTab={(k) => { setType(tabOf(k)); setLimit(PAGE); }} /> : <div className="min-w-0">
+      {board && view === "board" ? <PlayerBoard {...board} books={myBooks} picks={picks} onPick={(id) => setPicks(togglePick(picks, id))} lead={viewSwitch} onTab={(k) => { setType(k === "all" ? "all" : tabOf(k)); setLimit(PAGE); }} /> : <div className="min-w-0">
       {/* the same row as the board's: the view, the markets, then search (beside the view on phones) */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="flex w-full items-center gap-1.5 sm:contents">

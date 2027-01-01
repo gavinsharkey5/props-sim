@@ -191,7 +191,7 @@ function PricesMenu({ books }: { books: string[] }) {
 
 export const anyEdges = (rows: Map<string, BoardRow[]>) => [...rows.values()].some((l) => l.some((r) => r.rungs.some((x) => x.edge != null)));
 /** What the box colors mean. */
-export const boxNote = (edges: boolean, floor: number, market: string) => [edges && `Green box: ${floor}%+ edge`, market !== "anytime_td" && "Outlined: main line"].filter(Boolean).join(" · ");
+export const boxNote = (edges: boolean, floor: number, market: string, tdFloor?: number /* when touchdowns on the same page use another minimum */) => [edges && `Green box: ${floor}%+ edge${tdFloor != null ? `, ATD ${tdFloor}%+` : ""}`, market !== "anytime_td" && "Outlined: main line"].filter(Boolean).join(" · ");
 
 /** A card per game: two across on a computer, or one where the board shares the page. */
 export function GameCards({ slate, games, single, children }: { slate: SlateBase; games: Game[]; single?: boolean; children: (g: Game, away?: Team, home?: Team) => ReactNode }) {
@@ -224,7 +224,7 @@ export function usePlayerPopup() {
   return { openPlayer, popup: player && <PlayerPopup spot={player} onSpot={setPlayer} onClose={() => window.history.back()} /> };
 }
 
-/** Build a Parlay as a board: one market at a time, a card per game, every price a leg to tap. */
+/** Build a Parlay as a board: one market or all of them, a card per game, every price a leg to tap. */
 export default function PlayerBoard({ slate, evals, books: takers, picks, onPick, lead, stake, onTab }: {
   onTab: (market: string) => void; // keeps the list on the same market
   slate: SlateBase; evals: EvalProp[]; books: string[] /* yours that take parlays */; picks: string[]; onPick: (id: string) => void;
@@ -232,13 +232,14 @@ export default function PlayerBoard({ slate, evals, books: takers, picks, onPick
 }) {
   const markets = BOARD_MARKETS[slate.sport];
   const saved = useApp((s) => s.grid.boardTab), setGrid = useApp((s) => s.setGrid), prefs = useApp((s) => s.edgePrefs);
-  const tab = markets.some(([k]) => k === saved) ? saved! : markets[0][0];
+  const tab = markets.some(([k]) => k === saved) ? saved! : "all"; // opens on All, like the list
   const { book, books } = useBoardBooks(takers);
-  const rows = useMemo(() => boardRows(evals, tab, books, prefs.minLiquidity ?? 10), [evals, tab, books, prefs.minLiquidity]);
-  const games = useMemo(() => slate.games.filter((g) => rows.has(g.id)).sort((a, b) => a.start.localeCompare(b.start)), [slate.games, rows]);
-  const floor = tab === "anytime_td" ? prefs.atdThreshold : prefs.threshold;
+  const sections = useMemo(() => BOARD_MARKETS[slate.sport].filter(([k]) => tab === "all" || k === tab).map(([market, label]) => ({ market, label, rows: boardRows(evals, market, books, prefs.minLiquidity ?? 10) })), [slate.sport, evals, tab, books, prefs.minLiquidity]);
+  const games = useMemo(() => slate.games.filter((g) => sections.some((s) => s.rows.has(g.id))).sort((a, b) => a.start.localeCompare(b.start)), [slate.games, sections]);
+  const floorOf = (market: string) => (market === "anytime_td" ? prefs.atdThreshold : prefs.threshold);
   const { openPlayer, popup } = usePlayerPopup();
-  const note = boxNote(anyEdges(rows), floor, tab);
+  const tdFloor = tab === "all" && markets.some(([k]) => k === "anytime_td") && prefs.atdThreshold !== prefs.threshold ? prefs.atdThreshold : undefined;
+  const note = boxNote(sections.some((s) => anyEdges(s.rows)), floorOf(tab), tab, tdFloor);
   return (
     <div className="min-w-0">
       <div className="flex flex-wrap items-center gap-2">
@@ -248,10 +249,26 @@ export default function PlayerBoard({ slate, evals, books: takers, picks, onPick
           <div className="ml-auto shrink-0 sm:hidden">{stake}</div>
         </FitRow>
         <div className="max-sm:hidden sm:order-last"><BookSelect books={takers} /></div>
-        <MarketTabs tabs={markets} value={tab} onChange={(k) => { setGrid({ boardTab: k }); onTab(k); }} />
+        <MarketTabs tight tabs={[["all", "All"], ...markets]} value={tab} onChange={(k) => { setGrid({ boardTab: k }); onTab(k); }} />
       </div>
       {note && <p className="mt-2 whitespace-nowrap text-[12px] text-muted">{note}</p>}
-      {games.length ? <GameCards single slate={slate} games={games}>{(g, away, home) => tab === "anytime_td" ? <TdLines rows={rows.get(g.id)!} game={g} away={away} home={home} floor={floor} picks={picks} onPick={onPick} onPlayer={openPlayer} /> : <PlayerLines key={tab} rows={rows.get(g.id)!} floor={floor} picks={picks} onPick={onPick} onPlayer={openPlayer} />}</GameCards>
+      {games.length ? (
+        <GameCards single slate={slate} games={games}>
+          {(g, away, home) => (
+            <div className="space-y-5">
+              {sections.filter((s) => s.rows.has(g.id)).map(({ market, label, rows }) => {
+                const shared = { rows: rows.get(g.id)!, floor: floorOf(market), picks, onPick, onPlayer: openPlayer };
+                return (
+                  <div key={market}>
+                    {tab === "all" && <h3 className="mb-2 border-b border-line pb-1.5 text-[13px] font-semibold text-strong">{label}</h3>}
+                    {market === "anytime_td" ? <TdLines {...shared} game={g} away={away} home={home} /> : <PlayerLines {...shared} />}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </GameCards>
+      )
         : <p className="py-16 text-center text-[14px] text-muted">{book ? `No ${BOOK_BY_KEY[book]?.name} prices here yet. Try Best Price.` : "No prices posted yet."}</p>}
       {popup}
     </div>
