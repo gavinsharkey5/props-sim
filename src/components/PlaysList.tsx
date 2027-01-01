@@ -78,7 +78,6 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
   /** Suggested stake: 1u on main and alt lines; Anytime TD Yes follows the ATD stake table. Never above your limit at the book. */
   const stakeOf = (pl: Play) => {
     const atd = isAtdYes(pl.e.market.key, pl.side);
-    if (atd && pl.edge < atdPct / 100) return { amt: 0, max: false, atd }; // listed by "Show − Edges", not a play
     return { ...capStake(atd ? atdStake(pl.books[0].odds, pl.edge) : unit, limits, sport, pl.books[0].book), atd };
   };
   const myBooks = useMemo(() => allMyBooks.filter((b) => !hidden.includes(b)), [allMyBooks, hidden]);
@@ -248,7 +247,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
             {negAtd && (group === "all" || group === "td") && (
               <section aria-label="Anytime TDs under your minimum edge" className={CARD}>
                 <FitRow className={HEAD}>
-                  <h2 className="flex items-center gap-1 whitespace-nowrap text-[17px] font-bold tracking-[-0.015em] text-strong">{shownNeg.length} ATD Under {atdPct}% Edge <InfoTip label="ATD under your minimum edge" text="Anytime TDs the file projects that aren't worth a bet at today's prices. No stake, and not counted as plays." /></h2>
+                  <h2 className="flex items-center gap-1 whitespace-nowrap text-[17px] font-bold tracking-[-0.015em] text-strong">{shownNeg.length} ATD Under {atdPct}% Edge <InfoTip label="ATD under your minimum edge" text="Anytime TDs the file projects that are under your minimum edge at today's prices. Stakes come from your Anytime TD table; negative edges use its first column (1–10%). Not counted in Plays or Total Stake." /></h2>
                 </FitRow>
                 {shownNeg.length > 0 ? <PlaySection s={{ key: "neg", label: null, plays: shownNeg }} open onToggle={() => {}} {...row} />
                   : <p className="border-t border-line px-3 py-8 text-center text-sm text-muted">No Anytime TDs under {atdPct}% edge right now.</p>}
@@ -385,7 +384,7 @@ function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected
         </div>
         {next && <div className={cx(PRICE_GRID, "mt-1 text-[12px] text-dim")}><span title="Next best price" className="whitespace-nowrap text-right tabular-nums"><span className="sr-only">Next best </span>{formatOdds(next.odds, fmt)}</span><span className="flex min-w-0 items-center gap-1.5 pl-[7px] pr-[23px]"><BookBadge book={next.book} size="xs" className="text-[12px]!" /><Liquidity money={next.money} className="ml-auto text-[12px]!" /></span></div>}
       </div>
-      <div className="hidden text-center text-[14px] font-semibold tabular-nums text-muted @[640px]:block" title={st.amt ? stakeTip(st) : "No stake: under your minimum edge"}>{st.amt ? money(st.amt) : "—"}{st.max && <MaxTag />}</div>
+      <div className="hidden text-center text-[14px] font-semibold tabular-nums text-muted @[640px]:block" title={stakeTip(st)}>{money(st.amt)}{st.max && <MaxTag />}</div>
       <div className="flex items-center justify-end gap-1.5" onClick={(ev) => ev.stopPropagation()}>
         <PickButton o={toOpp(pl)} compact /><PlacedToggle k={placedKey(e.prop.id, pl.side, pl.line)} />
       </div>
