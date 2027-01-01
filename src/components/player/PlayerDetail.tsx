@@ -22,6 +22,7 @@ import UsageCard, { Check } from "./UsageCard";
 import { MINUTES } from "@/lib/minutes";
 import { passShare, usageKind, withUsageTabs } from "@/lib/usage";
 import { useUsage } from "@/lib/useUsage";
+import { STARTS_WAITING, onlyStarts, useStarts } from "@/lib/starts";
 import TeammateFilter, { type Mates } from "./TeammateFilter";
 import { together, useMateGames } from "@/lib/teammates";
 import DefensePanel from "./DefensePanel";
@@ -63,6 +64,7 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
   const [mates, setMates] = useState<Mates>({}); // teammates the games are filtered by
   const [minMin, setMinMin] = useState(0);
   const [behind, setBehind] = useState(false); // draws his team's passing yards behind his receiving yards
+  const [startsOnly, setStartsOnly] = useState(false); // quarterbacks: only games he started
   const [sideOverride, setSideOverride] = useState<Side | null>(null);
   const [tile, setTile] = useState<"edge" | "fair">("edge"); // what the first tile shows
   const [pickedBook, setPickedBook] = useState<string | null>(null); // book shown in the price tile; null = the best price
@@ -92,8 +94,9 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
   const e = lines.find((x) => String(x.line) === lineParam) ?? main;
 
   const career = useCareer(sport, id, e?.opp.id);
+  const starts = useStarts(id, sport === "NFL" && slate?.players[id]?.pos === "QB");
   const mateGames = useMateGames(sport, Object.keys(mates), e?.opp.id, slate?.logs);
-  useEffect(() => setMates({}), [id]);
+  useEffect(() => { setMates({}); setStartsOnly(false); }, [id]);
 
   // phones: the market tabs scroll sideways, so bring the chosen one into view
   const tabs = useRef<HTMLDivElement>(null);
@@ -126,10 +129,10 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
 
   // filters apply to every range so the hit rates on the range bar match the chart
   // a teammate whose games haven't loaded isn't filtered on; the note under the chart says so
-  const passes = (g: GameLog) => (venue === "all" || g.home === (venue === "home"))
+  const passes = (g: GameLog) => (!startsOnly || !starts || starts.dates.includes(g.date)) && (venue === "all" || g.home === (venue === "home"))
     && Object.entries(mates).every(([mid, m]) => { const mate = mateGames[mid]; return !mate || together(g, player.teamId, mate, player.teamId, cs - 1, cs) === m.how; });
   let base = logs.flatMap((g, i) => (passes(g) ? [i] : []));
-  const mateNote = Object.entries(mates).flatMap(([mid, m]) => (mateGames[mid] ? [] : [mateGames[mid] === null ? `${m.name}'s games couldn't be loaded, so they aren't filtered.` : `Loading ${m.name}'s games…`])).join(" ");
+  const filterNote = [...Object.entries(mates).flatMap(([mid, m]) => (mateGames[mid] ? [] : [mateGames[mid] === null ? `${m.name}'s games couldn't be loaded, so they aren't filtered.` : `Loading ${m.name}'s games…`])), ...(startsOnly && starts && onlyStarts(logs, starts).waiting ? [STARTS_WAITING] : [])].join(" ");
   const hasMin = logs.some((g) => g.minutes != null); // snaps aren't known for every sport
   if (minMin && hasMin && !onMinutes) base = base.filter((i) => (logs[i].minutes ?? -1) >= minMin);
   const recent = base.filter((i) => !older.has(logs[i])); // older games are only loaded against this opponent
@@ -312,6 +315,7 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
     </section>
   );
   const gameFilters = <>
+    {starts && <Check label="Games Started" title="Only games he started at quarterback" on={startsOnly} set={setStartsOnly} />}
     <select aria-label="Home or away" value={venue} onChange={(ev) => setVenue(ev.target.value as typeof venue)} className={FIELD}>
       <option value="all">Home & Away</option><option value="home">Home</option><option value="away">Away</option>
     </select>
@@ -337,7 +341,7 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
             <GameChart games={chartGames} values={behindNow?.values ?? chartVals} inner={behindNow?.inner} line={e.line} teams={slate.teams} side={side} unit={sport === "NBA" ? "min" : "snaps"} matchups={chartMatchups} years={range === "h2h"} />
             {behindNow && <p className="mt-2 px-2 text-[12px] text-dim">Behind = Team Pass Yds · Green = {`${lean(side)} ${fmtLine(e.line)}`}</p>}
             {range === "h2h" && careerNote && <p role="status" className="mt-2 px-2 text-[12px] text-dim">{careerNote}</p>}
-            {mateNote && <p role="status" className="mt-2 px-2 text-[12px] text-dim">{mateNote}</p>}
+            {filterNote && <p role="status" className="mt-2 px-2 text-[12px] text-dim">{filterNote}</p>}
             {chartMatchups.some(Boolean) && (
               <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-2 text-[12px] text-dim">
                 {lean(side)}: Hard <span aria-hidden className="h-1.5 w-20 rounded-full bg-gradient-to-r from-neg via-warn to-pos" /> Easy
@@ -443,9 +447,9 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
 
       </div>
       {onUsage ? (
-        <div className="mt-4"><UsageCard key={`${id} ${onUsage}`} kind={onUsage} games={usage?.filter(passes)} all={usage} season={cs} teams={slate.teams} opp={e.opp} filters={gameFilters} note={mateNote} /></div>
+        <div className="mt-4"><UsageCard key={`${id} ${onUsage}`} kind={onUsage} games={usage?.filter(passes)} all={usage} season={cs} teams={slate.teams} opp={e.opp} filters={gameFilters} note={filterNote} /></div>
       ) : onMinutes ? (
-        <div className="mt-4"><MinutesCard key={id} games={recent.map((i) => logs[i])} allGames={slate.logs[id] ?? []} season={cs} teams={slate.teams} opp={e.opp} projected={projections[id]?.minutes} filters={gameFilters} note={mateNote} /></div>
+        <div className="mt-4"><MinutesCard key={id} games={recent.map((i) => logs[i])} allGames={slate.logs[id] ?? []} season={cs} teams={slate.teams} opp={e.opp} projected={projections[id]?.minutes} filters={gameFilters} note={filterNote} /></div>
       ) : <>
       {bet}
 
