@@ -156,14 +156,15 @@ export interface BookLine { book: string; line: number; over: number | null; und
  * main line is used only when the book has no main line of its own and the price is near the other books (see farFill), so BetMGM -325
  * when everyone else is near -110 stays out. A row priced from one of those shows a book the list doesn't have.
  * Books on the main line come first, best edge first; books on another number follow, nearest first.
+ * `thin` keeps prices with very little money behind them.
  */
-export function bookLines(e: Pick<EvalProp, "books" | "line">, side: Side, o: { myBooks: string[]; minLiquidity: number }): BookLine[] {
+export function bookLines(e: Pick<EvalProp, "books" | "line">, side: Side, o: { myBooks: string[]; minLiquidity: number; thin?: boolean }): BookLine[] {
   const gap = (l: { line: number }) => Math.abs(l.line - e.line);
   const by = new Map<string, BookLine>();
   // real main lines first, so a filled-in alt price never replaces one
   for (const b of [...e.books.filter((x) => !x.altFill), ...e.books.filter((x) => x.altFill)]) {
-    // a side without enough money behind it shows no price
-    const over = tooThin(b, "over", o.minLiquidity) ? null : b.over, under = tooThin(b, "under", o.minLiquidity) ? null : b.under;
+    // a side without enough money behind it shows no price, unless asked for
+    const over = !o.thin && tooThin(b, "over", o.minLiquidity) ? null : b.over, under = !o.thin && tooThin(b, "under", o.minLiquidity) ? null : b.under;
     if ((b.altFill && (by.has(b.book) || farFill(e, b))) || (over == null && under == null) || !o.myBooks.includes(b.book)) continue;
     const cur = by.get(b.book);
     if (cur && gap(cur) <= gap(b)) continue;
@@ -178,25 +179,29 @@ export interface Rung { line: number; p: number; prices: (BookPx & { e: EvalProp
  * The ladder behind an alt line row: every line posted for one player, market and side, with each of your books' prices. It runs from the
  * main line toward longer odds (up for overs, down for unders), starting sooner when the row's own line is on the short side.
  * `evals` is every prop for that player and market, main and alt. Each price keeps the prop it came from, so it can be picked.
+ * `thin` also lists prices with very little money behind them, after the others, so one never stands as a line's best price over a real one.
  */
-export function ladderRungs(evals: EvalProp[], side: Side, line: number, o: { myBooks: string[]; minLiquidity: number }): Rung[] {
+export function ladderRungs(evals: EvalProp[], side: Side, line: number, o: { myBooks: string[]; minLiquidity: number; thin?: boolean }): Rung[] {
+  const thin = (x: { money?: number; book: string }) => tooThin({ book: x.book, liquidity: x.money }, side, o.minLiquidity);
+  const order = (a: BookPx, b: BookPx) => Number(thin(a)) - Number(thin(b)) || b.odds - a.odds;
   const dir = side === "over" ? 1 : -1;
   const main = evals.find((e) => !e.prop.alt)?.line ?? line;
   const from = Math.min(main * dir, line * dir);
   const by = new Map<number, Rung>();
   for (const e of evals) for (const b of e.books) {
-    if (b.line * dir < from || !o.myBooks.includes(b.book) || tooThin(b, side, o.minLiquidity)) continue;
+    if (b.line * dir < from || !o.myBooks.includes(b.book) || (!o.thin && tooThin(b, side, o.minLiquidity))) continue;
     const odds = b[side], edge = side === "over" ? b.edgeOver : b.edgeUnder, p = side === "over" ? b.pOver : b.pUnder;
     if (odds == null || edge == null || p == null) continue;
     const money = moneyOn(b, side) ?? undefined;
     const r = by.get(b.line) ?? { line: b.line, p, prices: [] };
     by.set(b.line, r);
     const cur = r.prices.findIndex((x) => x.book === b.book); // a book can post the same line twice (main + alt feed)
-    if (cur < 0) r.prices.push({ book: b.book, odds, edge, updated: b.updated, money, e });
-    else if (odds > r.prices[cur].odds) r.prices[cur] = { book: b.book, odds, edge, updated: b.updated, money, e };
+    const px = { book: b.book, odds, edge, updated: b.updated, money, e };
+    if (cur < 0) r.prices.push(px);
+    else if (order(px, r.prices[cur]) < 0) r.prices[cur] = px;
   }
   const out = [...by.values()].sort((a, b) => (a.line - b.line) * dir);
-  for (const r of out) r.prices.sort((a, b) => b.odds - a.odds);
+  for (const r of out) r.prices.sort(order);
   return out;
 }
 

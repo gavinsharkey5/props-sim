@@ -150,8 +150,8 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
     return m;
   }, [evals]);
   /** What a row's arrow opens: each book's main line, or every rung for an alt line. */
-  const booksOf = (pl: Play) => bookLines(pl.e, pl.side, { myBooks, minLiquidity });
-  const rungsOf = (pl: Play) => ladderRungs(byMarket.get(`${pl.e.player.id}|${pl.e.market.key}`) ?? [], pl.side, pl.line, { myBooks, minLiquidity });
+  const booksOf = (pl: Play) => bookLines(pl.e, pl.side, { myBooks, minLiquidity, thin: true });
+  const rungsOf = (pl: Play) => ladderRungs(byMarket.get(`${pl.e.player.id}|${pl.e.market.key}`) ?? [], pl.side, pl.line, { myBooks, minLiquidity, thin: true });
   const row = { fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected: sel ? playKey(sel) : null, onSelect: (pl: Play) => setSelKey(playKey(pl)) };
   const details = sel && <PlayDetails key={playKey(sel)} short pl={sel} fmt={fmt} action={<PickButton o={toOpp(sel)} />} />;
 
@@ -210,7 +210,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
             {filters}
             {football && <NumberRow label="Minimum Anytime TD Edge" info="Same as Min Edge, but only for Anytime TD." unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}
             <NumberRow label={`1 Unit for ${sport}`} info={`Your normal bet size.${football ? " Anytime TD stakes are set separately." : ""}`} unit="$" before step={5} value={unit} onChange={(v) => setSettings({ flatStakes: { ...flatStakes, [sport]: Math.max(1, v || 1) } })} />
-            <NumberRow label="Minimum Liquidity" unit="$" before step={10} value={minLiquidity} info="Skips exchange prices with less money available than this." onChange={(v) => setEdgePrefs({ minLiquidity: Math.max(0, v) })} />
+            <NumberRow label="Minimum Liquidity" unit="$" before step={10} value={minLiquidity} info="Exchange prices with less money than this are never picked as the best price. Lists still show them. Polymarket is not affected." onChange={(v) => setEdgePrefs({ minLiquidity: Math.max(0, v) })} />
             <CheckRow phone label="Projection Agrees" info="Only bets that win if your projection is right." on={agree} onChange={(v) => setGrid({ playsAgree: v })} />
             <CheckRow phone label="Show Alt Lines" info="Also lists bets at lines other than the main one." on={alts} onChange={(v) => setGrid({ playsAlts: v })} />
             {alts && <NumberRow label="Longest Alt Odds" unit="+" before step={50} value={altMax} info="Hides an alt line when every book is above this. Listed lines always show the best price." onChange={(v) => setGrid({ playsAltMax: Math.max(100, v || 100) })} />}
