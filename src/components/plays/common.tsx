@@ -7,7 +7,7 @@ import { positionsFor, positionsOn, type BetFilters } from "@/lib/betFilters";
 import { BOOK_BY_KEY, type Sport, type Team } from "@/lib/types";
 import { BookBadge, EdgeHandle, Headshot, TeamLogo, cx } from "../ui";
 import FitRow from "../FitRow";
-import { IChevronDown, IFilter, IInfo, IStar, IX } from "../icons";
+import { IChevronDown, IFilter, IInfo, IScale, IStar, IThumb, IX } from "../icons";
 
 /** Headshot ringed in the team color, with the team logo at the bottom right (or left, in the Slip). */
 export function PlayerPic({ name, team, src, size = 52, left }: { name: string; team?: Team; src?: string; size?: number; left?: boolean }) {
@@ -131,7 +131,7 @@ export function FiltersButton({ count, phoneCount = count, label = "Filters", cl
 }
 
 /** A small "i" that explains a filter on hover, focus or tap. Drawn on the page body so the scrolling Filters panel can't cut it off. */
-export function InfoTip({ label, text, className, icon }: { label: string; text: React.ReactNode; className?: string; icon?: React.ReactNode /* instead of the "i" */ }) {
+export function InfoTip({ label, text, className, icon, area }: { area?: React.RefObject<HTMLElement | null> /* hovering anywhere in this shows it too */; label: string; text: React.ReactNode; className?: string; icon?: React.ReactNode /* instead of the "i" */ }) {
   const id = useId();
   const [at, setAt] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
   const show = (el: HTMLElement) => {
@@ -149,9 +149,18 @@ export function InfoTip({ label, text, className, icon }: { label: string; text:
     window.addEventListener("resize", hide);
     return () => { document.removeEventListener("pointerdown", away); window.removeEventListener("scroll", scrolled, true); window.removeEventListener("resize", hide); };
   }, [open]);
+  useEffect(() => {
+    const el = area?.current;
+    if (!el) return;
+    const enter = (ev: PointerEvent) => { if (ev.pointerType === "mouse" && ref.current) show(ref.current); };
+    const leave = (ev: PointerEvent) => { if (ev.pointerType === "mouse") setAt(null); };
+    el.addEventListener("pointerenter", enter);
+    el.addEventListener("pointerleave", leave);
+    return () => { el.removeEventListener("pointerenter", enter); el.removeEventListener("pointerleave", leave); };
+  }, [area]);
   return (
     <button ref={ref} type="button" aria-label={`About ${label}`} aria-describedby={open ? id : undefined} onClick={(ev) => { ev.preventDefault(); show(ev.currentTarget); }}
-      onPointerEnter={(ev) => { if (ev.pointerType === "mouse") show(ev.currentTarget); }} onPointerLeave={(ev) => { if (ev.pointerType === "mouse") setAt(null); }}
+      onPointerEnter={(ev) => { if (ev.pointerType === "mouse") show(ev.currentTarget); }} onPointerLeave={(ev) => { if (ev.pointerType === "mouse" && !area) setAt(null); }}
       onFocus={(ev) => show(ev.currentTarget)} onBlur={() => setAt(null)}
       className={cx("relative inline-flex shrink-0 cursor-help rounded-full text-dim after:absolute after:-inset-2 hover:text-fg", className)}>
       {icon ?? <IInfo className="h-3.5 w-3.5" />}
@@ -209,6 +218,31 @@ export function FairOddsCheck({ on, onChange }: { on: boolean; onChange: (v: boo
       <input type="checkbox" aria-label="Show fair odds instead of edge" checked={on} onChange={(ev) => onChange(ev.target.checked)} className="h-4 w-4 accent-[var(--color-fg)]" />
       <span>Fair<span className="bar-odds hidden sm:inline"> Odds</span></span>
     </label>
+  );
+}
+
+/** An icon that turns something on or off, with its own "i" in the same box. Phones have less room, so the "i" sits outside there. */
+function IconToggle({ icon, name, info, on, className, onChange }: { icon: React.ReactNode; name: string; info: string; on: boolean; className?: string; onChange: (v: boolean) => void }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const tip = <><b className="block font-semibold text-strong">{name}</b><span className="text-muted">{info}</span></>;
+  return (
+    <span className={cx("flex shrink-0 items-center gap-1.5", className)}>
+      <span ref={box} className={cx("flex h-9 items-center rounded-lg", on ? "bg-pos/15 text-pos ring-1 ring-inset ring-pos/50" : "bg-panel text-muted hover:bg-panel-2")}>
+        <button type="button" aria-pressed={on} aria-label={name} onClick={() => onChange(!on)} className={cx("grid h-9 w-9 place-items-center rounded-lg sm:w-8", !on && "hover:text-fg")}>{icon}</button>
+        <InfoTip area={box} label={name} text={tip} className="mr-2 after:-inset-x-1! max-sm:hidden" />
+      </span>
+      <InfoTip label={name} text={tip} className="mr-1 sm:hidden" />
+    </span>
+  );
+}
+
+/** Agrees and Fair Odds on the Plays toolbar. Phones have Agrees in the Filters menu instead. */
+export function AgreesFairIcons({ agree, fair, onAgree, onFair }: { agree: boolean; fair: boolean; onAgree: (v: boolean) => void; onFair: (v: boolean) => void }) {
+  return (
+    <div role="group" aria-label="Agrees and Fair Odds" className="flex shrink-0 items-center gap-1">
+      <IconToggle icon={<IThumb className="h-4 w-4" />} name="Agrees" info="Only bets that win if your projection is right. Doesn't affect Anytime TD." on={agree} onChange={onAgree} className="max-sm:hidden" />
+      <IconToggle icon={<IScale className="h-4 w-4" />} name="Fair Odds" info="Shows each bet's fair odds in place of its edge." on={fair} onChange={onFair} />
+    </div>
   );
 }
 
