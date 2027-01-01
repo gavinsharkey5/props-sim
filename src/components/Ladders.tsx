@@ -13,7 +13,7 @@ import { countBetFilters, passesBet, NO_BET } from "@/lib/betFilters";
 import { hitLabel, recentHit } from "@/lib/recent";
 import AllLines from "./plays/AllLines";
 import PlayDetails from "./plays/PlayDetails";
-import { BooksButton, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ClearFilters, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, TAB_BAR, tabCls, useRail } from "./plays/common";
+import { EmptyNote, BooksButton, Drawer, FairOddsCheck, FiltersButton, MinEdgeBox, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ClearFilters, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, TAB_BAR, tabCls, useRail } from "./plays/common";
 import type { CardsChrome } from "./PlayerCards";
 import type { AltStep, LadderRow, MarketRow } from "./PlayerView";
 import InjuryTag from "./InjuryTag";
@@ -169,7 +169,7 @@ export default function Ladders({ ladders: given, fmt, altOpp, ladderFor, starId
             </div>
           ) : (
             <div className="rounded-xl bg-panel px-6 py-10 text-center text-sm text-muted">
-              {starsOnly && ladders.length ? <>None of your stars have a ladder right now. <button onClick={() => setGrid({ pvLadStarsOnly: false })} className="font-semibold text-fg underline">Show all {ladders.length}</button></> : given.length && nBet ? <>No ladders match your filters. <button onClick={resetFilters} className="font-semibold text-fg underline">Reset Filters</button></> : priced ? `No ladders at ${min}%+ edge right now. Try a lower Min Edge.` : "No ladders right now: they need two alt lines he has hit in 3 of his last 10 games."}
+              <EmptyNote>{starsOnly && ladders.length ? <>None of your stars have a ladder right now. <button onClick={() => setGrid({ pvLadStarsOnly: false })} className="font-semibold text-fg underline">Show all {ladders.length}</button></> : given.length && nBet ? <>No ladders match your filters. <button onClick={resetFilters} className="font-semibold text-fg underline">Reset Filters</button></> : priced ? `No ladders at ${min}%+ edge right now. Try a lower Min Edge.` : "No ladders right now: they need two alt lines he has hit in 3 of his last 10 games."}</EmptyNote>
             </div>
           )}
         </div>

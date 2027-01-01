@@ -11,7 +11,7 @@ import { atdStake, isAtdYes } from "@/lib/atd";
 import { capStake } from "@/lib/betLimits";
 import { BookBadge, GameMark, Liquidity, cx, fmtDay, fmtTime } from "./ui";
 import { BOOK_BY_KEY } from "@/lib/types";
-import { BooksButton, CheckRow, DEFENSE_TIP, Drawer, FairOddsCheck, FiltersButton, GroupPick, InfoTip, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, MaxTag, money, stakeTip, type Stake, useRail, PRICE_GRID, TAB_BAR, tabCls } from "./plays/common";
+import { EmptyNote, BooksButton, CheckRow, DEFENSE_TIP, Drawer, FairOddsCheck, FiltersButton, GroupPick, InfoTip, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, MaxTag, money, stakeTip, type Stake, useRail, PRICE_GRID, TAB_BAR, tabCls } from "./plays/common";
 import { IAltLadder, IChevronDown, ICollapseAll, IExpandAll, IFootball, IGoal, IHand, ILadder, IMainHouse, IRun, IThumb } from "./icons";
 import DataStatus from "./DataStatus";
 import FitRow from "./FitRow";
@@ -246,7 +246,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
               {mainSections.map((x) => <PlaySection key={x.key} s={x} {...fold("main", x)} {...row} />)}
               {mainSections.length === 0 && (
                 <p className="border-t border-line px-3 py-8 text-center text-sm text-muted">
-                  No {group !== "all" ? `${groupLabel} ` : ""}plays at {group === "defense" ? defPct : floorPct}%+ edge{football ? ` (${atdPct}%+ on Anytime TD)` : group === "all" ? ` (${defPct}%+ on defense)` : ""} right now. Try a lower Min Edge{agree ? ", or turn off Projection agrees" : ""}.{nFilters > 0 && <> <button onClick={resetFilters} className="font-semibold text-fg underline">Reset Filters</button></>}
+                  <EmptyNote>No {group !== "all" ? `${groupLabel} ` : ""}plays at {group === "defense" ? defPct : floorPct}%+ edge{football ? ` (${atdPct}%+ on Anytime TD)` : group === "all" ? ` (${defPct}%+ on defense)` : ""} right now. Try a lower Min Edge{agree ? ", or turn off Projection agrees" : ""}.{nFilters > 0 && <> <button onClick={resetFilters} className="font-semibold text-fg underline">Reset Filters</button></>}</EmptyNote>
                 </p>
               )}
             </section>

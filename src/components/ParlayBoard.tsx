@@ -20,7 +20,7 @@ import ParlayBuilder, { buildView } from "./ParlayBuilder";
 import { NO_PARLAY, PARLAY_PREFS, parlayKind, parlayStake } from "./boardLegs";
 export { unpricedLegs } from "./boardLegs";
 import type { CardsChrome } from "./PlayerCards";
-import { BooksButton, CheckRow, FiltersButton, NumberRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, PlayerPhoto, PosMatchup, ROW, PickRow, FilterRow, StakeBox, StakeChip, StarsCheck, ToolbarTop, money, TAB_BAR, tabCls } from "./plays/common";
+import { EmptyNote, BooksButton, CheckRow, FiltersButton, NumberRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, PlayerPhoto, PosMatchup, ROW, PickRow, FilterRow, StakeBox, StakeChip, StarsCheck, ToolbarTop, money, TAB_BAR, tabCls } from "./plays/common";
 import { SportTitleLogo } from "./shell/nav";
 
 /** One bet that can go in a parlay: a player's Anytime TD, a main line, or one alt line (e.g. o79.5 Rush+Rec Yards). */
@@ -358,7 +358,7 @@ export default function ParlayBoard({ kind, sources, chrome, pool: givenPool, bo
             </p>
           )}
           {page.length === 0 ? (
-            <div className="rounded-xl bg-panel px-6 py-10 text-center text-sm text-muted">No parlays clear these filters. Try 2 legs, or lower the hit chance or EV in Filters.{bet.side === "under" && pr.starsOnly ? " Your stars only list overs, so uncheck the star for unders." : ""}{nFilters > 0 && <> <button onClick={reset} className="font-semibold text-fg underline">Reset Filters</button></>}</div>
+            <div className="rounded-xl bg-panel px-6 py-10 text-center text-sm text-muted"><EmptyNote on={parlayBooks.length}>No parlays clear these filters. Try 2 legs, or lower the hit chance or EV in Filters.{bet.side === "under" && pr.starsOnly ? " Your stars only list overs, so uncheck the star for unders." : ""}{nFilters > 0 && <> <button onClick={reset} className="font-semibold text-fg underline">Reset Filters</button></>}</EmptyNote></div>
           ) : (
             <><ParlayHead /><ul>{page.map((x) => <ParlayRow key={x.key} x={x} fmt={fmt} stake={stakeOf(x)} stars={stars} warn={x.sameGame && !oneGame} pct={pct} />)}</ul></>
           )}
