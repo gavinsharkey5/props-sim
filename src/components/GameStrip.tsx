@@ -97,7 +97,8 @@ export default function GameStrip({ slate, bare, toRail, phoneStatus }: { slate:
                 style={{ backgroundImage: glow(a, h) }}
                 className={cx("flex shrink-0 flex-col gap-1 rounded-xl border px-3 py-2 text-left text-xs transition", on ? "border-fg bg-panel-2 ring-1 ring-inset ring-fg" : "border-line bg-panel hover:border-line-2")}
               >
-                <span className="flex min-w-[124px] items-center justify-between self-stretch px-1 pb-3">
+                {/* NBA totals are a digit longer (225.5), so its cards are wider to keep space beside the logos */}
+                <span className={cx("flex items-center justify-between self-stretch px-1 pb-3", slate.sport === "NBA" ? "min-w-[148px]" : "min-w-[124px]")}>
                   <Side team={a} spread={fav?.side === "away" ? fav.text : undefined} />
                   {g.total > 0 ? (
                     <span title="Over/under: total points" className="flex flex-col items-center whitespace-nowrap leading-none">
