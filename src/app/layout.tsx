@@ -9,10 +9,10 @@ const fonts = [inter, interExt].map((f) => f.variable).join(" ");
 const themeScript = `try{var st=JSON.parse(localStorage.getItem("propsim-v1")||"{}").state?.settings||{};if(st.theme)document.documentElement.dataset.theme=st.theme}catch(e){}`;
 
 export const metadata: Metadata = {
-  title: "BetPropsRight — Player Prop Research & Simulator",
+  title: "BuildMyBetslip — Player Prop Research & Simulator",
   description: "Research player props and turn your projections into fair odds and edge.",
   // name iPhones and iPads fill in for Add to Home Screen
-  other: { "apple-mobile-web-app-title": "BetPropsRight" },
+  other: { "apple-mobile-web-app-title": "BuildMyBetslip" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

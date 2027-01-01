@@ -207,7 +207,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Props");
-    XLSX.writeFile(wb, `betpropsright-${sport.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.${type}`, { bookType: type });
+    XLSX.writeFile(wb, `buildmybetslip-${sport.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.${type}`, { bookType: type });
   };
 
   const ctl = "flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-panel px-3 text-[13px] text-muted transition-colors hover:border-muted/50 hover:text-fg";

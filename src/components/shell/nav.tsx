@@ -111,7 +111,7 @@ export function Logo({ small, mark }: { small?: boolean; mark?: boolean }) {
         <path className="fill-accent" d="M34.5 2.6A30 30 0 0 1 61.1 27.6H55.9A24.9 24.9 0 0 0 34.5 7.8Z" />
         <circle className="fill-accent" cx="30.8" cy="33.1" r="2.8" />
       </svg>
-      {!mark && <span className={cx("font-bold tracking-tight text-strong", small ? "text-base" : "text-lg")}>BetPropsRight</span>}
+      {!mark && <span className={cx("font-bold tracking-tight text-strong", small ? "text-base" : "text-lg")}>BuildMyBetslip</span>}
     </span>
   );
 }
