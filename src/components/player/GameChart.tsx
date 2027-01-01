@@ -12,10 +12,10 @@ export type Matchup = { favor: number; note: string } | null;
 export interface Inner { values: number[]; label: string; hits?: boolean[]; notes: ({ text: string; heat: number | null } | null)[] }
 
 /** One bar per game with the opponent's logo and date under it, which open the game on ESPN; long ranges scroll sideways, starting at the newest game. */
-export default function GameChart({ games, values, line, teams, side, unit, matchups, years, lineLabel = true, inner }: { games: GameLog[]; values: number[]; line: number; teams: Record<string, Team>; side: "over" | "under"; unit?: "min" | "snaps"; matchups: Matchup[]; years?: boolean; lineLabel?: boolean; inner?: Inner }) {
+export default function GameChart({ games, values, line, teams, side, unit, matchups, years, lineLabel = true, inner, short }: { games: GameLog[]; values: number[]; line: number; teams: Record<string, Team>; side: "over" | "under"; unit?: "min" | "snaps"; matchups: Matchup[]; years?: boolean; lineLabel?: boolean; inner?: Inner; short?: boolean /* less tall on phones */ }) {
   const [ref, cw, el] = useWidth<HTMLDivElement>();
   const n = values.length;
-  const H = 224, padB = inner ? 28 : 6, padT = 20;
+  const H = short && window.innerWidth < 640 ? 184 : 224, padB = inner ? 28 : 6, padT = 20;
   const max = Math.max(line * 1.35, ...values, 1);
   const y = (v: number) => padT + (H - padT - padB) * (1 - v / max);
   const W = Math.max(cw, n * (inner ? 32 : 18));
