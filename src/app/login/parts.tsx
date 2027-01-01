@@ -1,10 +1,12 @@
+import LogoMark from "@/components/shell/LogoMark";
+
 /** The card, fields and button shared by the sign-in, forgot and set-password pages. */
 export function LoginCard({ title, note, onSubmit, children }: { title: string; note?: string; onSubmit?: (e: React.FormEvent) => void; children: React.ReactNode }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-bg p-4">
       <form onSubmit={onSubmit} className="w-full max-w-sm rounded-2xl border border-line bg-panel p-6 shadow-xl">
         <div className="mb-6 flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-pos text-lg font-black text-on-accent">B</span>
+          <LogoMark className="h-9 w-9" />
           <span className="text-xl font-bold tracking-tight">BuildMy<span className="text-pos">Betslip</span></span>
         </div>
         <h1 className="mb-1 text-lg font-semibold text-strong">{title}</h1>
