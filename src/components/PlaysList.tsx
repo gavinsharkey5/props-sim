@@ -333,7 +333,7 @@ function PlayRow({ pl, fmt, showFair, booksOf, rungsOf, stakeOf, toOpp, selected
   const [open, setOpen] = useState(false);
   const id = useId();
   const st = stakeOf(pl);
-  const alt = e.prop.alt || pl.line !== e.line;
+  const alt = e.prop.alt || (pl.line !== e.line && !pl.own);
   const books = alt ? [] : booksOf(pl);
   const fair = formatOdds(probToAmerican(pl.p), fmt);
   const allPrices = pl.books.map((b) => `${b.book} ${formatOdds(b.odds, fmt)}`).join(", ");
