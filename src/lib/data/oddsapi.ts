@@ -15,6 +15,8 @@ import { normName, matchPlayer } from "../projections";
 import { MARKET_BY_KEY, belowMinLine } from "../markets";
 import { EXCHANGE_FEE, betterQuote } from "../bookPrice";
 import { americanToProb } from "../odds";
+import { hasDepth } from "../polymarket";
+import { gameMarkets } from "./polymarketBook";
 import type { BookPrice, Game, GameLog, Player, Prop, Sport, Team } from "../types";
 import type { DataProvider, OddsMeta, SlateBase } from "./provider";
 import { addSnaps, nflSnaps } from "./snaps";
@@ -413,6 +415,13 @@ export const oddsApiProvider: DataProvider = {
   async refreshGame(sport, gameId) {
     const b = await oddsCache(sport).refreshGame(gameId);
     return { at: b.gameAt?.[gameId] ?? Date.now(), meta: { ...(b.meta ?? lastMeta), provider: "oddsapi" } };
+  },
+  /** Uses the prices already saved, so it never spends credits. */
+  async getPolymarkets(sport, gameId) {
+    const b = hasDepth(sport) ? await oddsCache(sport).peek() : null;
+    const g = b?.slate.games.find((x) => x.id === gameId), home = g && b?.slate.teams[g.homeId], away = g && b?.slate.teams[g.awayId];
+    if (!b || !g || !home || !away) return {};
+    return gameMarkets(sport, { home: home.name, away: away.name, start: g.start, props: b.props.filter((p) => p.gameId === gameId), nameOf: (id) => b.slate.players[id]?.name });
   },
   gameAt: async (sport, gameId) => (await oddsCache(sport).peek())?.gameAt?.[gameId] ?? null,
 };

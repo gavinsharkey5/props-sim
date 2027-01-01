@@ -1,5 +1,5 @@
 "use client";
-import { EXCHANGE_FEE, isOldPrice, moneyOn, priceAge, tooThin } from "@/lib/bookPrice";
+import { EXCHANGE_FEE, fullMoney, isOldPrice, moneyOn, priceAge, tooThin } from "@/lib/bookPrice";
 import { useNow } from "@/lib/useNow";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -28,6 +28,8 @@ import DefensePanel from "./DefensePanel";
 import ModelPanel from "../model/ModelPanel";
 import { simulatorHref } from "@/lib/nbaSim/link";
 import { nflSimulatorHref } from "@/lib/nflSim/link";
+import BookMoney from "../BookMoney";
+import { POLY } from "@/lib/polymarket";
 import Unverified from "../Unverified";
 import { BookBadge, CHIP, Headshot, TeamLogo, cx, edgeTint, fmtGameTime, fmtLine, gradeTint } from "../ui";
 import { IAltLadder, IChart, IChevron, IChevronDown, IMainHouse, IShare, IStar } from "../icons";
@@ -186,11 +188,11 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
   const hasHistory = !!odds?.meta?.lineHistory;
   const bookRow = (b: (typeof sortedBooks)[number]) => {
     const offLine = b.line !== e.line;
-    const money = moneyOn(b, side), age = priceAge(b.updated, now);
+    const money = b[side] != null ? moneyOn(b, side) : null, poly = b.book === POLY && b[side] != null, age = priceAge(b.updated, now);
     const cell = (s: Side, odds: number | null | undefined, edge: number | null | undefined, isBest: boolean, active: boolean) => (
       <td className={cx("px-2 text-center tabular-nums", !active && "opacity-55")}>
         <span className={cx("text-[14.5px]", isBest ? "font-bold text-strong" : "font-medium text-fg")}>{formatOdds(odds, fmt)}</span>
-        <span className={cx("block text-[12.5px] ", (edge ?? 0) > 0 && !tooThin(b, s, minLiquidity) ? "font-semibold text-pos" : "text-dim")}>{odds == null ? "" : tooThin(b, s, minLiquidity) ? `$${Math.floor(moneyOn(b, s) ?? 0)} left` : edge != null ? formatPct(edge) : ""}</span>
+        <span className={cx("block text-[12.5px] ", (edge ?? 0) > 0 && !tooThin(b, s, minLiquidity) ? "font-semibold text-pos" : "text-dim")}>{odds == null ? "" : tooThin(b, s, minLiquidity) ? `${fullMoney(moneyOn(b, s) ?? 0)} left` : edge != null ? formatPct(edge) : ""}</span>
       </td>
     );
     return (
@@ -198,7 +200,7 @@ export default function PlayerDetail({ popup, onSpot }: { popup?: PlayerSpot; on
         <td className="py-1 pl-5 pr-2 max-sm:pr-0">
           <div className="flex items-center gap-x-2 max-sm:flex-col max-sm:items-start">
             <BookBadge book={b.book} size="md" className="text-[14px]!" />
-            {(age || money != null || EXCHANGE_FEE[b.book]) && <span className="whitespace-nowrap text-[11.5px] tabular-nums text-dim max-sm:text-[10.5px]" title={`How long ago this price was checked, and the money available at it${EXCHANGE_FEE[b.book] ? ". The site adds the fee, so it looks a little worse than in the app" : ""}`}>{[age, money != null && `$${Math.floor(money).toLocaleString()}`, EXCHANGE_FEE[b.book] && "after fees"].filter(Boolean).join(" · ")}</span>}
+            {(age || money != null || EXCHANGE_FEE[b.book]) && <span className="whitespace-nowrap text-[11.5px] tabular-nums text-dim max-sm:text-[10.5px]" title={`How long ago this price was checked, and the money available at it${EXCHANGE_FEE[b.book] ? ". The site adds the fee, so it looks a little worse than in the app" : ""}`}>{age}{(money != null || poly) && <>{age && " · "}<BookMoney e={e} book={b.book} line={b.line} side={side} odds={b[side]} money={money} className="text-[length:inherit]!" /></>}{EXCHANGE_FEE[b.book] && `${age || money != null || poly ? " · " : ""}after fees`}</span>}
           </div>
         </td>
         {!e.market.binary && <td className={cx("px-2 text-center tabular-nums", offLine ? "font-semibold text-warn" : "text-muted")} title={offLine ? "This book has a different line" : undefined}>{fmtLine(b.line)}</td>}

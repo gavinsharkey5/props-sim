@@ -75,7 +75,7 @@ export default function PlayerCards({ players: given, fmt, inEdge, floorOf, stak
 
   const allMyBooks = useApp((s) => s.settings.myBooks);
   const minLiquidity = useApp((s) => s.edgePrefs.minLiquidity ?? 10);
-  const linesOf = (e: EvalProp, side: Side) => bookLines(e, side, { myBooks: allMyBooks.filter((b) => !hidden.includes(b)), minLiquidity });
+  const linesOf = (e: EvalProp, side: Side) => bookLines(e, side, { myBooks: allMyBooks.filter((b) => !hidden.includes(b)), minLiquidity, thin: true });
 
   const bet = useApp((s) => s.grid.pvBet) ?? NO_BET;
   const ranked = useMemo(() => (countBetFilters(bet, sport) ? given.map((rows) => rows

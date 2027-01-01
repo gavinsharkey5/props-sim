@@ -178,21 +178,23 @@ export interface BookLine { book: string; line: number; over: number | null; und
  * main line is used only when the book has no main line of its own and the price is near the other books (see farFill), so BetMGM -325
  * when everyone else is near -110 stays out. A row priced from one of those shows a book the list doesn't have.
  * Books on the main line or close to it (see isOwnLine) come first, best edge first, so the row's own price leads; books farther off follow, nearest first.
+ * `thin` also lists prices with very little money behind them, after the others in their group.
  */
-export function bookLines(e: Parameters<typeof isOwnLine>[0], side: Side, o: { myBooks: string[]; minLiquidity: number }): BookLine[] {
+export function bookLines(e: Parameters<typeof isOwnLine>[0], side: Side, o: { myBooks: string[]; minLiquidity: number; thin?: boolean }): BookLine[] {
   const gap = (l: { line: number }) => Math.abs(l.line - e.line);
   const by = new Map<string, BookLine>();
   const far = (l: BookLine) => (l.line === e.line || (l.edge != null && e.market && rungOf(e.market.key, l.line, e.line) <= 1) ? 0 : gap(l));
   // real main lines first, so a filled-in alt price never replaces one
   for (const b of [...e.books.filter((x) => !x.altFill), ...e.books.filter((x) => x.altFill)]) {
-    // a side without enough money behind it shows no price
-    const over = tooThin(b, "over", o.minLiquidity) ? null : b.over, under = tooThin(b, "under", o.minLiquidity) ? null : b.under;
+    // a side without enough money behind it shows no price, unless asked for
+    const over = !o.thin && tooThin(b, "over", o.minLiquidity) ? null : b.over, under = !o.thin && tooThin(b, "under", o.minLiquidity) ? null : b.under;
     if ((b.altFill && (by.has(b.book) || farFill(e, b))) || (over == null && under == null) || !o.myBooks.includes(b.book)) continue;
     const cur = by.get(b.book);
     if (cur && gap(cur) <= gap(b)) continue;
     by.set(b.book, { book: b.book, line: b.line, over, under, updated: b.updated, overMoney: moneyOn(b, "over") ?? undefined, underMoney: moneyOn(b, "under") ?? undefined, edge: (side === "over" ? (over != null ? b.edgeOver : null) : under != null ? b.edgeUnder : null) ?? null, p: (side === "over" ? b.pOver : b.pUnder) ?? null });
   }
-  return [...by.values()].sort((a, b) => far(a) - far(b) || (b.edge ?? -9) - (a.edge ?? -9) || gap(a) - gap(b) || (b[side] ?? -1e9) - (a[side] ?? -1e9));
+  const thin = (l: BookLine) => Number(tooThin(l, side, o.minLiquidity));
+  return [...by.values()].sort((a, b) => far(a) - far(b) || thin(a) - thin(b) || (b.edge ?? -9) - (a.edge ?? -9) || gap(a) - gap(b) || (b[side] ?? -1e9) - (a[side] ?? -1e9));
 }
 
 export interface Rung { line: number; p: number; prices: (BookPx & { e: EvalProp })[] /* best price first */ }
@@ -201,25 +203,29 @@ export interface Rung { line: number; p: number; prices: (BookPx & { e: EvalProp
  * The ladder behind an alt line row: every line posted for one player, market and side, with each of your books' prices. It runs from the
  * main line toward longer odds (up for overs, down for unders), starting sooner when the row's own line is on the short side.
  * `evals` is every prop for that player and market, main and alt. Each price keeps the prop it came from, so it can be picked.
+ * `thin` also lists prices with very little money behind them, after the others, so one never stands as a line's best price over a real one.
  */
-export function ladderRungs(evals: EvalProp[], side: Side, line: number, o: { myBooks: string[]; minLiquidity: number }): Rung[] {
+export function ladderRungs(evals: EvalProp[], side: Side, line: number, o: { myBooks: string[]; minLiquidity: number; thin?: boolean }): Rung[] {
+  const thin = (x: BookPx) => tooThin({ liquidity: x.money }, side, o.minLiquidity);
+  const order = (a: BookPx, b: BookPx) => Number(thin(a)) - Number(thin(b)) || b.odds - a.odds;
   const dir = side === "over" ? 1 : -1;
   const main = evals.find((e) => !e.prop.alt)?.line ?? line;
   const from = Math.min(main * dir, line * dir);
   const by = new Map<number, Rung>();
   for (const e of evals) for (const b of e.books) {
-    if (b.line * dir < from || !o.myBooks.includes(b.book) || tooThin(b, side, o.minLiquidity)) continue;
+    if (b.line * dir < from || !o.myBooks.includes(b.book) || (!o.thin && tooThin(b, side, o.minLiquidity))) continue;
     const odds = b[side], edge = side === "over" ? b.edgeOver : b.edgeUnder, p = side === "over" ? b.pOver : b.pUnder;
     if (odds == null || edge == null || p == null) continue;
     const money = moneyOn(b, side) ?? undefined;
     const r = by.get(b.line) ?? { line: b.line, p, prices: [] };
     by.set(b.line, r);
     const cur = r.prices.findIndex((x) => x.book === b.book); // a book can post the same line twice (main + alt feed)
-    if (cur < 0) r.prices.push({ book: b.book, odds, edge, updated: b.updated, money, e });
-    else if (odds > r.prices[cur].odds) r.prices[cur] = { book: b.book, odds, edge, updated: b.updated, money, e };
+    const px = { book: b.book, odds, edge, updated: b.updated, money, e };
+    if (cur < 0) r.prices.push(px);
+    else if (order(px, r.prices[cur]) < 0) r.prices[cur] = px;
   }
   const out = [...by.values()].sort((a, b) => (a.line - b.line) * dir);
-  for (const r of out) r.prices.sort((a, b) => b.odds - a.odds);
+  for (const r of out) r.prices.sort(order);
   return out;
 }
 

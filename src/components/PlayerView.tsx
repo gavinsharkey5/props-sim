@@ -162,7 +162,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
     return m;
   }, [evals]);
   /** The ladder under a Player Cards row, the same one Plays shows under an alt line. */
-  const rungsFor = (e: EvalProp, side: Side, line: number) => ladderRungs(evalsByMarket.get(`${e.player.id}|${e.market.key}`) ?? [], side, line, { myBooks, minLiquidity });
+  const rungsFor = (e: EvalProp, side: Side, line: number) => ladderRungs(evalsByMarket.get(`${e.player.id}|${e.market.key}`) ?? [], side, line, { myBooks, minLiquidity, thin: true });
   const atdRows = useMemo(
     () => players.flatMap((rows) => rows.filter((r) => r.e.market.key === "anytime_td" && r.over && r.best && r.edge != null && inEdge(r)))
       .sort((a, b) => atdStake(b.best!.odds, b.edge!) - atdStake(a.best!.odds, a.edge!) || b.edge! - a.edge!),
@@ -306,7 +306,7 @@ export default function PlayerView({ evals, fmt, mode = "player", chrome, boardE
                 <SortTh label="Hit %" {...atdSp("hit")} className="px-3 py-2.5 text-center font-semibold" />
                 <SortTh label="Fair" {...atdSp("fair")} className="px-3 py-2.5 text-center font-semibold" />
                 <SortTh label="Best Price" {...atdSp("price")} className="px-3 py-2.5 text-center font-semibold" />
-                <SortTh label="Liquidity" {...atdSp("money")} className="px-3 py-2.5 text-center font-semibold" title="Dollars available to bet at that price. Blank for sportsbooks and Polymarket" />
+                <SortTh label="Liquidity" {...atdSp("money")} className="px-3 py-2.5 text-center font-semibold" title="Dollars available to bet at that price. Blank for sportsbooks and Polymarket: open a player to see Polymarket's" />
                 <SortTh label="Edge" {...atdSp("edge")} className="px-3 py-2.5 text-center font-semibold" />
                 <SortTh label="Table Cell" {...atdSp("cell")} className="px-3 py-2.5 text-center font-semibold" />
                 <SortTh label="Stake" {...atdSp("stake")} className="px-3 py-2.5 text-center font-semibold" />

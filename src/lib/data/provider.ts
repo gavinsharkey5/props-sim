@@ -26,6 +26,8 @@ export interface DataProvider {
   refreshGame?(sport: Sport, gameId: string): Promise<{ at: number; meta: OddsMeta }>;
   /** When a game's odds were last pulled (ms). */
   gameAt?(sport: Sport, gameId: string): Promise<number | null>;
+  /** The Polymarket market behind each of a game's Polymarket prices, by betKey (live providers only). */
+  getPolymarkets?(sport: Sport, gameId: string): Promise<Record<string, string>>;
   getLineHistory(sport: Sport, propId: string, book: string): Promise<{ t: string; over: number | null; under?: number | null }[]>;
   /** Optional: a sample projections CSV for demos. */
   sampleProjectionsCsv?(sport: Sport): Promise<string>;

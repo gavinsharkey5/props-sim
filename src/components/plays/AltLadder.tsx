@@ -7,10 +7,11 @@ import type { Play, Rung } from "@/lib/plays";
 import { isOldPrice, priceAge } from "@/lib/bookPrice";
 import { useNow } from "@/lib/useNow";
 import { PickButton } from "../edges/common";
+import BookMoney from "../BookMoney";
 import FeeNote from "../FeeNote";
 import { IChevronDown } from "../icons";
 import Unverified from "../Unverified";
-import { BookBadge, Liquidity, cx, fmtLine } from "../ui";
+import { BookBadge, cx, fmtLine } from "../ui";
 
 const FIRST = 8; // rungs shown before "more lines"
 const GRID = "grid grid-cols-[40px_minmax(0,1fr)_52px_30px_62px] items-center gap-x-1.5 @[640px]:grid-cols-[64px_64px_190px_72px_64px_62px] @[640px]:justify-between @[640px]:gap-x-3";
@@ -31,7 +32,7 @@ export default function AltLadder({ id, rungs, side, line, main, fmt, showFair, 
           <b className="text-strong @[640px]:w-[46px] @[640px]:text-right">{formatOdds(x.odds, fmt)}</b>
           {i === 0 && <BookBadge book={x.book} size="sm" iconOnly className="shrink-0 @[640px]:hidden!" />}
           <BookBadge book={x.book} size="sm" className={cx("text-[12px]! text-fg @[640px]:text-[13px]!", i === 0 && "hidden! @[640px]:inline-flex!")} />
-          <Liquidity money={x.money} className="text-[11px]! ml-auto @[640px]:ml-0 @[640px]:text-[12px]!" />
+          <BookMoney e={x.e} book={x.book} line={r.line} side={side} odds={x.odds} money={x.money} className="text-[11px]! ml-auto @[640px]:ml-0 @[640px]:text-[12px]!" />
           {i > 0 && <span className="shrink-0 text-[12px] text-dim">{priceAge(x.updated, now)}</span>}
         </span>
         </span>
