@@ -241,17 +241,19 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
   );
   const bar = layout === "plays" || layout === "player" || layout === "ladders" || layout === "parlays"; // pages with a one-line toolbar
   const hasSets = app.projectionSets.some((x) => x.sport === sport && !x.sample);
-  const pageMenu = (
-          <div className="relative">
-            <button className={cx(ctl, "px-3 font-bold text-fg")} onClick={() => setMenu(menu === "more" ? null : "more")} title="Projections, export, odds format, updates" aria-label="Page menu">⋯{nChanged > 0 && <span className="h-1.5 w-1.5 rounded-full bg-warn" />}</button>
+  const filesOnly = layout === "plays"; // the rest of this menu is for the Props table, so on Plays it only stands in for the file menu where that doesn't fit
+  const pageMenu = (!filesOnly || hasSets) && (
+          <div className={cx("relative", filesOnly && "bar-only2")}>
+            <button className={cx(ctl, "px-3 font-bold text-fg")} onClick={() => setMenu(menu === "more" ? null : "more")} title={filesOnly ? "Projections" : "Projections, export, odds format, updates"} aria-label={filesOnly ? "Projections menu" : "Page menu"}>⋯{!filesOnly && nChanged > 0 && <span className="h-1.5 w-1.5 rounded-full bg-warn" />}</button>
             {menu === "more" && (
               <Menu onClose={() => setMenu(null)} right>
                 {page !== "odds" && (
-                  <div className={cx("mb-2 border-b border-line px-2 pb-2.5 [&_select]:w-[124px]", bar ? "bar-only2" : "sm:hidden", !hasSets && "max-sm:hidden!" /* phones have no Upload here, so nothing to show without files */)}>
+                  <div className={cx("px-2 pb-2.5 [&_select]:w-[124px]", !filesOnly && "mb-2 border-b border-line", bar ? "bar-only2" : "sm:hidden", !hasSets && "max-sm:hidden!" /* phones have no Upload here, so nothing to show without files */)}>
                     <div className="pb-1.5 pt-1 text-[10px] font-bold uppercase tracking-wider text-dim">Projections</div>
                     <ProjectionPicker toolbar noPhoneUpload />
                   </div>
                 )}
+                {!filesOnly && <>
                 <div className="px-2 pb-1 pt-1 text-[10px] font-bold uppercase tracking-wider text-dim">Odds Format</div>
                 <div className="mb-1 flex gap-1 px-2">
                   {(["american", "decimal", "implied"] as OddsFormat[]).map((f) => (
@@ -263,6 +265,7 @@ export default function GridView({ page, slate, evals }: { page: BoardKey; slate
                 <div className="my-1 border-t border-line" />
                 <button onClick={() => { exportGrid("csv"); setMenu(null); }} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2"><IDownload className="h-3.5 w-3.5 text-dim" /> Export CSV</button>
                 <button onClick={() => { exportGrid("xlsx"); setMenu(null); }} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] text-fg hover:bg-panel-2"><IDownload className="h-3.5 w-3.5 text-dim" /> Export XLSX</button>
+                </>}
               </Menu>
             )}
           </div>

@@ -11,8 +11,8 @@ import { atdStake, isAtdYes } from "@/lib/atd";
 import { capStake } from "@/lib/betLimits";
 import { BookBadge, GameMark, Liquidity, cx, fmtDay, fmtTime } from "./ui";
 import { BOOK_BY_KEY } from "@/lib/types";
-import { EmptyNote, BooksButton, CheckRow, DEFENSE_TIP, Drawer, FairOddsCheck, FiltersButton, GroupPick, InfoTip, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, MaxTag, money, stakeTip, type Stake, useRail, PRICE_GRID, TAB_BAR, tabCls } from "./plays/common";
-import { IAltLadder, IChevronDown, ICollapseAll, IExpandAll, IFootball, IGoal, IHand, ILadder, IMainHouse, IRun, IThumb } from "./icons";
+import { EmptyNote, AgreesFairIcons, BooksButton, CheckRow, ChoiceRow, DEFENSE_TIP, Drawer, FiltersButton, GroupPick, InfoTip, MinEdgeBox, NumberRow, PickRow, FilterRow, SortRow, BetFilterRows, FiltersHead, OddsRangeRow, ToolbarTop, PlayerPhoto, PosMatchup, SideRail, StarsCheck, ToggleButton, MaxTag, money, stakeTip, type Stake, useRail, PRICE_GRID, TAB_BAR, tabCls } from "./plays/common";
+import { IAltLadder, IChevronDown, ICollapseAll, IExpandAll, IFootball, IGoal, IHand, ILadder, IMainHouse, IRun } from "./icons";
 import DataStatus from "./DataStatus";
 import FitRow from "./FitRow";
 import GameStrip from "./GameStrip";
@@ -49,6 +49,7 @@ type SortKey = (typeof SORTS)[number][0];
 const GROUP_BY: [PlaysGroupBy, string][] = [["market", "Market"], ["game", "Game"], ["book", "Book"], ["time", "Game Time"]];
 const ASC: SortKey[] = ["time", "player", "team", "market", "placed"];
 
+const ODDS_FORMATS = [["american", "US"], ["decimal", "Dec"], ["implied", "%"]] as const;
 const playKey = (pl: Play) => `${pl.e.prop.id}|${pl.side}|${pl.line}`;
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
@@ -177,7 +178,7 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
         {notice && <div className="mt-4">{notice}</div>}
         {priced && <LowMinutesLine slate={slate} listed={every.map((pl) => pl.e)} />}
 
-        <div className="mt-3 flex items-center justify-between gap-3 sm:mt-5">
+        <div className="mt-3 flex items-center gap-2 sm:mt-5">
           <div role="tablist" aria-label="Market group" className={cx("no-scrollbar flex min-w-0 overflow-x-auto", TAB_BAR)}>
             {groups.map(([g, l]) => {
               const Icon = GROUP_ICON[g];
@@ -191,16 +192,10 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
               );
             })}
           </div>
-          <div className="flex shrink-0 items-center gap-1">
-          <div role="group" aria-label="Quick switches" className="hidden shrink-0 gap-1 sm:flex">
+          {/* an on/off switch, not another tab: the line sets it apart. Phones have it in Filters */}
+          <div className="flex shrink-0 items-center gap-2 max-sm:hidden">
+            <span aria-hidden className="h-5 w-px bg-line-2" />
             <ToggleButton compact icon={<ILadder />} label="Alt Lines" title="Show alt lines" on={alts} onChange={(v) => setGrid({ playsAlts: v })} />
-            <ToggleButton compact icon={<IThumb />} label="Agrees" title="Only bets your projection agrees with" on={agree} onChange={(v) => setGrid({ playsAgree: v })} />
-          </div>
-          {/* one market's tab has nothing to collapse; the button keeps its space so the switches don't jump. Before projections are loaded there is no list at all, so no button */}
-          {priced && <button type="button" onClick={toggleAll} aria-label={allOpen ? "Collapse All" : "Expand All"} title={allOpen ? "Collapse All" : "Expand All"}
-            className={cx("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-panel hover:text-fg", foldKeys.length === 0 && "invisible")}>
-            {allOpen ? <ICollapseAll /> : <IExpandAll />}
-          </button>}
           </div>
         </div>
 
@@ -208,12 +203,12 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
           <ToolbarTop tools={tools}>{search}</ToolbarTop>
           <PickRow>
             {phoneMarket}
-            <BooksButton />
             {priced && <GroupPick value={groupBy} options={GROUP_BY} onChange={(v) => setGrid({ playsGroupBy: v })} />}
             {priced && <UploadBarButton className="sm:hidden" short="hidden" />}
           </PickRow>
           <FilterRow>
           <MinEdgeBox value={floorPct} info={`Edge is how much a price beats the fair odds. Higher shows stronger bets.${football ? "" : DEFENSE_TIP}`} defense={football ? undefined : { value: defPct, onChange: (v) => setEdgePrefs({ defThreshold: v }) }} onChange={(v) => setEdgePrefs({ threshold: v })} />
+          <BooksButton />
           <FiltersButton wide count={nFilters} phoneCount={nFilters + (agree ? 1 : 0) + (alts ? 0 : 1)}>
             <FiltersHead count={nFilters} onReset={resetFilters} />
             <SortRow value={sortBy} options={SORTS} onChange={setSortBy} />
@@ -223,12 +218,13 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
             {filters}
             {football && <NumberRow label="Minimum Anytime TD Edge" info="Same as Min Edge, but only for Anytime TD." unit="%" step={0.5} value={atdPct} onChange={(v) => setEdgePrefs({ atdThreshold: Math.max(0, v) })} />}
             <NumberRow label={`1 Unit for ${sport}`} info={`Your normal bet size.${football ? " Anytime TD stakes are set separately." : ""}`} unit="$" before step={5} value={unit} onChange={(v) => setSettings({ flatStakes: { ...flatStakes, [sport]: Math.max(1, v || 1) } })} />
+            <ChoiceRow label="Odds Format" value={fmt} options={ODDS_FORMATS} onChange={(v) => setSettings({ oddsFormat: v })} />
             <NumberRow label="Minimum Liquidity" unit="$" before step={10} value={minLiquidity} info="Exchange prices with less money than this are never picked as the best price. Opened lists still show them." onChange={(v) => setEdgePrefs({ minLiquidity: Math.max(0, v) })} />
             <CheckRow phone label="Projection Agrees" info="Only bets that win if your projection is right." on={agree} onChange={(v) => setGrid({ playsAgree: v })} />
             <CheckRow phone label="Show Alt Lines" info="Also lists bets at lines other than the main one." on={alts} onChange={(v) => setGrid({ playsAlts: v })} />
             {alts && <NumberRow label="Longest Alt Odds" unit="+" before step={50} value={altMax} info="Hides an alt line when every book is above this. Listed lines always show the best price." onChange={(v) => setGrid({ playsAltMax: Math.max(100, v || 100) })} />}
           </FiltersButton>
-          <FairOddsCheck on={showFair} onChange={(v) => setGrid({ playsFair: v })} />
+          <AgreesFairIcons agree={agree} fair={showFair} onAgree={(v) => setGrid({ playsAgree: v })} onFair={(v) => setGrid({ playsFair: v })} />
           {priced && <UploadBarButton className="max-sm:hidden" short="@max-[979px]:hidden" />}
           </FilterRow>
         </div>
@@ -244,7 +240,12 @@ export default function PlaysList({ evals, fmt, priced, slate, notice, search, t
               <FitRow className={HEAD}>
                 <h2 className="whitespace-nowrap text-[17px] font-bold tracking-[-0.015em] text-strong" title={`Plays at ${floorPct}%+ edge${football ? `, ${atdPct}%+ on Anytime TD` : `, ${defPct}%+ on defense`}. Change it with Min Edge.`}>{mainPlays.length} {mainPlays.length === 1 ? "Play" : "Plays"}</h2>
                 <DataStatus sport={sport} />
-                {mainPlays.length > 0 && <span className="ml-auto flex items-baseline gap-2 whitespace-nowrap pr-7 text-[13px] text-muted"><span><span className="max-sm:hidden">Total </span>Stake</span><b className="text-[15px] font-bold tabular-nums text-strong">{money(total)}</b></span>}
+                {mainPlays.length > 0 && <span className={cx("ml-auto flex items-baseline gap-2 whitespace-nowrap text-[13px] text-muted", !foldKeys.length && "pr-7")}><span><span className="max-sm:hidden">Total </span>Stake</span><b className="text-[15px] font-bold tabular-nums text-strong">{money(total)}</b></span>}
+                {/* opens and closes the lists in every card below. One market's tab has nothing to fold */}
+                {foldKeys.length > 0 && <button type="button" onClick={toggleAll} aria-label={allOpen ? "Collapse All" : "Expand All"} title={allOpen ? "Collapse All" : "Expand All"}
+                  className={cx("-mr-1.5 flex h-8 shrink-0 items-center justify-end gap-1 whitespace-nowrap rounded-md px-1.5 text-[10px] font-medium text-dim hover:bg-panel-2 hover:text-fg max-sm:-ml-1", !mainPlays.length && "ml-auto")}>
+                  {allOpen ? <ICollapseAll className="h-3.5 w-3.5" /> : <IExpandAll className="h-3.5 w-3.5" />}<span className="max-sm:hidden">{allOpen ? "Collapse All" : "Expand All"}</span>
+                </button>}
               </FitRow>
               {mainSections.map((x) => <PlaySection key={x.key} s={x} {...fold("main", x)} {...row} />)}
               {mainSections.length === 0 && (
