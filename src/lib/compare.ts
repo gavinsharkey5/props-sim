@@ -207,12 +207,13 @@ export function compareFantasy(main: Map<string, Prop>, a: Player | undefined, b
   return { a: ta, b: tb, higher: fair ? morePoints(ta.points, tb.points) : null, rows };
 }
 
-/** Compared as shown, to one decimal, so equal numbers never have a winner. */
-function morePoints(a: number | null, b: number | null): Higher {
+/** Compared as shown, to so many decimals, so equal numbers never have a winner. */
+function more(a: number | null, b: number | null, decimals: number): Higher {
   if (a == null || b == null) return null;
-  const gap = Number(a.toFixed(1)) - Number(b.toFixed(1));
+  const gap = Number(a.toFixed(decimals)) - Number(b.toFixed(decimals));
   return gap > 0 ? "a" : gap < 0 ? "b" : null;
 }
+const morePoints = (a: number | null, b: number | null) => more(a, b, 1);
 
 const flip = (h: Higher): Higher => (h === "a" ? "b" : h === "b" ? "a" : null);
 
@@ -221,4 +222,59 @@ export function byFantasyPoints(players: Player[], main: Map<string, Prop>, scor
   const totals = new Map(players.map((p) => [p.id, compareFantasy(main, p, undefined, scoring).a!]));
   const short = (p: Player) => (totals.get(p.id)!.missing.length ? 1 : 0);
   return [...players].sort((x, y) => short(x) - short(y) || totals.get(y.id)!.points - totals.get(x.id)!.points);
+}
+
+// ---------- Groups: two or more players on a side ----------
+
+/** The most players one side can hold. */
+export const MAX_SIDE = 5;
+
+export interface GroupLine { id: string; q: Quote | null; points: number | null }
+/** One side of a market. `total`: the lines added up, touchdowns expected, or fantasy points. Null when nobody has a line. */
+export interface GroupSide { lines: GroupLine[]; total: number | null; partial: boolean }
+export interface GroupMarket { market: MarketDef; a: GroupSide; b: GroupSide; higher: Higher }
+export interface GroupCompare { rows: GroupMarket[]; higher: Higher; totals: { a: FantasyTotal; b: FantasyTotal } | null /* fantasy only */ }
+
+/** Both sides of the address as players: nobody twice, and only the first player's type. `left` counts the ones of another type. */
+export function readSides(a: string | null, b: string | null, pool: Player[], typeOf: (p: Player | undefined) => string | null): { a: Player[]; b: Player[]; left: number } {
+  const byId = new Map(pool.map((p) => [p.id, p])), used = new Set<string>();
+  let type: string | null = null, left = 0;
+  const read = (ids: string | null) => (ids?.split(",") ?? []).flatMap((id) => {
+    const p = byId.get(id);
+    if (!p || used.has(id)) return [];
+    used.add(id);
+    type ??= typeOf(p);
+    if (typeOf(p) !== type) { left++; return []; }
+    return [p];
+  }).slice(0, MAX_SIDE);
+  const first = read(a);
+  return { a: first, b: read(b), left };
+}
+
+/** Each side added up, market by market. Nobody wins while the sides are uneven or a line is missing. Pass `scoring` for fantasy points. */
+export function compareGroups(main: Map<string, Prop>, a: Player[], b: Player[], scoring?: Scoring): GroupCompare {
+  const all = [...a, ...b], even = a.length === b.length;
+  const keys = scoring ? FANTASY_MARKETS[fantasyType(all[0])!] : COMPARE_MARKETS[compareType(all[0])!];
+  const quotes = new Map(all.map((p) => [p.id, new Map(compareMarkets(main, keys, p.id, undefined).map((r) => [r.market.key, r.a]))]));
+  const quote = (p: Player, key: string) => quotes.get(p.id)!.get(key) ?? null;
+  const needs = (p: Player, key: string) => !scoring || FANTASY_NEEDS[compareType(p)!].includes(key);
+  const shown = keys.filter((k) => !scoring || (all.some((p) => quote(p, k)) && (k !== "pass_int" || all.every((p) => quote(p, k))))); // see compareFantasy
+  const rows = shown.map((key): GroupMarket => {
+    const market = MARKET_BY_KEY[key];
+    const side = (players: Player[]): GroupSide => {
+      const lines = players.map((p) => { const q = quote(p, key); return { id: p.id, q, points: scoring ? fantasyPoints(key, q, scoring) : null }; });
+      const values = lines.map((l) => (scoring ? l.points : !l.q ? null : !market.binary ? l.q.line : l.q.over == null ? null : averageFromPrice(l.q))); // yes/no odds can't be added, so touchdowns use the average
+      const has = values.filter((v) => v != null);
+      return { lines, total: has.length ? has.reduce((n, v) => n + v, 0) : null, partial: values.some((v, i) => v == null && needs(players[i], key)) };
+    };
+    const x = side(a), y = side(b);
+    return { market, a: x, b: y, higher: even && !x.partial && !y.partial ? more(x.total, y.total, scoring ? 1 : 2) : null };
+  });
+  if (!scoring) return { rows, higher: null, totals: null };
+  const total = (players: Player[], side: "a" | "b"): FantasyTotal => ({
+    points: rows.reduce((n, r) => n + (r[side].total ?? 0), 0),
+    missing: players.flatMap((p) => FANTASY_NEEDS[compareType(p)!].filter((k) => fantasyPoints(k, quote(p, k), scoring) == null).map((k) => `${p.name} ${MARKET_BY_KEY[k].label}`)),
+  });
+  const totals = { a: total(a, "a"), b: total(b, "b") };
+  return { rows, totals, higher: even && !totals.a.missing.length && !totals.b.missing.length ? more(totals.a.points, totals.b.points, 1) : null };
 }

@@ -25,15 +25,16 @@ describe("kickoff weather", () => {
   it("puts forecast wording into a few skies", () => {
     expect(["Mostly Clear", "Intermittent clouds", "Mostly cloudy", "Chance Light Rain", "Showers", "Sunny", "Patchy Fog", undefined].map(skyOf)).toEqual(["partly", "partly", "cloudy", "rain", "rain", "clear", "fog", undefined]);
   });
-  it("asks for no forecast indoors or away from the home stadium, and skips sources that fail", async () => {
+  it("asks for no forecast in a dome or away from the home stadium, and skips sources that fail", async () => {
     const quiet = vi.spyOn(console, "warn").mockImplementation(() => {});
     const f = vi.fn(async () => new Response("", { status: 500 })); vi.stubGlobal("fetch", f);
     const espn = { weather: { displayValue: "Cloudy", temperature: 43 } }, only = [{ source: "ESPN", temp: 43, sky: "cloudy" }];
-    expect(await kickoffWeather("DAL", start, { indoor: true })).toEqual({ place: "indoor", canOpen: true });
-    expect(await kickoffWeather("DET", start, { indoor: true })).toEqual({ place: "indoor" });
+    expect(await kickoffWeather("DAL", start, { indoor: true })).toEqual({ place: "dome" });
+    expect(await kickoffWeather("DET", start, { indoor: true })).toEqual({ place: "dome" });
     expect(await kickoffWeather("CHI", start, { ...espn, neutral: true })).toEqual({ place: "open", forecasts: only });
+    expect(await kickoffWeather("LAC", start, espn)).toEqual({ place: "dome" }); // SoFi has a roof, though ESPN doesn't call it indoors
     expect(f).not.toHaveBeenCalled();
-    expect(await kickoffWeather("LAC", start, espn)).toEqual({ place: "roof", forecasts: only });
+    expect(await kickoffWeather("BUF", start, espn)).toEqual({ place: "open", forecasts: only });
     expect(f).toHaveBeenCalledTimes(2);
     quiet.mockRestore();
   });
