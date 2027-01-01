@@ -68,9 +68,9 @@ function GameCard({ g, slate }: { g: LineupGame; slate?: SlateBase }) {
     <section aria-label={`${away?.name ?? g.away.abbr} at ${home?.name ?? g.home.abbr}`} className="flex flex-col overflow-hidden rounded-xl bg-panel">
       <FitRow className="mx-4 items-center justify-between gap-3 whitespace-nowrap py-2.5 text-[13px] text-muted">
         <span className="font-semibold text-fg">{game ? fmtTime(game.start) : g.time}</span>
-        {game && <span className="flex items-center gap-3">
-          {fav && <span className="flex items-center gap-1.5"><TeamMark team={fav.side === "away" ? away : home} size={16} /> {fav.text}</span>}
-          {game.total > 0 && <span>O/U {game.total}</span>}
+        {game && <span className="flex items-center gap-4 text-[15px] font-bold tabular-nums text-strong">
+          {fav && <span className="flex items-center gap-1.5"><TeamMark team={fav.side === "away" ? away : home} size={20} /> {fav.text}</span>}
+          {game.total > 0 && <span><span className="font-medium text-muted">O/U</span> {game.total}</span>}
         </span>}
       </FitRow>
       <div className="grid flex-1 grid-cols-2 divide-x divide-line border-t border-line">

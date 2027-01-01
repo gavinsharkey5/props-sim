@@ -131,12 +131,12 @@ export function FiltersButton({ count, phoneCount = count, label = "Filters", cl
 }
 
 /** A small "i" that explains a filter on hover, focus or tap. Drawn on the page body so the scrolling Filters panel can't cut it off. */
-export function InfoTip({ label, text, className, icon, area }: { area?: React.RefObject<HTMLElement | null> /* hovering anywhere in this shows it too */; label: string; text: React.ReactNode; className?: string; icon?: React.ReactNode /* instead of the "i" */ }) {
+export function InfoTip({ label, text, className, icon, area, room = 90 }: { room?: number /* space it needs above; with less, it opens below */; area?: React.RefObject<HTMLElement | null> /* hovering anywhere in this shows it too */; label: string; text: React.ReactNode; className?: string; icon?: React.ReactNode /* instead of the "i" */ }) {
   const id = useId();
   const [at, setAt] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
-  const show = (el: HTMLElement) => {
+  const show = (el: HTMLElement, room: number) => {
     const r = el.getBoundingClientRect(), left = Math.max(8, Math.min(r.left + r.width / 2 - 110, window.innerWidth - 228));
-    setAt(r.top > 90 ? { left, bottom: window.innerHeight - r.top + 6 } : { left, top: r.bottom + 6 });
+    setAt(r.top > room ? { left, bottom: window.innerHeight - r.top + 6 } : { left, top: r.bottom + 6 });
   };
   const open = at != null, ref = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -152,16 +152,16 @@ export function InfoTip({ label, text, className, icon, area }: { area?: React.R
   useEffect(() => {
     const el = area?.current;
     if (!el) return;
-    const enter = (ev: PointerEvent) => { if (ev.pointerType === "mouse" && ref.current) show(ref.current); };
+    const enter = (ev: PointerEvent) => { if (ev.pointerType === "mouse" && ref.current) show(ref.current, room); };
     const leave = (ev: PointerEvent) => { if (ev.pointerType === "mouse") setAt(null); };
     el.addEventListener("pointerenter", enter);
     el.addEventListener("pointerleave", leave);
     return () => { el.removeEventListener("pointerenter", enter); el.removeEventListener("pointerleave", leave); };
-  }, [area]);
+  }, [area, room]);
   return (
-    <button ref={ref} type="button" aria-label={`About ${label}`} aria-describedby={open ? id : undefined} onClick={(ev) => { ev.preventDefault(); show(ev.currentTarget); }}
-      onPointerEnter={(ev) => { if (ev.pointerType === "mouse") show(ev.currentTarget); }} onPointerLeave={(ev) => { if (ev.pointerType === "mouse" && !area) setAt(null); }}
-      onFocus={(ev) => show(ev.currentTarget)} onBlur={() => setAt(null)}
+    <button ref={ref} type="button" aria-label={`About ${label}`} aria-describedby={open ? id : undefined} onClick={(ev) => { ev.preventDefault(); show(ev.currentTarget, room); }}
+      onPointerEnter={(ev) => { if (ev.pointerType === "mouse") show(ev.currentTarget, room); }} onPointerLeave={(ev) => { if (ev.pointerType === "mouse" && !area) setAt(null); }}
+      onFocus={(ev) => show(ev.currentTarget, room)} onBlur={() => setAt(null)}
       className={cx("relative inline-flex shrink-0 cursor-help rounded-full text-dim after:absolute after:-inset-2 hover:text-fg", className)}>
       {icon ?? <IInfo className="h-3.5 w-3.5" />}
       {at && createPortal(<span role="tooltip" id={id} style={at} className="pointer-events-none fixed z-[60] w-[220px] whitespace-normal rounded-lg border border-line-2 bg-panel px-3 py-2 text-left text-[12.5px] font-normal leading-snug text-fg shadow-2xl">{text}</span>, document.body)}
