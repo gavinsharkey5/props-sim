@@ -162,7 +162,7 @@ export interface GridPrefs {
   compareClosed?: string[]; // Compare: markets with their book list collapsed
   compareFantasy?: boolean; // Compare: fantasy points, any RB, WR or TE together
   compareScoring?: "full" | "half"; // Compare, Fantasy: points per catch (full PPR unless picked)
-  boardTab?: string; // Game Board and Build's board: the open tab ("games", "all" or a market key)
+  boardTab?: string; // Build a Parlay's board: the open tab ("all" or a market key)
   buildView?: "board" | "list"; // how Build a Parlay lists its legs
   buildHideEdge?: boolean; // Build a Parlay's list: no edge column
   buildHideOu?: boolean; // Build a Parlay's list, owner only: lines without the o or u

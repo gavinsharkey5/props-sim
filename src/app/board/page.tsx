@@ -1,11 +1,11 @@
 "use client";
 import GameBoard from "@/components/board/GameBoard";
 import { useApp } from "@/store/app";
-import { useEvaluated } from "@/lib/useEvaluated";
+import { useSportData } from "@/store/data";
 
 export default function Page() {
   const sport = useApp((s) => s.sport);
-  const { slate, evals, loading } = useEvaluated(sport);
+  const { slate, loading } = useSportData(sport);
   if (loading || !slate) return <div className="p-8 text-muted">Loading {sport} slate…</div>;
-  return <GameBoard key={sport} slate={slate} evals={evals} />;
+  return <GameBoard key={sport} slate={slate} />;
 }
