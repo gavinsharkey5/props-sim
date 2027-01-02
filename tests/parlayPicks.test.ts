@@ -5,7 +5,7 @@ import { MARKET_BY_KEY } from "@/lib/markets";
 
 const id = (player: string, market: string, line: number) => `${player}|${legLabel(MARKET_BY_KEY[market], "over", line)}`;
 
-describe("tapping a price on the Game Board", () => {
+describe("tapping a price on Build a Parlay's board", () => {
   const rec50 = id("NFL-1", "rec_yds", 49.5), rec60 = id("NFL-1", "rec_yds", 59.5);
   it("adds a rung, and a second tap takes it out", () => {
     expect(togglePick([], rec50)).toEqual([rec50]);

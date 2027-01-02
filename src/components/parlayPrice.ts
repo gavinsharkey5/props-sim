@@ -1,14 +1,9 @@
-import { useEffect, useMemo } from "react";
-import type { EvalProp } from "@/lib/evaluate";
+import { useEffect } from "react";
 import { PHONE_NAMES } from "@/lib/markets";
 import { americanToDecimal, decimalToAmerican } from "@/lib/odds";
 import { parlayLink } from "@/lib/parlayLink";
 import { parlayProb } from "@/lib/sgpCorr";
-import type { Sport } from "@/lib/types";
-import { useApp } from "@/store/app";
-import { useData } from "@/store/data";
 import { currentParlay, useParlaySlip } from "@/store/parlaySlip";
-import { NO_PARLAY, PARLAY_PREFS, boardLegs, ladderRows, parlayKind, parlayStake } from "./boardLegs";
 import type { Leg } from "./ParlayBoard";
 
 /** One bet (player + label) with every book's price for it. */
@@ -79,31 +74,7 @@ export function useSaveSlip(picks: string[], found: number, copy: string) {
   }, [slipCopy, picks, missing]);
 }
 
-const NO_PICKS: string[] = [];
 /** A leg's id without its line: every line and side of one player's market shares it. */
 const family = (id: string) => { const i = id.indexOf("|") + 1; return id.slice(0, i) + id.slice(i).replace(/^[ou][\d.]+ /, "").replace(/ (Yes|No)$/, ""); };
 /** Your legs after a tap on one: it comes off if it was there, else it goes in, replacing any other line on the same player and market. */
 export const togglePick = (picks: string[], id: string) => (picks.includes(id) ? picks.filter((x) => x !== id) : [...picks.filter((x) => family(x) !== family(id)), id]);
-
-/** Your Build a Parlay legs on a page other than Parlays: add or remove one, and the Slip is priced the same way it is there. */
-export function useParlayPicks(sport: Sport, evals: EvalProp[], minMoney: number) {
-  const grid = useApp((s) => s.grid), setGrid = useApp((s) => s.setGrid);
-  const { myBooks, flatStakes, betLimits } = useApp((s) => s.settings);
-  const pricedAt = useData((s) => s.odds[sport]?.updatedAt);
-  const picks = grid.pvBuildPicks ?? NO_PICKS;
-  const chosen = useMemo(() => {
-    if (!picks.length) return [];
-    const who = new Set(picks.map((id) => id.slice(0, id.indexOf("|"))));
-    const theirs = evals.filter((e) => who.has(e.player.id));
-    const mainLine = new Map(theirs.filter((e) => !e.prop.alt).map((e) => [`${e.player.id}|${e.market.key}`, e.line]));
-    const legs = boardLegs(theirs, ladderRows(theirs, myBooks, false, false, minMoney), mainLine, myBooks, minMoney).filter((l) => picks.includes(legId(l)));
-    const byId = new Map(groupLegs(legs).map((g) => [g.id, g]));
-    return picks.map((id) => byId.get(id)).filter((g): g is LegGroup => !!g);
-  }, [picks, evals, myBooks, minMoney]);
-  const priced = useMemo(() => evals.some((e) => e.fair), [evals]);
-  const stakeU = grid[PARLAY_PREFS[parlayKind(grid.parlaySource, sport)]]?.stakeU ?? 0.5;
-  const stakeOf: StakeOf = (book, odds, ev, legs) => parlayStake(priced && !!legs?.every((l) => l.e.market.key === "anytime_td"), odds, ev, flatStakes?.[sport] ?? 20, stakeU, betLimits, sport, book);
-  const { copy } = priceParlay(chosen, myBooks.filter((b) => !NO_PARLAY.has(b)), stakeOf, pricedAt);
-  useSaveSlip(picks, chosen.length, copy);
-  return { picks, toggle: (id: string) => setGrid({ pvBuildPicks: togglePick(picks, id) }) };
-}
