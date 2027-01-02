@@ -51,7 +51,7 @@ function Lineups() {
       </div>
       {games?.length === 0 && <div className="rounded-xl bg-panel p-10 text-center text-muted">No NBA lineups posted for today.</div>}
       {!games && failed && <div className="rounded-xl bg-panel p-10 text-center text-muted">Lineups aren&apos;t loading. Trying again every minute.</div>}
-      <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
         {games?.map((g) => <GameCard key={`${g.away.abbr}-${g.home.abbr}`} g={g} slate={slate} />)}
       </div>
     </div>
@@ -119,7 +119,7 @@ function TeamColumn({ t, team, slate }: { t: LineupTeam; team?: Team; slate?: Sl
       </div>
       <div className="px-2.5 pb-3 pt-2 sm:px-4">
         <h3 className="flex justify-between text-[11px] font-bold uppercase tracking-wider text-dim"><span>Starters</span>{timed && <span title="Projected minutes, from your projections file">Min</span>}</h3>
-        <ul>{t.starters.map((p) => row(minutes[p.name] ? { ...p, injury: undefined } : p))}</ul>
+        <ul>{t.starters.map((p) => row(p))}</ul>
         {!t.starters.length && <p className="py-1 text-[13px] text-muted">No starters posted yet.</p>}
         {bench.length > 0 && <><h3 className="mt-3 text-[11px] font-bold uppercase tracking-wider text-dim">Bench</h3><ul>{bench.map((p) => <PlayerRow key={p.name} p={p} id={ids.get(normName(p.name))} names={names} min={p.min} className={tuck && deep.includes(p) ? "max-sm:hidden" : undefined} />)}</ul>
           {deep.length > 1 && <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="w-full whitespace-nowrap py-2 text-left text-[12px] font-semibold text-muted hover:text-fg sm:hidden">{all ? "Show less" : `+${deep.length} more`}</button>}</>}
@@ -131,21 +131,21 @@ function TeamColumn({ t, team, slate }: { t: LineupTeam; team?: Team; slate?: Sl
 }
 
 const DEEP = 10; // bench players under this many minutes are tucked away on phones
-const LONG = 16; // a longer name leaves no room for the minutes: "N. Alexander-Walker"
+/** The longest full name that fits on a computer; longer ones show as "N. Alexander-Walker". */
+const fits = (badge: boolean, min: boolean) => (min ? (badge ? 11 : 16) : badge ? 16 : 23);
 
-/** "PG  J. Fears  Q  31.5". On computers the injury shows too, unless he starts and has minutes (the Questionable list says it); everywhere it's in the hover text. Players with props link to their page. */
+/** "PG  J. Fears  Q  31.5". The injury and return date are only in the hover text: beside the name they got cut off. Players with props link to their page. */
 function PlayerRow({ p, id, names, under, min, className }: { className?: string; min?: number /* projected */; p: LineupPlayer; id?: string; names: string[]; under?: boolean /* the Out heading already says it */ }) {
   const [badge, cls] = p.status && !(under && p.status === "Out") ? injuryBadge(p.status) : ["", ""];
   const tip = p.status ? injuryText({ status: p.status, injury: p.injury, back: p.back, date: "" }) : undefined;
-  const short = shortName(p.name, names), cut = min && !p.injury ? "sm:truncate" : ""; // with an injury, that text gives way instead
-  const name = <><span className="sm:hidden">{short}</span><span className="max-sm:hidden">{min && p.name.length > (badge ? LONG - 5 : LONG) ? short : p.name}</span></>;
+  const short = shortName(p.name, names), cut = min ? "sm:truncate" : "";
+  const name = <><span className="sm:hidden">{short}</span><span className="max-sm:hidden">{p.name.length > fits(!!badge, !!min) ? short : p.name}</span></>;
   return (
     <li title={tip && `${p.name}: ${tip}`} className={className}>
       <FitRow className="items-center gap-1 sm:gap-2 whitespace-nowrap py-[3px] text-[14px]">
         <span className="w-5 shrink-0 text-[11px] font-bold text-dim">{p.pos}</span>
         {id ? <Link href={`/player/${id}`} className={cx("font-medium text-strong hover:underline", cut)}>{name}</Link> : <span className={cx("font-medium text-fg", cut)}>{name}</span>}
         {badge && <span aria-label={tip} className={cx("rounded px-1.5 text-[10px] font-extrabold leading-[16px] tracking-wide", cls)}>{badge}</span>}
-        {p.injury && <span className="min-w-0 truncate text-[12px] text-muted max-sm:hidden">{p.injury}{p.back && ` · back ~${p.back}`}</span>}
         {!!min && <span className="ml-auto shrink-0 text-[13px] tabular-nums text-fg">{min.toFixed(1)}</span>}
       </FitRow>
     </li>
